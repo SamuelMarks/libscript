@@ -733,7 +733,7 @@ HDR_PA
           !in_table {
             print;
           }
-        ' "${_readme_file}" >"${_tmp_readme}" && mv "${_tmp_readme}" "${_readme_file}"
+        ' "${_readme_file}" | tr -d '\r' >"${_tmp_readme}" && mv "${_tmp_readme}" "${_readme_file}"
       elif grep -q "## License" "${_readme_file}"; then
         awk -v table_file="${_tmp_table}" '
           /^## License/ {
@@ -741,14 +741,14 @@ HDR_PA
             print "";
           }
           { print; }
-        ' "${_readme_file}" >"${_tmp_readme}" && mv "${_tmp_readme}" "${_readme_file}"
+        ' "${_readme_file}" | tr -d '\r' >"${_tmp_readme}" && mv "${_tmp_readme}" "${_readme_file}"
       else
         {
           cat "${_readme_file}"
           printf '\n'
           cat "${_tmp_table}"
           printf '\n'
-        } >"${_tmp_readme}"
+        } | tr -d '\r' >"${_tmp_readme}"
         mv "${_tmp_readme}" "${_readme_file}"
       fi
       if command -v prettier >/dev/null 2>&1; then

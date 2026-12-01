@@ -91,6 +91,9 @@ while [ "$#" -gt 0 ]; do
   esac
 done
 
+case "$TARGET_ROOT" in
+  *\\*) TARGET_ROOT=$(printf '%s' "$TARGET_ROOT" | sed 's|\\|/|g') ;;
+esac
 if [ -z "$README_FILE" ]; then
   README_FILE="${TARGET_ROOT}/README.md"
 fi

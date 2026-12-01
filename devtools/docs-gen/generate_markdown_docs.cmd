@@ -70,16 +70,28 @@ exit /b 0
 :main
 set "ROOT_DIR=!LIBSCRIPT_ROOT_DIR!"
 if exist "%LIBSCRIPT_ROOT_DIR%\_lib\languages\nodejs\env.cmd" (
+    set "_GMD_SAVED_ST=!STACK!"
     set "STACK="
     call "%LIBSCRIPT_ROOT_DIR%\_lib\languages\nodejs\env.cmd" >nul 2>&1
+    set "STACK=!_GMD_SAVED_ST!"
 )
-
+where jq >nul 2>&1
+if errorlevel 1 if exist "!LIBSCRIPT_ROOT_DIR!\_lib\utilities\jq\env.cmd" (
+    set "_GMD_SAVED_ST=!STACK!"
+    set "STACK="
+    call "!LIBSCRIPT_ROOT_DIR!\_lib\utilities\jq\env.cmd" >nul 2>&1
+    set "STACK=!_GMD_SAVED_ST!"
+)
 if exist "!LIBSCRIPT_ROOT_DIR!\_lib\utilities\dash\env.cmd" (
+    set "_GMD_SAVED_ST=!STACK!"
+    set "STACK="
     call "!LIBSCRIPT_ROOT_DIR!\_lib\utilities\dash\env.cmd" >nul 2>&1
+    set "STACK=!_GMD_SAVED_ST!"
 )
 where dash >nul 2>&1
 if "%ERRORLEVEL%" EQU "0" (
     set "LIBSCRIPT_ROOT_DIR=!LIBSCRIPT_ROOT_DIR:\=/!"
+    set "ROOT_DIR=!LIBSCRIPT_ROOT_DIR!"
     set "_GMD_SH=!SCRIPT_DIR:\=/!/generate_markdown_docs.sh"
     set "STACK="
     dash "!_GMD_SH!" %*
@@ -88,6 +100,7 @@ if "%ERRORLEVEL%" EQU "0" (
 where sh >nul 2>&1
 if "%ERRORLEVEL%" EQU "0" (
     set "LIBSCRIPT_ROOT_DIR=!LIBSCRIPT_ROOT_DIR:\=/!"
+    set "ROOT_DIR=!LIBSCRIPT_ROOT_DIR!"
     set "_GMD_SH=!SCRIPT_DIR:\=/!/generate_markdown_docs.sh"
     set "STACK="
     sh "!_GMD_SH!" %*

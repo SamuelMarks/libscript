@@ -72,11 +72,15 @@ set "REPO_ROOT=!LIBSCRIPT_ROOT_DIR!"
 set "LIBSCRIPT_EXTENDED_SCHEMAS=workloads/constellations/constellation.schema.json engine/schemas/consensus-state.schema.json workloads/schemas/payload.schema.json traits/trait.schema.json engine/schemas/manifest.schema.json"
 
 if exist "!LIBSCRIPT_ROOT_DIR!\_lib\utilities\dash\env.cmd" (
+    set "_GHD_SAVED_ST=!STACK!"
+    set "STACK="
     call "!LIBSCRIPT_ROOT_DIR!\_lib\utilities\dash\env.cmd" >nul 2>&1
+    set "STACK=!_GHD_SAVED_ST!"
 )
 where dash >nul 2>&1
 if "%ERRORLEVEL%" EQU "0" (
     set "LIBSCRIPT_ROOT_DIR=!LIBSCRIPT_ROOT_DIR:\=/!"
+    set "REPO_ROOT=!LIBSCRIPT_ROOT_DIR!"
     set "_GHD_SH=!SCRIPT_DIR:\=/!/generate_html_docs.sh"
     set "STACK="
     dash "!_GHD_SH!" %*
@@ -85,6 +89,7 @@ if "%ERRORLEVEL%" EQU "0" (
 where sh >nul 2>&1
 if "%ERRORLEVEL%" EQU "0" (
     set "LIBSCRIPT_ROOT_DIR=!LIBSCRIPT_ROOT_DIR:\=/!"
+    set "REPO_ROOT=!LIBSCRIPT_ROOT_DIR!"
     set "_GHD_SH=!SCRIPT_DIR:\=/!/generate_html_docs.sh"
     set "STACK="
     sh "!_GHD_SH!" %*

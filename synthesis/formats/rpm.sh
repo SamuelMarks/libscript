@@ -67,30 +67,30 @@ SCRIPT_DIR=$(cd -- "$(dirname -- "${THIS_FILE}")" && pwd)
         printf '%s\n' "cat << 'EOF' > \"\$BUILD_DIR/SPECS/${pkg_name}.spec\""
         printf '%s\n' "Name: $pkg_name"
         printf '%s\n' "Version: $APP_VERSION"
-        printf '%s\n' "Release: 1%{?dist}"
+        printf '%s\n' 'Release: 1%{?dist}'
         printf '%s\n' "Summary: $APP_NAME deployment - $pkg"
-        printf '%s\n' "License: MIT"
-        printf '%s\n' "BuildArch: noarch"
-        printf '%s\n' "%description"
+        printf '%s\n' 'License: MIT'
+        printf '%s\n' 'BuildArch: noarch'
+        printf '%s\n' '%description'
         printf '%s\n' "$APP_NAME deployment - $pkg"
-        printf '%s\n' "%install"
+        printf '%s\n' '%install'
         printf '%s\n' "mkdir -p %{buildroot}/opt/libscript"; if [ "$OFFLINE" = "1" ]; then printf '%s\n' "cp -a \"$LIBSCRIPT_ROOT_DIR\"/.* \"$LIBSCRIPT_ROOT_DIR\"/* %{buildroot}/opt/libscript/ 2>/dev/null || true"; printf '%s\n' "rm -rf %{buildroot}/opt/libscript/.git"; fi
         printf '%s\n' "touch %{buildroot}/var/LIB/libscript/.${pkg_name}_installed"
-        printf '%s\n' "%post"
+        printf '%s\n' '%post'
         printf '%s\n' "if command -v libscript.sh >/dev/null; then libscript.sh install-service $pkg $ver; elif [ -f /opt/libscript/libscript.sh ]; then cd /opt/libscript && ./libscript.sh install-service $pkg $ver; fi"
         if [ "$pkg" = "openedx" ] || [ "$pkg" = "stacks/cms/openedx" ] || [ "$pkg" = "workloads/apps/openedx" ]; then
-          printf '%s\n' "mkdir -p /usr/local/bin && ln -sf /opt/libscript/workloads/apps/openedx/cli.sh /usr/local/bin/openedx"
-          printf '%s\n' "/opt/libscript/workloads/apps/openedx/healthcheck.sh || true"
+          printf '%s\n' 'mkdir -p /usr/local/bin && ln -sf /opt/libscript/workloads/apps/openedx/cli.sh /usr/local/bin/openedx'
+          printf '%s\n' '/opt/libscript/workloads/apps/openedx/healthcheck.sh || true'
         fi
-        printf '%s\n' "%preun"
+        printf '%s\n' '%preun'
         if [ "$pkg" = "openedx" ] || [ "$pkg" = "stacks/cms/openedx" ] || [ "$pkg" = "workloads/apps/openedx" ]; then
-          printf '%s\n' "/opt/libscript/workloads/apps/openedx/workers.sh stop 2>/dev/null || true"
-          printf '%s\n' "rm -f /usr/local/bin/openedx"
+          printf '%s\n' '/opt/libscript/workloads/apps/openedx/workers.sh stop 2>/dev/null || true'
+          printf '%s\n' 'rm -f /usr/local/bin/openedx'
         fi
         printf '%s\n' "if command -v libscript.sh >/dev/null; then libscript.sh uninstall $pkg --purge-data; elif [ -f /opt/libscript/libscript.sh ]; then cd /opt/libscript && ./libscript.sh uninstall $pkg --purge-data; fi"
-        printf '%s\n' "%files"
+        printf '%s\n' '%files'
         printf '%s\n' "/var/LIB/libscript/.${pkg_name}_installed"
-        printf '%s\n' "EOF"
+        printf '%s\n' 'EOF'
         printf '%s\n' "rpmbuild --define \"_topdir \$BUILD_DIR\" -bb \"\$BUILD_DIR/SPECS/${pkg_name}.spec\""
         printf '%s\n' "find \"\$BUILD_DIR/RPMS\" -name \"*.rpm\" -exec cp {} \"\$OUT_DIR/\" \\;"
         printf '%s\n' "rm -rf \"\$BUILD_DIR\""
@@ -102,19 +102,19 @@ SCRIPT_DIR=$(cd -- "$(dirname -- "${THIS_FILE}")" && pwd)
       printf '%s\n' "cat << 'EOF' > \"\$BUILD_DIR/SPECS/${meta_pkg_name}.spec\""
       printf '%s\n' "Name: ${meta_pkg_name}"
       printf '%s\n' "Version: $APP_VERSION"
-      printf '%s\n' "Release: 1%{?dist}"
+      printf '%s\n' 'Release: 1%{?dist}'
       printf '%s\n' "Summary: $APP_NAME deployment metapackage"
-      printf '%s\n' "License: MIT"
-      printf '%s\n' "BuildArch: noarch"
+      printf '%s\n' 'License: MIT'
+      printf '%s\n' 'BuildArch: noarch'
       if [ -n "$meta_depends" ]; then printf '%s\n' "Requires: $meta_depends"; fi
-      printf '%s\n' "%description"
+      printf '%s\n' '%description'
       printf '%s\n' "$APP_NAME deployment metapackage"
-      printf '%s\n' "%install"
+      printf '%s\n' '%install'
       printf '%s\n' "mkdir -p %{buildroot}/opt/libscript"; if [ "$OFFLINE" = "1" ]; then printf '%s\n' "cp -a \"$LIBSCRIPT_ROOT_DIR\"/.* \"$LIBSCRIPT_ROOT_DIR\"/* %{buildroot}/opt/libscript/ 2>/dev/null || true"; printf '%s\n' "rm -rf %{buildroot}/opt/libscript/.git"; fi
       printf '%s\n' "touch %{buildroot}/var/LIB/libscript/.${meta_pkg_name}_installed"
-      printf '%s\n' "%files"
+      printf '%s\n' '%files'
       printf '%s\n' "/var/LIB/libscript/.${meta_pkg_name}_installed"
-      printf '%s\n' "EOF"
+      printf '%s\n' 'EOF'
       printf '%s\n' "rpmbuild --define \"_topdir \$BUILD_DIR\" -bb \"\$BUILD_DIR/SPECS/${meta_pkg_name}.spec\""
       printf '%s\n' "find \"\$BUILD_DIR/RPMS\" -name \"*.rpm\" -exec cp {} \"\$OUT_DIR/\" \\;"
       printf '%s\n' "rm -rf \"\$BUILD_DIR\""

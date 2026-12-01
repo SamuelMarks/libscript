@@ -66,15 +66,27 @@ exit /b 0
 :: ## main
 :: Executes the primary orchestration workflow for this script.
 :main
-if exist "!LIBSCRIPT_ROOT_DIR!\_lib\utilities\dash\env.cmd" (
-    call "!LIBSCRIPT_ROOT_DIR!\_lib\utilities\dash\env.cmd" >nul 2>&1
+where jq >nul 2>&1
+if errorlevel 1 if exist "!LIBSCRIPT_ROOT_DIR!\_lib\utilities\jq\env.cmd" (
+    set "_ASV_SAVED_ST=!STACK!"
+    set "STACK="
+    call "!LIBSCRIPT_ROOT_DIR!\_lib\utilities\jq\env.cmd" >nul 2>&1
+    set "STACK=!_ASV_SAVED_ST!"
 )
+if exist "!LIBSCRIPT_ROOT_DIR!\_lib\utilities\dash\env.cmd" (
+    set "_ASV_SAVED_ST=!STACK!"
+    set "STACK="
+    call "!LIBSCRIPT_ROOT_DIR!\_lib\utilities\dash\env.cmd" >nul 2>&1
+    set "STACK=!_ASV_SAVED_ST!"
+)
+set "_ASV_FWD="
+call :build_sh_args %*
 where dash >nul 2>&1
 if "%ERRORLEVEL%" EQU "0" (
     set "LIBSCRIPT_ROOT_DIR=!LIBSCRIPT_ROOT_DIR:\=/!"
     set "_ASV_SH=!SCRIPT_DIR:\=/!/audit_schema_vars.sh"
     set "STACK="
-    dash "!_ASV_SH!" %*
+    dash "!_ASV_SH!" !_ASV_FWD!
     exit /b !ERRORLEVEL!
 )
 where sh >nul 2>&1
@@ -82,7 +94,7 @@ if "%ERRORLEVEL%" EQU "0" (
     set "LIBSCRIPT_ROOT_DIR=!LIBSCRIPT_ROOT_DIR:\=/!"
     set "_ASV_SH=!SCRIPT_DIR:\=/!/audit_schema_vars.sh"
     set "STACK="
-    sh "!_ASV_SH!" %*
+    sh "!_ASV_SH!" !_ASV_FWD!
     exit /b !ERRORLEVEL!
 )
 where pwsh.exe >nul 2>&1
@@ -97,3 +109,13 @@ if "%ERRORLEVEL%" EQU "0" (
 )
 echo [ERROR] Neither LibScript dash/sh nor PowerShell found. Cannot audit schema variables on Windows. 1>&2
 exit /b 1
+
+:: ## build_sh_args
+:: Normalizes backslashes to forward slashes in CLI arguments for POSIX sh/dash invocation.
+:build_sh_args
+if "%~1"=="" exit /b 0
+set "_BSA_A=%~1"
+set "_BSA_N=!_BSA_A:\=/!"
+set "_ASV_FWD=!_ASV_FWD! "!_BSA_N!""
+shift
+goto :build_sh_args

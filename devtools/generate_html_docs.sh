@@ -125,7 +125,7 @@ while IFS= read -r f; do
           # shellcheck disable=SC2016
           printf '${USAGE}' >> "${html}"
 #           wetzel -k '**MUST**' -- "${new_wd}"'/'"${json_schema}" | iconv -t utf-8  | pandoc -f markdown -t html5 | sed 's/<table>/<table class="tui-table hovered-purple striped-purple">/g' | iconv -f utf-8 >> "${html}"
-          jq -c . "${new_wd}"'/'"${json_schema}" >> "${html%.html}"'.schema.json'
+          jq -c . "${new_wd}"'/'"${json_schema}" | tr -d '\r' >> "${html%.html}"'.schema.json'
           cd -- "${new_wd}"
           ;;
       esac
@@ -175,7 +175,7 @@ to_html_tree() {
   fi
 
   # Parse JSON to get the paths
-  paths=$(printf '%s' "${input_json}" | jq -r '.[]')
+  paths=$(printf '%s' "${input_json}" | jq -r '.[]' | tr -d '\r')
 
   # Generate subpaths with levels
   (
@@ -328,7 +328,7 @@ for url in ${URLS}; do
       else
         empty
       end
-    ')"
+    ' | tr -d '\r')"
 
     # shellcheck disable=SC2016
     after_first_header=$(printf '

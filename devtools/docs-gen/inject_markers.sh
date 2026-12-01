@@ -40,6 +40,13 @@ if [ "${1:-}" = '--help' ] || [ "${1:-}" = '-h' ] || [ "${1:-}" = '/?' ] || [ "$
 fi
 
 : "${ROOT_DIR:=${LIBSCRIPT_ROOT_DIR}}"
+case "$LIBSCRIPT_ROOT_DIR" in
+  *\\*) LIBSCRIPT_ROOT_DIR=$(printf '%s' "$LIBSCRIPT_ROOT_DIR" | sed 's|\\|/|g') ;;
+esac
+case "$ROOT_DIR" in
+  *\\*) ROOT_DIR=$(printf '%s' "$ROOT_DIR" | sed 's|\\|/|g') ;;
+esac
+CR=$(printf '\r')
 IM_WORK=$(libscript_make_tmpdir 'markers')
 trap 'rm -rf "$IM_WORK"' EXIT INT TERM
 
@@ -47,7 +54,7 @@ trap 'rm -rf "$IM_WORK"' EXIT INT TERM
 # ## inject_one_readme
 # Ensures BEGIN_VARS and BEGIN_PLATFORMS markers exist in a single README.md file.
 inject_one_readme() {
-  README_PATH="$1"
+  README_PATH="${1%"$CR"}"
   [ -f "$README_PATH" ] || return 0
   if grep -q '<!-- BEGIN_VARS -->' "$README_PATH" && grep -q '<!-- BEGIN_PLATFORMS -->' "$README_PATH"; then
     return 0

@@ -44,6 +44,7 @@ assert_eq() {
 printf '==> [1/5] Testing pure-POSIX engine/common/url_parser.sh under /bin/sh -feu...\n'
 _orig_this="${THIS_FILE}"
 _orig_dir="${SCRIPT_DIR}"
+_orig_path="${PATH}"
 SCRIPT_NAME="${LIBSCRIPT_ROOT_DIR}/engine/common/url_parser.sh"
 export SCRIPT_NAME
 # shellcheck disable=SC1090,SC1091
@@ -72,6 +73,8 @@ for _s_target in "${LIBSCRIPT_ROOT_DIR}/_lib/utilities/jq/env.sh" "${LIBSCRIPT_R
   assert_eq "${_orig_dir}" "${SCRIPT_DIR}" "sourced ${_s_target} preserves SCRIPT_DIR"
   assert_eq "" "${SCRIPT_NAME-}" "sourced ${_s_target} unsets SCRIPT_NAME"
 done
+PATH="${_orig_path}"
+export PATH
 
 printf '==> [3/5] Testing status.sh execution under strict /bin/sh without unbound SCRIPT_NAME crash...\n'
 for _st in "${LIBSCRIPT_ROOT_DIR}/_lib/caches/redis/status.sh" "${LIBSCRIPT_ROOT_DIR}/_lib/web-servers/nginx/status.sh"; do
@@ -395,7 +398,7 @@ unset ENV_SCRIPT_FILE || true
 
 _d83_dir="${TEST_TMP}/d83_home"
 mkdir -p "${_d83_dir}/WINCMDRS"
-ln -s 'NONEXISTENT_TARGET' "${_d83_dir}/win-cmd-rs"
+ln -sf 'NONEXISTENT_TARGET' "${_d83_dir}/win-cmd-rs"
 SCRIPT_NAME="${LIBSCRIPT_ROOT_DIR}/engine/common/dos_83.sh"
 export SCRIPT_NAME
 # shellcheck disable=SC1090,SC1091
@@ -405,6 +408,90 @@ libscript_dos83_link_compat "${_d83_dir}" 'win-cmd-rs' 'WINCMDRS'
 if [ -e "${_d83_dir}/WINCMDRS/WINCMDRS" ] || [ -L "${_d83_dir}/WINCMDRS/WINCMDRS" ]; then
   printf '[FAIL] libscript_dos83_link_compat created nested directory symlink on 2x rerun!\n' >&2
   exit 1
+fi
+
+printf '==> [11/11] Testing quote-aware heredoc parsing and Windows CRLF jq resilience...\n'
+_bad_phd="${TEST_TMP}/bad_phantom_hd.sh"
+cat <<'EOF_PHD' > "${_bad_phd}"
+#!/bin/sh
+# ## Overview
+# Synthetic fixture verifying quoted << does not blind audit_standards.sh to later violations.
+# ## Usage
+# ./bad_phantom_hd.sh
+set -feu
+if [ "${SCRIPT_NAME-}" ]; then
+  THIS_FILE="${SCRIPT_NAME}"
+elif [ "${ZSH_VERSION-}" ]; then
+  # shellcheck disable=SC2296
+  THIS_FILE="${(%):-%x}"
+else
+  THIS_FILE="${0}"
+fi
+case "${STACK+x}" in *':'"${THIS_FILE}"':'*) exit 0 ;; esac
+export STACK="${STACK:-}${THIS_FILE}"':'
+SCRIPT_DIR=$(cd -- "$(dirname -- "${THIS_FILE}")" && pwd)
+: "${LIBSCRIPT_ROOT_DIR:=${SCRIPT_DIR}}"
+printf 'cat << GEN_H > out.sh\necho hi\nGEN_H\n' >/dev/null
+EOF_PHD
+printf '%s -%s src dst\n' 'ln' 's' >> "${_bad_phd}"
+printf '@echo off\r\n' > "${TEST_TMP}/bad_phantom_hd.cmd"
+if STACK='' "${LIBSCRIPT_ROOT_DIR}/devtools/audit/audit_standards.sh" "${_bad_phd}" 2>&1 | grep -q 'IDEMPOTENCY'; then
+  :
+else
+  printf '[FAIL] audit_standards.sh was blinded by quoted << and missed unguarded ln -s!\n' >&2
+  exit 1
+fi
+
+if command -v jq >/dev/null 2>&1; then
+  _real_jq=$(command -v jq)
+  mkdir -p "${TEST_TMP}/crlf_jq_bin"
+  cat <<EOF_CJQ > "${TEST_TMP}/crlf_jq_bin/jq"
+#!/bin/sh
+_out=\$("${_real_jq}" "\$@") || exit \$?
+if [ -n "\$_out" ]; then
+  printf '%s\n' "\$_out" | awk '{ printf "%s\r\n", \$0 }'
+fi
+EOF_CJQ
+  chmod +x "${TEST_TMP}/crlf_jq_bin/jq"
+
+  PATH="${TEST_TMP}/crlf_jq_bin:${PATH}" STACK='' "${LIBSCRIPT_ROOT_DIR}/devtools/audit/audit_schema_vars.sh" \
+    "${LIBSCRIPT_ROOT_DIR}/_lib/app-servers/jetstream" \
+    "${LIBSCRIPT_ROOT_DIR}/_lib/web-servers/caddy" \
+    "${LIBSCRIPT_ROOT_DIR}/_lib/app-servers/gunicorn" >/dev/null
+
+  _bad_pack_comp="${TEST_TMP}/_lib/utilities/fake_pack"
+  mkdir -p "${_bad_pack_comp}"
+  cat <<'EOF_BPM' > "${_bad_pack_comp}/manifest.json"
+{
+  "name": "fake_pack",
+  "title": "Fake Pack Fixture",
+  "description": "Synthetic component fixture verifying UNKNOWN_VAR_PACK exit code propagation.",
+  "category": "utilities",
+  "tier": "T1",
+  "capabilities": ["userland-package"]
+}
+EOF_BPM
+  cat <<'EOF_BPV' > "${_bad_pack_comp}/vars.schema.json"
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "x-libscript-var-packs": ["nonexistent_var_pack_xyz"],
+  "properties": {}
+}
+EOF_BPV
+  if PATH="${TEST_TMP}/crlf_jq_bin:${PATH}" STACK='' "${LIBSCRIPT_ROOT_DIR}/devtools/audit/audit_schema_vars.sh" "${_bad_pack_comp}" >/dev/null 2>&1; then
+    printf '[FAIL] audit_schema_vars.sh exited 0 despite UNKNOWN_VAR_PACK violation!\n' >&2
+    exit 1
+  fi
+
+  _pp_pkg="${TEST_TMP}/pp_pkg.json"
+  cat <<'EOF_PPJ' > "${_pp_pkg}"
+{"services":[{"id":"api","type":"wsgi","domain":"api.example.test","port_binding":8000}]}
+EOF_PPJ
+  PATH="${TEST_TMP}/crlf_jq_bin:${PATH}" STACK='' "${LIBSCRIPT_ROOT_DIR}/engine/hooks/web-servers/provision_proxy.sh" \
+    --proxy nginx --app-dir "${TEST_TMP}/pp_app" --packaging "${_pp_pkg}" >/dev/null
+  grep -q 'server_name api.example.test;' "${TEST_TMP}/pp_app/proxy/nginx.conf"
+  grep -q 'proxy_pass http://127.0.0.1:8000;' "${TEST_TMP}/pp_app/proxy/nginx.conf"
 fi
 
 STACK="${STACK%"${THIS_FILE}":}"

@@ -322,6 +322,31 @@ audit_sh_batch() {
     BEGIN {} function emit(f, r, m) {
       print f "|" r "|" m
     }
+    BEGIN {} function find_heredoc(s,   i, n, c, sq, dq, rest) {
+      hd_delim_out = ""; hd_quoted_out = 0
+      n = length(s); sq = 0; dq = 0
+      for (i = 1; i <= n; i++) {
+        c = substr(s, i, 1)
+        if (sq) { if (c == "\x27") sq = 0; continue }
+        if (dq) { if (c == "\\") { i++; continue } if (c == "\"") dq = 0; continue }
+        if (c == "#" && (i == 1 || substr(s, i - 1, 1) ~ /[[:space:];|&()]/)) break
+        if (c == "\\") { i++; continue }
+        if (c == "\x27") { sq = 1; continue }
+        if (c == "\"") { dq = 1; continue }
+        if (substr(s, i, 2) == "<<" && substr(s, i, 3) != "<<<") {
+          rest = substr(s, i + 2)
+          sub(/^-/, "", rest)
+          sub(/^[[:space:]]+/, "", rest)
+          if (rest ~ /^(\\|["\x27])?[A-Za-z_][A-Za-z0-9_]*/) {
+            hd_quoted_out = (rest ~ /^(\\|["\x27])/) ? 1 : 0
+            sub(/^(\\|["\x27])+/, "", rest)
+            sub(/[^A-Za-z0-9_].*$/, "", rest)
+            if (rest != "") { hd_delim_out = rest; return 1 }
+          }
+        }
+      }
+      return 0
+    }
     BEGIN {} function flush_sh(f) {
       if (f == "") return
       if (has_crlf) emit(f, "POSIX_EOL_LF", "Literal carriage return (CRLF) detected in POSIX shell script; enforce LF line endings.")
@@ -464,20 +489,10 @@ audit_sh_batch() {
         }
         next
       }
-      idx = index($0, "<<")
-      if (idx > 0) {
-        rest = substr($0, idx + 2)
-        sub(/^[ -]+/, "", rest)
-        hd_q = (rest ~ /^(\\|["\x27])/) ? 1 : 0
-        sub(/^\\+/, "", rest)
-        sub(/["\x27]/, "", rest)
-        sub(/["\x27].*$/, "", rest)
-        sub(/[[:space:]].*$/, "", rest)
-        if (rest != "") {
-          in_heredoc = 1
-          heredoc_quoted = hd_q
-          delim = rest
-        }
+      if (find_heredoc($0)) {
+        in_heredoc = 1
+        heredoc_quoted = hd_quoted_out
+        delim = hd_delim_out
       }
       if ($0 ~ /^#!/) {
         shebang_count++
@@ -1129,7 +1144,7 @@ audit_manifest_batch() {
     | ((.os_whitelist // []) + (.os_blacklist // []))[]
     | select(test("^(all|linux|macos|darwin|mac|windows|msdos|dos|freebsd|openbsd|netbsd|dragonfly|bsd|sunos|illumos|solaris|reactos|alpine|debian|ubuntu|rhel|fedora|centos|rocky|almalinux|arch|artix|manjaro|gentoo|void|suse|opensuse|solus|clearlinux|nixos)$") | not)
     | "\($f)|\(.)"
-  ' "$@" 2>/dev/null || true)
+  ' "$@" 2>/dev/null | tr -d '\r' || true)
 
   if [ -n "$_amb_out" ]; then
     OIFS_M="$IFS"
@@ -1173,7 +1188,7 @@ audit_schema_batch() {
       end;
     input_filename as $f
     | [check_props] | if length > 0 then "\($f)|\(join(" "))" else empty end
-  ' "$@" 2>/dev/null || true)
+  ' "$@" 2>/dev/null | tr -d '\r' || true)
 
   if [ -n "$_asb_out" ]; then
     OIFS_J="$IFS"
@@ -1450,7 +1465,7 @@ audit_repo_global_invariants() {
   if command -v jq >/dev/null 2>&1 && [ -d '_lib' ]; then
     find _lib -mindepth 3 -maxdepth 3 -name 'manifest.json' -exec jq -r '
       "\(input_filename)\t \([.capabilities[]? // empty] | join(" ")) "
-    ' {} + > "$_cap_map" 2>/dev/null || true
+    ' {} + 2>/dev/null | tr -d '\r' > "$_cap_map" || true
   fi
 
   for cat_dir in _lib/*; do

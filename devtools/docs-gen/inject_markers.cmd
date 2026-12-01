@@ -71,11 +71,15 @@ exit /b 0
 set "ROOT_DIR=!LIBSCRIPT_ROOT_DIR!"
 
 if exist "!LIBSCRIPT_ROOT_DIR!\_lib\utilities\dash\env.cmd" (
+    set "_IM_SAVED_ST=!STACK!"
+    set "STACK="
     call "!LIBSCRIPT_ROOT_DIR!\_lib\utilities\dash\env.cmd" >nul 2>&1
+    set "STACK=!_IM_SAVED_ST!"
 )
 where dash >nul 2>&1
 if "%ERRORLEVEL%" EQU "0" (
     set "LIBSCRIPT_ROOT_DIR=!LIBSCRIPT_ROOT_DIR:\=/!"
+    set "ROOT_DIR=!LIBSCRIPT_ROOT_DIR!"
     set "_IM_SH=!SCRIPT_DIR:\=/!/inject_markers.sh"
     set "STACK="
     dash "!_IM_SH!" %*
@@ -84,6 +88,7 @@ if "%ERRORLEVEL%" EQU "0" (
 where sh >nul 2>&1
 if "%ERRORLEVEL%" EQU "0" (
     set "LIBSCRIPT_ROOT_DIR=!LIBSCRIPT_ROOT_DIR:\=/!"
+    set "ROOT_DIR=!LIBSCRIPT_ROOT_DIR!"
     set "_IM_SH=!SCRIPT_DIR:\=/!/inject_markers.sh"
     set "STACK="
     sh "!_IM_SH!" %*

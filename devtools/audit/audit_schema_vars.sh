@@ -25,17 +25,44 @@ export STACK="${STACK:-}${THIS_FILE}"':'
 SCRIPT_DIR=$(cd -- "$(dirname -- "${THIS_FILE}")" && pwd)
 : "${LIBSCRIPT_ROOT_DIR:=$(d="$SCRIPT_DIR"; while [ ! -f "$d/libscript.sh" ]; do n="${d%/*}"; [ -z "$n" ] && n="/"; [ "$d" = "$n" ] && break; d="$n"; done; printf '%s\n' "$d")}"
 
+case "$LIBSCRIPT_ROOT_DIR" in
+  *\\*) LIBSCRIPT_ROOT_DIR=$(printf '%s' "$LIBSCRIPT_ROOT_DIR" | sed 's|\\|/|g') ;;
+esac
+
 SCRIPT_NAME="${LIBSCRIPT_ROOT_DIR}/engine/common/parallel.sh"
 export SCRIPT_NAME
 # shellcheck disable=SC1090,SC1091
 . "${SCRIPT_NAME}"
 unset SCRIPT_NAME || true
 ASV_WORK=$(libscript_make_tmpdir 'asv')
+CR=$(printf '\r')
+
+if ! command -v jq >/dev/null 2>&1 && [ -f "${LIBSCRIPT_ROOT_DIR}/_lib/utilities/jq/env.sh" ]; then
+  _asv_saved_this="${THIS_FILE}"
+  _asv_saved_dir="${SCRIPT_DIR}"
+  SCRIPT_NAME="${LIBSCRIPT_ROOT_DIR}/_lib/utilities/jq/env.sh"
+  export SCRIPT_NAME
+  # shellcheck disable=SC1090,SC1091
+  . "${SCRIPT_NAME}" >/dev/null 2>&1 || true
+  unset SCRIPT_NAME || true
+  THIS_FILE="${_asv_saved_this}"
+  SCRIPT_DIR="${_asv_saved_dir}"
+  unset _asv_saved_this _asv_saved_dir || true
+fi
 
 if ! command -v jq >/dev/null 2>&1; then
   printf '[ERROR] jq is required by audit_schema_vars.sh.\n' >&2
   exit 1
 fi
+
+# ## jq_lf
+# Executes jq and strips Windows CRT carriage returns (\r) while preserving jq's exit status.
+jq_lf() {
+  _jq_lf_out=$(jq "$@") || return $?
+  if [ -n "$_jq_lf_out" ]; then
+    printf '%s\n' "$_jq_lf_out" | tr -d '\r'
+  fi
+}
 
 BASE_SCHEMA="${LIBSCRIPT_ROOT_DIR}/engine/schemas/base_vars.schema.json"
 MANIFEST_SCHEMA="${LIBSCRIPT_ROOT_DIR}/engine/schemas/manifest.schema.json"
@@ -57,7 +84,7 @@ AUDITED=0
 extract_schema_keys() {
   _schema="$1"
   [ -f "$_schema" ] || return 0
-  jq -r '((.properties // {} | keys[]), (.properties // {} | to_entries[] | .value.deprecated_aliases[]?))' "$_schema" 2>/dev/null | sort -u || true
+  jq_lf -r '((.properties // {} | keys[]), (.properties // {} | to_entries[] | .value.deprecated_aliases[]?))' "$_schema" 2>/dev/null | sort -u || true
 }
 
 # ## check_schema_descriptions
@@ -70,7 +97,8 @@ check_schema_descriptions() {
     ERRORS=$((ERRORS + 1))
     return 1
   fi
-  _missing=$(jq -r '
+  # shellcheck disable=SC2016
+  _missing=$(jq_lf -r '
     def check_props($prefix):
       to_entries[]
       | (($prefix + .key) as $p |
@@ -87,7 +115,7 @@ check_schema_descriptions() {
       ERRORS=$((ERRORS + 1))
     done
   fi
-  _placeholders=$(jq -r '
+  _placeholders=$(jq_lf -r '
     .properties // {} | to_entries[]
     | select((.value.description // "") | test("^Variable [A-Za-z0-9_]+\\.?$"))
     | .key
@@ -133,9 +161,13 @@ audit_schema_refs() {
   _tmp_refs="${ASV_WORK}/REFS.TSV"
   # shellcheck disable=SC2016
   find "${LIBSCRIPT_ROOT_DIR}" \( -name node_modules -o -name .git -o -name cache -o -name tests_tmp \) -prune -o -type f -name '*.schema.json' \
-    -exec jq -rn 'inputs | (input_filename) as $f | (.. | objects | select(has("$ref")) | ."$ref" | "\($f)\t\(.)")' {} + > "$_tmp_refs" 2>/dev/null || true
+    -exec jq -rn 'inputs | (input_filename) as $f | (.. | objects | select(has("$ref")) | ."$ref" | "\($f)\t\(.)")' {} + 2>/dev/null | tr -d '\r' > "$_tmp_refs" || true
   while IFS='	' read -r _sf _r; do
+    _r="${_r%"$CR"}"
     [ -n "$_sf" ] && [ -n "$_r" ] || continue
+    case "$_sf" in
+      *\\*) _sf=$(printf '%s' "$_sf" | sed 's|\\|/|g') ;;
+    esac
     case "$_r" in
       '#'*|http://*|https://*) continue ;;
     esac
@@ -174,20 +206,23 @@ lookup_cached_pack_keys() {
 }
 
 # ## resolve_component_pack_keys
-# Resolves property keys and deprecated_aliases from any x-libscript-var-packs declared in a component schema.
+# Populates RESOLVED_PACK_KEYS with property keys and deprecated_aliases from any x-libscript-var-packs declared in a component schema.
 resolve_component_pack_keys() {
   _comp_schema="$1"
   _packs_csv="${2:-}"
+  RESOLVED_PACK_KEYS=''
   _comp_rel="${_comp_schema#"${LIBSCRIPT_ROOT_DIR}"/}"
   if [ -z "$_packs_csv" ]; then
-    _packs=$(jq -r '."x-libscript-var-packs"[]? // empty' "$_comp_schema" 2>/dev/null || true)
+    _packs=$(jq_lf -r '."x-libscript-var-packs"[]? // empty' "$_comp_schema" 2>/dev/null || true)
   else
     _packs=$(printf '%s' "$_packs_csv" | tr ',' ' ')
   fi
   [ -n "$_packs" ] || return 0
   for _p in $_packs; do
+    _p="${_p%"$CR"}"
+    [ -n "$_p" ] || continue
     if _cached=$(lookup_cached_pack_keys "$_p"); then
-      printf '%s\n' "$_cached"
+      RESOLVED_PACK_KEYS="${RESOLVED_PACK_KEYS} ${_cached}"
     else
       printf '[STANDARDS VIOLATION] [UNKNOWN_VAR_PACK] %s: Declared x-libscript-var-packs entry "%s" has no %s.\n' "$_comp_rel" "$_p" "schemas/vars/${_p}.schema.json" >&2
       ERRORS=$((ERRORS + 1))
@@ -207,7 +242,8 @@ audit_manifest_json() {
     return 0
   fi
   if [ -f "$MANIFEST_SCHEMA" ]; then
-    if ! _m_err=$(jq -r --slurpfile ms "$MANIFEST_SCHEMA" '
+    # shellcheck disable=SC2016
+    if ! _m_err=$(jq_lf -r --slurpfile ms "$MANIFEST_SCHEMA" '
       . as $doc
       | ($ms[0].required // []) as $req
       | ($ms[0].properties.category.enum // []) as $cats
@@ -264,7 +300,7 @@ audit_root_schemas_and_profiles() {
   set -f
 
   if [ -f "$BASE_SCHEMA" ]; then
-    _base_raw_keys=$(jq -r '.properties // {} | keys[]' "$BASE_SCHEMA" 2>/dev/null || true)
+    _base_raw_keys=$(jq_lf -r '.properties // {} | keys[]' "$BASE_SCHEMA" 2>/dev/null || true)
     _base_count=0
     for _bk in $_base_raw_keys; do
       _base_count=$((_base_count + 1))
@@ -284,7 +320,8 @@ audit_root_schemas_and_profiles() {
       printf '[STANDARDS VIOLATION] [INVALID_JSON] workloads/schemas/libscript.schema.json: File is not valid JSON.\n' >&2
       ERRORS=$((ERRORS + 1))
     else
-      _wrap_ref=$(jq -r '."$ref" // empty' "$NESTED_LIBSCRIPT_SCHEMA" 2>/dev/null || true)
+      # shellcheck disable=SC2016
+      _wrap_ref=$(jq_lf -r '."$ref" // empty' "$NESTED_LIBSCRIPT_SCHEMA" 2>/dev/null || true)
       if [ "$_wrap_ref" != '../../libscript.schema.json' ]; then
         printf '[STANDARDS VIOLATION] [SCHEMA_SYNC] workloads/schemas/libscript.schema.json must %s "../../libscript.schema.json" as a thin canonical wrapper.\n' "\$ref" >&2
         ERRORS=$((ERRORS + 1))
@@ -306,12 +343,13 @@ audit_root_schemas_and_profiles() {
       ERRORS=$((ERRORS + 1))
       continue
     fi
-    _os_fam=$(jq -r '.target.os_family // "linux"' "$_pf" 2>/dev/null || printf 'linux')
+    _os_fam=$(jq_lf -r '.target.os_family // "linux"' "$_pf" 2>/dev/null || printf 'linux')
     _pf_err=''
+    # shellcheck disable=SC2016
     case "$_os_fam" in
       freebsd)
         if [ -f "$FREEBSD_SCHEMA" ]; then
-          _pf_err=$(jq -r --slurpfile fs "$FREEBSD_SCHEMA" '
+          _pf_err=$(jq_lf -r --slurpfile fs "$FREEBSD_SCHEMA" '
             . as $doc
             | ($fs[0].required // []) as $req
             | [ ($req[] as $r | select(($doc | has($r)) | not) | "missing required FreeBSD field: \($r)") ] | .[]
@@ -320,7 +358,7 @@ audit_root_schemas_and_profiles() {
         ;;
       illumos)
         if [ -f "$ILLUMOS_SCHEMA" ]; then
-          _pf_err=$(jq -r --slurpfile is "$ILLUMOS_SCHEMA" '
+          _pf_err=$(jq_lf -r --slurpfile is "$ILLUMOS_SCHEMA" '
             . as $doc
             | ($is[0].required // []) as $req
             | [ ($req[] as $r | select(($doc | has($r)) | not) | "missing required illumos field: \($r)") ] | .[]
@@ -329,7 +367,7 @@ audit_root_schemas_and_profiles() {
         ;;
       reactos)
         if [ -f "$REACTOS_SCHEMA" ]; then
-          _pf_err=$(jq -r --slurpfile rs "$REACTOS_SCHEMA" '
+          _pf_err=$(jq_lf -r --slurpfile rs "$REACTOS_SCHEMA" '
             . as $doc
             | ($rs[0].required // []) as $req
             | [ ($req[] as $r | select(($doc | has($r)) | not) | "missing required ReactOS field: \($r)") ] | .[]
@@ -338,7 +376,7 @@ audit_root_schemas_and_profiles() {
         ;;
       rtos)
         if [ -f "$OS_CONFIG_SCHEMA" ]; then
-          _pf_err=$(jq -r --slurpfile os "$OS_CONFIG_SCHEMA" '
+          _pf_err=$(jq_lf -r --slurpfile os "$OS_CONFIG_SCHEMA" '
             ($os[0].properties.target.properties.arch.enum // []) as $archs
             | ($os[0].properties.target.properties.libc.enum // []) as $libcs
             | ($os[0].properties.rtos.properties.kernel.enum // []) as $kernels
@@ -356,7 +394,7 @@ audit_root_schemas_and_profiles() {
         ;;
       *)
         if [ -f "$OS_CONFIG_SCHEMA" ]; then
-          _pf_err=$(jq -r --slurpfile os "$OS_CONFIG_SCHEMA" '
+          _pf_err=$(jq_lf -r --slurpfile os "$OS_CONFIG_SCHEMA" '
             . as $doc
             | ($os[0].required // []) as $req
             | ($os[0].properties.target.properties.arch.enum // []) as $archs
@@ -414,7 +452,8 @@ audit_root_schemas_and_profiles() {
         ERRORS=$((ERRORS + 1))
         continue
       fi
-      _i_err=$(jq -r --slurpfile s "$_sch" '
+      # shellcheck disable=SC2016
+      _i_err=$(jq_lf -r --slurpfile s "$_sch" '
         . as $doc
         | ($s[0].required // []) as $req
         | (($s[0].properties // {} | keys) + ["$schema"]) as $allowed
@@ -437,7 +476,7 @@ audit_root_schemas_and_profiles() {
 }
 
 GLOBAL_KEYS=$(extract_schema_keys "$BASE_SCHEMA" | tr '\n' ' ')
-BASE_RAW_KEYS=$(jq -r '.properties // {} | keys[]' "$BASE_SCHEMA" 2>/dev/null | tr '\n' ' ' || true)
+BASE_RAW_KEYS=$(jq_lf -r '.properties // {} | keys[]' "$BASE_SCHEMA" 2>/dev/null | tr '\n' ' ' || true)
 
 # ## audit_component_vars
 # Audits a single component directory for manifest compliance, duplicate base vars, and undocumented script variables.
@@ -465,7 +504,8 @@ audit_component_vars() {
   fi
 
   _rel_schema="${_local_schema#"${LIBSCRIPT_ROOT_DIR}"/}"
-  if ! _schema_info=$(jq -r '
+  # shellcheck disable=SC2016
+  if ! _schema_info=$(jq_lf -r '
     def check_props($prefix):
       to_entries[]
       | (($prefix + .key) as $p |
@@ -489,6 +529,7 @@ audit_component_vars() {
   IFS='|' read -r _missing _placeholders _local_raw_keys _local_keys _packs_csv <<EOF_SCH
 $_schema_info
 EOF_SCH
+  _packs_csv="${_packs_csv%"$CR"}"
 
   if [ -n "$_missing" ]; then
     for _k in $_missing; do
@@ -515,11 +556,11 @@ EOF_SCH
     esac
   done
 
-  _pack_keys=""
+  RESOLVED_PACK_KEYS=''
   if [ -n "$_packs_csv" ]; then
-    _pack_keys=$(resolve_component_pack_keys "$_local_schema" "$_packs_csv" | tr '\n' ' ')
+    resolve_component_pack_keys "$_local_schema" "$_packs_csv"
   fi
-  _allowed=" ${GLOBAL_KEYS} ${_pack_keys} ${_local_keys} "
+  _allowed=" ${GLOBAL_KEYS} ${RESOLVED_PACK_KEYS} ${_local_keys} "
 
   _had_noglob=0
   case "$-" in *f*) _had_noglob=1 ;; esac
@@ -576,6 +617,7 @@ _asv_shard_worker() {
   ERRORS=0
   AUDITED=0
   while IFS= read -r _asw_c || [ -n "$_asw_c" ]; do
+    _asw_c="${_asw_c%"$CR"}"
     [ -n "$_asw_c" ] && audit_component_vars "$_asw_c"
   done < "$_asw_sh"
   printf '%d %d\n' "$AUDITED" "$ERRORS" > "${_asw_sh}.cnt"
@@ -618,23 +660,28 @@ if [ "$MODE" = '--all' ]; then
     for _cf in "${_sdir}"/*.cnt; do
       [ -f "$_cf" ] || continue
       read -r _ca _ce < "$_cf"
+      _ce="${_ce%"$CR"}"
       AUDITED=$((AUDITED + _ca))
       ERRORS=$((ERRORS + _ce))
     done
     set -f
   else
     while IFS= read -r _comp || [ -n "$_comp" ]; do
+      _comp="${_comp%"$CR"}"
       [ -n "$_comp" ] && audit_component_vars "$_comp"
     done < "$_comps_f"
   fi
 elif [ "$MODE" = '--staged' ]; then
   audit_root_schemas_and_profiles
-  _staged_dirs=$(git -C "$LIBSCRIPT_ROOT_DIR" diff --cached --name-only --diff-filter=ACMR | awk -F/ '$1 == "_lib" && $2 != "_common" && NF >= 3 { print $1 "/" $2 "/" $3 }' | sort -u || true)
+  _staged_dirs=$(git -C "$LIBSCRIPT_ROOT_DIR" diff --cached --name-only --diff-filter=ACMR | tr -d '\r' | awk -F/ '$1 == "_lib" && $2 != "_common" && NF >= 3 { print $1 "/" $2 "/" $3 }' | sort -u || true)
   for _d in $_staged_dirs; do
     audit_component_vars "${LIBSCRIPT_ROOT_DIR}/${_d}"
   done
 else
   for _arg in "$@"; do
+    case "$_arg" in
+      *\\*) _arg=$(printf '%s' "$_arg" | sed 's|\\|/|g') ;;
+    esac
     if [ -d "$_arg" ]; then
       audit_component_vars "$_arg"
     fi

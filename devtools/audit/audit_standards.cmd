@@ -200,6 +200,14 @@ if /I "!_NB_EXT!"==".sh" (
             set /a _NB_ERR+=1
         )
     )
+    echo "!_NBF!" | findstr /I /C:"audit_posix.sh" /C:"audit_standards.sh" >nul 2>&1
+    if errorlevel 1 (
+        findstr /R /C:"^[ ]*ln[ ][ ]*-s[ ][ ]*[^-]" /C:";[ ]*ln[ ][ ]*-s[ ][ ]*[^-]" /C:"&&[ ]*ln[ ][ ]*-s[ ][ ]*[^-]" "!_NBF_PATH!" >nul 2>&1
+        if not errorlevel 1 (
+            echo [STANDARDS VIOLATION] [IDEMPOTENCY] !_NBF!: Unguarded 'ln -s' found without '-f'. Use 'ln -sf' for idempotency. >&2
+            set /a _NB_ERR+=1
+        )
+    )
     exit /b 0
 )
 

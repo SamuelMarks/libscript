@@ -68,38 +68,38 @@ SCRIPT_DIR=$(cd -- "$(dirname -- "${THIS_FILE}")" && pwd)
         printf '%s\n' "cat << 'EOF' > \"\$BUILD_DIR/APKBUILD\""
         printf '%s\n' "pkgname=\"$pkg_name\""
         printf '%s\n' "pkgver=\"$APP_VERSION\""
-        printf '%s\n' "pkgrel=1"
+        printf '%s\n' 'pkgrel=1'
         printf '%s\n' "pkgdesc=\"$APP_NAME deployment - $pkg\""
         printf '%s\n' "export url=\"$APP_URL\""
         printf '%s\n' "arch=\"noarch\""
         printf '%s\n' "license=\"MIT\""
         printf '%s\n' "depends=\"\""
         printf '%s\n' "install=\"\$pkgname.post-install \$pkgname.pre-deinstall\""
-        printf '%s\n' "build() { return 0; }"
-        printf '%s\n' "package() {"
+        printf '%s\n' 'build() { return 0; }'
+        printf '%s\n' 'package() {'
         printf '%s\n' "  mkdir -p \"\$pkgdir/var/LIB/libscript\""
         printf '%s\n' "  touch \"\$pkgdir/var/LIB/libscript/.${pkg_name}_installed\""
-        printf '%s\n' "}"
-        printf '%s\n' "EOF"
+        printf '%s\n' '}'
+        printf '%s\n' 'EOF'
         printf '%s\n' "cat << 'EOF' > \"\$BUILD_DIR/${pkg_name}.post-install\""
 
-        printf '%s\n' "#!/bin/sh"
+        printf '%s\n' '#!/bin/sh'
         printf '%s\n' "if command -v libscript.sh >/dev/null; then libscript.sh install-service $pkg $ver; elif [ -f /opt/libscript/libscript.sh ]; then cd /opt/libscript && ./libscript.sh install-service $pkg $ver; fi"
         if [ "$pkg" = "openedx" ] || [ "$pkg" = "stacks/cms/openedx" ] || [ "$pkg" = "workloads/apps/openedx" ]; then
-          printf '%s\n' "mkdir -p /usr/local/bin && ln -sf /opt/libscript/workloads/apps/openedx/cli.sh /usr/local/bin/openedx"
-          printf '%s\n' "/opt/libscript/workloads/apps/openedx/healthcheck.sh || true"
+          printf '%s\n' 'mkdir -p /usr/local/bin && ln -sf /opt/libscript/workloads/apps/openedx/cli.sh /usr/local/bin/openedx'
+          printf '%s\n' '/opt/libscript/workloads/apps/openedx/healthcheck.sh || true'
         fi
-        printf '%s\n' "EOF"
+        printf '%s\n' 'EOF'
         printf '%s\n' "chmod +x \"\$BUILD_DIR/${pkg_name}.post-install\""
         printf '%s\n' "cat << 'EOF' > \"\$BUILD_DIR/${pkg_name}.pre-deinstall\""
 
-        printf '%s\n' "#!/bin/sh"
+        printf '%s\n' '#!/bin/sh'
         if [ "$pkg" = "openedx" ] || [ "$pkg" = "stacks/cms/openedx" ] || [ "$pkg" = "workloads/apps/openedx" ]; then
-          printf '%s\n' "/opt/libscript/workloads/apps/openedx/workers.sh stop 2>/dev/null || true"
-          printf '%s\n' "rm -f /usr/local/bin/openedx"
+          printf '%s\n' '/opt/libscript/workloads/apps/openedx/workers.sh stop 2>/dev/null || true'
+          printf '%s\n' 'rm -f /usr/local/bin/openedx'
         fi
         printf '%s\n' "if command -v libscript.sh >/dev/null; then libscript.sh uninstall $pkg --purge-data; elif [ -f /opt/libscript/libscript.sh ]; then cd /opt/libscript && ./libscript.sh uninstall $pkg --purge-data; fi"
-        printf '%s\n' "EOF"
+        printf '%s\n' 'EOF'
         printf '%s\n' "chmod +x \"\$BUILD_DIR/${pkg_name}.pre-deinstall\""
         printf '%s\n' "if [ ! -f \"\$HOME/.abuild/abuild.conf\" ]; then abuild-keygen -a -n 2>/dev/null || true; fi"
         printf '%s\n' "if [ \"\$(id -u)\" = \"0\" ]; then ABUILD_OPTS=\"-F\"; else ABUILD_OPTS=\"\"; fi"
@@ -114,18 +114,18 @@ SCRIPT_DIR=$(cd -- "$(dirname -- "${THIS_FILE}")" && pwd)
       printf '%s\n' "cat << 'EOF' > \"\$BUILD_DIR/APKBUILD\""
       printf '%s\n' "pkgname=\"${meta_pkg_name}\""
       printf '%s\n' "pkgver=\"$APP_VERSION\""
-      printf '%s\n' "pkgrel=1"
+      printf '%s\n' 'pkgrel=1'
       printf '%s\n' "pkgdesc=\"$APP_NAME deployment metapackage\""
       printf '%s\n' "export url=\"$APP_URL\""
       printf '%s\n' "arch=\"noarch\""
       printf '%s\n' "license=\"MIT\""
       printf '%s\n' "depends=\"$meta_depends\""
-      printf '%s\n' "build() { return 0; }"
-      printf '%s\n' "package() {"
+      printf '%s\n' 'build() { return 0; }'
+      printf '%s\n' 'package() {'
       printf '%s\n' "  mkdir -p \"\$pkgdir/var/LIB/libscript\""
       printf '%s\n' "  touch \"\$pkgdir/var/LIB/libscript/.${meta_pkg_name}_installed\""
-      printf '%s\n' "}"
-      printf '%s\n' "EOF"
+      printf '%s\n' '}'
+      printf '%s\n' 'EOF'
       printf '%s\n' "if [ \"\$(id -u)\" = \"0\" ]; then ABUILD_OPTS=\"-F\"; else ABUILD_OPTS=\"\"; fi"
       printf '%s\n' "cd \"\$BUILD_DIR\" && abuild \$ABUILD_OPTS -P \"\$BUILD_DIR/out\" rootpkg"
       printf '%s\n' "find \"\$BUILD_DIR/out\" -name \"*.apk\" -exec cp {} \"\$OUT_DIR/\" \\;"

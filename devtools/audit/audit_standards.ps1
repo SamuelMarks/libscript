@@ -63,6 +63,39 @@ function Test-ExcludedPath {
     return $false
 }
 
+# ## Find-UnquotedHeredoc
+# Extracts a shell heredoc delimiter only when << occurs outside quotes and shell comments.
+function Find-UnquotedHeredoc {
+    param([string]$Line)
+    $sq = $false
+    $dq = $false
+    $len = $Line.Length
+    for ($i = 0; $i -lt $len; $i++) {
+        $c = $Line[$i]
+        if ($sq) {
+            if ($c -eq [char]39) { $sq = $false }
+            continue
+        }
+        if ($dq) {
+            if ($c -eq [char]92) { $i++; continue }
+            if ($c -eq [char]34) { $dq = $false }
+            continue
+        }
+        if ($c -eq [char]35 -and ($i -eq 0 -or $Line[$i - 1] -match '[\s;|&()]')) { break }
+        if ($c -eq [char]92) { $i++; continue }
+        if ($c -eq [char]39) { $sq = $true; continue }
+        if ($c -eq [char]34) { $dq = $true; continue }
+        if (($i + 1) -lt $len -and $Line[$i] -eq [char]60 -and $Line[$i + 1] -eq [char]60) {
+            if (($i + 2) -lt $len -and $Line[$i + 2] -eq [char]60) { continue }
+            $rest = $Line.Substring($i + 2)
+            if ($rest -match '^-?\s*(?:\\|["''])?([A-Za-z_][A-Za-z0-9_]*)') {
+                return $matches[1]
+            }
+        }
+    }
+    return ""
+}
+
 # ## Audit-File
 # Performs standard validation checks on a single file.
 function Audit-File {
@@ -163,9 +196,10 @@ function Audit-File {
                 $lineNum++
                 continue
             }
-            if ($ln -match '<<-?\s*["'']?([A-Za-z0-9_]+)["'']?') {
+            $hdCandidate = Find-UnquotedHeredoc -Line $ln
+            if ($hdCandidate -ne "") {
                 $inHeredoc = $true
-                $delim = $matches[1]
+                $delim = $hdCandidate
             }
             if ($trimmed.StartsWith("#!")) {
                 $shebangLines += $lineNum

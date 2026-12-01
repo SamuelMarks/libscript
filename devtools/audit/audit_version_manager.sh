@@ -60,7 +60,7 @@ lookup_comp_caps() {
     fi
   fi
   if [ -f "$_lcc_mf" ] && command -v jq >/dev/null 2>&1; then
-    printf ' %s \n' "$(jq -r '.capabilities[]? // empty' "$_lcc_mf" 2>/dev/null | tr '\n' ' ')"
+    printf ' %s \n' "$(jq -r '.capabilities[]? // empty' "$_lcc_mf" 2>/dev/null | tr -d '\r' | tr '\n' ' ')"
   else
     printf '%s\n' ' userland-package '
   fi
@@ -321,7 +321,7 @@ else
   if command -v jq >/dev/null 2>&1 && [ -d "${LIBSCRIPT_ROOT_DIR}/_lib" ]; then
     find "${LIBSCRIPT_ROOT_DIR}/_lib" -type f -name 'manifest.json' -exec jq -r '
       "\(input_filename)\t \([.capabilities[]? // empty] | join(" ")) "
-    ' {} + > "$CAPS_CACHE" 2>/dev/null || true
+    ' {} + 2>/dev/null | tr -d '\r' > "$CAPS_CACHE" || true
   fi
 
   _sh_dir="${VM_WORK}/shards"

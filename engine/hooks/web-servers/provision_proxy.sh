@@ -51,28 +51,37 @@ webroot_base="$app_dir/webroot"
 conf_dir="$app_dir/proxy"
 mkdir -p "$conf_dir"
 
+# ## jq_lf
+# Executes jq and strips Windows CRT carriage returns (\r) while preserving jq's exit status.
+jq_lf() {
+  _jq_lf_out=$(jq "$@") || return $?
+  if [ -n "$_jq_lf_out" ]; then
+    printf '%s\n' "$_jq_lf_out" | tr -d '\r'
+  fi
+}
+
 case "$proxy_type" in
   nginx)
     conf_file="$conf_dir/nginx.conf"
     printf '# Auto-generated Nginx Config\n' > "$conf_file"
     if command -v jq >/dev/null 2>&1; then
-      jq -c '.services[]?' "$packaging_path" | while read -r svc; do
-        svc_id=$(printf '%s' "$svc" | jq -r '.id')
-        svc_type=$(printf '%s' "$svc" | jq -r '.type')
-        domain=$(printf '%s' "$svc" | jq -r '.domain // empty')
+      jq_lf -c '.services[]?' "$packaging_path" | while read -r svc; do
+        svc_id=$(printf '%s' "$svc" | jq_lf -r '.id')
+        svc_type=$(printf '%s' "$svc" | jq_lf -r '.type')
+        domain=$(printf '%s' "$svc" | jq_lf -r '.domain // empty')
         [ -z "$domain" ] && domain="${svc_id}.local"
         
         if [ "$svc_type" = "wsgi" ] || [ "$svc_type" = "asgi" ]; then
-          port=$(printf '%s' "$svc" | jq -r '.port_binding')
+          port=$(printf '%s' "$svc" | jq_lf -r '.port_binding')
           cat <<EOF >> "$conf_file"
 server {
     listen 80;
     server_name ${domain};
 EOF
           # Static paths
-          printf '%s' "$svc" | jq -c '.static_paths[]?' | while read -r spath; do
-            p=$(printf '%s' "$spath" | jq -r '.path')
-            d=$(printf '%s' "$spath" | jq -r '.dir')
+          printf '%s' "$svc" | jq_lf -c '.static_paths[]?' | while read -r spath; do
+            p=$(printf '%s' "$spath" | jq_lf -r '.path')
+            d=$(printf '%s' "$spath" | jq_lf -r '.dir')
             cat <<EOF >> "$conf_file"
     location ${p} {
         alias ${d}/;
@@ -81,10 +90,10 @@ EOF
           done
 
           # MFEs
-          printf '%s' "$svc" | jq -c '.mfes[]?' | while read -r mfe; do
-            p=$(printf '%s' "$mfe" | jq -r '.path')
-            d=$(printf '%s' "$mfe" | jq -r '.dir // empty')
-            mport=$(printf '%s' "$mfe" | jq -r '.port // empty')
+          printf '%s' "$svc" | jq_lf -c '.mfes[]?' | while read -r mfe; do
+            p=$(printf '%s' "$mfe" | jq_lf -r '.path')
+            d=$(printf '%s' "$mfe" | jq_lf -r '.dir // empty')
+            mport=$(printf '%s' "$mfe" | jq_lf -r '.port // empty')
             if [ -n "$mport" ] && [ "$mport" != "null" ]; then
               cat <<EOF >> "$conf_file"
     location ${p} {
@@ -103,9 +112,9 @@ EOF
           done
 
           # WebSockets
-          printf '%s' "$svc" | jq -c '.websockets[]?' | while read -r ws; do
-            p=$(printf '%s' "$ws" | jq -r '.path')
-            wport=$(printf '%s' "$ws" | jq -r '.port')
+          printf '%s' "$svc" | jq_lf -c '.websockets[]?' | while read -r ws; do
+            p=$(printf '%s' "$ws" | jq_lf -r '.path')
+            wport=$(printf '%s' "$ws" | jq_lf -r '.port')
             cat <<EOF >> "$conf_file"
     location ${p} {
         proxy_pass http://127.0.0.1:${wport};
@@ -151,21 +160,21 @@ EOF
     conf_file="$conf_dir/Caddyfile"
     printf '# Auto-generated Caddyfile\n' > "$conf_file"
     if command -v jq >/dev/null 2>&1; then
-      jq -c '.services[]?' "$packaging_path" | while read -r svc; do
-        svc_id=$(printf '%s' "$svc" | jq -r '.id')
-        svc_type=$(printf '%s' "$svc" | jq -r '.type')
-        domain=$(printf '%s' "$svc" | jq -r '.domain // empty')
+      jq_lf -c '.services[]?' "$packaging_path" | while read -r svc; do
+        svc_id=$(printf '%s' "$svc" | jq_lf -r '.id')
+        svc_type=$(printf '%s' "$svc" | jq_lf -r '.type')
+        domain=$(printf '%s' "$svc" | jq_lf -r '.domain // empty')
         [ -z "$domain" ] && domain="${svc_id}.local"
 
         if [ "$svc_type" = "wsgi" ] || [ "$svc_type" = "asgi" ]; then
-          port=$(printf '%s' "$svc" | jq -r '.port_binding')
+          port=$(printf '%s' "$svc" | jq_lf -r '.port_binding')
           cat <<EOF >> "$conf_file"
 ${domain} {
 EOF
           # Static paths
-          printf '%s' "$svc" | jq -c '.static_paths[]?' | while read -r spath; do
-            p=$(printf '%s' "$spath" | jq -r '.path')
-            d=$(printf '%s' "$spath" | jq -r '.dir')
+          printf '%s' "$svc" | jq_lf -c '.static_paths[]?' | while read -r spath; do
+            p=$(printf '%s' "$spath" | jq_lf -r '.path')
+            d=$(printf '%s' "$spath" | jq_lf -r '.dir')
             cat <<EOF >> "$conf_file"
     handle_path ${p}* {
         root * ${d}
@@ -175,10 +184,10 @@ EOF
           done
 
           # MFEs
-          printf '%s' "$svc" | jq -c '.mfes[]?' | while read -r mfe; do
-            p=$(printf '%s' "$mfe" | jq -r '.path')
-            d=$(printf '%s' "$mfe" | jq -r '.dir // empty')
-            mport=$(printf '%s' "$mfe" | jq -r '.port // empty')
+          printf '%s' "$svc" | jq_lf -c '.mfes[]?' | while read -r mfe; do
+            p=$(printf '%s' "$mfe" | jq_lf -r '.path')
+            d=$(printf '%s' "$mfe" | jq_lf -r '.dir // empty')
+            mport=$(printf '%s' "$mfe" | jq_lf -r '.port // empty')
             if [ -n "$mport" ] && [ "$mport" != "null" ]; then
               cat <<EOF >> "$conf_file"
     handle_path ${p}* {
@@ -197,9 +206,9 @@ EOF
           done
 
           # WebSockets
-          printf '%s' "$svc" | jq -c '.websockets[]?' | while read -r ws; do
-            p=$(printf '%s' "$ws" | jq -r '.path')
-            wport=$(printf '%s' "$ws" | jq -r '.port')
+          printf '%s' "$svc" | jq_lf -c '.websockets[]?' | while read -r ws; do
+            p=$(printf '%s' "$ws" | jq_lf -r '.path')
+            wport=$(printf '%s' "$ws" | jq_lf -r '.port')
             cat <<EOF >> "$conf_file"
     handle ${p}* {
         reverse_proxy 127.0.0.1:${wport}
@@ -228,32 +237,32 @@ EOF
     conf_file="$conf_dir/httpd-vhosts.conf"
     printf '# Auto-generated Httpd Config\n' > "$conf_file"
     if command -v jq >/dev/null 2>&1; then
-      jq -c '.services[]?' "$packaging_path" | while read -r svc; do
-        svc_id=$(printf '%s' "$svc" | jq -r '.id')
-        svc_type=$(printf '%s' "$svc" | jq -r '.type')
-        domain=$(printf '%s' "$svc" | jq -r '.domain // empty')
+      jq_lf -c '.services[]?' "$packaging_path" | while read -r svc; do
+        svc_id=$(printf '%s' "$svc" | jq_lf -r '.id')
+        svc_type=$(printf '%s' "$svc" | jq_lf -r '.type')
+        domain=$(printf '%s' "$svc" | jq_lf -r '.domain // empty')
         [ -z "$domain" ] && domain="${svc_id}.local"
         
         if [ "$svc_type" = "wsgi" ] || [ "$svc_type" = "asgi" ]; then
-          port=$(printf '%s' "$svc" | jq -r '.port_binding')
+          port=$(printf '%s' "$svc" | jq_lf -r '.port_binding')
           cat <<EOF >> "$conf_file"
 <VirtualHost *:80>
     ServerName ${domain}
 EOF
           # Static paths
-          printf '%s' "$svc" | jq -c '.static_paths[]?' | while read -r spath; do
-            p=$(printf '%s' "$spath" | jq -r '.path')
-            d=$(printf '%s' "$spath" | jq -r '.dir')
+          printf '%s' "$svc" | jq_lf -c '.static_paths[]?' | while read -r spath; do
+            p=$(printf '%s' "$spath" | jq_lf -r '.path')
+            d=$(printf '%s' "$spath" | jq_lf -r '.dir')
             cat <<EOF >> "$conf_file"
     Alias ${p} "${d}/"
 EOF
           done
 
           # MFEs
-          printf '%s' "$svc" | jq -c '.mfes[]?' | while read -r mfe; do
-            p=$(printf '%s' "$mfe" | jq -r '.path')
-            d=$(printf '%s' "$mfe" | jq -r '.dir // empty')
-            mport=$(printf '%s' "$mfe" | jq -r '.port // empty')
+          printf '%s' "$svc" | jq_lf -c '.mfes[]?' | while read -r mfe; do
+            p=$(printf '%s' "$mfe" | jq_lf -r '.path')
+            d=$(printf '%s' "$mfe" | jq_lf -r '.dir // empty')
+            mport=$(printf '%s' "$mfe" | jq_lf -r '.port // empty')
             if [ -n "$mport" ] && [ "$mport" != "null" ]; then
               cat <<EOF >> "$conf_file"
     ProxyPass ${p} http://127.0.0.1:${mport}${p}
@@ -267,9 +276,9 @@ EOF
           done
 
           # WebSockets
-          printf '%s' "$svc" | jq -c '.websockets[]?' | while read -r ws; do
-            p=$(printf '%s' "$ws" | jq -r '.path')
-            wport=$(printf '%s' "$ws" | jq -r '.port')
+          printf '%s' "$svc" | jq_lf -c '.websockets[]?' | while read -r ws; do
+            p=$(printf '%s' "$ws" | jq_lf -r '.path')
+            wport=$(printf '%s' "$ws" | jq_lf -r '.port')
             cat <<EOF >> "$conf_file"
     ProxyPass ${p} ws://127.0.0.1:${wport}${p}
     ProxyPassReverse ${p} ws://127.0.0.1:${wport}${p}
@@ -304,19 +313,19 @@ EOF
       <rules>
 EOF
     if command -v jq >/dev/null 2>&1; then
-      jq -c '.services[]?' "$packaging_path" | while read -r svc; do
-        svc_id=$(printf '%s' "$svc" | jq -r '.id')
-        svc_type=$(printf '%s' "$svc" | jq -r '.type')
-        domain=$(printf '%s' "$svc" | jq -r '.domain // empty')
+      jq_lf -c '.services[]?' "$packaging_path" | while read -r svc; do
+        svc_id=$(printf '%s' "$svc" | jq_lf -r '.id')
+        svc_type=$(printf '%s' "$svc" | jq_lf -r '.type')
+        domain=$(printf '%s' "$svc" | jq_lf -r '.domain // empty')
         [ -z "$domain" ] && domain="${svc_id}.local"
         
         if [ "$svc_type" = "wsgi" ] || [ "$svc_type" = "asgi" ]; then
-          port=$(printf '%s' "$svc" | jq -r '.port_binding')
+          port=$(printf '%s' "$svc" | jq_lf -r '.port_binding')
           
           # WebSockets rules (must come before general match)
-          printf '%s' "$svc" | jq -c '.websockets[]?' | while read -r ws; do
-            p=$(printf '%s' "$ws" | jq -r '.path')
-            wport=$(printf '%s' "$ws" | jq -r '.port')
+          printf '%s' "$svc" | jq_lf -c '.websockets[]?' | while read -r ws; do
+            p=$(printf '%s' "$ws" | jq_lf -r '.path')
+            wport=$(printf '%s' "$ws" | jq_lf -r '.port')
             # Remove leading slash for matching
             p_match=$(printf '%s' "$p" | sed 's|^/||')
             cat <<EOF >> "$conf_file"
@@ -331,9 +340,9 @@ EOF
           done
           
           # MFE proxy rules
-          printf '%s' "$svc" | jq -c '.mfes[]?' | while read -r mfe; do
-            p=$(printf '%s' "$mfe" | jq -r '.path')
-            mport=$(printf '%s' "$mfe" | jq -r '.port // empty')
+          printf '%s' "$svc" | jq_lf -c '.mfes[]?' | while read -r mfe; do
+            p=$(printf '%s' "$mfe" | jq_lf -r '.path')
+            mport=$(printf '%s' "$mfe" | jq_lf -r '.port // empty')
             if [ -n "$mport" ] && [ "$mport" != "null" ]; then
               p_match=$(printf '%s' "$p" | sed 's|^/||')
               cat <<EOF >> "$conf_file"

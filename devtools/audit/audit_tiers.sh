@@ -66,6 +66,9 @@ while [ "$#" -gt 0 ]; do
   esac
 done
 
+case "$TARGET_ROOT" in
+  *\\*) TARGET_ROOT=$(printf '%s' "$TARGET_ROOT" | sed 's|\\|/|g') ;;
+esac
 AT_WORK=$(libscript_make_tmpdir 'tiers')
 trap 'rm -rf "$AT_WORK"' EXIT INT TERM
 ERRORS=0

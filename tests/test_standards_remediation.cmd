@@ -190,6 +190,40 @@ findstr /C:"proxy:unix:/run/php/php-fpm.sock|fcgi://localhost" "!TEST_TMP!\httpd
     exit /b 1
 )
 
+echo ==^> [9/9] Testing audit_schema_vars.cmd Windows CRLF jq handling and audit_standards.cmd ln -s detection...
+set "STACK="
+call "!LIBSCRIPT_ROOT_DIR!\devtools\audit\audit_schema_vars.cmd" "!LIBSCRIPT_ROOT_DIR!\_lib\app-servers\jetstream" "!LIBSCRIPT_ROOT_DIR!\_lib\web-servers\caddy" "!LIBSCRIPT_ROOT_DIR!\_lib\app-servers\gunicorn" >nul || (
+    echo [FAIL] audit_schema_vars.cmd failed on jetstream/caddy/gunicorn >&2
+    rmdir /s /q "!TEST_TMP!" >nul 2>&1
+    exit /b 1
+)
+(
+    echo #^^!/bin/sh
+    echo # ## Overview
+    echo # Synthetic fixture verifying unguarded ln -s detection.
+    echo # ## Usage
+    echo # ./bad_ln.sh
+    echo set -feu
+    echo if [ "${SCRIPT_NAME-}" ]; then THIS_FILE="${SCRIPT_NAME}"; elif [ "${ZSH_VERSION-}" ]; then
+    echo   # shellcheck disable=SC2296
+    echo   THIS_FILE="${^(%^):-%x}"
+    echo else THIS_FILE="${0}"; fi
+    echo case "${STACK+x}" in *':'^"${THIS_FILE}^"':'*^) exit 0 ;; esac
+    echo export STACK="${STACK:-}${THIS_FILE}"':'
+    echo SCRIPT_DIR=$^(cd -- "$^(dirname -- "${THIS_FILE}"^)" ^&^& pwd^)
+    echo : "${LIBSCRIPT_ROOT_DIR:=${SCRIPT_DIR}}"
+    echo printf 'cat ^<^< GEN_H ^> out.sh\n' ^>/dev/null
+    echo ln -s src dst
+) > "!TEST_TMP!\bad_ln.sh"
+> "!TEST_TMP!\bad_ln.cmd" echo @echo off
+set "STACK="
+call "!LIBSCRIPT_ROOT_DIR!\devtools\audit\audit_standards.cmd" "!TEST_TMP!\bad_ln.sh" >nul 2>&1
+if not errorlevel 1 (
+    echo [FAIL] audit_standards.cmd failed to reject unguarded ln -s >&2
+    rmdir /s /q "!TEST_TMP!" >nul 2>&1
+    exit /b 1
+)
+
 rmdir /s /q "!TEST_TMP!" >nul 2>&1
 echo [PASS] All Windows standards remediation checks passed.
 exit /b 0

@@ -68,68 +68,68 @@ SCRIPT_DIR=$(cd -- "$(dirname -- "${THIS_FILE}")" && pwd)
         printf '%s\n' "cat << 'EOF' > \"\$BUILD_DIR/DEBIAN/control\""
         printf '%s\n' "Package: $pkg_name"
         printf '%s\n' "Version: $APP_VERSION"
-        printf '%s\n' "Architecture: all"
+        printf '%s\n' 'Architecture: all'
         printf '%s\n' "Maintainer: $APP_PUBLISHER"
         printf '%s\n' "Description: $APP_NAME deployment - $pkg"
-        printf '%s\n' "EOF"
+        printf '%s\n' 'EOF'
         printf '%s\n' "cat << 'EOF' > \"\$BUILD_DIR/DEBIAN/postinst\""
 
-        printf '%s\n' "#!/bin/sh"
-        printf '%s\n' "set -e"
+        printf '%s\n' '#!/bin/sh'
+        printf '%s\n' 'set -e'
         printf '%s\n' "if command -v libscript.sh >/dev/null; then libscript.sh install-service $pkg $ver; elif [ -f /opt/libscript/libscript.sh ]; then cd /opt/libscript && ./libscript.sh install-service $pkg $ver; fi"
         if [ "$pkg" = "openedx" ] || [ "$pkg" = "stacks/cms/openedx" ] || [ "$pkg" = "workloads/apps/openedx" ]; then
-          printf '%s\n' "mkdir -p /usr/local/bin && ln -sf /opt/libscript/workloads/apps/openedx/cli.sh /usr/local/bin/openedx"
-          printf '%s\n' "/opt/libscript/workloads/apps/openedx/healthcheck.sh || true"
+          printf '%s\n' 'mkdir -p /usr/local/bin && ln -sf /opt/libscript/workloads/apps/openedx/cli.sh /usr/local/bin/openedx'
+          printf '%s\n' '/opt/libscript/workloads/apps/openedx/healthcheck.sh || true'
         fi
-        printf '%s\n' "EOF"
+        printf '%s\n' 'EOF'
         printf '%s\n' "chmod 0755 \"\$BUILD_DIR/DEBIAN/postinst\""
         printf '%s\n' "cat << 'EOF' > \"\$BUILD_DIR/DEBIAN/prerm\""
 
-        printf '%s\n' "#!/bin/sh"
-        printf '%s\n' "set -e"
+        printf '%s\n' '#!/bin/sh'
+        printf '%s\n' 'set -e'
         if [ "$pkg" = "openedx" ] || [ "$pkg" = "stacks/cms/openedx" ] || [ "$pkg" = "workloads/apps/openedx" ]; then
-          printf '%s\n' "/opt/libscript/workloads/apps/openedx/workers.sh stop 2>/dev/null || true"
-          printf '%s\n' "rm -f /usr/local/bin/openedx"
+          printf '%s\n' '/opt/libscript/workloads/apps/openedx/workers.sh stop 2>/dev/null || true'
+          printf '%s\n' 'rm -f /usr/local/bin/openedx'
         fi
         printf '%s\n' "if command -v libscript.sh >/dev/null; then libscript.sh uninstall $pkg --purge-data; elif [ -f /opt/libscript/libscript.sh ]; then cd /opt/libscript && ./libscript.sh uninstall $pkg --purge-data; fi"
-        printf '%s\n' "EOF"
+        printf '%s\n' 'EOF'
         printf '%s\n' "chmod 0755 \"\$BUILD_DIR/DEBIAN/prerm\""
         if [ "$pkg" = "openedx" ] || [ "$pkg" = "stacks/cms/openedx" ] || [ "$pkg" = "workloads/apps/openedx" ]; then
           printf '%s\n' "mkdir -p \"\$BUILD_DIR/etc/systemd/system\""
           printf '%s\n' "cat << 'EOF' > \"\$BUILD_DIR/etc/systemd/system/openedx-lms.service\""
-          printf '%s\n' "[Unit]"
-          printf '%s\n' "Description=Open edX LMS Application Server"
-          printf '%s\n' "After=network.target mysql.service redis.service"
-          printf '%s\n' "[Service]"
-          printf '%s\n' "Type=simple"
-          printf '%s\n' "ExecStart=/opt/libscript/workloads/apps/openedx/cli.sh start lms"
-          printf '%s\n' "Restart=always"
-          printf '%s\n' "[Install]"
-          printf '%s\n' "WantedBy=multi-user.target"
-          printf '%s\n' "EOF"
+          printf '%s\n' '[Unit]'
+          printf '%s\n' 'Description=Open edX LMS Application Server'
+          printf '%s\n' 'After=network.target mysql.service redis.service'
+          printf '%s\n' '[Service]'
+          printf '%s\n' 'Type=simple'
+          printf '%s\n' 'ExecStart=/opt/libscript/workloads/apps/openedx/cli.sh start lms'
+          printf '%s\n' 'Restart=always'
+          printf '%s\n' '[Install]'
+          printf '%s\n' 'WantedBy=multi-user.target'
+          printf '%s\n' 'EOF'
           printf '%s\n' "cat << 'EOF' > \"\$BUILD_DIR/etc/systemd/system/openedx-cms.service\""
-          printf '%s\n' "[Unit]"
-          printf '%s\n' "Description=Open edX Studio CMS Application Server"
-          printf '%s\n' "After=network.target mysql.service redis.service"
-          printf '%s\n' "[Service]"
-          printf '%s\n' "Type=simple"
-          printf '%s\n' "ExecStart=/opt/libscript/workloads/apps/openedx/cli.sh start cms"
-          printf '%s\n' "Restart=always"
-          printf '%s\n' "[Install]"
-          printf '%s\n' "WantedBy=multi-user.target"
-          printf '%s\n' "EOF"
+          printf '%s\n' '[Unit]'
+          printf '%s\n' 'Description=Open edX Studio CMS Application Server'
+          printf '%s\n' 'After=network.target mysql.service redis.service'
+          printf '%s\n' '[Service]'
+          printf '%s\n' 'Type=simple'
+          printf '%s\n' 'ExecStart=/opt/libscript/workloads/apps/openedx/cli.sh start cms'
+          printf '%s\n' 'Restart=always'
+          printf '%s\n' '[Install]'
+          printf '%s\n' 'WantedBy=multi-user.target'
+          printf '%s\n' 'EOF'
           printf '%s\n' "cat << 'EOF' > \"\$BUILD_DIR/etc/systemd/system/openedx-workers.service\""
-          printf '%s\n' "[Unit]"
-          printf '%s\n' "Description=Open edX Celery Background Workers"
-          printf '%s\n' "After=network.target mysql.service redis.service"
-          printf '%s\n' "[Service]"
-          printf '%s\n' "Type=simple"
-          printf '%s\n' "ExecStart=/opt/libscript/workloads/apps/openedx/workers.sh start"
-          printf '%s\n' "ExecStop=/opt/libscript/workloads/apps/openedx/workers.sh stop"
-          printf '%s\n' "Restart=always"
-          printf '%s\n' "[Install]"
-          printf '%s\n' "WantedBy=multi-user.target"
-          printf '%s\n' "EOF"
+          printf '%s\n' '[Unit]'
+          printf '%s\n' 'Description=Open edX Celery Background Workers'
+          printf '%s\n' 'After=network.target mysql.service redis.service'
+          printf '%s\n' '[Service]'
+          printf '%s\n' 'Type=simple'
+          printf '%s\n' 'ExecStart=/opt/libscript/workloads/apps/openedx/workers.sh start'
+          printf '%s\n' 'ExecStop=/opt/libscript/workloads/apps/openedx/workers.sh stop'
+          printf '%s\n' 'Restart=always'
+          printf '%s\n' '[Install]'
+          printf '%s\n' 'WantedBy=multi-user.target'
+          printf '%s\n' 'EOF'
         fi
         printf '%s\n' "mkdir -p \"\$BUILD_DIR/opt/libscript\""; if [ "$OFFLINE" = "1" ]; then printf '%s\n' "cp -a \"$LIBSCRIPT_ROOT_DIR\"/.* \"$LIBSCRIPT_ROOT_DIR\"/* \"\$BUILD_DIR/opt/libscript/\" 2>/dev/null || true"; printf '%s\n' "rm -rf \"\$BUILD_DIR/opt/libscript/.git\" \"\$BUILD_DIR/opt/libscript/build\" \"\$BUILD_DIR/opt/libscript/tests_tmp\""; fi
         printf '%s\n' "dpkg-deb --root-owner-group --build \"\$BUILD_DIR\" \"\$OUT_DIR/${pkg_name}_${APP_VERSION}_all.deb\""
@@ -142,11 +142,11 @@ SCRIPT_DIR=$(cd -- "$(dirname -- "${THIS_FILE}")" && pwd)
       printf '%s\n' "cat << 'EOF' > \"\$BUILD_DIR/DEBIAN/control\""
       printf '%s\n' "Package: ${meta_pkg_name}"
       printf '%s\n' "Version: $APP_VERSION"
-      printf '%s\n' "Architecture: all"
+      printf '%s\n' 'Architecture: all'
       printf '%s\n' "Maintainer: $APP_PUBLISHER"
       if [ -n "$meta_depends" ]; then printf '%s\n' "Depends: $meta_depends"; fi
       printf '%s\n' "Description: $APP_NAME deployment metapackage"
-      printf '%s\n' "EOF"
+      printf '%s\n' 'EOF'
       printf '%s\n' "dpkg-deb --root-owner-group --build \"\$BUILD_DIR\" \"\$OUT_DIR/${meta_pkg_name}_${APP_VERSION}_all.deb\""
       printf '%s\n' "rm -rf \"\$BUILD_DIR\""
       printf '%s\n' "printf '%s\n' \"Done!\""

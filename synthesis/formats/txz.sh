@@ -74,11 +74,11 @@ SCRIPT_DIR=$(cd -- "$(dirname -- "${THIS_FILE}")" && pwd)
         printf '%s\n' "maintainer: \"$APP_PUBLISHER\""
         printf '%s\n' "www: \"$APP_URL\""
         printf '%s\n' "prefix: \"/\""
-        printf '%s\n' "scripts: {"
+        printf '%s\n' 'scripts: {'
         printf '%s\n' "  post-install: \"if command -v libscript.sh >/dev/null; then libscript.sh install-service $pkg $ver; elif [ -f /opt/libscript/libscript.sh ]; then cd /opt/libscript && ./libscript.sh install-service $pkg $ver; fi\","
         printf '%s\n' "  pre-deinstall: \"if command -v libscript.sh >/dev/null; then libscript.sh uninstall $pkg --purge-data; elif [ -f /opt/libscript/libscript.sh ]; then cd /opt/libscript && ./libscript.sh uninstall $pkg --purge-data; fi\""
-        printf '%s\n' "}"
-        printf '%s\n' "EOF"
+        printf '%s\n' '}'
+        printf '%s\n' 'EOF'
         printf '%s\n' "cd \"\$BUILD_DIR/root\" && find . -type f -o -type l | sed -e 's|^./||' > \"\$BUILD_DIR/meta/pkg-plist\""
         printf '%s\n' "pkg create -m \"\$BUILD_DIR/meta\" -r \"\$BUILD_DIR/root\" -o \"\$OUT_DIR\""
         printf '%s\n' "rm -rf \"\$BUILD_DIR\""
@@ -98,11 +98,11 @@ SCRIPT_DIR=$(cd -- "$(dirname -- "${THIS_FILE}")" && pwd)
       printf '%s\n' "www: \"$APP_URL\""
       printf '%s\n' "prefix: \"/\""
       if [ -n "$meta_depends" ]; then
-        printf '%s\n' "deps: {"
+        printf '%s\n' 'deps: {'
         printf '%s\n' "  $meta_depends"
-        printf '%s\n' "}"
+        printf '%s\n' '}'
       fi
-      printf '%s\n' "EOF"
+      printf '%s\n' 'EOF'
       printf '%s\n' "cd \"\$BUILD_DIR/root\" && find . -type f -o -type l | sed -e 's|^./||' > \"\$BUILD_DIR/meta/pkg-plist\""
       printf '%s\n' "pkg create -m \"\$BUILD_DIR/meta\" -r \"\$BUILD_DIR/root\" -o \"\$OUT_DIR\""
       printf '%s\n' "rm -rf \"\$BUILD_DIR\""

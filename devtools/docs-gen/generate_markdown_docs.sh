@@ -39,6 +39,13 @@ if [ "${1:-}" = '--help' ] || [ "${1:-}" = '-h' ] || [ "${1:-}" = '/?' ] || [ "$
   exit 0
 fi
 : "${ROOT_DIR:=${LIBSCRIPT_ROOT_DIR}}"
+case "$LIBSCRIPT_ROOT_DIR" in
+  *\\*) LIBSCRIPT_ROOT_DIR=$(printf '%s' "$LIBSCRIPT_ROOT_DIR" | sed 's|\\|/|g') ;;
+esac
+case "$ROOT_DIR" in
+  *\\*) ROOT_DIR=$(printf '%s' "$ROOT_DIR" | sed 's|\\|/|g') ;;
+esac
+CR=$(printf '\r')
 
 if [ -f "${ROOT_DIR}/_lib/languages/nodejs/env.sh" ]; then
   _gmd_saved_this="${THIS_FILE:-}"
@@ -53,7 +60,20 @@ if [ -f "${ROOT_DIR}/_lib/languages/nodejs/env.sh" ]; then
   unset _gmd_saved_this _gmd_saved_dir || true
 fi
 
-if ! command -v jq >/dev/null 2>&1 || [ "$(printf '{"ok":1}' | jq -r '.ok' 2>/dev/null || true)" != '1' ]; then
+if ! command -v jq >/dev/null 2>&1 && [ -f "${ROOT_DIR}/_lib/utilities/jq/env.sh" ]; then
+  _gmd_saved_this="${THIS_FILE:-}"
+  _gmd_saved_dir="${SCRIPT_DIR:-}"
+  SCRIPT_NAME="${ROOT_DIR}/_lib/utilities/jq/env.sh"
+  export SCRIPT_NAME
+  # shellcheck disable=SC1090,SC1091
+  . "${SCRIPT_NAME}" >/dev/null 2>&1 || true
+  unset SCRIPT_NAME || true
+  THIS_FILE="$_gmd_saved_this"
+  SCRIPT_DIR="$_gmd_saved_dir"
+  unset _gmd_saved_this _gmd_saved_dir || true
+fi
+
+if ! command -v jq >/dev/null 2>&1 || [ "$(printf '{"ok":1}' | jq -r '.ok' 2>/dev/null | tr -d '\r' || true)" != '1' ]; then
   printf '[WARN] Functional jq binary not found on PATH; skipping README.md table regeneration.\n' >&2
   exit 0
 fi
@@ -129,7 +149,7 @@ modified_tmp="${GMD_WORK}/MODIFIED.TXT"
 base_vars_tmp="${GMD_WORK}/BASE_VARS.TXT"
 : > "$base_vars_tmp"
 if [ -f "$ROOT_DIR/engine/schemas/base_vars.schema.json" ]; then
-  jq -r '.properties | to_entries[] | "| `\(.key)` | \((.value.description // "") | gsub("[\r\n]+"; " ")) | `\(if (.value.default | type) == "array" and (.value.default | length) == 0 then "none" else (.value.default // "none") end)` | \([(.value.deprecated_aliases[]?), (.value.version_aliases[]?), (.value.examples[]?)] | join(", ")) |"' "$ROOT_DIR/engine/schemas/base_vars.schema.json" | sed 's/ |"$/ |/' > "$base_vars_tmp"
+  jq -r '.properties | to_entries[] | "| `\(.key)` | \((.value.description // "") | gsub("[\r\n]+"; " ")) | `\(if (.value.default | type) == "array" and (.value.default | length) == 0 then "none" else (.value.default // "none") end)` | \([(.value.deprecated_aliases[]?), (.value.version_aliases[]?), (.value.examples[]?)] | join(", ")) |"' "$ROOT_DIR/engine/schemas/base_vars.schema.json" | tr -d '\r' | sed 's/ |"$/ |/' > "$base_vars_tmp"
 fi
 
 PACK_ROWS_DIR="${GMD_WORK}/packs"
@@ -140,7 +160,7 @@ if [ -d "$ROOT_DIR/schemas/vars" ]; then
     [ -f "$_pk_f" ] || continue
     _pk_n="${_pk_f##*/}"
     _pk_n="${_pk_n%.schema.json}"
-    jq -r '.properties | to_entries[] | "| `\(.key)` | \((.value.description // "") | gsub("[\r\n]+"; " ")) | `\(if (.value.default | type) == "array" and (.value.default | length) == 0 then "none" else (.value.default // "none") end)` | \([(.value.deprecated_aliases[]?), (.value.version_aliases[]?), (.value.examples[]?)] | join(", ")) |"' "$_pk_f" | sed 's/ |"$/ |/' > "${PACK_ROWS_DIR}/${_pk_n}.rows"
+    jq -r '.properties | to_entries[] | "| `\(.key)` | \((.value.description // "") | gsub("[\r\n]+"; " ")) | `\(if (.value.default | type) == "array" and (.value.default | length) == 0 then "none" else (.value.default // "none") end)` | \([(.value.deprecated_aliases[]?), (.value.version_aliases[]?), (.value.examples[]?)] | join(", ")) |"' "$_pk_f" | tr -d '\r' | sed 's/ |"$/ |/' > "${PACK_ROWS_DIR}/${_pk_n}.rows"
   done
   set -f
 fi
@@ -167,7 +187,7 @@ if [ -f "$ROOT_DIR/engine/common/README.md" ] && grep -q '<!-- BEGIN_VARS -->' "
       }
       /<!-- END_VARS -->/ && in_vars { in_vars = 0; print; next }
       !in_vars { print }
-    ' "$ROOT_DIR/engine/common/README.md" > "$common_readme_tmp"
+    ' "$ROOT_DIR/engine/common/README.md" | tr -d '\r' > "$common_readme_tmp"
     mv "$common_readme_tmp" "$ROOT_DIR/engine/common/README.md"
     printf '%s\n' "$ROOT_DIR/engine/common/README.md" >> "$modified_tmp"
   fi
@@ -182,6 +202,7 @@ _gmd_shard_worker() {
   : > "$_gsw_mod"
   _gsw_seq=0
   while IFS= read -r readme || [ -n "$readme" ]; do
+    readme="${readme%"$CR"}"
     [ -n "$readme" ] || continue
     [ -f "$readme" ] || continue
     dir=$(dirname "$readme")
@@ -193,14 +214,15 @@ _gmd_shard_worker() {
     vars_tmp="${_gsw_shard}.v.${_gsw_seq}"
     printf '%s\n' '| Variable | Description | Default | Aliases/Examples |' '|---|---|---|---|' > "$vars_tmp"
 
-    _pack_list=$(jq -r '."x-libscript-var-packs"[]? // empty' "$schema" 2>/dev/null || true)
+    _pack_list=$(jq -r '."x-libscript-var-packs"[]? // empty' "$schema" 2>/dev/null | tr -d '\r' || true)
     for _pk in $_pack_list; do
+      _pk="${_pk%"$CR"}"
       if [ -f "${PACK_ROWS_DIR}/${_pk}.rows" ]; then
         cat "${PACK_ROWS_DIR}/${_pk}.rows" >> "$vars_tmp"
       fi
     done
 
-    jq -r '.properties | to_entries[] | "| `\(.key)` | \((.value.description // "") | gsub("[\r\n]+"; " ")) | `\(if (.value.default | type) == "array" and (.value.default | length) == 0 then "none" else (.value.default // "none") end)` | \([(.value.deprecated_aliases[]?), (.value.version_aliases[]?), (.value.examples[]?)] | join(", ")) |"' "$schema" | sed 's/ |"$/ |/' >> "$vars_tmp"
+    jq -r '.properties | to_entries[] | "| `\(.key)` | \((.value.description // "") | gsub("[\r\n]+"; " ")) | `\(if (.value.default | type) == "array" and (.value.default | length) == 0 then "none" else (.value.default // "none") end)` | \([(.value.deprecated_aliases[]?), (.value.version_aliases[]?), (.value.examples[]?)] | join(", ")) |"' "$schema" | tr -d '\r' | sed 's/ |"$/ |/' >> "$vars_tmp"
 
     case "$dir" in
       *_lib/*)
@@ -233,13 +255,10 @@ EOF_NOTE
         }
         /<!-- END_PLATFORMS -->/ && in_plats { in_plats = 0; print; next }
         !in_vars && !in_plats { print }
-      ' "$readme" > "${readme}.tmp"
+      ' "$readme" | tr -d '\r' > "${readme}.tmp"
 
       if ! cmp -s "${readme}.tmp" "$readme"; then
         mv "${readme}.tmp" "$readme"
-        if command -v dos2unix >/dev/null 2>&1; then
-          dos2unix -q "$readme" 2>/dev/null || true
-        fi
         printf '%s\n' "$readme" >> "$_gsw_mod"
       else
         rm -f "${readme}.tmp"
@@ -252,10 +271,11 @@ EOF_NOTE
 READMES_ALL="${GMD_WORK}/READMES.TXT"
 if [ -d "${ROOT_DIR}/.git" ] && git -C "$ROOT_DIR" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
   git -C "$ROOT_DIR" ls-files --cached --others --exclude-standard '*README.md' \
+    | tr -d '\r' \
     | grep -E '(_lib|app-servers|workloads/constellations|workloads/payloads|topologies|payloads)' \
     | awk -v root="${ROOT_DIR}/" '{ print root $0 }' > "$READMES_ALL" || true
 else
-  find "$ROOT_DIR" -type f -name 'README.md' | grep -E '(_lib|app-servers|workloads/constellations|workloads/payloads|topologies|payloads)' > "$READMES_ALL" || true
+  find "$ROOT_DIR" -type f -name 'README.md' | tr -d '\r' | grep -E '(_lib|app-servers|workloads/constellations|workloads/payloads|topologies|payloads)' > "$READMES_ALL" || true
 fi
 
 if [ -s "$READMES_ALL" ]; then
