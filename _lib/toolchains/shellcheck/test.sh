@@ -39,11 +39,11 @@ if [ -f "${SCRIPT_DIR}/env.sh" ]; then
   [ -n "${_ls_src_dir:-}" ] && SCRIPT_DIR="$_ls_src_dir"
 fi
 
-shellcheck --version
+shellcheck --version </dev/null
 
 _probe="${TMPDIR:-/tmp}/libscript_shellcheck_probe_$$.sh"
 trap 'rm -f "$_probe" 2>/dev/null || true' EXIT INT TERM HUP
 printf '#!/bin/sh\nset -feu\nprintf "ok\\n"\n' > "$_probe"
-shellcheck -s sh "$_probe"
+shellcheck -s sh "$_probe" </dev/null
 rm -f "$_probe"
 trap - EXIT INT TERM HUP

@@ -235,11 +235,14 @@ if !_tm_free_kb! geq !_tm_min_kb! exit /b 0
 echo [TPU-MATRIX] Free space !_tm_free_kb! KiB ^< watermark !_tm_min_kb! KiB; evicting completed venvs ^(preserving cache/{hf,keras}^)... 1>&2
 for /d %%D in ("!_tm_shm_root!\venvs\*") do (
     set "_tm_dn=%%~nxD"
-    if /i not "!_tm_dn!"=="!_tm_keep!" (
-        if /i not "!_tm_dn!"=="tpu-telemetry" (
-            rmdir /s /q "%%~fD" >nul 2>&1
-            echo [TPU-MATRIX] Evicted completed venv group: !_tm_dn! 1>&2
-        )
+    set "_tm_skip_ev=0"
+    if /i "!_tm_dn!"=="!_tm_keep!" set "_tm_skip_ev=1"
+    if /i "!_tm_dn!"=="!_tm_keep!-og" set "_tm_skip_ev=1"
+    if /i "!_tm_dn!"=="!_tm_keep!-rs" set "_tm_skip_ev=1"
+    if /i "!_tm_dn!"=="tpu-telemetry" set "_tm_skip_ev=1"
+    if "!_tm_skip_ev!"=="0" (
+        rmdir /s /q "%%~fD" >nul 2>&1
+        echo [TPU-MATRIX] Evicted completed venv group: !_tm_dn! 1>&2
     )
 )
 exit /b 0

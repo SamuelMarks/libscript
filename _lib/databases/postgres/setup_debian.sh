@@ -35,9 +35,9 @@ for LIB in "engine/common/log.sh" "engine/common/pkg_mgr.sh" "engine/common/priv
   # shellcheck disable=SC1090,SC1091
   . "${SCRIPT_NAME}"
 done
+unset SCRIPT_NAME || true
 
 export DIR="${_DIR}"
-SCRIPT_NAME="${DIR}"'/env.sh'
 
 # ## _pg_debian_is_active
 # Checks whether a PostgreSQL cluster is already installed and accepting connections on the target port or socket.
@@ -144,9 +144,11 @@ if ! dpkg -s -- 'postgresql-'"${POSTGRES_VERSION}" >/dev/null 2>&1; then
   fi
 fi
 
+SCRIPT_NAME="${DIR}"'/env.sh'
 export SCRIPT_NAME
 # shellcheck disable=SC1090,SC1091
 . "${SCRIPT_NAME}"
+unset SCRIPT_NAME || true
 
 if [ -n "${PID}" ]; then
   priv kill "${PID}"

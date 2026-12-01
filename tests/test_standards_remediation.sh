@@ -260,7 +260,7 @@ _d83_out=$(LIBSCRIPT_DOS_83=1 STACK='' "${LIBSCRIPT_ROOT_DIR}/engine/common/dos_
 assert_eq 'WINCMDRS' "${_d83_out}" 'dos_83.sh direct CLI execution works under POSIX /bin/sh and dash'
 
 _tier_fix="${TEST_TMP}/tier_root"
-mkdir -p "${_tier_fix}/_lib/languages/foo"
+mkdir -p "${_tier_fix}/_lib/languages/foo" "${_tier_fix}/engine/solver"
 printf '{\n  "name": "foo",\n  "tier": "T1",\n  "capabilities": ["userland-package"]\n}\n' > "${_tier_fix}/_lib/languages/foo/manifest.json"
 # shellcheck disable=SC2016
 printf '$Bar = Join-Path $Root "_lib\\languages\\bar\\setup.ps1"\n' > "${_tier_fix}/_lib/languages/foo/setup.ps1"
@@ -268,6 +268,142 @@ if STACK='' "${LIBSCRIPT_ROOT_DIR}/devtools/audit/audit_tiers.sh" --root "${_tie
   :
 else
   printf '[FAIL] audit_tiers.sh failed to detect lateral _lib reference in .ps1 script!\n' >&2
+  exit 1
+fi
+
+rm -f "${_tier_fix}/_lib/languages/foo/setup.ps1"
+printf '#!/bin/sh\n  fusermount -u /mnt/x\n' > "${_tier_fix}/_lib/languages/foo/cli.sh"
+if STACK='' "${LIBSCRIPT_ROOT_DIR}/devtools/audit/audit_tiers.sh" --root "${_tier_fix}" 2>&1 | grep -q 'LIB_ATOMIC_PURITY'; then
+  :
+else
+  printf '[FAIL] audit_tiers.sh failed to detect T1 cli.sh fusermount primitive!\n' >&2
+  exit 1
+fi
+
+rm -f "${_tier_fix}/_lib/languages/foo/cli.sh"
+_leg_seg='orchestration'
+printf '"_lib/%s/mirage"\n' "${_leg_seg}" > "${_tier_fix}/engine/solver/bad.jq"
+if STACK='' "${LIBSCRIPT_ROOT_DIR}/devtools/audit/audit_tiers.sh" --root "${_tier_fix}" 2>&1 | grep -q 'NO_LEGACY_ALIASES'; then
+  :
+else
+  printf '[FAIL] audit_tiers.sh failed to detect stale legacy %s path in .jq file!\n' "${_leg_seg}" >&2
+  exit 1
+fi
+rm -f "${_tier_fix}/engine/solver/bad.jq"
+mkdir -p "${_tier_fix}/tests"
+printf '#!/bin/sh\nprintf "%s\\n" "_lib/%s/packagers"\n' '%s' "${_leg_seg}" > "${_tier_fix}/tests/bad_test.sh"
+if STACK='' "${LIBSCRIPT_ROOT_DIR}/devtools/audit/audit_tiers.sh" --root "${_tier_fix}" 2>&1 | grep -q 'NO_LEGACY_ALIASES'; then
+  :
+else
+  printf '[FAIL] audit_tiers.sh --all failed to detect stale legacy %s path under tests/!\n' "${_leg_seg}" >&2
+  exit 1
+fi
+
+_bad_clob="${TEST_TMP}/bad_clob_sn.sh"
+cat <<'EOF_CSN' > "${_bad_clob}"
+#!/bin/sh
+# ## Overview
+# Fixture verifying CLOBBERED_SCRIPT_NAME and HEREDOC_DIRNAME_DOLLAR0 detection.
+# ## Usage
+# ./bad_clob_sn.sh
+set -feu
+if [ "${SCRIPT_NAME-}" ]; then
+  THIS_FILE="${SCRIPT_NAME}"
+elif [ "${ZSH_VERSION-}" ]; then
+  # shellcheck disable=SC2296
+  THIS_FILE="${(%):-%x}"
+else
+  THIS_FILE="${0}"
+fi
+case "${STACK+x}" in *':'"${THIS_FILE}"':'*) exit 0 ;; esac
+export STACK="${STACK:-}${THIS_FILE}"':'
+SCRIPT_DIR=$(cd -- "$(dirname -- "${THIS_FILE}")" && pwd)
+: "${LIBSCRIPT_ROOT_DIR:=${SCRIPT_DIR}}"
+SCRIPT_NAME="${SCRIPT_DIR}/env.sh"
+libscript_depends 'jq'
+. "${SCRIPT_NAME}"
+EOF_CSN
+# shellcheck disable=SC2016
+printf 'cat << GEN_H > "${SCRIPT_DIR}/out.sh"\nSCRIPT_DIR=\\$(cd -- "\\$(dirname -- "\\$%s")" && pwd)\nGEN_H\n' '0' >> "${_bad_clob}"
+printf '@echo off\r\n' > "${TEST_TMP}/bad_clob_sn.cmd"
+_csn_out=$(STACK='' "${LIBSCRIPT_ROOT_DIR}/devtools/audit/audit_standards.sh" "${_bad_clob}" 2>&1 || true)
+case "${_csn_out}" in
+  *CLOBBERED_SCRIPT_NAME*) ;;
+  *) printf '[FAIL] audit_standards.sh failed to detect CLOBBERED_SCRIPT_NAME!\n' >&2; exit 1 ;;
+esac
+case "${_csn_out}" in
+  *HEREDOC_DIRNAME_DOLLAR0*) ;;
+  *) printf '[FAIL] audit_standards.sh failed to detect HEREDOC_DIRNAME_DOLLAR0!\n' >&2; exit 1 ;;
+esac
+
+mkdir -p "${TEST_TMP}/gen_pkg"
+printf '{"name":"demoapp","selected":[{"name":"jq"}]}\n' > "${TEST_TMP}/demo_stack.json"
+STACK='' "${LIBSCRIPT_ROOT_DIR}/synthesis/msi/create_installer_from_json.sh" -f "${TEST_TMP}/demo_stack.json" -o "${TEST_TMP}/gen_pkg" >/dev/null
+STACK='' "${LIBSCRIPT_ROOT_DIR}/devtools/audit/audit_standards.sh" "${TEST_TMP}/gen_pkg/install_demoapp.sh" "${TEST_TMP}/gen_pkg/install_demoapp.cmd" >/dev/null
+STACK='' "${LIBSCRIPT_ROOT_DIR}/devtools/audit/audit_posix.sh" "${TEST_TMP}/gen_pkg/install_demoapp.sh" >/dev/null
+
+_bad_find="${TEST_TMP}/bad_find_gnu.sh"
+cat << 'EOF_BFG' > "${_bad_find}"
+#!/bin/sh
+# ## Overview
+# Fixture verifying GNU find -executable/-quit rejection in audit_posix.sh.
+# ## Usage
+# ./bad_find_gnu.sh
+set -feu
+if [ "${SCRIPT_NAME-}" ]; then THIS_FILE="${SCRIPT_NAME}"; else THIS_FILE="${0}"; fi
+case "${STACK+x}" in *':'"${THIS_FILE}"':'*) exit 0 ;; esac
+export STACK="${STACK:-}${THIS_FILE}"':'
+SCRIPT_DIR=$(cd -- "$(dirname -- "${THIS_FILE}")" && pwd)
+: "${LIBSCRIPT_ROOT_DIR:=${SCRIPT_DIR}}"
+find "${SCRIPT_DIR}" -type f -executable -quit
+EOF_BFG
+printf '@echo off\r\n' > "${TEST_TMP}/bad_find_gnu.cmd"
+if STACK='' "${LIBSCRIPT_ROOT_DIR}/devtools/audit/audit_posix.sh" "${_bad_find}" >/dev/null 2>&1; then
+  printf '[FAIL] audit_posix.sh failed to reject GNU find -executable/-quit!\n' >&2
+  exit 1
+fi
+
+_ws_env="${TEST_TMP}/ws_env.sh"
+cat << 'EOF_WSE' > "${_ws_env}"
+#!/bin/sh
+SERVER_NAME='example.test'
+LISTEN='8080'
+WWWROOT='/srv/www'
+PHP_FPM_LISTEN='unix:/run/php/php-fpm.sock'
+export SERVER_NAME LISTEN WWWROOT PHP_FPM_LISTEN
+EOF_WSE
+_orig_tf="${THIS_FILE}"
+_orig_sd="${SCRIPT_DIR}"
+_orig_st="${STACK}"
+ENV_SCRIPT_FILE="${_ws_env}"
+export ENV_SCRIPT_FILE
+SCRIPT_NAME="${LIBSCRIPT_ROOT_DIR}/_lib/web-servers/httpd/create_server_block.sh"
+export SCRIPT_NAME
+# shellcheck disable=SC1090,SC1091
+_httpd_blk=$(. "${SCRIPT_NAME}")
+assert_eq "${_orig_tf}" "${THIS_FILE}" 'httpd/create_server_block.sh preserves caller THIS_FILE'
+assert_eq "${_orig_sd}" "${SCRIPT_DIR}" 'httpd/create_server_block.sh preserves caller SCRIPT_DIR'
+assert_eq "${_orig_st}" "${STACK}" 'httpd/create_server_block.sh pops STACK cleanly'
+case "${_httpd_blk}" in
+  *'<FilesMatch \.php$>'*'SetHandler "proxy:unix:/run/php/php-fpm.sock|fcgi://localhost"'*'</FilesMatch>'*) ;;
+  *) printf '[FAIL] httpd/create_server_block.sh emitted malformed FilesMatch block: %s\n' "${_httpd_blk}" >&2; exit 1 ;;
+esac
+case "${_httpd_blk}" in
+  *'php\$>'*|*'>n'*) printf '[FAIL] httpd/create_server_block.sh leaked literal \\$ or n newline typo!\n' >&2; exit 1 ;;
+esac
+unset ENV_SCRIPT_FILE || true
+
+_d83_dir="${TEST_TMP}/d83_home"
+mkdir -p "${_d83_dir}/WINCMDRS"
+ln -s 'NONEXISTENT_TARGET' "${_d83_dir}/win-cmd-rs"
+SCRIPT_NAME="${LIBSCRIPT_ROOT_DIR}/engine/common/dos_83.sh"
+export SCRIPT_NAME
+# shellcheck disable=SC1090,SC1091
+. "${SCRIPT_NAME}"
+libscript_dos83_link_compat "${_d83_dir}" 'win-cmd-rs' 'WINCMDRS'
+libscript_dos83_link_compat "${_d83_dir}" 'win-cmd-rs' 'WINCMDRS'
+if [ -e "${_d83_dir}/WINCMDRS/WINCMDRS" ] || [ -L "${_d83_dir}/WINCMDRS/WINCMDRS" ]; then
+  printf '[FAIL] libscript_dos83_link_compat created nested directory symlink on 2x rerun!\n' >&2
   exit 1
 fi
 

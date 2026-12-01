@@ -146,8 +146,12 @@ if [ "${NGINX_VARS-}" ] || [ "${NGINX_WWWROOT_NAME-}" ] || [ "${NGINX_SERVER_NAM
     printf '%s\n' "export NGINX_WWWROOT='${NGINX_WWWROOT_PATH}'" >> "${ENV_SCRIPT_FILE}"
   fi
   
-  # shellcheck disable=SC1090,SC1091
-  . "${ENV_SCRIPT_FILE}"
+  if [ -s "${ENV_SCRIPT_FILE}" ]; then
+    set +u
+    # shellcheck disable=SC1090,SC1091
+    . "${ENV_SCRIPT_FILE}"
+    set -u
+  fi
 
   SERVER_NAME="${NGINX_SERVER_NAME:-${NGINX_WWWROOT_NAME:-}}"
 

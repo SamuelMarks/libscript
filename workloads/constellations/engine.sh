@@ -27,6 +27,7 @@ export STACK="${STACK:-}${THIS_FILE}"':'
 SCRIPT_DIR=$(cd -- "$(dirname -- "${THIS_FILE}")" && pwd)
 : "${LIBSCRIPT_ROOT_DIR:=$(d="$SCRIPT_DIR"; while [ ! -f "$d/libscript.sh" ]; do n="${d%/*}"; [ -z "$n" ] && n="/"; [ "$d" = "$n" ] && break; d="$n"; done; printf '%s\n' "$d")}"
 export LIBSCRIPT_ROOT_DIR
+unset SCRIPT_NAME || true
 
 if [ "${1:-}" = "--help" ] || [ "${1:-}" = "-h" ]; then
   printf 'Usage: %s <up|status|scale|drain|failover|upgrade|destroy> <topology.json> [--live|--mock|--dry-run] [args...]\n' "${THIS_FILE}"
@@ -71,9 +72,15 @@ case "$TOPO_NAME" in
 esac
 
 TOPO_DIR=$(cd -- "$(dirname -- "$TOPO_FILE")" && pwd)
-STATE_BASE="${LIBSCRIPT_TOPOLOGY_STATE_DIR:-$TOPO_DIR}"
-mkdir -p "$STATE_BASE"
-STATE_FILE="${STATE_BASE}/.topology_state.json"
+if [ -n "${LIBSCRIPT_TOPOLOGY_STATE_FILE:-}" ]; then
+  STATE_FILE="$LIBSCRIPT_TOPOLOGY_STATE_FILE"
+  STATE_BASE=$(dirname -- "$STATE_FILE")
+  mkdir -p "$STATE_BASE"
+else
+  STATE_BASE="${LIBSCRIPT_TOPOLOGY_STATE_DIR:-$TOPO_DIR}"
+  mkdir -p "$STATE_BASE"
+  STATE_FILE="${STATE_BASE}/.topology_state.json"
+fi
 LOCK_DIR="${STATE_FILE}.lock"
 
 # ## now_utc
@@ -125,7 +132,7 @@ init_or_resume_state() {
       updated_at: $ts,
       completed_hooks: [],
       nodes: [
-        .node_groups[] as $g | range(0; $g.count) | {
+        .node_groups[] as $g | range(0; ($g.count // $g.replicas // 1)) | {
           id: "\($g.name)-\(.)",
           group: $g.name,
           role: $g.role,

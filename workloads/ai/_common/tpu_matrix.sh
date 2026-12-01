@@ -198,13 +198,22 @@ libscript_tpu_evict_shm_if_needed() {
   fi
 
   printf '[TPU-MATRIX] /dev/shm free=%s KiB < watermark=%s KiB; evicting completed venvs (preserving cache/{hf,keras})...\n' "${_tm_free_kb}" "${_tm_min_kb}" >&2
+  _tm_keep_link_target=''
+  if [ -L "${_tm_shm_root}/venvs/${_tm_keep_group}" ]; then
+    _tm_keep_link_target=$(readlink "${_tm_shm_root}/venvs/${_tm_keep_group}" 2>/dev/null || true)
+    _tm_keep_link_target="${_tm_keep_link_target##*/}"
+  fi
   for _tm_vname in $(ls -1 "${_tm_shm_root}/venvs" 2>/dev/null || true); do
     _tm_vdir="${_tm_shm_root}/venvs/${_tm_vname}"
     if [ -L "${_tm_vdir}" ]; then
       continue
     fi
     [ -d "${_tm_vdir}" ] || continue
-    if [ "${_tm_vname}" = "${_tm_keep_group}" ] || [ "${_tm_vname}" = 'tpu-telemetry' ]; then
+    if [ "${_tm_vname}" = "${_tm_keep_group}" ] || \
+       [ "${_tm_vname}" = "${_tm_keep_group}-og" ] || \
+       [ "${_tm_vname}" = "${_tm_keep_group}-rs" ] || \
+       { [ -n "${_tm_keep_link_target}" ] && [ "${_tm_vname}" = "${_tm_keep_link_target}" ]; } || \
+       [ "${_tm_vname}" = 'tpu-telemetry' ]; then
       continue
     fi
     rm -rf "${_tm_vdir}"
@@ -299,7 +308,8 @@ libscript_tpu_prepare_backend_venv() {
   if [ -f "${_tm_stamp_file}" ] && [ -x "${_tm_vdir}/bin/python" ]; then
     _tm_prev=$(cat "${_tm_stamp_file}" 2>/dev/null || true)
     if [ "${_tm_prev}" = "${_tm_stamp}" ]; then
-      if [ "${_tm_provider}" = 'og' ] && [ ! -d "${_tm_shm_root}/venvs/${_tm_vgroup}" ]; then
+      if [ "${_tm_provider}" = 'og' ] && { [ -L "${_tm_shm_root}/venvs/${_tm_vgroup}" ] || [ ! -e "${_tm_shm_root}/venvs/${_tm_vgroup}" ]; }; then
+        rm -f "${_tm_shm_root}/venvs/${_tm_vgroup}"
         ln -sf "${_tm_vgroup_full}" "${_tm_shm_root}/venvs/${_tm_vgroup}"
       fi
       printf '[TPU-MATRIX] Reusing isolated %s venv %s for backend %s (stamp=%s).\n' "${_tm_provider}" "${_tm_vdir}" "${_tm_bid}" "${_tm_stamp}" >&2
@@ -370,7 +380,8 @@ libscript_tpu_prepare_backend_venv() {
 
   printf '%s\n' "${_tm_stamp}" > "${_tm_stamp_file}.tmp"
   mv -f "${_tm_stamp_file}.tmp" "${_tm_stamp_file}"
-  if [ "${_tm_provider}" = 'og' ] && [ ! -d "${_tm_shm_root}/venvs/${_tm_vgroup}" ]; then
+  if [ "${_tm_provider}" = 'og' ] && { [ -L "${_tm_shm_root}/venvs/${_tm_vgroup}" ] || [ ! -e "${_tm_shm_root}/venvs/${_tm_vgroup}" ]; }; then
+    rm -f "${_tm_shm_root}/venvs/${_tm_vgroup}"
     ln -sf "${_tm_vgroup_full}" "${_tm_shm_root}/venvs/${_tm_vgroup}"
   fi
   printf '%s\n' "${_tm_vdir}"

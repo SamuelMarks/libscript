@@ -21,7 +21,10 @@ coverage. All core auditors run automatically in `.pre-commit-config.yaml` and C
   - `RAW_NETWORK_FETCH` (all downloads must route through `engine/common/pkg_mgr.*`)
   - `EMPTY_SERVICE_STUB` (`service.{sh,cmd}` allowed strictly on `"service-daemon"` components)
   - `RAW_GCLOUD_TPU` & `EXP_IN_LIB`
-- **`audit_posix.{sh,cmd}`**: Runs `shellcheck` and strict POSIX `/bin/sh` syntax validation.
+- **`audit_posix.{sh,cmd}`**: Validates strict POSIX `/bin/sh` headers, absence of bashisms,
+  `THIS_FILE=` resolution, and `.sh`/`.cmd` companion pairing.
+- **`audit_shellcheck.{sh,cmd}`**: Runs `shellcheck -s sh` static analysis across all `.sh` scripts
+  and `.githooks/pre-commit`, bootstrapping `_lib/toolchains/shellcheck` when absent.
 - **`audit_cmd.{sh,cmd}`**: Validates Windows Batch `.cmd`/`.bat` syntax, labels, and `wincheck`
   rules.
 - **`audit_version_manager.{sh,cmd}`**: Verifies `T1` version-manager lifecycle verbs (`ls-remote`,

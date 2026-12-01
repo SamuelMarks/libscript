@@ -67,6 +67,7 @@ if [ "$CMD" = "install-deps" ]; then
 
   if [ -f "${LIBSCRIPT_ROOT_DIR:-.}/engine/common/env_printer.sh" ]; then
     SCRIPT_NAME="${LIBSCRIPT_ROOT_DIR:-.}/engine/common/env_printer.sh"
+    export SCRIPT_NAME
     # shellcheck disable=SC1090,SC1091
     . "${LIBSCRIPT_ROOT_DIR:-.}/engine/common/env_printer.sh"
     unset SCRIPT_NAME || true
@@ -75,6 +76,7 @@ if [ "$CMD" = "install-deps" ]; then
 
   if [ -f "${LIBSCRIPT_ROOT_DIR:-.}/engine/common/versioning.sh" ]; then
     SCRIPT_NAME="${LIBSCRIPT_ROOT_DIR:-.}/engine/common/versioning.sh"
+    export SCRIPT_NAME
     # shellcheck disable=SC1090,SC1091
     . "${LIBSCRIPT_ROOT_DIR:-.}/engine/common/versioning.sh"
     unset SCRIPT_NAME || true

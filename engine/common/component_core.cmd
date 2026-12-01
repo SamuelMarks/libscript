@@ -549,10 +549,6 @@ if /i "!ACTION!"=="test" (
         call "!COMP_DIR!\test.cmd"
         exit /b !errorlevel!
     )
-    if exist "!COMP_DIR!\test.ps1" (
-        powershell -ExecutionPolicy Bypass -File "!COMP_DIR!\test.ps1"
-        exit /b !errorlevel!
-    )
     echo Error: test.cmd not found in !COMP_DIR! 1>&2
     exit /b 1
 )
@@ -565,10 +561,6 @@ if /i "!ACTION!"=="remove" (
     )
     if exist "!COMP_DIR!\uninstall_generic.cmd" (
         call "!COMP_DIR!\uninstall_generic.cmd"
-        exit /b !errorlevel!
-    )
-    if exist "!COMP_DIR!\uninstall.ps1" (
-        powershell -ExecutionPolicy Bypass -File "!COMP_DIR!\uninstall.ps1"
         exit /b !errorlevel!
     )
     if exist "!INSTALLED_DIR!" (

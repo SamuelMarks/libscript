@@ -1040,7 +1040,7 @@ if ($cfg.target != null and ($cfg.target.os_family != null or $cfg.target.libc !
                   "name": ("unikernel-" + $resolved_os + "-image"),
                   "component": (
                     if $resolved_os == "mirageos" then "_lib/unikernels/mirage"
-                    else ("_lib/orchestration/" + $resolved_os) end
+                    else ("_lib/unikernels/" + $resolved_os) end
                   ),
                   "action": "assemble",
                   "stamp": (".stamp.stage3_unikernel_" + $resolved_os),

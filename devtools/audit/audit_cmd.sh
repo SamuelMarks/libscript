@@ -76,7 +76,7 @@ load_wincheck_env() {
 # Ensures wincheck is available on PATH, auto-installing via LibScript win-cmd-rs if missing.
 ensure_wincheck_bootstrapped() {
   load_wincheck_env
-  if command -v wincheck >/dev/null 2>&1; then
+  if command -v wincheck >/dev/null 2>&1 && wincheck --version </dev/null >/dev/null 2>&1; then
     return 0
   fi
   printf '%s\n' '[BOOTSTRAP] wincheck not found on PATH; installing via LibScript win-cmd-rs component...' >&2
@@ -85,7 +85,7 @@ ensure_wincheck_bootstrapped() {
     return 1
   fi
   load_wincheck_env
-  if ! command -v wincheck >/dev/null 2>&1; then
+  if ! command -v wincheck >/dev/null 2>&1 || ! wincheck --version </dev/null >/dev/null 2>&1; then
     printf '%s\n' '[ERROR] wincheck binary still missing on PATH after win-cmd-rs bootstrap.' >&2
     return 1
   fi
@@ -199,8 +199,10 @@ case "${MODE}" in
     _del_list="${AC_WORK}/DELETED.TXT"
     git -C "${LIBSCRIPT_ROOT_DIR}" ls-files --deleted -- '*.cmd' '*.bat' > "${_del_list}" 2>/dev/null || : > "${_del_list}"
     git -C "${LIBSCRIPT_ROOT_DIR}" ls-files --cached --others --exclude-standard -- '*.cmd' '*.bat' \
-      | awk -v root="${LIBSCRIPT_ROOT_DIR}/" -v del_f="${_del_list}" '
+      | AC_ROOT="${LIBSCRIPT_ROOT_DIR}/" AC_DEL="${_del_list}" awk '
         BEGIN {
+          root = ENVIRON["AC_ROOT"]
+          del_f = ENVIRON["AC_DEL"]
           while ((getline d < del_f) > 0) del[d] = 1
           close(del_f)
         }
@@ -223,20 +225,22 @@ ensure_wincheck_bootstrapped
 # ## _run_wincheck_chunk
 # Invokes wincheck on a single batch of .cmd/.bat file paths.
 _run_wincheck_chunk() {
+  _wc_rc=0
   if [ -n "${WC_EXCLUDE}" ] && [ -n "${WC_INCLUDE}" ]; then
-    wincheck --severity "${WC_SEVERITY}" --dialect "${WC_DIALECT}" --format "${WC_FORMAT}" --exclude "${WC_EXCLUDE}" --include "${WC_INCLUDE}" "$@"
+    wincheck --severity "${WC_SEVERITY}" --dialect "${WC_DIALECT}" --format "${WC_FORMAT}" --exclude "${WC_EXCLUDE}" --include "${WC_INCLUDE}" "$@" </dev/null || _wc_rc=1
   elif [ -n "${WC_EXCLUDE}" ]; then
-    wincheck --severity "${WC_SEVERITY}" --dialect "${WC_DIALECT}" --format "${WC_FORMAT}" --exclude "${WC_EXCLUDE}" "$@"
+    wincheck --severity "${WC_SEVERITY}" --dialect "${WC_DIALECT}" --format "${WC_FORMAT}" --exclude "${WC_EXCLUDE}" "$@" </dev/null || _wc_rc=1
   elif [ -n "${WC_INCLUDE}" ]; then
-    wincheck --severity "${WC_SEVERITY}" --dialect "${WC_DIALECT}" --format "${WC_FORMAT}" --include "${WC_INCLUDE}" "$@"
+    wincheck --severity "${WC_SEVERITY}" --dialect "${WC_DIALECT}" --format "${WC_FORMAT}" --include "${WC_INCLUDE}" "$@" </dev/null || _wc_rc=1
   else
-    wincheck --severity "${WC_SEVERITY}" --dialect "${WC_DIALECT}" --format "${WC_FORMAT}" "$@"
+    wincheck --severity "${WC_SEVERITY}" --dialect "${WC_DIALECT}" --format "${WC_FORMAT}" "$@" </dev/null || _wc_rc=1
   fi
-  _wc_long=$(wincheck --dialect "${WC_DIALECT}" --format tty --include CMD1002 "$@" 2>&1 | grep 'The input line is too long' || true)
+  _wc_long=$(wincheck --dialect "${WC_DIALECT}" --format tty --include CMD1002 "$@" </dev/null 2>&1 | grep 'The input line is too long' || true)
   if [ -n "${_wc_long}" ]; then
     printf '%s\n' "${_wc_long}" >&2
-    return 1
+    _wc_rc=1
   fi
+  return "${_wc_rc}"
 }
 
 # shellcheck disable=SC2329
@@ -246,5 +250,7 @@ _run_wincheck_shard() {
   libscript_batch_exec "$1" 80 _run_wincheck_chunk
 }
 
-libscript_parallel_shards "${CANDIDATE_LIST}" _run_wincheck_shard
+if ! libscript_parallel_shards "${CANDIDATE_LIST}" _run_wincheck_shard; then
+  exit 1
+fi
 printf '%s\n' '[PASS] All audited Windows Batch (.cmd / .bat) scripts pass wincheck static analysis.'

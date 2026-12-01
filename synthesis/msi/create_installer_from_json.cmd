@@ -127,14 +127,9 @@ if errorlevel 1 exit /b 1
 set "APP_NAME=libscript-stack"
 for /f "usebackq delims=" %%N in (`jq -r ".name // .profile_name // \"libscript-stack\"" "!FILENAME!"`) do set "APP_NAME=%%N"
 
+set "INSTALL_SH=!OUTPUT_FOLDER!\install_!APP_NAME!.sh"
 set "INSTALL_CMD=!OUTPUT_FOLDER!\install_!APP_NAME!.cmd"
-(
-    echo @echo off
-    echo setlocal EnableDelayedExpansion
-    echo if "%%LIBSCRIPT_ROOT_DIR%%"=="" set "LIBSCRIPT_ROOT_DIR=!LIBSCRIPT_ROOT_DIR!"
-    echo call "%%LIBSCRIPT_ROOT_DIR%%\engine\solver\execute_plan.cmd" "%%~dp0execution-plan.json" %%*
-) > "!INSTALL_CMD!"
-
+call :emit_generated_installers
 echo [OK] Generated installer plan and scripts in !OUTPUT_FOLDER!
 exit /b 0
 
@@ -151,3 +146,66 @@ call "!LIBSCRIPT_ROOT_DIR!\libscript.cmd" install jq latest >nul 2>&1
 if exist "!LIBSCRIPT_ROOT_DIR!\_lib\utilities\jq\env.cmd" call "!LIBSCRIPT_ROOT_DIR!\_lib\utilities\jq\env.cmd" >nul 2>&1
 where jq >nul 2>&1
 exit /b !ERRORLEVEL!
+
+:: ## emit_generated_installers
+:: Emits canonical install_<app>.sh and install_<app>.cmd scripts with delayed expansion disabled.
+:emit_generated_installers
+setlocal DisableDelayedExpansion
+>  "%INSTALL_SH%" echo #!/bin/sh
+>> "%INSTALL_SH%" echo # ## Overview
+>> "%INSTALL_SH%" echo # Generated stack installer for %APP_NAME%.
+>> "%INSTALL_SH%" echo #
+>> "%INSTALL_SH%" echo # ## Usage
+>> "%INSTALL_SH%" echo # ./install_%APP_NAME%.sh [args...]
+>> "%INSTALL_SH%" echo.
+>> "%INSTALL_SH%" echo set -feu
+>> "%INSTALL_SH%" echo if [ "${SCRIPT_NAME-}" ]; then
+>> "%INSTALL_SH%" echo   THIS_FILE="${SCRIPT_NAME}"
+>> "%INSTALL_SH%" echo elif [ "${BASH_SOURCE-}" ]; then
+>> "%INSTALL_SH%" echo   THIS_FILE="${BASH_SOURCE}"
+>> "%INSTALL_SH%" echo elif [ "${ZSH_VERSION-}" ]; then
+>> "%INSTALL_SH%" echo   # shellcheck disable=SC2296
+>> "%INSTALL_SH%" echo   THIS_FILE="${^(%%^):-%%x}"
+>> "%INSTALL_SH%" echo else
+>> "%INSTALL_SH%" echo   THIS_FILE="${0}"
+>> "%INSTALL_SH%" echo fi
+>> "%INSTALL_SH%" echo case "${STACK+x}" in
+>> "%INSTALL_SH%" echo   *':'"${THIS_FILE}"':'*^)
+>> "%INSTALL_SH%" echo     printf '[STOP]     processing "%%s"\n' "${THIS_FILE}" ^>^&2
+>> "%INSTALL_SH%" echo     if ^(return 0 2^>/dev/null^); then return; else exit 0; fi ;;
+>> "%INSTALL_SH%" echo   *^) printf '[CONTINUE] processing "%%s"\n' "${THIS_FILE}" ^>^&2 ;;
+>> "%INSTALL_SH%" echo esac
+>> "%INSTALL_SH%" echo export STACK="${STACK:-}${THIS_FILE}"':'
+>> "%INSTALL_SH%" echo SCRIPT_DIR=$^(cd -- "$^(dirname -- "${THIS_FILE}"^)" ^&^& pwd^)
+>> "%INSTALL_SH%" echo : "${LIBSCRIPT_ROOT_DIR:=%LIBSCRIPT_ROOT_DIR%}"
+>> "%INSTALL_SH%" echo unset SCRIPT_NAME ^|^| true
+>> "%INSTALL_SH%" echo exec "${LIBSCRIPT_ROOT_DIR}/engine/solver/execute_plan.sh" "${SCRIPT_DIR}/execution-plan.json" "$@"
+
+>  "%INSTALL_CMD%" echo @echo off
+>> "%INSTALL_CMD%" echo :: # install_%APP_NAME%.cmd
+>> "%INSTALL_CMD%" echo ::
+>> "%INSTALL_CMD%" echo :: ## Overview
+>> "%INSTALL_CMD%" echo :: Generated Windows Batch stack installer for %APP_NAME%.
+>> "%INSTALL_CMD%" echo ::
+>> "%INSTALL_CMD%" echo :: ## Usage
+>> "%INSTALL_CMD%" echo :: install_%APP_NAME%.cmd [args...]
+>> "%INSTALL_CMD%" echo.
+>> "%INSTALL_CMD%" echo setlocal EnableDelayedExpansion
+>> "%INSTALL_CMD%" echo set "THIS_FILE=%%~f0"
+>> "%INSTALL_CMD%" echo if defined STACK (
+REM wincheck disable=CMD2002
+>> "%INSTALL_CMD%" echo     echo "!STACK!" ^| findstr /I /C:":!THIS_FILE!:" ^>nul 2^>^&1
+>> "%INSTALL_CMD%" echo     if not errorlevel 1 (
+REM wincheck disable=CMD2002
+>> "%INSTALL_CMD%" echo         echo [STOP] processing "!THIS_FILE!" ^>^&2
+>> "%INSTALL_CMD%" echo         exit /b 0
+>> "%INSTALL_CMD%" echo     )
+>> "%INSTALL_CMD%" echo )
+REM wincheck disable=CMD2002
+>> "%INSTALL_CMD%" echo set "STACK=%%STACK%%:!THIS_FILE!:"
+>> "%INSTALL_CMD%" echo if not defined LIBSCRIPT_ROOT_DIR set "LIBSCRIPT_ROOT_DIR=%LIBSCRIPT_ROOT_DIR%"
+>> "%INSTALL_CMD%" echo call "%%LIBSCRIPT_ROOT_DIR%%\engine\solver\execute_plan.cmd" "%%~dp0execution-plan.json" %%*
+REM wincheck disable=CMD2002
+>> "%INSTALL_CMD%" echo exit /b !ERRORLEVEL!
+endlocal
+exit /b 0

@@ -114,13 +114,18 @@ if exist "!LIB_DIR!" (
 set "_USE_CACHE=0"
 if exist "!CATALOG_JSON!" if exist "!CATALOG_META!" (
     set /p _CACHED_SIG=<"!CATALOG_META!"
-    if "!_CACHED_SIG!"=="!_MF_SIG!" set "_USE_CACHE=1"
+    if "!_CACHED_SIG!"=="!_MF_SIG!" (
+        set "_JQ_CAT_CHK=!CATALOG_JSON:\=/!"
+        jq -e "type == \"array\" and length > 0" "!_JQ_CAT_CHK!" >nul 2>nul
+        if not errorlevel 1 set "_USE_CACHE=1"
+    )
 )
 
 if "!_USE_CACHE!"=="1" (
     set "TMP_ARR=!CATALOG_JSON!"
 ) else (
     set "TMP_RAW=%TEMP%\libscript_manifests_raw_!RANDOM!.jsonl"
+    set "TMP_STAGE=%TEMP%\libscript_manifests_arr_!RANDOM!.json"
     set "TMP_ARR=!CATALOG_JSON!"
     if exist "!TMP_RAW!" del /f /q "!TMP_RAW!" >nul 2>&1
     if exist "!LIB_DIR!" (
@@ -131,9 +136,18 @@ if "!_USE_CACHE!"=="1" (
         popd
     )
     if exist "!TMP_RAW!" (
-        jq -s "." "!TMP_RAW!" > "!TMP_ARR!" 2>nul
+        jq -s "." "!TMP_RAW!" > "!TMP_STAGE!" 2>nul
         del /f /q "!TMP_RAW!" >nul 2>&1
-        echo.!_MF_SIG!>"!CATALOG_META!"
+        set "_JQ_STG_CHK=!TMP_STAGE:\=/!"
+        jq -e "type == \"array\" and length > 0" "!_JQ_STG_CHK!" >nul 2>nul
+        if not errorlevel 1 (
+            move /Y "!TMP_STAGE!" "!CATALOG_JSON!" >nul 2>&1
+            echo.!_MF_SIG!>"!CATALOG_META!"
+        ) else (
+            del /f /q "!TMP_STAGE!" >nul 2>&1
+            set "TMP_ARR=%TEMP%\libscript_manifests_empty_!RANDOM!.json"
+            echo []> "!TMP_ARR!"
+        )
     ) else (
         echo []> "!TMP_ARR!"
     )

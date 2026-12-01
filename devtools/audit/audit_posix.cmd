@@ -63,20 +63,8 @@ echo Audits shell scripts for strict POSIX /bin/sh compliance and Windows Batch 
 exit /b 0
 
 :: ## main
-:: Dispatches execution to the PowerShell POSIX and companion parity auditor.
+:: Dispatches execution via zero-PowerShell dash/sh or native Batch checks before PowerShell fallback.
 :main
-where pwsh.exe >nul 2>&1
-if "%ERRORLEVEL%" EQU "0" (
-    pwsh.exe -NoProfile -ExecutionPolicy Bypass -File "%SCRIPT_DIR%\audit_posix.ps1" %*
-    exit /b !ERRORLEVEL!
-)
-
-where powershell.exe >nul 2>&1
-if "%ERRORLEVEL%" EQU "0" (
-    powershell.exe -NoProfile -ExecutionPolicy Bypass -File "!SCRIPT_DIR!\audit_posix.ps1" %*
-    exit /b !ERRORLEVEL!
-)
-
 if exist "!LIBSCRIPT_ROOT_DIR!\_lib\utilities\dash\env.cmd" (
     call "!LIBSCRIPT_ROOT_DIR!\_lib\utilities\dash\env.cmd" >nul 2>&1
 )
@@ -86,6 +74,14 @@ if "%ERRORLEVEL%" EQU "0" (
     set "_AP_SH=!SCRIPT_DIR:\=/!/audit_posix.sh"
     set "STACK="
     dash "!_AP_SH!" %*
+    exit /b !ERRORLEVEL!
+)
+where sh >nul 2>&1
+if "%ERRORLEVEL%" EQU "0" (
+    set "LIBSCRIPT_ROOT_DIR=!LIBSCRIPT_ROOT_DIR:\=/!"
+    set "_AP_SH=!SCRIPT_DIR:\=/!/audit_posix.sh"
+    set "STACK="
+    sh "!_AP_SH!" %*
     exit /b !ERRORLEVEL!
 )
 

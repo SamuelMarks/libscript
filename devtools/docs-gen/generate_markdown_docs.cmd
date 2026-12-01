@@ -58,8 +58,6 @@ goto :main
 :: ## show_help
 :: Displays command-line usage instructions and available options.
 :show_help
-:: ## show_help
-:: Displays command-line usage instructions and available options.
 echo Usage: %~nx0
 echo Generates markdown documentation for the libscript codebase.
 echo.
@@ -76,9 +74,29 @@ if exist "%LIBSCRIPT_ROOT_DIR%\_lib\languages\nodejs\env.cmd" (
     call "%LIBSCRIPT_ROOT_DIR%\_lib\languages\nodejs\env.cmd" >nul 2>&1
 )
 
+if exist "!LIBSCRIPT_ROOT_DIR!\_lib\utilities\dash\env.cmd" (
+    call "!LIBSCRIPT_ROOT_DIR!\_lib\utilities\dash\env.cmd" >nul 2>&1
+)
+where dash >nul 2>&1
+if "%ERRORLEVEL%" EQU "0" (
+    set "LIBSCRIPT_ROOT_DIR=!LIBSCRIPT_ROOT_DIR:\=/!"
+    set "_GMD_SH=!SCRIPT_DIR:\=/!/generate_markdown_docs.sh"
+    set "STACK="
+    dash "!_GMD_SH!" %*
+    exit /b !ERRORLEVEL!
+)
+where sh >nul 2>&1
+if "%ERRORLEVEL%" EQU "0" (
+    set "LIBSCRIPT_ROOT_DIR=!LIBSCRIPT_ROOT_DIR:\=/!"
+    set "_GMD_SH=!SCRIPT_DIR:\=/!/generate_markdown_docs.sh"
+    set "STACK="
+    sh "!_GMD_SH!" %*
+    exit /b !ERRORLEVEL!
+)
+
 where powershell >nul 2>&1
 if not "%ERRORLEVEL%"=="0" (
-    echo [ERROR] PowerShell not found. Cannot generate markdown docs on Windows.
+    echo [ERROR] Neither LibScript dash/sh nor PowerShell found. Cannot generate markdown docs on Windows. 1>&2
     exit /b 1
 )
 

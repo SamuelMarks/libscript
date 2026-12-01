@@ -67,9 +67,15 @@ echo         Options Indexes FollowSymLinks
 echo         AllowOverride All
 echo         Require all granted
 echo     ^</Directory^>
-if not "%HTTPD_PHP_FPM_LISTEN%"=="" (
+set "_HTTPD_PHP_LISTEN=%HTTPD_PHP_FPM_LISTEN%"
+if "!_HTTPD_PHP_LISTEN!"=="" set "_HTTPD_PHP_LISTEN=%PHP_FPM_LISTEN%"
+if not "!_HTTPD_PHP_LISTEN!"=="" (
     echo     ^<FilesMatch \.php$^>
-    echo         SetHandler "proxy:fcgi://%HTTPD_PHP_FPM_LISTEN%"
+    if /I "!_HTTPD_PHP_LISTEN:~0,5!"=="unix:" (
+        echo         SetHandler "proxy:!_HTTPD_PHP_LISTEN!|fcgi://localhost"
+    ) else (
+        echo         SetHandler "proxy:fcgi://!_HTTPD_PHP_LISTEN!"
+    )
     echo     ^</FilesMatch^>
 )
 echo ^</VirtualHost^>

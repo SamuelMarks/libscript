@@ -107,6 +107,25 @@ set "STACK="
 call "!LIBSCRIPT_ROOT_DIR!\tests\test_standards_adherence.cmd" || goto :zps_fail
 set "STACK="
 call "!LIBSCRIPT_ROOT_DIR!\tests\test_qemu_msdos_smoke.cmd" || goto :zps_fail
+set "STACK="
+call "!LIBSCRIPT_ROOT_DIR!\devtools\audit\audit_posix.cmd" "!LIBSCRIPT_ROOT_DIR!\libscript.sh" >nul || goto :zps_fail
+set "STACK="
+call "!LIBSCRIPT_ROOT_DIR!\devtools\audit\doc_coverage.cmd" --help >nul || goto :zps_fail
+set "STACK="
+call "!LIBSCRIPT_ROOT_DIR!\devtools\audit\audit_schema_vars.cmd" --help >nul || goto :zps_fail
+set "STACK="
+call "!LIBSCRIPT_ROOT_DIR!\devtools\docs-gen\generate_markdown_docs.cmd" --help >nul || goto :zps_fail
+set "STACK="
+call "!LIBSCRIPT_ROOT_DIR!\devtools\docs-gen\inject_markers.cmd" --help >nul || goto :zps_fail
+set "STACK="
+call "!LIBSCRIPT_ROOT_DIR!\tests\update_results.cmd" --help >nul || goto :zps_fail
+set "STACK="
+call "!LIBSCRIPT_ROOT_DIR!\_lib\web-servers\nginx\test_merge.cmd" >nul || goto :zps_fail
+
+> "!ZPS_WORK!\proxy_pkg.json" echo {"services":[{"id":"web","type":"wsgi","domain":"app.local","port_binding":8080}]}
+set "STACK="
+call "!LIBSCRIPT_ROOT_DIR!\engine\hooks\web-servers\provision_proxy.cmd" --proxy nginx --app-dir "!ZPS_WORK!\px_app" --packaging "!ZPS_WORK!\proxy_pkg.json" >nul || goto :zps_fail
+if not exist "!ZPS_WORK!\px_app\proxy\nginx.conf" goto :zps_fail
 
 :: Exercise zero-PowerShell packaging generators
 if not exist "!ZPS_WORK!\pkg_src\sub" mkdir "!ZPS_WORK!\pkg_src\sub" 2>nul
@@ -131,7 +150,7 @@ set "STACK="
 call "!LIBSCRIPT_ROOT_DIR!\synthesis\distro\reactos\pkg.cmd" --help >nul || goto :zps_fail
 
 set "STACK="
-call "!LIBSCRIPT_ROOT_DIR!\devtools\audit\audit_cmd.cmd" "!LIBSCRIPT_ROOT_DIR!\tests\run_zero_powershell_suite.cmd" "!LIBSCRIPT_ROOT_DIR!\devtools\audit\audit_cmd.cmd" || goto :zps_fail
+call "!LIBSCRIPT_ROOT_DIR!\devtools\audit\audit_cmd.cmd" "!LIBSCRIPT_ROOT_DIR!\tests\run_zero_powershell_suite.cmd" "!LIBSCRIPT_ROOT_DIR!\devtools\audit\audit_cmd.cmd" "!LIBSCRIPT_ROOT_DIR!\tests\update_results.cmd" "!LIBSCRIPT_ROOT_DIR!\engine\hooks\app-servers\provision_wsgi.cmd" "!LIBSCRIPT_ROOT_DIR!\engine\hooks\web-servers\provision_proxy.cmd" || goto :zps_fail
 
 rmdir /s /q "!ZPS_WORK!" >nul 2>&1
 echo [PASS] All Windows .cmd tests and packaging generators succeeded with PowerShell removed from PATH.

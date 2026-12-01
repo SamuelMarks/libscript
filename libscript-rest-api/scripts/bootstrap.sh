@@ -38,6 +38,7 @@ if [ "${1:-}" = "--help" ] || [ "${1:-}" = "-h" ] || [ "${1:-}" = "/?" ] || [ "$
   exit 0
 fi
 
+_BOOTSTRAP_THIS_FILE="${THIS_FILE}"
 _BOOTSTRAP_SCRIPT_DIR="${SCRIPT_DIR}"
 # Import common logging if available
 if [ -f "${LIBSCRIPT_ROOT_DIR}/engine/common/log.sh" ]; then
@@ -78,7 +79,10 @@ detect_os() {
 # ## check_deps
 # Verifies that required host tools and dependencies are available in PATH.
 check_deps() {
-  for cmd in gcc clang git cmake make jq pkg-config; do
+  if ! command -v cc >/dev/null 2>&1 && ! command -v clang >/dev/null 2>&1 && ! command -v gcc >/dev/null 2>&1; then
+    return 1
+  fi
+  for cmd in git cmake make jq pkg-config; do
     if ! command -v "$cmd" >/dev/null 2>&1; then
       if [ "$cmd" = "pkg-config" ] && command -v pkgconf >/dev/null 2>&1; then
         continue
@@ -108,6 +112,7 @@ install_deps_linux() {
       export SCRIPT_NAME
       # shellcheck disable=SC1090
       . "${SCRIPT_NAME}"
+      unset SCRIPT_NAME || true
     fi
   done
 }
@@ -131,6 +136,7 @@ install_deps_macos() {
       export SCRIPT_NAME
       # shellcheck disable=SC1090
       . "${SCRIPT_NAME}"
+      unset SCRIPT_NAME || true
     fi
   done
 }
@@ -152,8 +158,9 @@ case "$OS" in
 esac
 
 log_info 'Dependency resolution complete. C compiler, git, and cmake are ready.'
-THIS_FILE="${_BOOTSTRAP_THIS_FILE:-${THIS_FILE}}"
+THIS_FILE="${_BOOTSTRAP_THIS_FILE}"
 SCRIPT_DIR="${_BOOTSTRAP_SCRIPT_DIR}"
+unset SCRIPT_NAME _BOOTSTRAP_THIS_FILE _BOOTSTRAP_SCRIPT_DIR || true
 
 # Fetch c-rest-framework
 VENDOR_DIR="${LIBSCRIPT_ROOT_DIR}/libscript-rest-api/vendor"
@@ -162,9 +169,11 @@ if [ ! -d "$VENDOR_DIR/c-rest-framework/.git" ]; then
   log_info 'Cloning c-rest-framework into vendor directory...'
   rm -rf "$VENDOR_DIR/c-rest-framework"
   git clone https://github.com/SamuelMarks/c-rest-framework "$VENDOR_DIR/c-rest-framework"
-else
-  log_info 'c-rest-framework already cloned. Pulling latest...'
+elif [ "${FORCE_UPDATE:-0}" = '1' ]; then
+  log_info 'FORCE_UPDATE=1 set; refreshing c-rest-framework from upstream...'
   (cd "$VENDOR_DIR/c-rest-framework" && git fetch --all && git reset --hard '@{upstream}')
+else
+  log_info 'c-rest-framework already cloned; reusing existing vendor checkout.'
 fi
 
 log_info 'Framework acquisition complete.'

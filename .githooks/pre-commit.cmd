@@ -3,7 +3,7 @@
 :: ## Overview
 :: Zero-PowerShell Windows Batch Git pre-commit orchestrator executing staged Prettier normalization,
 :: concurrent static audits (`cspell`, `audit_standards`, `audit_posix`, `audit_tiers`,
-:: `audit_version_manager`, `audit_schema_vars`, `shellcheck`, `wincheck`, `doc_coverage`),
+:: `audit_version_manager`, `audit_schema_vars`, `audit_stacks`, `shellcheck`, `wincheck`, `doc_coverage`),
 :: and parallel schema/README synchronization via `engine\common\parallel.cmd` (falling back sequentially on MS-DOS).
 :: ## Usage
 :: .githooks\pre-commit.cmd [--all]
@@ -56,9 +56,12 @@ if /I "%~1"=="--sc-worker" goto :sc_worker_entry
 if /I "%~1"=="--wc-worker" goto :wc_worker_entry
 if /I "%~1"=="--cspell-worker" goto :cspell_worker_entry
 
-set "HOOK_REPO_ROOT=%LIBSCRIPT_ROOT_DIR%"
-for /f "delims=" %%R in ('git rev-parse --show-toplevel 2^>nul') do set "HOOK_REPO_ROOT=%%~fR"
-cd /d "!HOOK_REPO_ROOT!"
+set "HOOK_REPO_ROOT=%CD%"
+if not exist "!HOOK_REPO_ROOT!\.git" if exist "%LIBSCRIPT_ROOT_DIR%\.git" set "HOOK_REPO_ROOT=%LIBSCRIPT_ROOT_DIR%"
+for /f "delims=" %%R in ('git rev-parse --show-toplevel 2^>nul') do (
+    if exist "%%~fR" set "HOOK_REPO_ROOT=%%~fR"
+)
+cd /d "!HOOK_REPO_ROOT!" 2>nul
 
 set "_PC_LS_HOME=%LIBSCRIPT_HOME%"
 if "!_PC_LS_HOME!"=="" set "_PC_LS_HOME=%USERPROFILE%\.libscript"
@@ -98,7 +101,11 @@ if /I "%~1"=="--all" (
 )
 
 set "_PC_BASE=%TEMP%"
+if not "!_PC_BASE!"=="" if not exist "!_PC_BASE!" set "_PC_BASE="
+if "!_PC_BASE!"=="" set "_PC_BASE=%TMP%"
+if not "!_PC_BASE!"=="" if not exist "!_PC_BASE!" set "_PC_BASE="
 if "!_PC_BASE!"=="" set "_PC_BASE=!LIBSCRIPT_ROOT_DIR!\tests_tmp"
+if not exist "!_PC_BASE!" mkdir "!_PC_BASE!" >nul 2>&1
 set "_PC_WORK=!_PC_BASE!\lsp_pc_!RANDOM!_!RANDOM!"
 if not exist "!_PC_WORK!" mkdir "!_PC_WORK!"
 
@@ -131,7 +138,7 @@ if errorlevel 1 (
 )
 
 set "SHELLCHECK_OPT_ARGS="
-shellcheck --list-optional 2>nul | findstr /C:"useless-use-of-cat" >nul 2>&1
+shellcheck --list-optional <nul 2>nul | findstr /C:"useless-use-of-cat" >nul 2>&1
 if not errorlevel 1 set "SHELLCHECK_OPT_ARGS=-o useless-use-of-cat"
 
 set "_PC_SC_LIST=!_PC_WORK!\SC.TXT"
@@ -143,15 +150,15 @@ type nul > "!_PC_WC_LIST!"
 
 set "_PC_HAS_DEL=0"
 git ls-files --deleted > "!_PC_WORK!\DEL.TXT" 2>nul
-for %%Z in ("!_PC_WORK!\DEL.TXT") do if not "%%~zZ"=="0" set "_PC_HAS_DEL=1"
+for %%Z in ("!_PC_WORK!\DEL.TXT") do if not "%%~zZ"=="" if not "%%~zZ"=="0" set "_PC_HAS_DEL=1"
 
 set "_PC_FAST_ALL=0"
 if /I "!AUDIT_MODE!"=="--all" (
     if "!_PC_HAS_DEL!"=="0" set "_PC_FAST_ALL=1"
 )
 if "!_PC_FAST_ALL!"=="1" (
-    findstr /V /I /R /C:"node_modules[/\\]" /C:"\.git[/\\]" /C:"^gen[/\\]" /C:"[/\\]gen[/\\]" "!_PC_WORK!\RAW_SC.TXT" > "!_PC_SC_LIST!" 2>nul
-    findstr /V /I /R /C:"node_modules[/\\]" /C:"\.git[/\\]" /C:"tests_tmp[/\\]" /C:"cache[/\\]" /C:"build[/\\]" /C:"^gen[/\\]" /C:"[/\\]gen[/\\]" "!_PC_WORK!\RAW_WC.TXT" > "!_PC_WC_LIST!" 2>nul
+    findstr /V /I /R /C:"^node_modules[/\\]" /C:"[/\\]node_modules[/\\]" /C:"^\.git[/\\]" /C:"[/\\]\.git[/\\]" /C:"^tests_tmp[/\\]" /C:"[/\\]tests_tmp[/\\]" /C:"^cache[/\\]" /C:"[/\\]cache[/\\]" /C:"^build[/\\]" /C:"[/\\]build[/\\]" /C:"^gen[/\\]" /C:"[/\\]gen[/\\]" "!_PC_WORK!\RAW_SC.TXT" > "!_PC_SC_LIST!" 2>nul
+    findstr /V /I /R /C:"^node_modules[/\\]" /C:"[/\\]node_modules[/\\]" /C:"^\.git[/\\]" /C:"[/\\]\.git[/\\]" /C:"^tests_tmp[/\\]" /C:"[/\\]tests_tmp[/\\]" /C:"^cache[/\\]" /C:"[/\\]cache[/\\]" /C:"^build[/\\]" /C:"[/\\]build[/\\]" /C:"^gen[/\\]" /C:"[/\\]gen[/\\]" "!_PC_WORK!\RAW_WC.TXT" > "!_PC_WC_LIST!" 2>nul
 ) else (
     for /f "usebackq delims=" %%S in ("!_PC_WORK!\RAW_SC.TXT") do (
         call :maybe_add_sc_file "%%S"
@@ -378,11 +385,19 @@ exit /b 0
 :maybe_add_sc_file
 set "_MSC_F=%~1"
 set "_MSC_N=!_MSC_F:\=/!"
-if not "!_MSC_N:node_modules/=!"=="!_MSC_N!" exit /b 0
-if not "!_MSC_N:.git/=!"=="!_MSC_N!" exit /b 0
+if /I "!_MSC_N:~0,13!"=="node_modules/" exit /b 0
+if not "!_MSC_N:/node_modules/=!"=="!_MSC_N!" exit /b 0
+if /I "!_MSC_N:~0,5!"==".git/" exit /b 0
+if not "!_MSC_N:/.git/=!"=="!_MSC_N!" exit /b 0
+if /I "!_MSC_N:~0,10!"=="tests_tmp/" exit /b 0
+if not "!_MSC_N:/tests_tmp/=!"=="!_MSC_N!" exit /b 0
+if /I "!_MSC_N:~0,6!"=="cache/" exit /b 0
+if not "!_MSC_N:/cache/=!"=="!_MSC_N!" exit /b 0
+if /I "!_MSC_N:~0,6!"=="build/" exit /b 0
+if not "!_MSC_N:/build/=!"=="!_MSC_N!" exit /b 0
 if /I "!_MSC_N:~0,4!"=="gen/" exit /b 0
 if not "!_MSC_N:/gen/=!"=="!_MSC_N!" exit /b 0
-if exist "!_MSC_F!" echo.!_MSC_F!>> "!_PC_SC_LIST!"
+if exist "!_MSC_F!" echo.!_MSC_N!>> "!_PC_SC_LIST!"
 exit /b 0
 
 :: ## maybe_add_wc_file
@@ -390,14 +405,19 @@ exit /b 0
 :maybe_add_wc_file
 set "_MWC_F=%~1"
 set "_MWC_N=!_MWC_F:\=/!"
-if not "!_MWC_N:node_modules/=!"=="!_MWC_N!" exit /b 0
-if not "!_MWC_N:.git/=!"=="!_MWC_N!" exit /b 0
-if not "!_MWC_N:tests_tmp/=!"=="!_MWC_N!" exit /b 0
-if not "!_MWC_N:cache/=!"=="!_MWC_N!" exit /b 0
-if not "!_MWC_N:build/=!"=="!_MWC_N!" exit /b 0
+if /I "!_MWC_N:~0,13!"=="node_modules/" exit /b 0
+if not "!_MWC_N:/node_modules/=!"=="!_MWC_N!" exit /b 0
+if /I "!_MWC_N:~0,5!"==".git/" exit /b 0
+if not "!_MWC_N:/.git/=!"=="!_MWC_N!" exit /b 0
+if /I "!_MWC_N:~0,10!"=="tests_tmp/" exit /b 0
+if not "!_MWC_N:/tests_tmp/=!"=="!_MWC_N!" exit /b 0
+if /I "!_MWC_N:~0,6!"=="cache/" exit /b 0
+if not "!_MWC_N:/cache/=!"=="!_MWC_N!" exit /b 0
+if /I "!_MWC_N:~0,6!"=="build/" exit /b 0
+if not "!_MWC_N:/build/=!"=="!_MWC_N!" exit /b 0
 if /I "!_MWC_N:~0,4!"=="gen/" exit /b 0
 if not "!_MWC_N:/gen/=!"=="!_MWC_N!" exit /b 0
-if exist "!_MWC_F!" echo.!_MWC_F!>> "!_PC_WC_LIST!"
+if exist "!_MWC_F!" echo.!_MWC_N!>> "!_PC_WC_LIST!"
 exit /b 0
 
 :: ## load_shellcheck_env
@@ -416,7 +436,10 @@ exit /b 0
 :ensure_shellcheck_bootstrapped
 call :load_shellcheck_env
 where shellcheck >nul 2>&1
-if not errorlevel 1 exit /b 0
+if not errorlevel 1 (
+    shellcheck --version <nul >nul 2>&1
+    if not errorlevel 1 exit /b 0
+)
 echo [BOOTSTRAP] shellcheck not found on PATH; installing via LibScript version manager...
 set "_SC_BOOT_VER=%SHELLCHECK_VERSION%"
 if "!_SC_BOOT_VER!"=="" set "_SC_BOOT_VER=latest"
@@ -434,6 +457,11 @@ call :load_shellcheck_env
 where shellcheck >nul 2>&1
 if errorlevel 1 (
     echo [ERROR] shellcheck still not found on PATH after bootstrap. 1>&2
+    exit /b 1
+)
+shellcheck --version <nul >nul 2>&1
+if errorlevel 1 (
+    echo [ERROR] shellcheck failed version check after bootstrap. 1>&2
     exit /b 1
 )
 exit /b 0
@@ -454,7 +482,10 @@ exit /b 0
 :ensure_wincheck_bootstrapped
 call :load_wincheck_env
 where wincheck >nul 2>&1
-if not errorlevel 1 exit /b 0
+if not errorlevel 1 (
+    wincheck --version <nul >nul 2>&1
+    if not errorlevel 1 exit /b 0
+)
 echo [BOOTSTRAP] wincheck not found on PATH; installing via LibScript version manager...
 set "_WC_BOOT_VER=%WIN_CMD_RS_VERSION%"
 if "!_WC_BOOT_VER!"=="" set "_WC_BOOT_VER=latest"
@@ -474,19 +505,45 @@ if errorlevel 1 (
     echo [ERROR] wincheck still not found on PATH after bootstrap. 1>&2
     exit /b 1
 )
+wincheck --version <nul >nul 2>&1
+if errorlevel 1 (
+    echo [ERROR] wincheck failed version check after bootstrap. 1>&2
+    exit /b 1
+)
 exit /b 0
 
 :: ## cspell_worker_entry
-:: Runs cspell spellcheck against the candidate list file %~2 when cspell or npx is available.
+:: Runs cspell spellcheck against the candidate list file %~2 streamed via stdin from HOOK_REPO_ROOT.
 :cspell_worker_entry
 set "_CSW_LIST=%~2"
 if "!_CSW_LIST!"=="" exit /b 0
 if not exist "!_CSW_LIST!" exit /b 0
+if "!HOOK_REPO_ROOT!"=="" (
+    set "HOOK_REPO_ROOT=%CD%"
+    if not exist "!HOOK_REPO_ROOT!\.git" if exist "!LIBSCRIPT_ROOT_DIR!\.git" set "HOOK_REPO_ROOT=!LIBSCRIPT_ROOT_DIR!"
+    for /f "delims=" %%R in ('git rev-parse --show-toplevel 2^>nul') do (
+        if exist "%%~fR" set "HOOK_REPO_ROOT=%%~fR"
+    )
+)
+cd /d "!HOOK_REPO_ROOT!" 2>nul
+set "_CSW_LS_HOME=%LIBSCRIPT_HOME%"
+if "!_CSW_LS_HOME!"=="" set "_CSW_LS_HOME=%USERPROFILE%\.libscript"
+if exist "!_CSW_LS_HOME!\bin" (
+    echo ";!PATH!;" | findstr /I /C:";!_CSW_LS_HOME!\bin;" >nul 2>&1
+    if errorlevel 1 set "PATH=!PATH!;!_CSW_LS_HOME!\bin"
+)
+if exist "!LIBSCRIPT_ROOT_DIR!\_lib\languages\nodejs\env.cmd" (
+    set "_CSW_SAVED_ST=!STACK!"
+    set "STACK="
+    call "!LIBSCRIPT_ROOT_DIR!\_lib\languages\nodejs\env.cmd" >nul 2>&1
+    set "STACK=!_CSW_SAVED_ST!"
+)
 where cspell >nul 2>&1
 if not errorlevel 1 (
     echo Running spellcheck...
-    call cspell lint --no-progress --no-summary --no-must-find-files --file-list "!_CSW_LIST!" <nul
-    if errorlevel 1 (
+    call cspell lint --no-progress --no-summary --no-must-find-files --file-list stdin < "!_CSW_LIST!"
+    set "_CSW_RC=!ERRORLEVEL!"
+    if not "!_CSW_RC!"=="0" (
         echo [ERROR] Spellcheck failed. Fix typos or add words to .cspell.json. 1>&2
         exit /b 1
     )
@@ -495,8 +552,9 @@ if not errorlevel 1 (
 where npx >nul 2>&1
 if not errorlevel 1 if not "%LIBSCRIPT_OFFLINE%"=="1" (
     echo Running spellcheck...
-    call npx --yes --quiet cspell lint --no-progress --no-summary --no-must-find-files --file-list "!_CSW_LIST!" <nul
-    if errorlevel 1 (
+    call npx --yes --quiet cspell lint --no-progress --no-summary --no-must-find-files --file-list stdin < "!_CSW_LIST!"
+    set "_CSW_RC=!ERRORLEVEL!"
+    if not "!_CSW_RC!"=="0" (
         echo [ERROR] Spellcheck failed. Fix typos or add words to .cspell.json. 1>&2
         exit /b 1
     )
@@ -516,9 +574,11 @@ if !_SLS_N! lss 1 set "_SLS_N=1"
 set "_SLS_DONE=0"
 where gawk >nul 2>&1
 if not errorlevel 1 (
+    set "SLS_N=!_SLS_N!"
+    set "SLS_PFX=!_SLS_PFX:\=/!"
+    set "SLS_SFX=.TXT"
     set "_SLS_AWK_IN=!_SLS_IN:\=/!"
-    set "_SLS_AWK_PFX=!_SLS_PFX:\=/!"
-    for /f "usebackq tokens=1" %%C in (`gawk -v n^="!_SLS_N!" -v pfx^="!_SLS_AWK_PFX!" "NF { c++; m = ((c - 1) %% n) + 1; f = pfx m \".TXT\"; print $0 > f } END { print c + 0 }" "!_SLS_AWK_IN!" 2^>nul`) do (
+    for /f "usebackq tokens=1" %%C in (`gawk "BEGIN { n = ENVIRON[\"SLS_N\"] + 0; if (n < 1) n = 1; pfx = ENVIRON[\"SLS_PFX\"]; sfx = ENVIRON[\"SLS_SFX\"] } NF { c++; m = ((c - 1) %% n) + 1; f = pfx m sfx; print $0 >> f; close(f) } END { print c + 0 }" "!_SLS_AWK_IN!" 2^>nul`) do (
         set "_SLS_DONE=1"
     )
 )
@@ -541,10 +601,18 @@ exit /b 0
 set "_SCW_SHARD=%~2"
 if "!_SCW_SHARD!"=="" exit /b 0
 if not exist "!_SCW_SHARD!" exit /b 0
+if "!HOOK_REPO_ROOT!"=="" (
+    set "HOOK_REPO_ROOT=%CD%"
+    if not exist "!HOOK_REPO_ROOT!\.git" if exist "!LIBSCRIPT_ROOT_DIR!\.git" set "HOOK_REPO_ROOT=!LIBSCRIPT_ROOT_DIR!"
+    for /f "delims=" %%R in ('git rev-parse --show-toplevel 2^>nul') do (
+        if exist "%%~fR" set "HOOK_REPO_ROOT=%%~fR"
+    )
+)
+cd /d "!HOOK_REPO_ROOT!" 2>nul
 call :load_shellcheck_env
 if not defined SHELLCHECK_OPT_ARGS (
     set "SHELLCHECK_OPT_ARGS="
-    shellcheck --list-optional 2>nul | findstr /C:"useless-use-of-cat" >nul 2>&1
+    shellcheck --list-optional <nul 2>nul | findstr /C:"useless-use-of-cat" >nul 2>&1
     if not errorlevel 1 set "SHELLCHECK_OPT_ARGS=-o useless-use-of-cat"
 )
 set "_SCW_B="
@@ -554,14 +622,14 @@ for /f "usebackq delims=" %%F in ("!_SCW_SHARD!") do (
     set "_SCW_B=!_SCW_B! "%%F""
     set /a "_SCW_N+=1"
     if "!_SCW_N!"=="100" (
-        shellcheck -s sh !SHELLCHECK_OPT_ARGS! !_SCW_B!
+        shellcheck -s sh !SHELLCHECK_OPT_ARGS! !_SCW_B! <nul
         if errorlevel 1 set "_SCW_FAIL=1"
         set "_SCW_B="
         set /a "_SCW_N=0"
     )
 )
 if not "!_SCW_N!"=="0" (
-    shellcheck -s sh !SHELLCHECK_OPT_ARGS! !_SCW_B!
+    shellcheck -s sh !SHELLCHECK_OPT_ARGS! !_SCW_B! <nul
     if errorlevel 1 set "_SCW_FAIL=1"
 )
 if "!_SCW_FAIL!"=="1" exit /b 1
@@ -573,6 +641,14 @@ exit /b 0
 set "_WCW_SHARD=%~2"
 if "!_WCW_SHARD!"=="" exit /b 0
 if not exist "!_WCW_SHARD!" exit /b 0
+if "!HOOK_REPO_ROOT!"=="" (
+    set "HOOK_REPO_ROOT=%CD%"
+    if not exist "!HOOK_REPO_ROOT!\.git" if exist "!LIBSCRIPT_ROOT_DIR!\.git" set "HOOK_REPO_ROOT=!LIBSCRIPT_ROOT_DIR!"
+    for /f "delims=" %%R in ('git rev-parse --show-toplevel 2^>nul') do (
+        if exist "%%~fR" set "HOOK_REPO_ROOT=%%~fR"
+    )
+)
+cd /d "!HOOK_REPO_ROOT!" 2>nul
 call :load_wincheck_env
 set "_WCW_EXCL=%LIBSCRIPT_WINCHECK_EXCLUDE%"
 if "!_WCW_EXCL!"=="" set "_WCW_EXCL=CMD1002,CMD2001,CMD2012,CMD2013,CMD3009,CMD4010"
@@ -583,14 +659,14 @@ for /f "usebackq delims=" %%F in ("!_WCW_SHARD!") do (
     set "_WCW_B=!_WCW_B! "%%F""
     set /a "_WCW_N+=1"
     if "!_WCW_N!"=="110" (
-        wincheck --exclude "!_WCW_EXCL!" !_WCW_B!
+        wincheck --exclude "!_WCW_EXCL!" !_WCW_B! <nul
         if errorlevel 1 set "_WCW_FAIL=1"
         set "_WCW_B="
         set /a "_WCW_N=0"
     )
 )
 if not "!_WCW_N!"=="0" (
-    wincheck --exclude "!_WCW_EXCL!" !_WCW_B!
+    wincheck --exclude "!_WCW_EXCL!" !_WCW_B! <nul
     if errorlevel 1 set "_WCW_FAIL=1"
 )
 if "!_WCW_FAIL!"=="1" exit /b 1

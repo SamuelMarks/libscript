@@ -66,10 +66,30 @@ echo   --help, -h, /?, -?  Show this help message.
 exit /b 0
 
 :: ## main
-:: Dispatches HTML documentation generation to the PowerShell implementation.
+:: Dispatches HTML documentation generation via zero-PowerShell dash/sh or PowerShell fallback.
 :main
 set "REPO_ROOT=!LIBSCRIPT_ROOT_DIR!"
 set "LIBSCRIPT_EXTENDED_SCHEMAS=workloads/constellations/constellation.schema.json engine/schemas/consensus-state.schema.json workloads/schemas/payload.schema.json traits/trait.schema.json engine/schemas/manifest.schema.json"
+
+if exist "!LIBSCRIPT_ROOT_DIR!\_lib\utilities\dash\env.cmd" (
+    call "!LIBSCRIPT_ROOT_DIR!\_lib\utilities\dash\env.cmd" >nul 2>&1
+)
+where dash >nul 2>&1
+if "%ERRORLEVEL%" EQU "0" (
+    set "LIBSCRIPT_ROOT_DIR=!LIBSCRIPT_ROOT_DIR:\=/!"
+    set "_GHD_SH=!SCRIPT_DIR:\=/!/generate_html_docs.sh"
+    set "STACK="
+    dash "!_GHD_SH!" %*
+    exit /b !ERRORLEVEL!
+)
+where sh >nul 2>&1
+if "%ERRORLEVEL%" EQU "0" (
+    set "LIBSCRIPT_ROOT_DIR=!LIBSCRIPT_ROOT_DIR:\=/!"
+    set "_GHD_SH=!SCRIPT_DIR:\=/!/generate_html_docs.sh"
+    set "STACK="
+    sh "!_GHD_SH!" %*
+    exit /b !ERRORLEVEL!
+)
 
 where powershell >nul 2>&1
 if "%ERRORLEVEL%" EQU "0" (

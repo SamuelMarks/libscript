@@ -182,7 +182,7 @@ case "$ACTION" in
       [ -d "${LIBSCRIPT_HOME:-${HOME:-/root}/.libscript}/shellcheck" ] && ls -1 "${LIBSCRIPT_HOME:-${HOME:-/root}/.libscript}/shellcheck"
     else
       if command -v shellcheck >/dev/null 2>&1; then
-        shellcheck --version || true
+        shellcheck --version </dev/null || true
       fi
     fi
     ;;

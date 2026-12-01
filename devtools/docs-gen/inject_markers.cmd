@@ -58,8 +58,6 @@ goto :main
 :: ## show_help
 :: Displays command-line usage instructions and available options.
 :show_help
-:: ## show_help
-:: Displays command-line usage instructions and available options.
 echo Usage: %~nx0
 echo Injects specific markers or tags into documentation files.
 echo.
@@ -68,17 +66,33 @@ echo   --help, -h, /?, -?  Show this help message.
 exit /b 0
 
 :: ## main
-:: Executes the primary orchestration workflow for this script.
+:: Injects <!-- BEGIN_VARS --> and <!-- BEGIN_PLATFORMS --> markers into README.md files.
 :main
-:: ## main
-:: Injects <!-- BEGIN_VARS --> and <!-- BEGIN_PLATFORMS --> markers into
-:: README.md files. Windows equivalent of inject_markers.sh
-
 set "ROOT_DIR=!LIBSCRIPT_ROOT_DIR!"
+
+if exist "!LIBSCRIPT_ROOT_DIR!\_lib\utilities\dash\env.cmd" (
+    call "!LIBSCRIPT_ROOT_DIR!\_lib\utilities\dash\env.cmd" >nul 2>&1
+)
+where dash >nul 2>&1
+if "%ERRORLEVEL%" EQU "0" (
+    set "LIBSCRIPT_ROOT_DIR=!LIBSCRIPT_ROOT_DIR:\=/!"
+    set "_IM_SH=!SCRIPT_DIR:\=/!/inject_markers.sh"
+    set "STACK="
+    dash "!_IM_SH!" %*
+    exit /b !ERRORLEVEL!
+)
+where sh >nul 2>&1
+if "%ERRORLEVEL%" EQU "0" (
+    set "LIBSCRIPT_ROOT_DIR=!LIBSCRIPT_ROOT_DIR:\=/!"
+    set "_IM_SH=!SCRIPT_DIR:\=/!/inject_markers.sh"
+    set "STACK="
+    sh "!_IM_SH!" %*
+    exit /b !ERRORLEVEL!
+)
 
 where powershell >nul 2>&1
 if not "%ERRORLEVEL%"=="0" (
-    echo [ERROR] PowerShell not found. Cannot inject markers on Windows.
+    echo [ERROR] Neither LibScript dash/sh nor PowerShell found. Cannot inject markers on Windows. 1>&2
     exit /b 1
 )
 

@@ -316,7 +316,8 @@ audit_sh_batch() {
       interp_hits = ""; leak_hits = ""; commented_dep_hits = "";
       has_stack_pop = 0; has_bare_home = 0;
       self_exec_dollar0_hits = ""; unzip_no_o_hits = ""; libscript_home_bare_hits = "";
-      dash_return_probe_hits = "";
+      dash_return_probe_hits = ""; clobbered_sn_hits = ""; heredoc_dollar0_hits = "";
+      has_active_sn = 0; sn_was_clobbered = 0;
     }
     BEGIN {} function emit(f, r, m) {
       print f "|" r "|" m
@@ -391,6 +392,12 @@ audit_sh_batch() {
       if (f !~ /audit_standards\.sh$/ && self_exec_dollar0_hits != "") {
         emit(f, "THIS_FILE_DANCE", "Self-re-invocation via $0 instead of STACK=\x27\x27 ... \"${THIS_FILE}\": " self_exec_dollar0_hits)
       }
+      if (f !~ /audit_standards\.sh$/ && heredoc_dollar0_hits != "") {
+        emit(f, "HEREDOC_DIRNAME_DOLLAR0", "Generated script heredoc resolves directory from positional arg zero instead of canonical THIS_FILE dance: " heredoc_dollar0_hits)
+      }
+      if (f !~ /audit_standards\.sh$/ && clobbered_sn_hits != "") {
+        emit(f, "CLOBBERED_SCRIPT_NAME", "Sourcing ${SCRIPT_NAME} after intermediate libscript_depends or unset SCRIPT_NAME clobbered it: " clobbered_sn_hits)
+      }
       if (f !~ /audit_standards\.sh$/ && unzip_no_o_hits != "") {
         emit(f, "IDEMPOTENCY", "Non-idempotent unzip without -o overwrite flag: " unzip_no_o_hits)
       }
@@ -420,7 +427,7 @@ audit_sh_batch() {
       }
       if ($0 ~ /STACK=.*THIS_FILE/) has_stack_pop = 1
       if ($0 !~ /^[[:space:]]*#/ && ($0 ~ /\$HOME([^A-Za-z0-9_]|$)/ || $0 ~ /\$\{HOME\}/)) has_bare_home = 1
-      if ($0 ~ /^[[:space:]]*(sudo[[:space:]]+)?(mount|umount|losetup|fdisk|sfdisk|parted|mkfs(\.[a-z0-9]+)?|cryptsetup)[[:space:]]/) {
+      if ($0 ~ /^[[:space:]]*(sudo[[:space:]]+)?(mount|umount|fusermount|losetup|fdisk|sfdisk|parted|mkfs(\.[a-z0-9]+)?|cryptsetup)[[:space:]]/) {
         boundary_hits = (boundary_hits ? boundary_hits "; " : "") FNR ":" $0
       }
       if ($0 ~ /python3?[[:space:]]+-m[[:space:]]+venv[[:space:]]+(\/tmp|~\/|[$]HOME\/|\.\/\.venv)/) {
@@ -451,6 +458,9 @@ audit_sh_batch() {
         }
         if (!heredoc_quoted && $0 ~ /\$\{LIBSCRIPT_HOME:-\$(\{HOME\}|HOME)\//) {
           libscript_home_bare_hits = (libscript_home_bare_hits ? libscript_home_bare_hits "; " : "") FNR ":" $0
+        }
+        if (!heredoc_quoted && $0 ~ /dirname[[:space:]]+(--[[:space:]]+)?"\\\$[\x30]"/) {
+          heredoc_dollar0_hits = (heredoc_dollar0_hits ? heredoc_dollar0_hits "; " : "") FNR ":" $0
         }
         next
       }
@@ -591,6 +601,18 @@ audit_sh_batch() {
         }
         if ($0 ~ /SCRIPT_NAME=/) {
           last_script_name_nr = FNR
+          has_active_sn = 1
+          sn_was_clobbered = 0
+        }
+        if ($0 ~ /^[[:space:]]*\.[[:space:]]+"\$\{?SCRIPT_NAME\}?"/) {
+          if (!has_active_sn || sn_was_clobbered) {
+            clobbered_sn_hits = (clobbered_sn_hits ? clobbered_sn_hits "; " : "") FNR ":" $0
+          }
+          has_active_sn = 0
+          sn_was_clobbered = 0
+        }
+        if (has_active_sn && ($0 ~ /unset[[:space:]]+SCRIPT_NAME/ || $0 ~ /(^|[[:space:];|&(])libscript_depends[[:space:]]/) && $0 !~ /\.[[:space:]]+"\$\{?SCRIPT_NAME\}?"/) {
+          sn_was_clobbered = 1
         }
         if ($0 ~ /(^|[[:space:];|&()])\.[[:space:]]+["\x27]?(\$[{]?SCRIPT_DIR[}]?|\$[{]?LIBSCRIPT_ROOT_DIR[}]?|\$[{]?REPO_ROOT[}]?)\/[^[:space:]"\x27;]+\.sh["\x27]?([[:space:];|&)]|$)/) {
           if (FNR - last_script_name_nr > 4 && $0 !~ /SCRIPT_NAME/) {

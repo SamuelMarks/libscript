@@ -26,7 +26,11 @@ def compute_mapped_libtpu() -> Tuple[str, str]:
         with open("/proc/self/maps", "r", encoding="utf-8", errors="ignore") as handle:
             for line in handle:
                 parts = line.strip().split(None, 5)
-                if len(parts) >= 6 and parts[5].endswith("libtpu.so") and os.path.isfile(parts[5]):
+                if (
+                    len(parts) >= 6
+                    and parts[5].endswith("libtpu.so")
+                    and os.path.isfile(parts[5])
+                ):
                     mapped_so = os.path.realpath(parts[5])
                     break
     if not mapped_so:
@@ -45,7 +49,13 @@ def compute_mapped_libtpu() -> Tuple[str, str]:
 def compute_quantiles_ms(samples_ms: List[float]) -> Dict[str, float]:
     """Computes p25, p50, p75, p99, and IQR in milliseconds from measured trial samples."""
     if not samples_ms:
-        return {"p25_ms": 0.0, "p50_ms": 0.0, "p75_ms": 0.0, "p99_ms": 0.0, "iqr_ms": 0.0}
+        return {
+            "p25_ms": 0.0,
+            "p50_ms": 0.0,
+            "p75_ms": 0.0,
+            "p99_ms": 0.0,
+            "iqr_ms": 0.0,
+        }
     ordered = sorted(samples_ms)
     n = len(ordered)
 
@@ -66,7 +76,9 @@ def compute_quantiles_ms(samples_ms: List[float]) -> Dict[str, float]:
     }
 
 
-def time_workload(step_fn: Callable[[], Any], warmup: int, trials: int) -> Tuple[float, Dict[str, float]]:
+def time_workload(
+    step_fn: Callable[[], Any], warmup: int, trials: int
+) -> Tuple[float, Dict[str, float]]:
     """Separates first-call cold XLA/TPU compile latency from steady-state step quantiles."""
     t0 = time.perf_counter()
     step_fn()
@@ -91,7 +103,9 @@ def make_seed42_inputs(np_mod: Any, m: int = 4096) -> Tuple[Any, Any]:
     return a, b
 
 
-def run_jax_cell(warmup: int, trials: int) -> Tuple[int, float, List[Dict[str, Any]], List[float]]:
+def run_jax_cell(
+    warmup: int, trials: int
+) -> Tuple[int, float, List[Dict[str, Any]], List[float]]:
     """Benchmarks JAX single-chip bf16/f32 GEMM, SwiGLU MLP + AdamW, and shard_map SPMD on TPU."""
     import numpy as np
 
@@ -113,8 +127,12 @@ def run_jax_cell(warmup: int, trials: int) -> Tuple[int, float, List[Dict[str, A
     def gemm_bf16(x: Any, y: Any) -> Any:
         return jnp.matmul(x, y)
 
-    gemm_comp, gemm_q = time_workload(lambda: gemm_bf16(a_bf, b_bf).block_until_ready(), warmup, trials)
-    out_probe = np.asarray(gemm_bf16(a_bf, b_bf).astype(jnp.float32)).reshape(-1)[:64].tolist()
+    gemm_comp, gemm_q = time_workload(
+        lambda: gemm_bf16(a_bf, b_bf).block_until_ready(), warmup, trials
+    )
+    out_probe = (
+        np.asarray(gemm_bf16(a_bf, b_bf).astype(jnp.float32)).reshape(-1)[:64].tolist()
+    )
 
     w1 = jax.device_put(jnp.asarray(a_np[:2048, :4096], dtype=jnp.bfloat16), devs[0])
     w2 = jax.device_put(jnp.asarray(b_np[:2048, :4096], dtype=jnp.bfloat16), devs[0])
@@ -139,7 +157,9 @@ def run_jax_cell(warmup: int, trials: int) -> Tuple[int, float, List[Dict[str, A
     )
 
     mesh = Mesh(np.array(devs), ("data",))
-    sharded_in = jax.device_put(jnp.ones((chips * 256, 2048), dtype=jnp.bfloat16), devs[0])
+    sharded_in = jax.device_put(
+        jnp.ones((chips * 256, 2048), dtype=jnp.bfloat16), devs[0]
+    )
 
     @jax.jit
     def spmd_collective(x: Any) -> Any:
@@ -161,7 +181,9 @@ def run_jax_cell(warmup: int, trials: int) -> Tuple[int, float, List[Dict[str, A
     return chips, init_ms, workloads, [float(v) for v in out_probe]
 
 
-def run_keras_jax_cell(warmup: int, trials: int) -> Tuple[int, float, List[Dict[str, Any]], List[float]]:
+def run_keras_jax_cell(
+    warmup: int, trials: int
+) -> Tuple[int, float, List[Dict[str, Any]], List[float]]:
     """Benchmarks Keras 3 (KERAS_BACKEND=jax) MHA + SwiGLU inference and AdamW training on TPU."""
     os.environ["KERAS_BACKEND"] = "jax"
     import numpy as np
@@ -190,14 +212,20 @@ def run_keras_jax_cell(warmup: int, trials: int) -> Tuple[int, float, List[Dict[
     ffn = keras.layers.Dense(512)(gate * up)
     out = keras.layers.LayerNormalization()(x + ffn)
     model = keras.Model(inp, out)
-    model.compile(optimizer=keras.optimizers.AdamW(learning_rate=1e-4), loss="mse", jit_compile=True)
+    model.compile(
+        optimizer=keras.optimizers.AdamW(learning_rate=1e-4),
+        loss="mse",
+        jit_compile=True,
+    )
 
     rng = np.random.default_rng(42)
     bx = rng.standard_normal((16, 64, 512), dtype=np.float32)
     by = rng.standard_normal((16, 64, 512), dtype=np.float32)
 
     inf_comp, inf_q = time_workload(lambda: model.predict_on_batch(bx), warmup, trials)
-    trn_comp, trn_q = time_workload(lambda: model.train_on_batch(bx, by), warmup, trials)
+    trn_comp, trn_q = time_workload(
+        lambda: model.train_on_batch(bx, by), warmup, trials
+    )
     workloads = [
         {"id": "keras_mha_swiglu_infer", "compile_ms": inf_comp, **inf_q},
         {"id": "keras_mha_swiglu_train_adamw", "compile_ms": trn_comp, **trn_q},
@@ -205,7 +233,9 @@ def run_keras_jax_cell(warmup: int, trials: int) -> Tuple[int, float, List[Dict[
     return chips, init_ms, workloads, [float(v) for v in probe]
 
 
-def run_pytorch_tpu_cell(warmup: int, trials: int) -> Tuple[int, float, List[Dict[str, Any]], List[float]]:
+def run_pytorch_tpu_cell(
+    warmup: int, trials: int
+) -> Tuple[int, float, List[Dict[str, Any]], List[float]]:
     """Benchmarks PyTorch / TorchTPU (torch_xla PJRT) GEMM, lazy mark_step, and openxla compile."""
     import numpy as np
 
@@ -270,7 +300,9 @@ def run_pytorch_tpu_cell(warmup: int, trials: int) -> Tuple[int, float, List[Dic
     return chips, init_ms, workloads, [float(v) for v in probe]
 
 
-def run_tensorflow_tpu_cell(warmup: int, trials: int) -> Tuple[int, float, List[Dict[str, Any]], List[float]]:
+def run_tensorflow_tpu_cell(
+    warmup: int, trials: int
+) -> Tuple[int, float, List[Dict[str, Any]], List[float]]:
     """Benchmarks TensorFlow (tensorflow-tpu / PJRT) TPUStrategy bf16 GEMM and GradientTape step."""
     import numpy as np
 
@@ -278,7 +310,11 @@ def run_tensorflow_tpu_cell(warmup: int, trials: int) -> Tuple[int, float, List[
     import tensorflow as tf
 
     pjrt_plugin = os.environ.get("TF_PJRT_PLUGIN_LIBRARY_PATH", "")
-    if pjrt_plugin and os.path.isfile(pjrt_plugin) and hasattr(tf.config.experimental, "register_device_plugin"):
+    if (
+        pjrt_plugin
+        and os.path.isfile(pjrt_plugin)
+        and hasattr(tf.config.experimental, "register_device_plugin")
+    ):
         tf.config.experimental.register_device_plugin(pjrt_plugin)
 
     resolver = tf.distribute.cluster_resolver.TPUClusterResolver(tpu="local")
@@ -328,8 +364,14 @@ def run_tensorflow_tpu_cell(warmup: int, trials: int) -> Tuple[int, float, List[
 
 def main() -> int:
     """CLI entrypoint executing one (framework, provider) Cloud TPU VM benchmark cell."""
-    parser = argparse.ArgumentParser(description="Cloud TPU 4-framework libtpu vs libtpu-rs runner")
-    parser.add_argument("--framework", required=True, choices=["jax", "keras_jax", "pytorch_tpu", "tensorflow_tpu"])
+    parser = argparse.ArgumentParser(
+        description="Cloud TPU 4-framework libtpu vs libtpu-rs runner"
+    )
+    parser.add_argument(
+        "--framework",
+        required=True,
+        choices=["jax", "keras_jax", "pytorch_tpu", "tensorflow_tpu"],
+    )
     parser.add_argument("--provider", required=True, choices=["og", "rs"])
     parser.add_argument("--warmup", type=int, default=5)
     parser.add_argument("--trials", type=int, default=20)
@@ -356,7 +398,7 @@ def main() -> int:
 
     primary = workloads[0]
     p50_s = max(float(primary["p50_ms"]) / 1000.0, 1e-9)
-    tflops = round((2.0 * (4096.0 ** 3)) / (p50_s * 1e12), 3)
+    tflops = round((2.0 * (4096.0**3)) / (p50_s * 1e12), 3)
     ru = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
     rss_bytes = int(ru * 1024) if sys.platform.startswith("linux") else int(ru)
 

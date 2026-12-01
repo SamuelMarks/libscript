@@ -69,8 +69,28 @@ echo   --help, -h, /?, -?             Show this help message.
 exit /b 0
 
 :: ## main
-:: Dispatches execution to PowerShell implementation.
+:: Dispatches execution via zero-PowerShell dash/sh before PowerShell fallback.
 :main
+if exist "!LIBSCRIPT_ROOT_DIR!\_lib\utilities\dash\env.cmd" (
+    call "!LIBSCRIPT_ROOT_DIR!\_lib\utilities\dash\env.cmd" >nul 2>&1
+)
+where dash >nul 2>&1
+if "%ERRORLEVEL%" EQU "0" (
+    set "LIBSCRIPT_ROOT_DIR=!LIBSCRIPT_ROOT_DIR:\=/!"
+    set "_DC_SH=!SCRIPT_DIR:\=/!/doc_coverage.sh"
+    set "STACK="
+    dash "!_DC_SH!" %*
+    exit /b !ERRORLEVEL!
+)
+where sh >nul 2>&1
+if "%ERRORLEVEL%" EQU "0" (
+    set "LIBSCRIPT_ROOT_DIR=!LIBSCRIPT_ROOT_DIR:\=/!"
+    set "_DC_SH=!SCRIPT_DIR:\=/!/doc_coverage.sh"
+    set "STACK="
+    sh "!_DC_SH!" %*
+    exit /b !ERRORLEVEL!
+)
+
 set "PS_CMD="
 where powershell.exe >nul 2>&1
 if "%ERRORLEVEL%" EQU "0" set "PS_CMD=powershell.exe"
@@ -84,17 +104,5 @@ if defined PS_CMD (
     exit /b !ERRORLEVEL!
 )
 
-if exist "!LIBSCRIPT_ROOT_DIR!\_lib\utilities\dash\env.cmd" (
-    call "!LIBSCRIPT_ROOT_DIR!\_lib\utilities\dash\env.cmd" >nul 2>&1
-)
-where dash >nul 2>&1
-if "%ERRORLEVEL%" EQU "0" (
-    set "LIBSCRIPT_ROOT_DIR=!LIBSCRIPT_ROOT_DIR:\=/!"
-    set "_DC_SH=!SCRIPT_DIR:\=/!/doc_coverage.sh"
-    set "STACK="
-    dash "!_DC_SH!" %*
-    exit /b !ERRORLEVEL!
-)
-
-echo [ERROR] Neither PowerShell nor LibScript dash found to execute doc_coverage audit. 1>&2
+echo [ERROR] Neither LibScript dash/sh nor PowerShell found to execute doc_coverage audit. 1>&2
 exit /b 1

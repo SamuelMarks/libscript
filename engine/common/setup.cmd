@@ -49,3 +49,19 @@ goto :find_root
 :root_found
 
 call "!SCRIPT_DIR!\setup_base.cmd" %*
+set "_SETUP_RC=!ERRORLEVEL!"
+if "!_SETUP_RC!"=="0" (
+    if not "%LIBSCRIPT_LISTEN_SOCKET%"=="" (
+        set "STACK="
+        call "!LIBSCRIPT_ROOT_DIR!\libscript.cmd" netctl --listen "unix:%LIBSCRIPT_LISTEN_SOCKET%" >nul 2>&1 || rem
+    ) else if not "%LIBSCRIPT_LISTEN_ADDRESS%"=="" (
+        if not "%LIBSCRIPT_LISTEN_PORT%"=="" (
+            set "STACK="
+            call "!LIBSCRIPT_ROOT_DIR!\libscript.cmd" netctl --listen "%LIBSCRIPT_LISTEN_ADDRESS%:%LIBSCRIPT_LISTEN_PORT%" >nul 2>&1 || rem
+        )
+    ) else if not "%LIBSCRIPT_LISTEN_PORT%"=="" (
+        set "STACK="
+        call "!LIBSCRIPT_ROOT_DIR!\libscript.cmd" netctl --listen "%LIBSCRIPT_LISTEN_PORT%" >nul 2>&1 || rem
+    )
+)
+exit /b !_SETUP_RC!

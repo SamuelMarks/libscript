@@ -52,10 +52,10 @@ printf '[MATRIX] Checking Unikernel target validation...\n'
 "${LIBSCRIPT_ROOT_DIR}/libscript.sh" config os --validate="${LIBSCRIPT_ROOT_DIR}/synthesis/profiles/unikernel/unikraft-nginx-redis.json"
 
 # 5. Verify Windows batch parity scripts existence
-printf '[MATRIX] Checking Windows batch parity across orchestration and packaging tools...\n'
+printf '[MATRIX] Checking Windows batch parity across synthesis and packaging tools...\n'
 MISSING_CMD=0
 set +f
-for sh_file in "${LIBSCRIPT_ROOT_DIR}/synthesis/distro/linux"/*.sh "${LIBSCRIPT_ROOT_DIR}/_lib/orchestration/packagers"/*.sh "${LIBSCRIPT_ROOT_DIR}/synthesis/repogen"/*.sh "${LIBSCRIPT_ROOT_DIR}/cli/commands/package_as"/*.sh; do
+for sh_file in "${LIBSCRIPT_ROOT_DIR}/synthesis/distro/linux"/*.sh "${LIBSCRIPT_ROOT_DIR}/synthesis/formats"/*.sh "${LIBSCRIPT_ROOT_DIR}/synthesis/repogen"/*.sh "${LIBSCRIPT_ROOT_DIR}/synthesis/cli.sh"; do
   [ -f "$sh_file" ] || continue
   cmd_file="${sh_file%.sh}.cmd"
   if [ ! -f "$cmd_file" ]; then

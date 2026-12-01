@@ -127,9 +127,36 @@ INSTALL_CMD="${OUTPUT_FOLDER}/install_${APP_NAME}.cmd"
 
 cat << GEN_SH > "$INSTALL_SH"
 #!/bin/sh
+# ## Overview
+# Generated stack installer for ${APP_NAME}.
+#
+# ## Usage
+# ./install_${APP_NAME}.sh [args...]
+
 set -feu
-SCRIPT_DIR=\$(cd -- "\$(dirname -- "\$0")" && pwd)
-: "\${LIBSCRIPT_ROOT_DIR:=${LIBSCRIPT_ROOT_DIR}}"
+
+if [ "\${SCRIPT_NAME-}" ]; then
+  THIS_FILE="\${SCRIPT_NAME}"
+elif [ "\${BASH_SOURCE-}" ]; then
+  THIS_FILE="\${BASH_SOURCE}"
+elif [ "\${ZSH_VERSION-}" ]; then
+  # shellcheck disable=SC2296
+  THIS_FILE="\${(%):-%x}"
+else
+  THIS_FILE="\${0}"
+fi
+
+case "\${STACK+x}" in
+  *':'"\${THIS_FILE}"':'*)
+    printf '[STOP]     processing "%s"\n' "\${THIS_FILE}" >&2
+    if (return 0 2>/dev/null); then return; else exit 0; fi ;;
+  *) printf '[CONTINUE] processing "%s"\n' "\${THIS_FILE}" >&2 ;;
+esac
+export STACK="\${STACK:-}\${THIS_FILE}"':'
+SCRIPT_DIR=\$(cd -- "\$(dirname -- "\${THIS_FILE}")" && pwd)
+: "\${LIBSCRIPT_ROOT_DIR:=\$(d="\$SCRIPT_DIR"; while [ ! -f "\$d/libscript.sh" ]; do n="\${d%/*}"; [ -z "\$n" ] && n="/"; [ "\$d" = "\$n" ] && break; d="\$n"; done; if [ -f "\$d/libscript.sh" ]; then printf '%s\n' "\$d"; else printf '%s\n' "${LIBSCRIPT_ROOT_DIR}"; fi)}"
+unset SCRIPT_NAME || true
+
 if jq -e '.stages' "\${SCRIPT_DIR}/execution-plan.json" >/dev/null 2>&1; then
   exec "\${LIBSCRIPT_ROOT_DIR}/engine/solver/execute_plan.sh" "\${SCRIPT_DIR}/execution-plan.json" "\$@"
 fi
@@ -141,16 +168,64 @@ chmod +x "$INSTALL_SH"
 
 cat << GEN_CMD > "$INSTALL_CMD"
 @echo off
+:: # install_${APP_NAME}.cmd
+::
+:: ## Overview
+:: Generated Windows Batch stack installer for ${APP_NAME}.
+::
+:: ## Usage
+:: install_${APP_NAME}.cmd [args...]
+
 setlocal EnableDelayedExpansion
+set "THIS_FILE=%~f0"
+
+if defined STACK (
+    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    if not errorlevel 1 (
+        echo [STOP] processing "!THIS_FILE!" >&2
+        exit /b 0
+    )
+)
+set "STACK=%STACK%:!THIS_FILE!:"
+
 set "SCRIPT_DIR=%~dp0"
-if "%LIBSCRIPT_ROOT_DIR%"=="" set "LIBSCRIPT_ROOT_DIR=${LIBSCRIPT_ROOT_DIR}"
-jq -e ".stages" "%SCRIPT_DIR%execution-plan.json" >nul 2>&1
+if "%SCRIPT_DIR:~-1%"=="\" set "SCRIPT_DIR=%SCRIPT_DIR:~0,-1%"
+
+if not defined LIBSCRIPT_ROOT_DIR (
+    set "d=!SCRIPT_DIR!"
+    call :find_root
+)
+goto :root_found
+
+:: ## find_root
+:: Ascends the directory tree looking for ROOT or libscript.cmd.
+:find_root
+if exist "!d!\libscript.cmd" (
+    set "LIBSCRIPT_ROOT_DIR=!d!"
+    exit /b 0
+)
+if exist "!d!\ROOT" (
+    set "LIBSCRIPT_ROOT_DIR=!d!"
+    exit /b 0
+)
+for %%P in ("!d!") do set "parent=%%~dpP"
+set "d=!parent:~0,-1!"
+if "!d!"=="" (
+    set "LIBSCRIPT_ROOT_DIR=${LIBSCRIPT_ROOT_DIR}"
+    exit /b 0
+)
+goto :find_root
+
+:: ## root_found
+:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+:root_found
+jq -e ".stages" "!SCRIPT_DIR!\execution-plan.json" >nul 2>&1
 if not errorlevel 1 (
-    call "%LIBSCRIPT_ROOT_DIR%\engine\solver\execute_plan.cmd" "%SCRIPT_DIR%execution-plan.json" %*
+    call "!LIBSCRIPT_ROOT_DIR!\engine\solver\execute_plan.cmd" "!SCRIPT_DIR!\execution-plan.json" %*
     exit /b !ERRORLEVEL!
 )
-for /f "usebackq delims=" %%P in (\`jq -r ".selected[]?.name // empty" "%SCRIPT_DIR%execution-plan.json"\`) do (
-    call "%LIBSCRIPT_ROOT_DIR%\libscript.cmd" install "%%P" latest || exit /b 1
+for /f "usebackq delims=" %%P in (\`jq -r ".selected[]?.name // empty" "!SCRIPT_DIR!\execution-plan.json"\`) do (
+    call "!LIBSCRIPT_ROOT_DIR!\libscript.cmd" install "%%P" latest || exit /b 1
 )
 exit /b 0
 GEN_CMD

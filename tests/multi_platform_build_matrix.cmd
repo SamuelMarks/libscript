@@ -53,15 +53,42 @@ echo [MATRIX] Starting Multi-Platform Host Build Matrix Verification on Windows.
 
 echo [MATRIX] Checking Glibc Linux target validation...
 call "%LIBSCRIPT_ROOT_DIR%\libscript.cmd" config os --validate="%LIBSCRIPT_ROOT_DIR%\synthesis\profiles\linux\linux-standard-server-glibc.json"
+if errorlevel 1 exit /b 1
 
 echo [MATRIX] Checking Musl Linux target validation...
 call "%LIBSCRIPT_ROOT_DIR%\libscript.cmd" config os --validate="%LIBSCRIPT_ROOT_DIR%\synthesis\profiles\linux\linux-minimal-headless-musl.json"
+if errorlevel 1 exit /b 1
 
 echo [MATRIX] Checking FreeBSD target validation...
 call "%LIBSCRIPT_ROOT_DIR%\libscript.cmd" config os --validate="%LIBSCRIPT_ROOT_DIR%\synthesis\profiles\freebsd\freebsd-server-standard.json"
+if errorlevel 1 exit /b 1
 
 echo [MATRIX] Checking Unikernel target validation...
 call "%LIBSCRIPT_ROOT_DIR%\libscript.cmd" config os --validate="%LIBSCRIPT_ROOT_DIR%\synthesis\profiles\unikernel\unikraft-nginx-redis.json"
+if errorlevel 1 exit /b 1
+
+echo [MATRIX] Checking Windows batch parity across synthesis and packaging tools...
+set "MISSING_CMD=0"
+for %%D in ("%LIBSCRIPT_ROOT_DIR%\synthesis\distro\linux" "%LIBSCRIPT_ROOT_DIR%\synthesis\formats" "%LIBSCRIPT_ROOT_DIR%\synthesis\repogen") do (
+    for %%S in ("%%~D\*.sh") do (
+        if exist "%%~fS" (
+            if not exist "%%~dpnS.cmd" (
+                echo [FAIL] Missing Windows batch parity for: %%~fS >&2
+                set "MISSING_CMD=1"
+            )
+        )
+    )
+)
+if exist "%LIBSCRIPT_ROOT_DIR%\synthesis\cli.sh" (
+    if not exist "%LIBSCRIPT_ROOT_DIR%\synthesis\cli.cmd" (
+        echo [FAIL] Missing Windows batch parity for: %LIBSCRIPT_ROOT_DIR%\synthesis\cli.sh >&2
+        set "MISSING_CMD=1"
+    )
+)
+if not "!MISSING_CMD!"=="0" (
+    echo [ERROR] Windows batch parity verification failed. >&2
+    exit /b 1
+)
 
 echo [OK] Multi-platform host build matrix verification passed successfully on Windows.
 exit /b 0

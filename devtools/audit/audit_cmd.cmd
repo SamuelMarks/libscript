@@ -61,8 +61,14 @@ if "!_AC_FMT!"=="" set "_AC_FMT=tty"
 set "_AC_EXCL=%LIBSCRIPT_WINCHECK_EXCLUDE%"
 if "!_AC_EXCL!"=="" set "_AC_EXCL=CMD1002,CMD2001,CMD2012,CMD2013,CMD3009,CMD4010"
 set "_AC_INCL=%LIBSCRIPT_WINCHECK_INCLUDE%"
-set "_AC_EXP_LIST=%TEMP%\libscript_ac_exp_!RANDOM!_!RANDOM!.txt"
-set "_AC_CAND_LIST=%TEMP%\libscript_ac_cand_!RANDOM!_!RANDOM!.txt"
+set "_AC_TMP_BASE=%TEMP%"
+if not "!_AC_TMP_BASE!"=="" if not exist "!_AC_TMP_BASE!" set "_AC_TMP_BASE="
+if "!_AC_TMP_BASE!"=="" set "_AC_TMP_BASE=%TMP%"
+if not "!_AC_TMP_BASE!"=="" if not exist "!_AC_TMP_BASE!" set "_AC_TMP_BASE="
+if "!_AC_TMP_BASE!"=="" set "_AC_TMP_BASE=!LIBSCRIPT_ROOT_DIR!\tests_tmp"
+if not exist "!_AC_TMP_BASE!" mkdir "!_AC_TMP_BASE!" >nul 2>&1
+set "_AC_EXP_LIST=!_AC_TMP_BASE!\libscript_ac_exp_!RANDOM!_!RANDOM!.txt"
+set "_AC_CAND_LIST=!_AC_TMP_BASE!\libscript_ac_cand_!RANDOM!_!RANDOM!.txt"
 type nul > "!_AC_EXP_LIST!"
 type nul > "!_AC_CAND_LIST!"
 goto :parse_args
@@ -189,23 +195,40 @@ exit /b 0
 :args_done
 echo === LibScript Windows Batch ^(.cmd / .bat^) Static Analysis Audit ^(wincheck^) ===
 
-if /I "!_AC_MODE!"=="staged" (
-    for /f "delims=" %%F in ('git -C "!LIBSCRIPT_ROOT_DIR!" diff --no-ext-diff --cached --name-only --diff-filter=ACM -- "*.cmd" "*.bat" 2^>nul') do (
-        call :maybe_append_repo_rel "%%F"
-    )
-) else if /I "!_AC_MODE!"=="explicit" (
+if /I "!_AC_MODE!"=="explicit" (
     for /f "usebackq delims=" %%F in ("!_AC_EXP_LIST!") do (
         call :maybe_append_explicit "%%F"
     )
-) else (
-    for /f "delims=" %%F in ('git -C "!LIBSCRIPT_ROOT_DIR!" ls-files --cached --others --exclude-standard -- "*.cmd" "*.bat" 2^>nul') do (
+) else if /I "!_AC_MODE!"=="staged" (
+    pushd "!LIBSCRIPT_ROOT_DIR!" 2>nul
+    for /f "delims=" %%F in ('git diff --no-ext-diff --cached --name-only --diff-filter=ACM -- "*.cmd" "*.bat" 2^>nul') do (
         call :maybe_append_repo_rel "%%F"
     )
+    popd 2>nul
+) else (
+    set "_AC_RAW_LIST=!_AC_TMP_BASE!\libscript_ac_raw_!RANDOM!_!RANDOM!.txt"
+    set "_AC_DEL_LIST=!_AC_TMP_BASE!\libscript_ac_del_!RANDOM!_!RANDOM!.txt"
+    pushd "!LIBSCRIPT_ROOT_DIR!" 2>nul
+    git ls-files --cached --others --exclude-standard -- "*.cmd" "*.bat" > "!_AC_RAW_LIST!" 2>nul
+    git ls-files --deleted -- "*.cmd" "*.bat" > "!_AC_DEL_LIST!" 2>nul
+    set "_AC_HAS_DEL=0"
+    for %%Z in ("!_AC_DEL_LIST!") do if not "%%~zZ"=="" if not "%%~zZ"=="0" set "_AC_HAS_DEL=1"
+    if "!_AC_HAS_DEL!"=="0" (
+        findstr /V /I /R /C:"^node_modules[/\\]" /C:"[/\\]node_modules[/\\]" /C:"^\.git[/\\]" /C:"[/\\]\.git[/\\]" /C:"^tests_tmp[/\\]" /C:"[/\\]tests_tmp[/\\]" /C:"^cache[/\\]" /C:"[/\\]cache[/\\]" /C:"^build[/\\]" /C:"[/\\]build[/\\]" /C:"^gen[/\\]" /C:"[/\\]gen[/\\]" "!_AC_RAW_LIST!" > "!_AC_CAND_LIST!" 2>nul
+    ) else (
+        for /f "usebackq delims=" %%F in ("!_AC_RAW_LIST!") do (
+            call :maybe_append_repo_rel "%%F"
+        )
+    )
+    popd 2>nul
+    del /f /q "!_AC_RAW_LIST!" "!_AC_DEL_LIST!" >nul 2>&1
 )
 del /f /q "!_AC_EXP_LIST!" >nul 2>&1
 
 set "_AC_HAS_ANY=0"
-for %%Z in ("!_AC_CAND_LIST!") do if not "%%~zZ"=="0" set "_AC_HAS_ANY=1"
+if exist "!_AC_CAND_LIST!" (
+    for %%Z in ("!_AC_CAND_LIST!") do if not "%%~zZ"=="" if not "%%~zZ"=="0" set "_AC_HAS_ANY=1"
+)
 if "!_AC_HAS_ANY!"=="0" (
     del /f /q "!_AC_CAND_LIST!" >nul 2>&1
     echo [PASS] No .cmd or .bat scripts matched for auditing.
@@ -232,11 +255,22 @@ exit /b 0
 :: Appends a repository-relative .cmd/.bat path if not in an excluded scratch directory.
 :maybe_append_repo_rel
 set "_MAR_REL=%~1"
-set "_MAR_WIN=!_MAR_REL:/=\!"
-echo "!_MAR_WIN!" | findstr /I /C:"node_modules\" /C:"tests_tmp\" /C:".git\" /C:"gen\" /C:"cache\" /C:"build\" >nul 2>&1
-if not errorlevel 1 exit /b 0
+set "_MAR_N=!_MAR_REL:\=/!"
+if /I "!_MAR_N:~0,13!"=="node_modules/" exit /b 0
+if not "!_MAR_N:/node_modules/=!"=="!_MAR_N!" exit /b 0
+if /I "!_MAR_N:~0,5!"==".git/" exit /b 0
+if not "!_MAR_N:/.git/=!"=="!_MAR_N!" exit /b 0
+if /I "!_MAR_N:~0,10!"=="tests_tmp/" exit /b 0
+if not "!_MAR_N:/tests_tmp/=!"=="!_MAR_N!" exit /b 0
+if /I "!_MAR_N:~0,6!"=="cache/" exit /b 0
+if not "!_MAR_N:/cache/=!"=="!_MAR_N!" exit /b 0
+if /I "!_MAR_N:~0,6!"=="build/" exit /b 0
+if not "!_MAR_N:/build/=!"=="!_MAR_N!" exit /b 0
+if /I "!_MAR_N:~0,4!"=="gen/" exit /b 0
+if not "!_MAR_N:/gen/=!"=="!_MAR_N!" exit /b 0
+set "_MAR_WIN=!_MAR_N:/=\!"
 if exist "!LIBSCRIPT_ROOT_DIR!\!_MAR_WIN!" (
-    echo.!LIBSCRIPT_ROOT_DIR!\!_MAR_WIN!>> "!_AC_CAND_LIST!"
+    echo.!_MAR_N!>> "!_AC_CAND_LIST!"
 )
 exit /b 0
 
@@ -246,12 +280,19 @@ exit /b 0
 set "_MAE_P=%~1"
 for %%E in ("!_MAE_P!") do set "_MAE_EXT=%%~xE"
 if /I not "!_MAE_EXT!"==".cmd" if /I not "!_MAE_EXT!"==".bat" exit /b 0
-if exist "!_MAE_P!" (
-    echo.!_MAE_P!>> "!_AC_CAND_LIST!"
+set "_MAE_WIN=!_MAE_P:/=\!"
+if exist "!LIBSCRIPT_ROOT_DIR!\!_MAE_WIN!" (
+    echo.!_MAE_P:\=/!>> "!_AC_CAND_LIST!"
     exit /b 0
 )
-if exist "!LIBSCRIPT_ROOT_DIR!\!_MAE_P!" (
-    echo.!LIBSCRIPT_ROOT_DIR!\!_MAE_P!>> "!_AC_CAND_LIST!"
+if exist "!_MAE_P!" (
+    if exist "%ComSpec%" (
+        for %%E in ("!_MAE_P!") do echo.%%~fE>> "!_AC_CAND_LIST!"
+    ) else (
+        set "_MAE_N=!_MAE_P:\=/!"
+        if /I "!_MAE_N:~0,3!"=="C:/" set "_MAE_N=!_MAE_N:~2!"
+        echo.!_MAE_N!>> "!_AC_CAND_LIST!"
+    )
 )
 exit /b 0
 
@@ -265,7 +306,10 @@ if exist "!LIBSCRIPT_ROOT_DIR!\_lib\toolchains\win-cmd-rs\env.cmd" (
     set "STACK=!_AC_SAVED_ST!"
 )
 where wincheck >nul 2>&1
-if not errorlevel 1 exit /b 0
+if not errorlevel 1 (
+    wincheck --version <nul >nul 2>&1
+    if not errorlevel 1 exit /b 0
+)
 echo [BOOTSTRAP] wincheck not found on PATH; installing via LibScript win-cmd-rs component... >&2
 set "_AC_BOOT_VER=%WIN_CMD_RS_VERSION%"
 if "!_AC_BOOT_VER!"=="" set "_AC_BOOT_VER=latest"
@@ -289,6 +333,11 @@ if errorlevel 1 (
     echo [ERROR] wincheck binary still missing on PATH after win-cmd-rs bootstrap. >&2
     exit /b 1
 )
+wincheck --version <nul >nul 2>&1
+if errorlevel 1 (
+    echo [ERROR] wincheck binary failed version check after win-cmd-rs bootstrap. >&2
+    exit /b 1
+)
 exit /b 0
 
 :: ## worker_shard_entry
@@ -297,6 +346,7 @@ exit /b 0
 set "_WS_SHARD=%~2"
 if "!_WS_SHARD!"=="" exit /b 0
 if not exist "!_WS_SHARD!" exit /b 0
+pushd "!LIBSCRIPT_ROOT_DIR!" 2>nul
 if "!_AC_SEV!"=="" set "_AC_SEV=style"
 if "!_AC_DIA!"=="" set "_AC_DIA=cmd"
 if "!_AC_FMT!"=="" set "_AC_FMT=tty"
@@ -308,18 +358,19 @@ set "_WS_BATCH="
 set /a "_WS_CNT=0"
 set "_WS_FAIL=0"
 set "_WS_TMP_BASE=%TEMP%"
+if not "!_WS_TMP_BASE!"=="" if not exist "!_WS_TMP_BASE!" set "_WS_TMP_BASE="
 if "!_WS_TMP_BASE!"=="" set "_WS_TMP_BASE=%TMP%"
-if "!_WS_TMP_BASE!"=="" set "_WS_TMP_BASE=!LIBSCRIPT_ROOT_DIR!\build"
+if not "!_WS_TMP_BASE!"=="" if not exist "!_WS_TMP_BASE!" set "_WS_TMP_BASE="
+if "!_WS_TMP_BASE!"=="" set "_WS_TMP_BASE=!LIBSCRIPT_ROOT_DIR!\tests_tmp"
 if not exist "!_WS_TMP_BASE!" mkdir "!_WS_TMP_BASE!" >nul 2>&1
-for %%A in ("!_WS_TMP_BASE!") do set "_WS_TMP_BASE=%%~fA"
 set "_WS_CMD1002_TMP=!_WS_TMP_BASE!\ls_wc_1002_!RANDOM!_!RANDOM!.txt"
 for /f "usebackq delims=" %%B in ("!_WS_SHARD!") do (
     set "_WS_BATCH=!_WS_BATCH! "%%B""
     set /a "_WS_CNT+=1"
     if "!_WS_CNT!"=="50" (
-        wincheck !_WS_BASE! !_WS_BATCH!
+        wincheck !_WS_BASE! !_WS_BATCH! <nul
         if errorlevel 1 set "_WS_FAIL=1"
-        wincheck --dialect !_AC_DIA! --format tty --include CMD1002 !_WS_BATCH! > "!_WS_CMD1002_TMP!" 2>&1
+        wincheck --dialect !_AC_DIA! --format tty --include CMD1002 !_WS_BATCH! <nul > "!_WS_CMD1002_TMP!" 2>&1
         findstr /C:"The input line is too long" "!_WS_CMD1002_TMP!"
         if not errorlevel 1 set "_WS_FAIL=1"
         set "_WS_BATCH="
@@ -327,12 +378,13 @@ for /f "usebackq delims=" %%B in ("!_WS_SHARD!") do (
     )
 )
 if not "!_WS_CNT!"=="0" (
-    wincheck !_WS_BASE! !_WS_BATCH!
+    wincheck !_WS_BASE! !_WS_BATCH! <nul
     if errorlevel 1 set "_WS_FAIL=1"
-    wincheck --dialect !_AC_DIA! --format tty --include CMD1002 !_WS_BATCH! > "!_WS_CMD1002_TMP!" 2>&1
+    wincheck --dialect !_AC_DIA! --format tty --include CMD1002 !_WS_BATCH! <nul > "!_WS_CMD1002_TMP!" 2>&1
     findstr /C:"The input line is too long" "!_WS_CMD1002_TMP!"
     if not errorlevel 1 set "_WS_FAIL=1"
 )
 del /f /q "!_WS_CMD1002_TMP!" >nul 2>&1
+popd 2>nul
 if "!_WS_FAIL!"=="1" exit /b 1
 exit /b 0

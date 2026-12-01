@@ -133,7 +133,7 @@ _rs_mf_count=$(find "${LIBSCRIPT_ROOT_DIR}/_lib" -name "manifest.json" 2>/dev/nu
 _rs_use_cache=0
 if [ -s "$_rs_catalog" ] && [ -f "$_rs_catalog_meta" ] && [ "$(cat "$_rs_catalog_meta" 2>/dev/null || true)" = "$_rs_mf_count" ]; then
   _rs_newer=$(find "${LIBSCRIPT_ROOT_DIR}/_lib" -name "manifest.json" -newer "$_rs_catalog" 2>/dev/null | head -n 1 || true)
-  if [ -z "$_rs_newer" ]; then
+  if [ -z "$_rs_newer" ] && jq -e 'type == "array" and length > 0' "$_rs_catalog" >/dev/null 2>&1; then
     _rs_use_cache=1
   fi
 fi
@@ -141,11 +141,13 @@ fi
 if [ "$_rs_use_cache" -eq 1 ]; then
   tmp_manifests="$_rs_catalog"
 else
-  tmp_manifests=$(mktemp 2>/dev/null || printf '%s' "${TMPDIR:-/tmp}/libscript_manifests.$$")
+  tmp_manifests="${_rs_cache_dir}/manifests_catalog_v2.json.tmp.$$"
   find "${LIBSCRIPT_ROOT_DIR}/_lib" -name "manifest.json" -exec jq '{ _manifest_dir: (input_filename | sub("^.*[/\\\\]_lib[/\\\\]"; "_lib/") | gsub("\\\\"; "/") | sub("/manifest\\.json$"; "")) } + .' {} + 2>/dev/null | jq -s '.' > "$tmp_manifests" 2>/dev/null || printf '[]\n' > "$tmp_manifests"
-  if mv -f "$tmp_manifests" "$_rs_catalog" 2>/dev/null; then
+  if jq -e 'type == "array" and length > 0' "$tmp_manifests" >/dev/null 2>&1 && mv -f "$tmp_manifests" "$_rs_catalog" 2>/dev/null; then
     printf '%s\n' "$_rs_mf_count" > "$_rs_catalog_meta" 2>/dev/null || true
     tmp_manifests="$_rs_catalog"
+  elif ! jq -e 'type == "array"' "$tmp_manifests" >/dev/null 2>&1; then
+    printf '[]\n' > "$tmp_manifests"
   fi
 fi
 

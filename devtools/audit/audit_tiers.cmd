@@ -110,6 +110,15 @@ for %%R in (libscript.sh libscript.cmd) do (
         )
     )
 )
+for %%S in (engine _lib synthesis infrastructure workloads traits cli experiments tests) do (
+    if exist "!TARGET_ROOT!\%%S\" (
+        findstr /S /C:"_lib/orchestration/" /C:"cli/commands/package_as/" "!TARGET_ROOT!\%%S\*.jq" "!TARGET_ROOT!\%%S\*.sh" "!TARGET_ROOT!\%%S\*.cmd" "!TARGET_ROOT!\%%S\*.ps1" "!TARGET_ROOT!\%%S\*.json" >nul 2>&1
+        if not errorlevel 1 (
+            echo [TIER VIOLATION] [NO_LEGACY_ALIASES] %%S: Stale _lib/orchestration/ or cli/commands/package_as/ reference found. >&2
+            set /a ERRORS+=1
+        )
+    )
+)
 exit /b 0
 
 :: ## check_lib_atomic_purity

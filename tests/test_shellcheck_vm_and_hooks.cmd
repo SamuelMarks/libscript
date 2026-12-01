@@ -155,6 +155,50 @@ if errorlevel 1 (
     call :pass_check "audit_posix.cmd passed on .githooks\pre-commit"
 )
 
+set "STACK="
+call "%LIBSCRIPT_ROOT_DIR%\devtools\audit\audit_shellcheck.cmd" ".githooks\pre-commit" >nul 2>&1
+if errorlevel 1 (
+    call :fail_check "audit_shellcheck.cmd failed on .githooks\pre-commit"
+) else (
+    call :pass_check "audit_shellcheck.cmd passed on .githooks\pre-commit"
+)
+
+> "!TEST_WS!\broken_sc.sh" echo #^^!/bin/sh
+>> "!TEST_WS!\broken_sc.sh" echo if [ ]; then
+set "STACK="
+call "%LIBSCRIPT_ROOT_DIR%\devtools\audit\audit_shellcheck.cmd" "!TEST_WS!\broken_sc.sh" >nul 2>&1
+if errorlevel 1 (
+    call :pass_check "audit_shellcheck.cmd rejected broken_sc.sh with non-zero exit"
+) else (
+    call :fail_check "audit_shellcheck.cmd should have failed on broken_sc.sh"
+)
+
+where cspell >nul 2>&1
+if not errorlevel 1 (
+    set "SPELL_REPO=!TEST_WS!\spell_repo"
+    if not exist "!SPELL_REPO!" mkdir "!SPELL_REPO!"
+    copy /y "%LIBSCRIPT_ROOT_DIR%\.cspell.json" "!SPELL_REPO!\.cspell.json" >nul
+    set "_TYPO_A=banana"
+    set "_TYPO_B=platypus"
+    > "!SPELL_REPO!\typo_note.txt" echo.!_TYPO_A!!_TYPO_B!
+    pushd "!SPELL_REPO!"
+    git init -q
+    git config user.email "test@example.com"
+    git config user.name "LibScript Test"
+    git add .cspell.json typo_note.txt
+    set "LIBSCRIPT_OFFLINE=1"
+    set "STACK="
+    call "%LIBSCRIPT_ROOT_DIR%\.githooks\pre-commit.cmd" >nul 2>&1
+    set "_SP_RC=!ERRORLEVEL!"
+    set "LIBSCRIPT_OFFLINE="
+    popd
+    if not "!_SP_RC!"=="0" (
+        call :pass_check "pre-commit.cmd cspell --file-list resolved repository paths and caught unknown word"
+    ) else (
+        call :fail_check "pre-commit.cmd should have failed when cspell encountered an unknown word"
+    )
+)
+
 rmdir /s /q "!TEST_WS!" >nul 2>&1
 
 if not "!FAILURES!"=="0" (

@@ -51,16 +51,8 @@ goto :find_root
 :root_found
 
 call "!SCRIPT_DIR!\env.cmd"
-shellcheck --version
+shellcheck --version <nul
 if errorlevel 1 exit /b 1
 
-set "_PROBE=%TEMP%\libscript_shellcheck_probe_%RANDOM%.sh"
-(
-    echo #^^!/bin/sh
-    echo set -feu
-    echo printf 'ok\n'
-) > "!_PROBE!"
-shellcheck -s sh "!_PROBE!"
-set "_SC_RC=!errorlevel!"
-del /f /q "!_PROBE!" >nul 2>&1
-exit /b !_SC_RC!
+shellcheck -s sh "!SCRIPT_DIR!\test.sh" <nul
+exit /b !errorlevel!

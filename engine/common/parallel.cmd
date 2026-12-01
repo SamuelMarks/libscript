@@ -75,6 +75,8 @@ if "%IS_MSDOS%"=="1" exit /b 0
 if "%LIBSCRIPT_DOS_83%"=="1" exit /b 0
 if /I "%OS%"=="MS-DOS" exit /b 0
 if /I not "%OS%"=="Windows_NT" exit /b 0
+if "%ComSpec%"=="" exit /b 0
+if not exist "%ComSpec%" exit /b 0
 
 set "_PAR_EXPLICIT=0"
 if not "%LIBSCRIPT_JOBS%"=="" (
@@ -145,6 +147,9 @@ if !_PAR_JOBS! leq 1 set "_PAR_OK=0"
 if "!_PAR_OK!"=="0" goto :run_tasks_serial
 
 set "_RT_BASE=%TEMP%"
+if not "!_RT_BASE!"=="" if not exist "!_RT_BASE!" set "_RT_BASE="
+if "!_RT_BASE!"=="" set "_RT_BASE=%TMP%"
+if not "!_RT_BASE!"=="" if not exist "!_RT_BASE!" set "_RT_BASE="
 if "!_RT_BASE!"=="" set "_RT_BASE=!LIBSCRIPT_ROOT_DIR!\tests_tmp"
 call :make_unique_dir "!_RT_BASE!" "lsp_j" _RT_JOB_DIR
 
@@ -331,6 +336,9 @@ if "!_PAR_OK!"=="0" (
 )
 
 set "_RS_BASE=%TEMP%"
+if not "!_RS_BASE!"=="" if not exist "!_RS_BASE!" set "_RS_BASE="
+if "!_RS_BASE!"=="" set "_RS_BASE=%TMP%"
+if not "!_RS_BASE!"=="" if not exist "!_RS_BASE!" set "_RS_BASE="
 if "!_RS_BASE!"=="" set "_RS_BASE=!LIBSCRIPT_ROOT_DIR!\tests_tmp"
 call :make_unique_dir "!_RS_BASE!" "lsp_s" _RS_DIR
 

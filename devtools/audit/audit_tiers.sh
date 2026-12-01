@@ -174,9 +174,9 @@ _audit_lib_category() {
         printf '[TIER VIOLATION] [LIB_ATOMIC_PURITY] _lib/%s/%s/manifest.json: Component manifest.json must declare "tier": "T1" or "T2".\n' "$_bn" "$_sbn" >&2
         _lc_errs=$((_lc_errs + 1))
       elif [ "$_t_val" = 'T1' ] && [ "$_bn" != 'virtualization' ]; then
-        for _setup_sh in "${_sub}"/setup*.sh; do
+        for _setup_sh in "${_sub}"/setup*.sh "${_sub}"/cli.sh; do
           [ -f "$_setup_sh" ] || continue
-          if grep -Eq '^[[:space:]]*(sudo[[:space:]]+)?(mount|umount|losetup|fdisk|sfdisk|parted|mkfs(\.[a-z0-9]+)?|cryptsetup)[[:space:]]' "$_setup_sh" 2>/dev/null; then
+          if grep -Eq '^[[:space:]]*(sudo[[:space:]]+)?(mount|umount|fusermount|losetup|fdisk|sfdisk|parted|mkfs(\.[a-z0-9]+)?|cryptsetup)[[:space:]]' "$_setup_sh" 2>/dev/null; then
             printf '[TIER VIOLATION] [LIB_ATOMIC_PURITY] _lib/%s/%s/%s: T1 userland recipe invokes storage/partitioning primitives.\n' "$_bn" "$_sbn" "$(basename "$_setup_sh")" >&2
             _lc_errs=$((_lc_errs + 1))
           fi
@@ -237,7 +237,7 @@ _tier_scan_batch() {
       rel = FILENAME
       if (index(rel, root) == 1) rel = substr(rel, length(root) + 1)
       sub(/^\.\//, "", rel)
-      is_code = (rel ~ /\.(sh|cmd|ps1|json)$/)
+      is_code = (rel ~ /\.(sh|cmd|ps1|json|jq)$/)
       is_frac_target = (rel ~ /\.(json|sh|cmd|md)$/ && (rel ~ /^(engine|_lib|synthesis|infrastructure|workloads|traits|cli)\// || rel == "libscript.sh" || rel == "libscript.cmd" || rel == "ARCHITECTURE.md" || rel == "README.md"))
       tier_scope = ""
       if (is_code) {
@@ -297,7 +297,7 @@ _tier_scan_batch() {
           }
         }
       }
-      if (is_code && rel !~ /^devtools\/audit\// && ($0 ~ /_common[\/\\](pkg_mgr|component_core|setup_base|env_base|service|log|os_info|priv)/ || $0 ~ /_lib[\/\\]databases[\/\\]provision_schema\.(sh|cmd|ps1)/ || $0 ~ /\$libDir[[:space:]]+"databases[\/\\]provision_schema/)) {
+      if (is_code && rel !~ /^devtools\/audit\// && ($0 ~ /_common[\/\\](pkg_mgr|component_core|setup_base|env_base|service|log|os_info|priv)/ || $0 ~ /_lib[\/\\]databases[\/\\]provision_schema\.(sh|cmd|ps1)/ || $0 ~ /\$libDir[[:space:]]+"databases[\/\\]provision_schema/ || $0 ~ /_lib[\/\\]orchestration[\/\\]/ || $0 ~ /cli[\/\\]commands[\/\\]package_as[\/\\]/)) {
         print "[TIER VIOLATION] [NO_LEGACY_ALIASES] " rel ":" FNR ": Stale pre-T0-T5 _common or moved hook path reference: " $0
         errs++
       }
@@ -323,7 +323,7 @@ _tier_shard_worker() {
 }
 
 # ## check_imports_and_fractional_tiers
-# Collects candidate files with POSIX tools and audits upward imports and fractional tier labels in parallel.
+# Collects candidate files with POSIX tools and audits upward imports, legacy aliases, and fractional tier labels in parallel.
 check_imports_and_fractional_tiers() {
   _cand_files="${AT_WORK}/TIER_FILES.TXT"
   : > "$_cand_files"
@@ -331,22 +331,21 @@ check_imports_and_fractional_tiers() {
     _del="${AT_WORK}/DELETED.TXT"
     git -C "${TARGET_ROOT}" ls-files --deleted > "$_del" 2>/dev/null || : > "$_del"
     git -C "${TARGET_ROOT}" ls-files --cached --others --exclude-standard -- \
-      'engine/*.sh' 'engine/*.cmd' 'engine/*.ps1' 'engine/*.json' 'engine/*.md' \
-      '_lib/*.sh' '_lib/*.cmd' '_lib/*.ps1' '_lib/*.json' '_lib/*.md' \
-      'synthesis/*.sh' 'synthesis/*.cmd' 'synthesis/*.ps1' 'synthesis/*.json' 'synthesis/*.md' \
-      'infrastructure/*.sh' 'infrastructure/*.cmd' 'infrastructure/*.ps1' 'infrastructure/*.json' 'infrastructure/*.md' \
-      'workloads/*.sh' 'workloads/*.cmd' 'workloads/*.ps1' 'workloads/*.json' 'workloads/*.md' \
-      'traits/*.sh' 'traits/*.cmd' 'traits/*.ps1' 'traits/*.json' 'traits/*.md' \
-      'cli/*.sh' 'cli/*.cmd' 'cli/*.ps1' 'cli/*.json' 'cli/*.md' \
-      'libscript.sh' 'libscript.cmd' 'ARCHITECTURE.md' 'README.md' \
+      '*.sh' '*.cmd' '*.bat' '*.ps1' '*.json' '*.jq' \
+      'engine/*.md' '_lib/*.md' 'synthesis/*.md' 'infrastructure/*.md' \
+      'workloads/*.md' 'traits/*.md' 'cli/*.md' \
+      'ARCHITECTURE.md' 'README.md' \
       | awk -v root="${TARGET_ROOT}/" -v del_f="$_del" '
         BEGIN { while ((getline d < del_f) > 0) del[d] = 1; close(del_f) }
-        NF > 0 && !($0 in del) { print root $0 }
+        NF == 0 || ($0 in del) { next }
+        $0 ~ /(^|\/)(node_modules|\.git|gen|tests_tmp|cache|build|\.vagrant|\.venv|venv)\// { next }
+        $0 ~ /^libscript-rest-api\/vendor\// { next }
+        { print root $0 }
       ' > "$_cand_files"
   else
-    for _sc in engine _lib synthesis infrastructure workloads traits cli libscript.sh libscript.cmd ARCHITECTURE.md README.md; do
+    for _sc in engine _lib synthesis infrastructure workloads traits cli experiments tests devtools vagrant docker .githooks libscript.sh libscript.cmd ARCHITECTURE.md README.md; do
       if [ -d "${TARGET_ROOT}/${_sc}" ]; then
-        find "${TARGET_ROOT}/${_sc}" -type f \( -name '*.sh' -o -name '*.cmd' -o -name '*.ps1' -o -name '*.json' -o -name '*.md' \) >> "$_cand_files" 2>/dev/null || true
+        find "${TARGET_ROOT}/${_sc}" -type f \( -name '*.sh' -o -name '*.cmd' -o -name '*.bat' -o -name '*.ps1' -o -name '*.json' -o -name '*.jq' -o -name '*.md' \) >> "$_cand_files" 2>/dev/null || true
       elif [ -f "${TARGET_ROOT}/${_sc}" ]; then
         printf '%s\n' "${TARGET_ROOT}/${_sc}" >> "$_cand_files"
       fi

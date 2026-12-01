@@ -55,7 +55,20 @@ unset STACK || true
 "${LIBSCRIPT_ROOT_DIR}/tests/test_win_dos_component_pm.sh" || exit 1
 "${LIBSCRIPT_ROOT_DIR}/tests/test_standards_adherence.sh" || exit 1
 "${LIBSCRIPT_ROOT_DIR}/tests/test_qemu_msdos_smoke.sh" || exit 1
-STACK="" "${LIBSCRIPT_ROOT_DIR}/devtools/audit/audit_cmd.sh" "${LIBSCRIPT_ROOT_DIR}/tests/run_zero_powershell_suite.cmd" "${LIBSCRIPT_ROOT_DIR}/devtools/audit/audit_cmd.cmd" || exit 1
+STACK="" "${LIBSCRIPT_ROOT_DIR}/devtools/audit/audit_cmd.sh" \
+  "${LIBSCRIPT_ROOT_DIR}/tests/run_zero_powershell_suite.cmd" \
+  "${LIBSCRIPT_ROOT_DIR}/devtools/audit/audit_cmd.cmd" \
+  "${LIBSCRIPT_ROOT_DIR}/devtools/audit/audit_posix.cmd" \
+  "${LIBSCRIPT_ROOT_DIR}/devtools/audit/doc_coverage.cmd" \
+  "${LIBSCRIPT_ROOT_DIR}/devtools/audit/audit_schema_vars.cmd" \
+  "${LIBSCRIPT_ROOT_DIR}/devtools/docs-gen/generate_markdown_docs.cmd" \
+  "${LIBSCRIPT_ROOT_DIR}/devtools/docs-gen/inject_markers.cmd" \
+  "${LIBSCRIPT_ROOT_DIR}/tests/update_results.cmd" \
+  "${LIBSCRIPT_ROOT_DIR}/engine/hooks/app-servers/provision_wsgi.cmd" \
+  "${LIBSCRIPT_ROOT_DIR}/engine/hooks/web-servers/provision_proxy.cmd" \
+  "${LIBSCRIPT_ROOT_DIR}/_lib/utilities/psmux/uninstall.cmd" \
+  "${LIBSCRIPT_ROOT_DIR}/_lib/web-servers/nginx/merge_location_into_server.cmd" \
+  "${LIBSCRIPT_ROOT_DIR}/_lib/web-servers/nginx/test_merge.cmd" || exit 1
 
 printf '%s\n' '[PASS] Zero-PowerShell suite completed with poison shims active.'
 exit 0

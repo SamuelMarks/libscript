@@ -66,23 +66,13 @@ unset _delegated_setup || true
 THIS_FILE="${_common_setup_this}"
 SCRIPT_DIR="${DIR}"
 
-case "${_LIBSCRIPT_TRUE:-1}" in
-  "$( [ -n "${CADDY_LISTEN_SOCKET:-${LIBSCRIPT_LISTEN_SOCKET:-}}" ] && printf '%s\n' 1 )")
-  if ! "${LIBSCRIPT_ROOT_DIR}/_lib/networking/netctl/cli.sh" --listen "unix:${CADDY_LISTEN_SOCKET:-${LIBSCRIPT_LISTEN_SOCKET}}" >/dev/null 2>&1 ; then
-    true
-  fi
-    ;;
-  "$( [ -n "${CADDY_LISTEN_ADDRESS:-${LIBSCRIPT_LISTEN_ADDRESS:-}}" ] && [ -n "${CADDY_LISTEN_PORT:-${LIBSCRIPT_LISTEN_PORT:-}}" ] && printf '%s\n' 1 )")
-  if ! "${LIBSCRIPT_ROOT_DIR}/_lib/networking/netctl/cli.sh" --listen "${CADDY_LISTEN_ADDRESS:-${LIBSCRIPT_LISTEN_ADDRESS}}:${CADDY_LISTEN_PORT:-${LIBSCRIPT_LISTEN_PORT}}" >/dev/null 2>&1 ; then
-    true
-  fi
-    ;;
-  "$( [ -n "${CADDY_LISTEN_PORT:-${LIBSCRIPT_LISTEN_PORT:-}}" ] && printf '%s\n' 1 )")
-  if ! "${LIBSCRIPT_ROOT_DIR}/_lib/networking/netctl/cli.sh" --listen "${CADDY_LISTEN_PORT:-${LIBSCRIPT_LISTEN_PORT}}" >/dev/null 2>&1 ; then
-    true
-  fi
-    ;;
-esac
+if [ -n "${LIBSCRIPT_LISTEN_SOCKET:-}" ]; then
+  STACK='' "${LIBSCRIPT_ROOT_DIR}/libscript.sh" netctl --listen "unix:${LIBSCRIPT_LISTEN_SOCKET}" >/dev/null 2>&1 || true
+elif [ -n "${LIBSCRIPT_LISTEN_ADDRESS:-}" ] && [ -n "${LIBSCRIPT_LISTEN_PORT:-}" ]; then
+  STACK='' "${LIBSCRIPT_ROOT_DIR}/libscript.sh" netctl --listen "${LIBSCRIPT_LISTEN_ADDRESS}:${LIBSCRIPT_LISTEN_PORT}" >/dev/null 2>&1 || true
+elif [ -n "${LIBSCRIPT_LISTEN_PORT:-}" ]; then
+  STACK='' "${LIBSCRIPT_ROOT_DIR}/libscript.sh" netctl --listen "${LIBSCRIPT_LISTEN_PORT}" >/dev/null 2>&1 || true
+fi
 
 STACK="${STACK%"${THIS_FILE}":}"
 export STACK

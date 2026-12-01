@@ -116,7 +116,7 @@ load_shellcheck_env() {
 # Ensures shellcheck is available on PATH, bootstrapping it idempotently via LibScript when nonexistent.
 ensure_shellcheck_bootstrapped() {
   load_shellcheck_env
-  if command -v shellcheck >/dev/null 2>&1; then
+  if command -v shellcheck >/dev/null 2>&1 && shellcheck --version </dev/null >/dev/null 2>&1; then
     return 0
   fi
   printf '%s\n' '[BOOTSTRAP] shellcheck not found on PATH; installing via LibScript version manager...'
@@ -130,7 +130,7 @@ ensure_shellcheck_bootstrapped() {
     return 1
   fi
   load_shellcheck_env
-  if ! command -v shellcheck >/dev/null 2>&1; then
+  if ! command -v shellcheck >/dev/null 2>&1 || ! shellcheck --version </dev/null >/dev/null 2>&1; then
     printf '%s\n' '[ERROR] shellcheck still not found on PATH after bootstrap.' >&2
     return 1
   fi
@@ -161,7 +161,7 @@ load_wincheck_env() {
 # Ensures wincheck is available on PATH, bootstrapping win-cmd-rs idempotently via LibScript when nonexistent.
 ensure_wincheck_bootstrapped() {
   load_wincheck_env
-  if command -v wincheck >/dev/null 2>&1; then
+  if command -v wincheck >/dev/null 2>&1 && wincheck --version </dev/null >/dev/null 2>&1; then
     return 0
   fi
   printf '%s\n' '[BOOTSTRAP] wincheck not found on PATH; installing via LibScript version manager...'
@@ -175,7 +175,7 @@ ensure_wincheck_bootstrapped() {
     return 1
   fi
   load_wincheck_env
-  if ! command -v wincheck >/dev/null 2>&1; then
+  if ! command -v wincheck >/dev/null 2>&1 || ! wincheck --version </dev/null >/dev/null 2>&1; then
     printf '%s\n' '[ERROR] wincheck still not found on PATH after bootstrap.' >&2
     return 1
   fi
@@ -198,10 +198,12 @@ if [ "${1:-}" = '--all' ]; then
   _del_f="${PC_WORK}/DELETED.TXT"
   git ls-files --deleted > "$_del_f" 2>/dev/null || : > "$_del_f"
   git ls-files --cached --others --exclude-standard \
-    | awk -v del_f="$_del_f" 'BEGIN { while ((getline d < del_f) > 0) del[d] = 1; close(del_f) } NF > 0 && !($0 in del) { print }' > "$CHECK_LIST"
+    | PC_DEL_F="$_del_f" awk 'BEGIN { del_f = ENVIRON["PC_DEL_F"]; while ((getline d < del_f) > 0) del[d] = 1; close(del_f) } NF > 0 && !($0 in del) { print }' > "$CHECK_LIST"
 else
   while IFS= read -r _sf || [ -n "$_sf" ]; do
-    [ -n "$_sf" ] && [ -f "$_sf" ] && printf '%s\n' "$_sf"
+    if [ -n "$_sf" ] && [ -f "$_sf" ]; then
+      printf '%s\n' "$_sf"
+    fi
   done < "$STAGED_LIST" > "$CHECK_LIST"
 fi
 
@@ -303,15 +305,16 @@ fi
 
 ensure_shellcheck_bootstrapped
 SHELLCHECK_OPT_ARGS=''
-if shellcheck --list-optional 2>/dev/null | grep -q 'useless-use-of-cat'; then
+if shellcheck --list-optional </dev/null 2>/dev/null | grep -q 'useless-use-of-cat'; then
   SHELLCHECK_OPT_ARGS='-o useless-use-of-cat'
 fi
 
 SC_LIST="${PC_WORK}/SC_FILES.TXT"
 WC_LIST="${PC_WORK}/WC_FILES.TXT"
-awk -v sc_out="$SC_LIST" -v wc_out="$WC_LIST" '
+PC_SC_OUT="$SC_LIST" PC_WC_OUT="$WC_LIST" awk '
+  BEGIN { sc_out = ENVIRON["PC_SC_OUT"]; wc_out = ENVIRON["PC_WC_OUT"] }
   NF == 0 { next }
-  ($0 ~ /\.sh$/ || $0 == ".githooks/pre-commit") && $0 !~ /(^|\/)(node_modules|\.git|gen)\// { print $0 >> sc_out }
+  ($0 ~ /\.sh$/ || $0 == ".githooks/pre-commit") && $0 !~ /(^|\/)(node_modules|\.git|gen|tests_tmp|cache|build)\// { print $0 >> sc_out }
   $0 ~ /\.(cmd|bat)$/ && $0 !~ /(^|\/)(node_modules|\.git|gen|tests_tmp|cache|build)\// { print $0 >> wc_out }
 ' "$CHECK_LIST"
 
@@ -325,9 +328,9 @@ fi
 _pc_sc_chunk() {
   if [ -n "$SHELLCHECK_OPT_ARGS" ]; then
     # shellcheck disable=SC2086
-    shellcheck -s sh $SHELLCHECK_OPT_ARGS "$@"
+    shellcheck -s sh $SHELLCHECK_OPT_ARGS "$@" </dev/null
   else
-    shellcheck -s sh "$@"
+    shellcheck -s sh "$@" </dev/null
   fi
 }
 
@@ -341,7 +344,7 @@ _pc_sc_shard() { libscript_batch_exec "$1" 60 _pc_sc_chunk; }
 # Runs wincheck across a batch of Windows Batch script paths.
 _pc_wc_chunk() {
   _wc_excl="${LIBSCRIPT_WINCHECK_EXCLUDE:-CMD1002,CMD2001,CMD2012,CMD2013,CMD3009,CMD4010}"
-  wincheck --exclude "$_wc_excl" "$@"
+  wincheck --exclude "$_wc_excl" "$@" </dev/null
 }
 
 # shellcheck disable=SC2329
@@ -351,16 +354,27 @@ _pc_wc_shard() { libscript_batch_exec "$1" 80 _pc_wc_chunk; }
 
 # shellcheck disable=SC2329
 # ## _pc_cspell_shard
-# Runs cspell lint against one shard of candidate file paths.
+# Runs cspell lint against one shard of candidate file paths converted to absolute repository paths.
 _pc_cspell_shard() {
   _pcs_f="$1"
+  _pcs_abs="${_pcs_f}.abs"
+  CS_ROOT="${HOOK_REPO_ROOT}" awk '
+    BEGIN { r = ENVIRON["CS_ROOT"] }
+    NF == 0 { next }
+    $0 ~ /^(\/|[A-Za-z]:[\/\\])/ { print $0; next }
+    { print r "/" $0 }
+  ' "$_pcs_f" > "$_pcs_abs"
+  [ -s "$_pcs_abs" ] || { rm -f "$_pcs_abs"; return 0; }
+  _pcs_rc=0
   if [ "$CSPELL_MODE" = 'global' ]; then
-    cspell lint --no-progress --no-summary --no-must-find-files --file-list "$_pcs_f" </dev/null
+    cspell lint --no-progress --no-summary --no-must-find-files --file-list "$_pcs_abs" </dev/null || _pcs_rc=$?
   elif [ "$CSPELL_MODE" = 'local' ]; then
-    "${LIBSCRIPT_ROOT_DIR}/node_modules/.bin/cspell" lint --no-progress --no-summary --no-must-find-files --file-list "$_pcs_f" </dev/null
+    "${LIBSCRIPT_ROOT_DIR}/node_modules/.bin/cspell" lint --no-progress --no-summary --no-must-find-files --file-list "$_pcs_abs" </dev/null || _pcs_rc=$?
   else
-    npx --yes --quiet cspell lint --no-progress --no-summary --no-must-find-files --file-list "$_pcs_f" </dev/null
+    npx --yes --quiet cspell lint --no-progress --no-summary --no-must-find-files --file-list "$_pcs_abs" </dev/null || _pcs_rc=$?
   fi
+  rm -f "$_pcs_abs"
+  return "$_pcs_rc"
 }
 
 # shellcheck disable=SC2329

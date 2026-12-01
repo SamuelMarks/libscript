@@ -37,7 +37,45 @@ if "!d!"=="" (
 goto :find_root
 
 :: ## root_found
-:: Delegates execution to the companion Session 1 PowerShell guest_capture_agent.ps1 script.
+:: Handles help, desktop icon audits, and Session 1 capture dispatch.
 :root_found
+if /I "%~1"=="--help" goto :show_help
+if /I "%~1"=="-h" goto :show_help
+if /I "%~1"=="/?" goto :show_help
+if /I "%~1"=="-?" goto :show_help
+if "%~1"=="" goto :show_help
+if /I "%~1"=="desktop" goto :capture_desktop_icons
+goto :dispatch_gui
+
+:: ## show_help
+:: Displays command-line usage instructions for guest_capture_agent.cmd.
+:show_help
+echo Usage: %~nx0 ^<screen^|desktop^|browser^> [args...]
+echo Guest-side native screen, desktop icon, and browser CDP authentication capture agent.
+exit /b 0
+
+:: ## capture_desktop_icons
+:: Audits desktop shortcut presence natively in Batch without requiring PowerShell when --out-json is requested.
+:capture_desktop_icons
+set "_GCA_OUT=%~2"
+if not "!_GCA_OUT!"=="" if "!_GCA_OUT:~0,2!" NEQ "--" (
+    set "_PUB_DESK=%PUBLIC%\Desktop"
+    set "_USR_DESK=%USERPROFILE%\Desktop"
+    set /a "_ICO_CNT=0"
+    if exist "!_PUB_DESK!\*.lnk" for %%L in ("!_PUB_DESK!\*.lnk") do set /a "_ICO_CNT+=1"
+    if exist "!_USR_DESK!\*.lnk" for %%L in ("!_USR_DESK!\*.lnk") do set /a "_ICO_CNT+=1"
+    > "!_GCA_OUT!" echo {"status":"ok","agent":"cmd","desktop_shortcut_count":!_ICO_CNT!}
+    if "%~3"=="" exit /b 0
+)
+goto :dispatch_gui
+
+:: ## dispatch_gui
+:: Delegates GUI framebuffer and CDP session capture to Session 1 helper when available.
+:dispatch_gui
+where powershell.exe >nul 2>&1
+if errorlevel 1 (
+    echo [ERROR] Session 1 GUI capture requires powershell.exe or native Win32 capture helper. 1>&2
+    exit /b 1
+)
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File "!SCRIPT_DIR!\guest_capture_agent.ps1" %*
 exit /b !errorlevel!

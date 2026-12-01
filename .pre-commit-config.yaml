@@ -10,6 +10,15 @@ repos:
           export SCRIPT_NAME
           . "$SCRIPT_NAME"
           unset SCRIPT_NAME || true
+          if [ -f "$ROOT_DIR/_lib/languages/nodejs/env.sh" ]; then
+            _cs_st="${STACK:-}"
+            SCRIPT_NAME="$ROOT_DIR/_lib/languages/nodejs/env.sh"
+            export SCRIPT_NAME
+            . "$SCRIPT_NAME" >/dev/null 2>&1 || true
+            unset SCRIPT_NAME || true
+            STACK="$_cs_st"
+            export STACK
+          fi
           for _d in "${LIBSCRIPT_HOME:-${HOME:-/root}/.libscript}/bin" /opt/homebrew/bin /usr/local/bin "${HOME:-/root}/.local/bin"; do
             [ -d "$_d" ] && PATH="$PATH:$_d"
           done
@@ -20,18 +29,43 @@ repos:
           if git diff --no-ext-diff --cached --quiet 2>/dev/null; then
             _del="${_cs_dir}/DEL.TXT"
             git ls-files --deleted > "$_del" 2>/dev/null || : > "$_del"
-            git ls-files --cached --others --exclude-standard | CS_DEL="$_del" awk "BEGIN{df=ENVIRON[\"CS_DEL\"];while((getline d < df)>0)del[d]=1;close(df)} NF>0 && !(\$0 in del){print}" > "$_cs_tmp"
+            git ls-files --cached --others --exclude-standard | CS_ROOT="$ROOT_DIR" CS_DEL="$_del" awk "BEGIN{r=ENVIRON[\"CS_ROOT\"];df=ENVIRON[\"CS_DEL\"];while((getline d < df)>0)del[d]=1;close(df)} NF>0 && !(\$0 in del){print r \"/\" \$0}" > "$_cs_tmp"
           else
-            git diff --no-ext-diff --no-renames --cached --name-only --diff-filter=ACM | while IFS= read -r _f; do [ -f "$_f" ] && printf "%s\n" "$_f"; done > "$_cs_tmp"
+            git diff --no-ext-diff --no-renames --cached --name-only --diff-filter=ACM | while IFS= read -r _f; do if [ -f "$_f" ]; then printf "%s/%s\n" "$ROOT_DIR" "$_f"; fi; done > "$_cs_tmp"
           fi
           [ -s "$_cs_tmp" ] || exit 0
+          if [ "${OS:-}" = "Windows_NT" ]; then
+            _cs_rel="${_cs_dir}/REL.TXT"
+            if git diff --no-ext-diff --cached --quiet 2>/dev/null; then
+              git ls-files --cached --others --exclude-standard > "$_cs_rel"
+            else
+              git diff --no-ext-diff --no-renames --cached --name-only --diff-filter=ACM > "$_cs_rel"
+            fi
+            _cs_rel_win=$(cygpath -w "$_cs_rel" 2>/dev/null || printf "%s" "$_cs_rel")
+            cmd.exe /c ".githooks\pre-commit.cmd --cspell-worker \"$_cs_rel_win\""
+            exit $?
+          fi
+          _cs_mode=""
           if [ -x "$ROOT_DIR/node_modules/.bin/cspell" ]; then
-            "$ROOT_DIR/node_modules/.bin/cspell" lint --no-progress --no-summary --no-must-find-files --file-list "$_cs_tmp" </dev/null
+            _cs_mode="local"
           elif command -v cspell >/dev/null 2>&1; then
-            cspell lint --no-progress --no-summary --no-must-find-files --file-list "$_cs_tmp" </dev/null
+            _cs_mode="global"
           elif [ "${LIBSCRIPT_OFFLINE:-0}" != "1" ] && command -v npx >/dev/null 2>&1; then
-            npx --yes cspell lint --no-progress --no-summary --no-must-find-files --file-list "$_cs_tmp" </dev/null
-          fi'
+            _cs_mode="npx"
+          fi
+          [ -n "$_cs_mode" ] || exit 0
+          _cs_shard() {
+            if [ "$_cs_mode" = "local" ]; then
+              "$ROOT_DIR/node_modules/.bin/cspell" lint --no-progress --no-summary --no-must-find-files --file-list "$1" </dev/null
+            elif [ "$_cs_mode" = "global" ]; then
+              cspell lint --no-progress --no-summary --no-must-find-files --file-list "$1" </dev/null
+            else
+              npx --yes cspell lint --no-progress --no-summary --no-must-find-files --file-list "$1" </dev/null
+            fi
+          }
+          _cs_cap=6
+          if [ "$_cs_mode" = "npx" ]; then _cs_cap=1; fi
+          libscript_parallel_shards "$_cs_tmp" _cs_shard "$_cs_cap"'
         language: system
         pass_filenames: false
       - id: libscript-audit-standards
@@ -124,56 +158,12 @@ repos:
         entry: |
           /bin/sh -c 'ROOT_DIR=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
           cd "$ROOT_DIR" || exit 1
-          SCRIPT_NAME="$ROOT_DIR/engine/common/parallel.sh"
-          export SCRIPT_NAME
-          . "$SCRIPT_NAME"
-          unset SCRIPT_NAME || true
-          for _d in "${LIBSCRIPT_HOME:-${HOME:-/root}/.libscript}/bin" /opt/homebrew/bin /usr/local/bin "${HOME:-/root}/.local/bin" "${HOME:-/root}/.cabal/bin"; do
-            [ -d "$_d" ] && PATH="$PATH:$_d"
-          done
-          export PATH
+          MODE="--staged"
+          if git diff --no-ext-diff --cached --quiet 2>/dev/null; then MODE="--all"; fi
           if [ "${OS:-}" = "Windows_NT" ]; then
-            cmd.exe /c "if exist _lib\toolchains\shellcheck\env.cmd call _lib\toolchains\shellcheck\env.cmd >nul 2>&1 & where shellcheck >nul 2>&1 || (set LIBSCRIPT_NEVER_REFRESH_CHECKSUM_DB=1 && call libscript.cmd install shellcheck latest && call _lib\toolchains\shellcheck\env.cmd >nul 2>&1)"
-            if ! command -v shellcheck >/dev/null 2>&1; then
-              _win_ls_home="${LIBSCRIPT_HOME:-${USERPROFILE:-${HOME:-}}/.libscript}"
-              _win_ls_home=$(printf "%s" "$_win_ls_home" | tr "\\\\" "/")
-              for _sc_d in "$_win_ls_home"/shellcheck/*/bin; do
-                if [ -d "$_sc_d" ]; then PATH="$_sc_d:$PATH"; export PATH; fi
-              done
-            fi
+            cmd.exe /c "devtools\audit\audit_shellcheck.cmd $MODE"
           else
-            if [ -f "$ROOT_DIR/_lib/toolchains/shellcheck/env.sh" ]; then
-              SCRIPT_NAME="$ROOT_DIR/_lib/toolchains/shellcheck/env.sh"
-              export SCRIPT_NAME
-              . "$ROOT_DIR/_lib/toolchains/shellcheck/env.sh" >/dev/null 2>&1 || true
-              unset SCRIPT_NAME || true
-            fi
-            if ! command -v shellcheck >/dev/null 2>&1; then
-              LIBSCRIPT_NEVER_REFRESH_CHECKSUM_DB=1 STACK="" "$ROOT_DIR/libscript.sh" install shellcheck "${SHELLCHECK_VERSION:-latest}"
-              SCRIPT_NAME="$ROOT_DIR/_lib/toolchains/shellcheck/env.sh"
-              export SCRIPT_NAME
-              . "$ROOT_DIR/_lib/toolchains/shellcheck/env.sh" >/dev/null 2>&1 || true
-              unset SCRIPT_NAME || true
-            fi
-          fi
-          OPT_ARGS=""
-          if shellcheck --list-optional 2>/dev/null | grep -q "useless-use-of-cat"; then
-            OPT_ARGS="-o useless-use-of-cat"
-          fi
-          _sc_dir=$(libscript_make_tmpdir "check")
-          _sc_tmp="${_sc_dir}/SC.TXT"
-          trap "rm -rf \"$_sc_dir\"" EXIT INT TERM
-          if git diff --no-ext-diff --cached --quiet 2>/dev/null; then
-            _del="${_sc_dir}/DEL.TXT"
-            git ls-files --deleted "*.sh" ".githooks/pre-commit" > "$_del" 2>/dev/null || : > "$_del"
-            git ls-files --cached --others --exclude-standard "*.sh" ".githooks/pre-commit" | awk -v df="$_del" "BEGIN{while((getline d < df)>0)del[d]=1;close(df)} NF>0 && !(\$0 in del) && \$0 !~ /(^|\\/)((node_modules|\\.git|gen)\\/)/ {print}" > "$_sc_tmp"
-          else
-            git diff --no-ext-diff --no-renames --cached --name-only --diff-filter=ACM -- "*.sh" ".githooks/pre-commit" | grep -vE "(^|/)(node_modules|\.git|gen)/" | while IFS= read -r _f; do [ -f "$_f" ] && printf "%s\n" "$_f"; done > "$_sc_tmp"
-          fi
-          _sc_chunk() { if [ -n "$OPT_ARGS" ]; then shellcheck -s sh $OPT_ARGS "$@"; else shellcheck -s sh "$@"; fi; }
-          _sc_shard() { libscript_batch_exec "$1" 60 _sc_chunk; }
-          if [ -s "$_sc_tmp" ]; then
-            libscript_parallel_shards "$_sc_tmp" _sc_shard
+            "$ROOT_DIR/devtools/audit/audit_shellcheck.sh" "$MODE"
           fi'
         language: system
         pass_filenames: false

@@ -110,7 +110,12 @@ libscript_dos83_link_compat() {
     return 0
   fi
   if [ -d "${_d83_h}/${_d83_map}" ] && [ ! -e "${_d83_h}/${_d83_orig}" ]; then
-    (cd "${_d83_h}" && ln -sf "${_d83_map}" "${_d83_orig}" 2>/dev/null) || true
+    if [ -L "${_d83_h}/${_d83_orig}" ]; then
+      rm -f "${_d83_h}/${_d83_orig}"
+    fi
+    if ! (cd "${_d83_h}" && ln -sfn "${_d83_map}" "${_d83_orig}" 2>/dev/null); then
+      (cd "${_d83_h}" && ln -sf "${_d83_map}" "${_d83_orig}" 2>/dev/null) || true
+    fi
   fi
 }
 

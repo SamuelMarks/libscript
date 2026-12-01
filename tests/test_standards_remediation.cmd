@@ -140,10 +140,52 @@ if not "!_DK1!"=="!_DK2!" (
     exit /b 1
 )
 
-echo ==^> [7/7] Testing package-as format shift in synthesis\cli.cmd...
+echo ==^> [7/8] Testing package-as format shift in synthesis\cli.cmd...
 set "STACK="
 call "!LIBSCRIPT_ROOT_DIR!\libscript.cmd" package-as linux-distro --help >nul || (
     echo [FAIL] libscript.cmd package-as linux-distro --help failed >&2
+    rmdir /s /q "!TEST_TMP!" >nul 2>&1
+    exit /b 1
+)
+
+echo ==^> [8/8] Testing audit_tiers.cmd .jq and tests\ legacy path detection and nginx test_merge.cmd...
+set "_LEG_SEG=orchestration"
+if not exist "!TEST_TMP!\tier_jq\engine\solver" mkdir "!TEST_TMP!\tier_jq\engine\solver"
+> "!TEST_TMP!\tier_jq\engine\solver\bad.jq" echo "_lib/!_LEG_SEG!/mirage"
+set "STACK="
+call "!LIBSCRIPT_ROOT_DIR!\devtools\audit\audit_tiers.cmd" --root "!TEST_TMP!\tier_jq" >nul 2>&1
+if not errorlevel 1 (
+    echo [FAIL] audit_tiers.cmd failed to reject stale legacy !_LEG_SEG! path in .jq file >&2
+    rmdir /s /q "!TEST_TMP!" >nul 2>&1
+    exit /b 1
+)
+del /f /q "!TEST_TMP!\tier_jq\engine\solver\bad.jq" >nul 2>&1
+if not exist "!TEST_TMP!\tier_jq\tests" mkdir "!TEST_TMP!\tier_jq\tests"
+> "!TEST_TMP!\tier_jq\tests\bad_test.cmd" echo @echo "_lib/!_LEG_SEG!/packagers"
+set "STACK="
+call "!LIBSCRIPT_ROOT_DIR!\devtools\audit\audit_tiers.cmd" --root "!TEST_TMP!\tier_jq" >nul 2>&1
+if not errorlevel 1 (
+    echo [FAIL] audit_tiers.cmd failed to reject stale legacy !_LEG_SEG! path under tests\ >&2
+    rmdir /s /q "!TEST_TMP!" >nul 2>&1
+    exit /b 1
+)
+set "STACK="
+call "!LIBSCRIPT_ROOT_DIR!\_lib\web-servers\nginx\test_merge.cmd" >nul || (
+    echo [FAIL] nginx test_merge.cmd failed >&2
+    rmdir /s /q "!TEST_TMP!" >nul 2>&1
+    exit /b 1
+)
+
+set "STACK="
+set "PHP_FPM_LISTEN=unix:/run/php/php-fpm.sock"
+call "!LIBSCRIPT_ROOT_DIR!\_lib\web-servers\httpd\create_server_block.cmd" > "!TEST_TMP!\httpd_vhost.conf" || (
+    echo [FAIL] httpd create_server_block.cmd failed >&2
+    rmdir /s /q "!TEST_TMP!" >nul 2>&1
+    exit /b 1
+)
+set "PHP_FPM_LISTEN="
+findstr /C:"proxy:unix:/run/php/php-fpm.sock|fcgi://localhost" "!TEST_TMP!\httpd_vhost.conf" >nul 2>&1 || (
+    echo [FAIL] httpd create_server_block.cmd missing unix socket SetHandler >&2
     rmdir /s /q "!TEST_TMP!" >nul 2>&1
     exit /b 1
 )

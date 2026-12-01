@@ -4,9 +4,7 @@
 #
 # ## Usage
 # Refer to the internal functions of create_server_block.sh for implementation details.
-
-
-set -feu
+set -feu; _csb_caller_this="${THIS_FILE:-}"; _csb_caller_dir="${SCRIPT_DIR:-}"
 if [ "${SCRIPT_NAME-}" ]; then
   THIS_FILE="${SCRIPT_NAME}"
 elif [ "${BASH_SOURCE-}" ]; then
@@ -17,11 +15,11 @@ elif [ "${ZSH_VERSION-}" ]; then
 else
   THIS_FILE="${0}"
 fi
-
+unset SCRIPT_NAME || true
 case "${STACK+x}" in
   *':'"${THIS_FILE}"':'*)
     printf '[STOP]     processing "%s"\n' "${THIS_FILE}" >&2
-    if (return 0 2>/dev/null); then return; else exit 0; fi ;;
+    [ -n "${_csb_caller_this:-}" ] && THIS_FILE="${_csb_caller_this}"; [ -n "${_csb_caller_dir:-}" ] && SCRIPT_DIR="${_csb_caller_dir}"; unset _csb_caller_this _csb_caller_dir || true; if (return 0 2>/dev/null); then return; else exit 0; fi ;;
   *) printf '[CONTINUE] processing "%s"\n' "${THIS_FILE}" >&2 ;;
 esac
 export STACK="${STACK:-}${THIS_FILE}"':'
@@ -79,3 +77,9 @@ case "${HTTPS_ALWAYS:-}" in
 esac
 
 envsubst_safe < "${conf_tpl}"
+
+STACK="${STACK%"${THIS_FILE}":}"
+export STACK
+[ -n "${_csb_caller_this:-}" ] && THIS_FILE="${_csb_caller_this}"
+[ -n "${_csb_caller_dir:-}" ] && SCRIPT_DIR="${_csb_caller_dir}"
+unset _csb_caller_this _csb_caller_dir || true

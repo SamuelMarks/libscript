@@ -270,6 +270,7 @@ fi
 HOOK_REPO="${TEST_WS}/hook_repo"
 HOOK_LS_HOME="${TEST_WS}/hook_ls_home"
 mkdir -p "$HOOK_REPO" "$HOOK_LS_HOME"
+cp -f "${LIBSCRIPT_ROOT_DIR}/.cspell.json" "$HOOK_REPO/.cspell.json"
 (
   cd "$HOOK_REPO"
   git init -q
@@ -287,7 +288,7 @@ set -feu
 printf '%s\n' 'hello world'
 EOF
   chmod +x valid_script.sh
-  git add valid_script.sh
+  git add .cspell.json valid_script.sh
 )
 
 HOOK_RUN1=$(
@@ -425,6 +426,60 @@ if (
   fail_check "audit_standards.sh should have flagged missing eol=lf on .githooks/pre-commit (GITATTRIBUTES_EOL)"
 else
   pass_check "audit_standards.sh caught missing eol=lf on no-extension .githooks/pre-commit (GITATTRIBUTES_EOL)"
+fi
+
+printf '%s\n' '=== 5. Testing audit_shellcheck.sh & Pre-Commit cspell File-List Enforcement ==='
+if (
+  unset SCRIPT_NAME || true
+  PATH="$BIN_NO_SC" \
+  HOME="$FAKE_HOME" \
+  LIBSCRIPT_HOME="$HOOK_LS_HOME" \
+  LIBSCRIPT_OFFLINE=1 \
+  SHELLCHECK_VERSION="0.11.0" \
+  STACK="" \
+  "${LIBSCRIPT_ROOT_DIR}/devtools/audit/audit_shellcheck.sh" "$HOOK_REPO/valid_script.sh" >/dev/null 2>&1
+); then
+  pass_check "audit_shellcheck.sh passed valid_script.sh using isolated LIBSCRIPT_HOME shellcheck"
+else
+  fail_check "audit_shellcheck.sh failed unexpectedly on valid_script.sh"
+fi
+
+if (
+  unset SCRIPT_NAME || true
+  PATH="$BIN_NO_SC" \
+  HOME="$FAKE_HOME" \
+  LIBSCRIPT_HOME="$HOOK_LS_HOME" \
+  LIBSCRIPT_OFFLINE=1 \
+  SHELLCHECK_VERSION="0.11.0" \
+  STACK="" \
+  "${LIBSCRIPT_ROOT_DIR}/devtools/audit/audit_shellcheck.sh" "$HOOK_REPO/broken_script.sh" >/dev/null 2>&1
+); then
+  fail_check "audit_shellcheck.sh should have rejected broken_script.sh"
+else
+  pass_check "audit_shellcheck.sh rejected broken_script.sh with non-zero exit"
+fi
+
+if command -v cspell >/dev/null 2>&1; then
+  SPELL_REPO="${TEST_WS}/spell_repo"
+  mkdir -p "$SPELL_REPO"
+  cp -f "${LIBSCRIPT_ROOT_DIR}/.cspell.json" "$SPELL_REPO/.cspell.json"
+  (
+    cd "$SPELL_REPO"
+    git init -q
+    git config user.email 'test@example.com'
+    git config user.name 'LibScript Test'
+    printf '# Overview\nThis document contains %s%s typo.\n' 'banana' 'platypus' > typo_note.txt
+    git add .cspell.json typo_note.txt
+  )
+  if (
+    cd "$SPELL_REPO"
+    unset SCRIPT_NAME || true
+    LIBSCRIPT_OFFLINE=1 STACK="" sh "${LIBSCRIPT_ROOT_DIR}/.githooks/pre-commit.sh" >/dev/null 2>&1
+  ); then
+    fail_check "pre-commit.sh should have failed when cspell encountered an unknown word in staged file"
+  else
+    pass_check "pre-commit.sh cspell --file-list resolved repository paths and caught unknown word"
+  fi
 fi
 
 if [ "$FAILURES" -gt 0 ]; then

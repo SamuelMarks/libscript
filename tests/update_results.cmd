@@ -74,8 +74,36 @@ echo   --help, -h, /?         Show this help message.
 exit /b 0
 
 :: ## main
-:: Dispatches execution to PowerShell implementation.
+:: Dispatches execution via zero-PowerShell dash/sh first, falling back to PowerShell.
 :main
+if exist "!LIBSCRIPT_ROOT_DIR!\_lib\utilities\dash\env.cmd" (
+    set "_UR_SAVED_ST=!STACK!"
+    set "STACK="
+    call "!LIBSCRIPT_ROOT_DIR!\_lib\utilities\dash\env.cmd" >nul 2>&1
+    set "STACK=!_UR_SAVED_ST!"
+)
+set "_UR_SH=!THIS_DIR:\=/!/update_results.sh"
+if not exist "!THIS_DIR!\update_results.sh" (
+    if exist "!THIS_DIR!\..\tests\update_results.sh" (
+        for %%U in ("!THIS_DIR!\..\tests\update_results.sh") do set "_UR_SH=%%~fU"
+        set "_UR_SH=!_UR_SH:\=/!"
+    )
+)
+where dash >nul 2>&1
+if not errorlevel 1 (
+    set "LIBSCRIPT_ROOT_DIR=!LIBSCRIPT_ROOT_DIR:\=/!"
+    set "STACK="
+    dash "!_UR_SH!" %*
+    exit /b !ERRORLEVEL!
+)
+where sh >nul 2>&1
+if not errorlevel 1 (
+    set "LIBSCRIPT_ROOT_DIR=!LIBSCRIPT_ROOT_DIR:\=/!"
+    set "STACK="
+    sh "!_UR_SH!" %*
+    exit /b !ERRORLEVEL!
+)
+
 set "PS_SCRIPT=%THIS_DIR%\update_results.ps1"
 if not exist "%PS_SCRIPT%" (
     if exist "%THIS_DIR%\..\tests\update_results.ps1" (

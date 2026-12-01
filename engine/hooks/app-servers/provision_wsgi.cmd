@@ -82,6 +82,14 @@ set "LOGS_DIR=%APP_DIR%\logs"
 set "PYTHON_VERSION_VAL=%PYTHON_VERSION%"
 if "!PYTHON_VERSION_VAL!"=="" set "PYTHON_VERSION_VAL=3.12"
 
+call :ensure_jq
+where jq >nul 2>&1
+if not errorlevel 1 if exist "%MANIFEST_PATH%" (
+    for /f "usebackq delims=" %%P in (`jq -r ".deps.python // .dependencies.python // \"3.12\"" "%MANIFEST_PATH%" 2^>nul`) do (
+        if not "%%P"=="" if not "%%P"=="null" set "PYTHON_VERSION_VAL=%%P"
+    )
+)
+
 :: 1. Persistent Storage Mapping
 if not exist "%DATA_DIR%" mkdir "%DATA_DIR%"
 if not exist "%LOGS_DIR%" mkdir "%LOGS_DIR%"
@@ -89,6 +97,7 @@ if not exist "%LOGS_DIR%" mkdir "%LOGS_DIR%"
 :: 2. Automated Python venv scaffolding & hash-cached dependency synchronization
 set "STACK="
 call "!LIBSCRIPT_ROOT_DIR!\engine\common\python_env.cmd" :libscript_python_sync_deps "%APP_DIR%" "!PYTHON_VERSION_VAL!"
+if exist "%APP_DIR%\venv" set "VENV_DIR=%APP_DIR%\venv"
 
 :: 3. Application Configuration Rendering
 set "ENV_FILE=%APP_DIR%\.env"
@@ -99,10 +108,80 @@ if not exist "%ENV_FILE%" (
 )
 
 :: 5. Multi-daemon processing & Cross-Init Service Registration (via engine\common\service_install.cmd)
-:: Note: True dynamic parsing requires PowerShell on Windows without jq.
-powershell -NoProfile -ExecutionPolicy Bypass -Command "$ErrorActionPreference='Continue'; if (Get-Command 'jq' -ErrorAction SilentlyContinue) { $svcs = (jq -c '.services[]?' '%PACKAGING_PATH%'); foreach ($svc in $svcs) { $id = ($svc | jq -r '.id'); $type = ($svc | jq -r '.type'); if ($type -eq 'wsgi') { Write-Host 'Registering WSGI Service:' $id } } }"
+where jq >nul 2>&1
+if not errorlevel 1 if exist "%PACKAGING_PATH%" (
+    for /f "usebackq tokens=1,2,3,4 delims=	" %%A in (`jq -r ".services[]? | [(.id // \"svc\"), (.type // \"none\"), ((.port_binding // 8000)|tostring), (.wsgi_entrypoint // .worker_class // \"app\")] | @tsv" "%PACKAGING_PATH%" 2^>nul`) do (
+        call :register_pkg_service "%%A" "%%B" "%%C" "%%D"
+    )
+    for /f "usebackq delims=" %%H in (`jq -r ".lifecycle_hooks.post_install[]?.command // empty" "%PACKAGING_PATH%" 2^>nul`) do (
+        call :run_post_install_hook "%%H"
+    )
+)
 
-:: 6. Idempotent Lifecycle Hooks (Migrations, Indexing)
-powershell -NoProfile -ExecutionPolicy Bypass -Command "$ErrorActionPreference='Continue'; if (Get-Command 'jq' -ErrorAction SilentlyContinue) { $hooks = (jq -c '.lifecycle_hooks.post_install[]?' '%PACKAGING_PATH%'); foreach ($hook in $hooks) { $cmd = ($hook | jq -r '.command'); Write-Host 'Executing Hook:' $cmd } }"
+exit /b 0
 
+:: ## ensure_jq
+:: Ensures jq is available on PATH via LibScript's isolated version manager environment.
+:ensure_jq
+where jq >nul 2>&1
+if not errorlevel 1 exit /b 0
+set "_PW_LS_HOME=%LIBSCRIPT_HOME%"
+if "!_PW_LS_HOME!"=="" set "_PW_LS_HOME=%USERPROFILE%\.libscript"
+if exist "!_PW_LS_HOME!\bin\jq.exe" set "PATH=!_PW_LS_HOME!\bin;!PATH!"
+where jq >nul 2>&1
+if not errorlevel 1 exit /b 0
+if exist "!LIBSCRIPT_ROOT_DIR!\_lib\utilities\jq\env.cmd" (
+    set "_PW_SAVED_ST=!STACK!"
+    set "STACK="
+    call "!LIBSCRIPT_ROOT_DIR!\_lib\utilities\jq\env.cmd" >nul 2>&1
+    set "STACK=!_PW_SAVED_ST!"
+)
+exit /b 0
+
+:: ## register_pkg_service
+:: Registers a WSGI, ASGI, or Celery worker service using engine\common\service_install.cmd.
+:register_pkg_service
+set "_RPS_ID=%~1"
+set "_RPS_TYPE=%~2"
+set "_RPS_PORT=%~3"
+set "_RPS_EP=%~4"
+if /I "!_RPS_TYPE!"=="wsgi" goto :register_wsgi_svc
+if /I "!_RPS_TYPE!"=="asgi" goto :register_wsgi_svc
+if /I "!_RPS_TYPE!"=="worker" goto :register_worker_svc
+if /I "!_RPS_TYPE!"=="beat" goto :register_worker_svc
+exit /b 0
+
+:: ## register_wsgi_svc
+:: Installs a Waitress/WSGI service unit via service_install.cmd.
+:register_wsgi_svc
+echo Registering WSGI Service: !_RPS_ID!
+if exist "!LIBSCRIPT_ROOT_DIR!\engine\common\service_install.cmd" (
+    set "_PW_SAVED_ST=!STACK!"
+    set "STACK="
+    call "!LIBSCRIPT_ROOT_DIR!\engine\common\service_install.cmd" install "!_RPS_ID!" "!VENV_DIR!\Scripts\waitress-serve.exe --listen=127.0.0.1:!_RPS_PORT! !_RPS_EP!" "%APP_DIR%" "!_RPS_ID!" >nul 2>&1
+    set "STACK=!_PW_SAVED_ST!"
+)
+exit /b 0
+
+:: ## register_worker_svc
+:: Installs a Celery worker/beat service unit via service_install.cmd.
+:register_worker_svc
+echo Registering Worker Service: !_RPS_ID!
+if exist "!LIBSCRIPT_ROOT_DIR!\engine\common\service_install.cmd" (
+    set "_PW_SAVED_ST=!STACK!"
+    set "STACK="
+    call "!LIBSCRIPT_ROOT_DIR!\engine\common\service_install.cmd" install "!_RPS_ID!" "!VENV_DIR!\Scripts\celery.exe -A !_RPS_EP! worker" "%APP_DIR%" "!_RPS_ID! worker" >nul 2>&1
+    set "STACK=!_PW_SAVED_ST!"
+)
+exit /b 0
+
+:: ## run_post_install_hook
+:: Executes a post_install lifecycle hook command inside APP_DIR without aborting on non-fatal status.
+:run_post_install_hook
+set "_RPH_CMD=%~1"
+if "!_RPH_CMD!"=="" exit /b 0
+echo Executing Hook: !_RPH_CMD!
+pushd "%APP_DIR%" >nul 2>&1
+cmd /d /c "!_RPH_CMD!"
+popd >nul 2>&1
 exit /b 0

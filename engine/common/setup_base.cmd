@@ -93,12 +93,21 @@ if defined LIBSCRIPT_TARGET_SYSROOT (
     )
 )
 
-:: Privilege Check (skipped when staging offline into LIBSCRIPT_TARGET_SYSROOT)
-if not defined LIBSCRIPT_TARGET_SYSROOT (
+:: Privilege Check (only when explicitly requested or using system package manager)
+set "_SB_NEED_ADMIN=0"
+if "%LIBSCRIPT_REQUIRE_ADMIN%"=="1" set "_SB_NEED_ADMIN=1"
+if /I "%LIBSCRIPT_DEFAULT_INSTALL_METHOD%"=="system" set "_SB_NEED_ADMIN=1"
+if /I "%LIBSCRIPT_GLOBAL_INSTALL_METHOD%"=="system" set "_SB_NEED_ADMIN=1"
+if defined LIBSCRIPT_TARGET_SYSROOT set "_SB_NEED_ADMIN=0"
+if "!_SB_NEED_ADMIN!"=="1" (
     call "!LIBSCRIPT_ROOT_DIR!\engine\common\priv.cmd" :check_admin
     if errorlevel 1 (
         call "!LOG_CMD!" :log_info "Elevating to administrator..."
-        call "!LIBSCRIPT_ROOT_DIR!\engine\common\priv.cmd" :priv "%~f0"
+        if not "%CALLER_FILE%"=="" (
+            call "!LIBSCRIPT_ROOT_DIR!\engine\common\priv.cmd" :priv "%CALLER_FILE%" %*
+        ) else (
+            call "!LIBSCRIPT_ROOT_DIR!\engine\common\priv.cmd" :priv "%~f0" %*
+        )
         exit /b !ERRORLEVEL!
     )
 )

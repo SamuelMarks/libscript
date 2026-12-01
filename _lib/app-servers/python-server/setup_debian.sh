@@ -125,7 +125,7 @@ else
     PYTHON_EXECUTABLE="$(cat -- "${PYTHON_OUT}"; printf 'a')"
     PYTHON_EXECUTABLE="${PYTHON_EXECUTABLE%a}"
   else
-    PYTHON_EXECUTABLE="$(find "$(pwd)" -name python -executable | head -n 1)"
+    PYTHON_EXECUTABLE="$(find "$(pwd)" -type f -name python -perm -111 | head -n 1)"
   fi
 fi
 if [ "${PYTHON_EXECUTABLE}" = '' ]; then

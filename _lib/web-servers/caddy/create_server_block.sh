@@ -4,9 +4,7 @@
 #
 # ## Usage
 # Refer to the internal functions of create_server_block.sh for implementation details.
-
-
-set -feu
+set -feu; _csb_caller_this="${THIS_FILE:-}"; _csb_caller_dir="${SCRIPT_DIR:-}"
 if [ "${SCRIPT_NAME-}" ]; then
   THIS_FILE="${SCRIPT_NAME}"
 elif [ "${BASH_SOURCE-}" ]; then
@@ -17,11 +15,11 @@ elif [ "${ZSH_VERSION-}" ]; then
 else
   THIS_FILE="${0}"
 fi
-
+unset SCRIPT_NAME || true
 case "${STACK+x}" in
   *':'"${THIS_FILE}"':'*)
     printf '[STOP]     processing "%s"\n' "${THIS_FILE}" >&2
-    if (return 0 2>/dev/null); then return; else exit 0; fi ;;
+    [ -n "${_csb_caller_this:-}" ] && THIS_FILE="${_csb_caller_this}"; [ -n "${_csb_caller_dir:-}" ] && SCRIPT_DIR="${_csb_caller_dir}"; unset _csb_caller_this _csb_caller_dir || true; if (return 0 2>/dev/null); then return; else exit 0; fi ;;
   *) printf '[CONTINUE] processing "%s"\n' "${THIS_FILE}" >&2 ;;
 esac
 export STACK="${STACK:-}${THIS_FILE}"':'
@@ -57,10 +55,10 @@ export SERVER_NAME="${SERVER_NAME:-localhost}"
 export LISTEN="${LISTEN:-80}"
 export WWWROOT="${WWWROOT:-/var/www/html}"
 
-if [ -n "${PHP_FPM_LISTEN:-}" ]; then
+if [ -n "${CADDY_PHP_FPM_LISTEN:-${PHP_FPM_LISTEN:-}}" ]; then
   # Caddy php_fastcgi format: php_fastcgi unix//run/php/php-fpm.sock or 127.0.0.1:9000
   # If PHP_FPM_LISTEN starts with "unix:", we need to change it to "unix//" for Caddy
-  CADDY_PHP_LISTEN="${CADDY_PHP_FPM_LISTEN}"
+  CADDY_PHP_LISTEN="${CADDY_PHP_FPM_LISTEN:-${PHP_FPM_LISTEN}}"
   case "${CADDY_PHP_LISTEN}" in
     unix:/*)
       CADDY_PHP_LISTEN="unix/$(printf '%s\n' "${CADDY_PHP_LISTEN}" | sed 's|^unix:/|/|')"
@@ -68,8 +66,14 @@ if [ -n "${PHP_FPM_LISTEN:-}" ]; then
   esac
   export PHP_FPM_DIRECTIVE="php_fastcgi ${CADDY_PHP_LISTEN}"
 else
-  export PHP_FPM_DIRECTIVE=""
+  export PHP_FPM_DIRECTIVE=''
 fi
 
 CONF_TPL="${LIBSCRIPT_ROOT_DIR}/_lib/web-servers/caddy/conf/simple_server.caddy"
 envsubst_safe < "${CONF_TPL}"
+
+STACK="${STACK%"${THIS_FILE}":}"
+export STACK
+[ -n "${_csb_caller_this:-}" ] && THIS_FILE="${_csb_caller_this}"
+[ -n "${_csb_caller_dir:-}" ] && SCRIPT_DIR="${_csb_caller_dir}"
+unset _csb_caller_this _csb_caller_dir || true

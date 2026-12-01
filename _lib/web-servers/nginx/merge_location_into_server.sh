@@ -1,8 +1,8 @@
 #!/bin/sh
 # ## Overview
-# Lifecycle script for merge_location_into_server.sh.
+# Idempotently merges an Nginx location block snippet into a matching server block using token-aware POSIX awk.
 # ## Usage
-# Refer to the internal functions of merge_location_into_server.sh for implementation details.
+# . ./_lib/web-servers/nginx/merge_location_into_server.sh && merge_location_into_server <EXISTING_CONFIG> <NEW_LOCATION_BLOCK> <TARGET_SERVER_NAME> [TARGET_LISTEN_REGEX]
 
 set -feu
 _merge_location_into_server_caller_this="${THIS_FILE:-}"; _merge_location_into_server_caller_dir="${SCRIPT_DIR:-}"

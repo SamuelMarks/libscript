@@ -66,16 +66,6 @@ exit /b 0
 :: ## main
 :: Executes the primary orchestration workflow for this script.
 :main
-where pwsh.exe >nul 2>&1
-if "%ERRORLEVEL%" EQU "0" (
-    pwsh.exe -NoProfile -ExecutionPolicy Bypass -File "!SCRIPT_DIR!\audit_schema_vars.ps1" %*
-    exit /b !ERRORLEVEL!
-)
-where powershell.exe >nul 2>&1
-if "%ERRORLEVEL%" EQU "0" (
-    powershell.exe -NoProfile -ExecutionPolicy Bypass -File "!SCRIPT_DIR!\audit_schema_vars.ps1" %*
-    exit /b !ERRORLEVEL!
-)
 if exist "!LIBSCRIPT_ROOT_DIR!\_lib\utilities\dash\env.cmd" (
     call "!LIBSCRIPT_ROOT_DIR!\_lib\utilities\dash\env.cmd" >nul 2>&1
 )
@@ -87,5 +77,23 @@ if "%ERRORLEVEL%" EQU "0" (
     dash "!_ASV_SH!" %*
     exit /b !ERRORLEVEL!
 )
-echo [ERROR] Neither PowerShell nor LibScript dash found. Cannot audit schema variables on Windows. 1>&2
+where sh >nul 2>&1
+if "%ERRORLEVEL%" EQU "0" (
+    set "LIBSCRIPT_ROOT_DIR=!LIBSCRIPT_ROOT_DIR:\=/!"
+    set "_ASV_SH=!SCRIPT_DIR:\=/!/audit_schema_vars.sh"
+    set "STACK="
+    sh "!_ASV_SH!" %*
+    exit /b !ERRORLEVEL!
+)
+where pwsh.exe >nul 2>&1
+if "%ERRORLEVEL%" EQU "0" (
+    pwsh.exe -NoProfile -ExecutionPolicy Bypass -File "!SCRIPT_DIR!\audit_schema_vars.ps1" %*
+    exit /b !ERRORLEVEL!
+)
+where powershell.exe >nul 2>&1
+if "%ERRORLEVEL%" EQU "0" (
+    powershell.exe -NoProfile -ExecutionPolicy Bypass -File "!SCRIPT_DIR!\audit_schema_vars.ps1" %*
+    exit /b !ERRORLEVEL!
+)
+echo [ERROR] Neither LibScript dash/sh nor PowerShell found. Cannot audit schema variables on Windows. 1>&2
 exit /b 1

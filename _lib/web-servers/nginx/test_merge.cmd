@@ -50,14 +50,6 @@ goto :find_root
 :root_found
 
 echo Running merge unit tests...
-if exist "!SCRIPT_DIR!\test_merge.ps1" (
-    where powershell >nul 2>&1
-    if not errorlevel 1 (
-        powershell -NoProfile -ExecutionPolicy Bypass -File "!SCRIPT_DIR!\test_merge.ps1"
-        exit /b !ERRORLEVEL!
-    )
-)
-
 set "TMP_DIR=%TEMP%\libscript_nginx_merge_%RANDOM%"
 if not exist "!TMP_DIR!" mkdir "!TMP_DIR!"
 (
@@ -71,9 +63,17 @@ if not exist "!TMP_DIR!" mkdir "!TMP_DIR!"
     echo location /new { return 201; }
 ) > "!TMP_DIR!\new2.conf"
 
-if exist "!SCRIPT_DIR!\merge_location_into_server.cmd" (
-    set "STACK="
-    call "!SCRIPT_DIR!\merge_location_into_server.cmd" "!TMP_DIR!\existing.conf" "!TMP_DIR!\new2.conf" "example.com"
+set "STACK="
+call "!SCRIPT_DIR!\merge_location_into_server.cmd" "!TMP_DIR!\existing.conf" "!TMP_DIR!\new2.conf" "example.com" "80"
+if errorlevel 1 (
+    rmdir /s /q "!TMP_DIR!" 2>nul
+    exit /b 1
+)
+findstr /C:"location /new" "!TMP_DIR!\existing.conf" >nul 2>&1
+if errorlevel 1 (
+    echo [FAIL] Merged location /new block missing from existing.conf 1>&2
+    rmdir /s /q "!TMP_DIR!" 2>nul
+    exit /b 1
 )
 rmdir /s /q "!TMP_DIR!" 2>nul
 echo All tests passed.

@@ -72,7 +72,7 @@ goto :action_other
 if /i "%SHELLCHECK_INSTALL_METHOD%"=="libscript_native" (
     if exist "%LIBSCRIPT_HOME%\shellcheck" dir /b "%LIBSCRIPT_HOME%\shellcheck"
 ) else (
-    where shellcheck >nul 2>&1 && shellcheck --version
+    where shellcheck >nul 2>&1 && shellcheck --version <nul
 )
 exit /b 0
 

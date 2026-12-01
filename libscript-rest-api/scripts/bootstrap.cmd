@@ -75,7 +75,7 @@ where git >nul 2>&1
 if errorlevel 1 (
     echo [INFO] Git not found. Attempting to install via libscript...
     call "%LIBSCRIPT_ROOT_DIR%\libscript.cmd" install git latest
-    if exist "%LIBSCRIPT_ROOT_DIR%\_lib\utilities\git\env.cmd" call "%LIBSCRIPT_ROOT_DIR%\_lib\utilities\git\env.cmd"
+    if exist "%LIBSCRIPT_ROOT_DIR%\_lib\git-servers\git\env.cmd" call "%LIBSCRIPT_ROOT_DIR%\_lib\git-servers\git\env.cmd"
 ) else (
     echo [INFO] Git is already installed.
 )
@@ -91,15 +91,21 @@ if errorlevel 1 (
 )
 
 :: Check for C Compiler
+set "_HAS_CC=0"
 where cl >nul 2>&1
-if errorlevel 1 (
-    echo [INFO] MSVC compiler ^(cl.exe^) not found in PATH.
+if not errorlevel 1 set "_HAS_CC=1"
+where clang >nul 2>&1
+if not errorlevel 1 set "_HAS_CC=1"
+where gcc >nul 2>&1
+if not errorlevel 1 set "_HAS_CC=1"
+if "!_HAS_CC!"=="0" (
+    echo [INFO] C compiler ^(cl.exe / clang / gcc^) not found in PATH.
     echo [INFO] Attempting to install via libscript...
     call "%LIBSCRIPT_ROOT_DIR%\libscript.cmd" install c latest
     if exist "%LIBSCRIPT_ROOT_DIR%\_lib\languages\c\env.cmd" call "%LIBSCRIPT_ROOT_DIR%\_lib\languages\c\env.cmd"
     echo [INFO] NOTE: You may need to run this script from a 'x64 Native Tools Command Prompt for VS' after installation.
 ) else (
-    echo [INFO] MSVC compiler is already installed.
+    echo [INFO] C compiler is already installed.
 )
 
 :: Check for jq
@@ -121,12 +127,14 @@ if not exist "%VENDOR_DIR%\c-rest-framework\.git" (
     echo [INFO] Cloning c-rest-framework into vendor directory...
     if exist "%VENDOR_DIR%\c-rest-framework" rmdir /s /q "%VENDOR_DIR%\c-rest-framework" >nul 2>&1
     git clone https://github.com/SamuelMarks/c-rest-framework "%VENDOR_DIR%\c-rest-framework"
-) else (
-    echo [INFO] c-rest-framework already cloned. Pulling latest...
+) else if "%FORCE_UPDATE%"=="1" (
+    echo [INFO] FORCE_UPDATE=1 set; refreshing c-rest-framework from upstream...
     pushd "%VENDOR_DIR%\c-rest-framework"
     git fetch --all
     git reset --hard @{upstream}
     popd
+) else (
+    echo [INFO] c-rest-framework already cloned; reusing existing vendor checkout.
 )
 
 echo [INFO] Framework acquisition complete.

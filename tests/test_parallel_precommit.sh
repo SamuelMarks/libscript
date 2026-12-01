@@ -208,6 +208,7 @@ _non_posix_hits=$(awk '/^[[:space:]]*#/ { next } /(xargs[[:space:]].*-[P0]|grep[
   "${LIBSCRIPT_ROOT_DIR}/devtools/audit/audit_tiers.sh" \
   "${LIBSCRIPT_ROOT_DIR}/devtools/audit/audit_version_manager.sh" \
   "${LIBSCRIPT_ROOT_DIR}/devtools/audit/audit_schema_vars.sh" \
+  "${LIBSCRIPT_ROOT_DIR}/devtools/audit/audit_shellcheck.sh" \
   "${LIBSCRIPT_ROOT_DIR}/devtools/audit/audit_cmd.sh" \
   "${LIBSCRIPT_ROOT_DIR}/devtools/audit/doc_coverage.sh" \
   "${LIBSCRIPT_ROOT_DIR}/devtools/docs-gen/generate_markdown_docs.sh" \

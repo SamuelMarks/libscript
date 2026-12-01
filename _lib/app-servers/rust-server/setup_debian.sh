@@ -98,7 +98,18 @@ if [ -f "${LIBSCRIPT_DATA_DIR}"'/dyn_env.sh' ]; then
   chmod +x "${LIBSCRIPT_DATA_DIR}"'/dyn_env.sh'
   ENV="$(cut -c8- "${LIBSCRIPT_DATA_DIR}"'/dyn_env.sh' | awk -- '{arr[i++]=$0} END {while (i>0) print arr[--i] }' | tr -d "'" | awk -F= '!seen[$1]++' | xargs printf 'Environment="%s"\n')"
 fi
-EXEC_START="$(pwd)"'/'"$(find target/release -depth -maxdepth 1 -type f -executable -print -quit)"
+_rs_rel_bin=''
+set +f
+for _rs_cand in target/release/*; do
+  if [ -f "${_rs_cand}" ] && [ -x "${_rs_cand}" ]; then
+    case "${_rs_cand}" in
+      *.d|*.rlib|*.so|*.dylib) ;;
+      *) _rs_rel_bin="${_rs_cand}"; break ;;
+    esac
+  fi
+done
+set -f
+EXEC_START="$(pwd)/${_rs_rel_bin}"
 
 libscript_install_service "${SERVICE_NAME}" "${EXEC_START}" "${RUST_SERVER_DEST}" "Rust server${NAME}" "" "" "${LIBSCRIPT_DATA_DIR}/dyn_env.sh"
 
