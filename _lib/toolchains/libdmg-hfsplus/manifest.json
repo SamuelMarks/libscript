@@ -1,0 +1,12 @@
+{
+  "$schema": "../../../engine/schemas/manifest.schema.json",
+  "name": "libdmg-hfsplus",
+  "tier": "T1",
+  "title": "libdmg-hfsplus (Cross-Platform DMG & HFS+ Toolchain)",
+  "description": "Portable C toolchain providing dmg and hfsplus utilities for cross-platform compressed UDIF/UDZO Apple Disk Image (.dmg) synthesis and extraction.",
+  "category": "toolchains",
+  "provides": ["libdmg-hfsplus", "dmg", "hfsplus"],
+  "capabilities": ["userland-package"],
+  "os_whitelist": ["linux", "darwin", "freebsd", "sunos", "illumos", "windows"],
+  "repository": "https://github.com/planetbeing/libdmg-hfsplus"
+}

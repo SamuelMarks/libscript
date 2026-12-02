@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "/_lib/toolchains/xar/vars.schema.json",
+  "title": "xar variables",
+  "description": "Configuration variables for xar",
+  "type": "object",
+  "properties": {
+    "XAR_INSTALL_METHOD": {
+      "type": "string",
+      "description": "How to install xar. 'libscript_native' uses isolated version dirs, 'system' uses OS package manager, and 'from-source' compiles from source.",
+      "enum": ["libscript_native", "system", "from-source"],
+      "default": "libscript_native"
+    },
+    "XAR_VERSION": {
+      "description": "Specific version of xar to install.",
+      "type": "string",
+      "default": "1.6.1",
+      "version_aliases": ["latest", "lts"]
+    },
+    "XAR_DOWNLOAD_URL": {
+      "type": "string",
+      "description": "Override URL for downloading xar binary or archive artifacts."
+    },
+    "XAR_RELEASES_URL": {
+      "type": "string",
+      "description": "Override URL for querying xar available remote releases."
+    }
+  }
+}

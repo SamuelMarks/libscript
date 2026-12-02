@@ -176,17 +176,11 @@ case "$ACTION" in
         PACKAGE_NAME='utm' libscript_download "$URL" "$TMP_FILE"
       fi
       case "$URL" in
-        *.tar.gz|*.tgz)
-          tar -xzf "$TMP_FILE" -C "$TARGET_DIR" --strip-components=1 2>/dev/null || tar -xzf "$TMP_FILE" -C "$TARGET_DIR"
+        *.tar.gz|*.tgz|*.tar.xz|*.txz|*.tar.bz2|*.tbz2|*.tar.zst|*.tzst|*.tar)
+          libscript_extract_archive "$TMP_FILE" "$TARGET_DIR" 1 "$URL"
           ;;
-        *.tar.xz|*.txz)
-          tar -xJf "$TMP_FILE" -C "$TARGET_DIR" --strip-components=1 2>/dev/null || tar -xJf "$TMP_FILE" -C "$TARGET_DIR"
-          ;;
-        *.tar.bz2|*.tbz2)
-          tar -xjf "$TMP_FILE" -C "$TARGET_DIR" --strip-components=1 2>/dev/null || tar -xjf "$TMP_FILE" -C "$TARGET_DIR"
-          ;;
-        *.zip)
-          unzip -q -o "$TMP_FILE" -d "$TARGET_DIR"
+        *.zip|*.7z|*.pkg|*.mpkg|*.dmg|*.msi)
+          libscript_extract_archive "$TMP_FILE" "$TARGET_DIR" 0 "$URL"
           ;;
         *)
           cp -f "$TMP_FILE" "$TARGET_DIR/bin/utmctl"

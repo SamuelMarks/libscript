@@ -1,0 +1,160 @@
+{
+  "$schema": "./pkg_receipt_registry.schema.json",
+  "version": "1.0.0",
+  "components": {
+    "mysql": {
+      "pkg_identifier": "org.libscript.component.mysql",
+      "title": "MySQL Relational Database Server",
+      "category": "databases",
+      "launchd_label": "org.libscript.mysql",
+      "default_port": 3306,
+      "install_prefix": "/Library/LibScript/MySQL",
+      "data_dir": "/Library/Application Support/LibScript/MySQL/data",
+      "shared_ref_counted": true,
+      "msi_upgrade_code": "E0F45901-83B4-4B21-9B5A-01D38FE81001"
+    },
+    "redis": {
+      "pkg_identifier": "org.libscript.component.redis",
+      "title": "Redis In-Memory Datastore & Cache",
+      "category": "databases",
+      "launchd_label": "org.libscript.redis",
+      "default_port": 6379,
+      "install_prefix": "/Library/LibScript/Redis",
+      "data_dir": "/Library/Application Support/LibScript/Redis/data",
+      "shared_ref_counted": true,
+      "msi_upgrade_code": "E0F45901-83B4-4B21-9B5A-01D38FE81002"
+    },
+    "mongodb": {
+      "pkg_identifier": "org.libscript.component.mongodb",
+      "title": "MongoDB Document Database",
+      "category": "databases",
+      "launchd_label": "org.libscript.mongodb",
+      "default_port": 27017,
+      "install_prefix": "/Library/LibScript/MongoDB",
+      "data_dir": "/Library/Application Support/LibScript/MongoDB/data",
+      "shared_ref_counted": true,
+      "msi_upgrade_code": "E0F45901-83B4-4B21-9B5A-01D38FE81003"
+    },
+    "python": {
+      "pkg_identifier": "org.libscript.component.python",
+      "title": "Python Language Execution Runtime",
+      "category": "runtimes",
+      "launchd_label": null,
+      "default_port": null,
+      "install_prefix": "/Library/LibScript/Python311",
+      "data_dir": null,
+      "shared_ref_counted": true,
+      "msi_upgrade_code": "E0F45901-83B4-4B21-9B5A-01D38FE81004"
+    },
+    "nodejs": {
+      "pkg_identifier": "org.libscript.component.nodejs",
+      "title": "Node.js JavaScript Runtime & npm",
+      "category": "runtimes",
+      "launchd_label": null,
+      "default_port": null,
+      "install_prefix": "/Library/LibScript/Node20",
+      "data_dir": null,
+      "shared_ref_counted": true,
+      "msi_upgrade_code": "E0F45901-83B4-4B21-9B5A-01D38FE81005"
+    },
+    "meilisearch": {
+      "pkg_identifier": "org.libscript.component.meilisearch",
+      "title": "Meilisearch Search Engine",
+      "category": "databases",
+      "launchd_label": "org.libscript.meilisearch",
+      "default_port": 7700,
+      "install_prefix": "/Library/LibScript/Meilisearch",
+      "data_dir": "/Library/Application Support/LibScript/Meilisearch/data",
+      "shared_ref_counted": true,
+      "msi_upgrade_code": "E0F45901-83B4-4B21-9B5A-01D38FE81006"
+    },
+    "caddy": {
+      "pkg_identifier": "org.libscript.component.caddy",
+      "title": "Caddy Web Server",
+      "category": "webservers",
+      "launchd_label": "org.libscript.caddy",
+      "default_port": 80,
+      "install_prefix": "/Library/LibScript/Caddy",
+      "data_dir": "/Library/Application Support/LibScript/Caddy/data",
+      "shared_ref_counted": true,
+      "msi_upgrade_code": "E0F45901-83B4-4B21-9B5A-01D38FE81007"
+    },
+    "gunicorn": {
+      "pkg_identifier": "org.libscript.component.gunicorn",
+      "title": "Gunicorn WSGI Server",
+      "category": "wheels",
+      "launchd_label": null,
+      "default_port": null,
+      "install_prefix": "/Library/LibScript/Gunicorn",
+      "data_dir": null,
+      "shared_ref_counted": true,
+      "msi_upgrade_code": "B73D52F0-7831-47AC-AF7A-559CE043F383"
+    },
+    "exim": {
+      "pkg_identifier": "org.libscript.component.exim",
+      "title": "Exim Mail Transfer Agent",
+      "category": "wheels",
+      "launchd_label": "org.libscript.exim",
+      "default_port": 25,
+      "install_prefix": "/Library/LibScript/Exim",
+      "data_dir": "/Library/Application Support/LibScript/Exim/data",
+      "shared_ref_counted": true,
+      "msi_upgrade_code": "F0C85729-7B2D-4736-8E12-086D0019C075"
+    },
+    "nodeenv": {
+      "pkg_identifier": "org.libscript.component.nodeenv",
+      "title": "Nodeenv Virtual Environment",
+      "category": "wheels",
+      "launchd_label": null,
+      "default_port": null,
+      "install_prefix": "/Library/LibScript/Nodeenv",
+      "data_dir": null,
+      "shared_ref_counted": true,
+      "msi_upgrade_code": "9FFFC866-F734-43E8-B1EE-5F1E9F81B018"
+    },
+    "postgres": {
+      "pkg_identifier": "org.libscript.component.postgres",
+      "title": "PostgreSQL Relational Database Server",
+      "category": "databases",
+      "launchd_label": "org.libscript.postgres",
+      "default_port": 5432,
+      "install_prefix": "/Library/LibScript/PostgreSQL",
+      "data_dir": "/Library/Application Support/LibScript/PostgreSQL/data",
+      "shared_ref_counted": true,
+      "msi_upgrade_code": "E0F45901-83B4-4B21-9B5A-01D38FE81011"
+    },
+    "nginx": {
+      "pkg_identifier": "org.libscript.component.nginx",
+      "title": "Nginx HTTP & Reverse Proxy Server",
+      "category": "webservers",
+      "launchd_label": "org.libscript.nginx",
+      "default_port": 80,
+      "install_prefix": "/Library/LibScript/Nginx",
+      "data_dir": "/Library/Application Support/LibScript/Nginx/data",
+      "shared_ref_counted": true,
+      "msi_upgrade_code": "E0F45901-83B4-4B21-9B5A-01D38FE81012"
+    },
+    "openedx-core": {
+      "pkg_identifier": "org.libscript.component.openedx-core",
+      "title": "Open edX LMS & Studio Core Services",
+      "category": "codebase",
+      "launchd_label": "org.libscript.openedx-lms",
+      "default_port": 8000,
+      "install_prefix": "/Library/LibScript/OpenEdX",
+      "data_dir": "/Library/Application Support/OpenEdX/data",
+      "shared_ref_counted": false,
+      "msi_upgrade_code": "B8C8E64E-9B5A-4B7C-A5D8-0F18B9918239"
+    },
+    "openedx": {
+      "pkg_identifier": "org.libscript.pkg.openedx",
+      "title": "Open edX Platform Unified Orchestrator",
+      "category": "codebase",
+      "launchd_label": null,
+      "default_port": null,
+      "install_prefix": "/Library/LibScript/OpenEdX",
+      "data_dir": "/Library/Application Support/OpenEdX/data",
+      "shared_ref_counted": false,
+      "msi_upgrade_code": "C9D8E74F-0A6B-4C8D-B6E9-1F29C0029340"
+    }
+  }
+}

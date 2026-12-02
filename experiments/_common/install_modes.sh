@@ -64,6 +64,9 @@ im_stage_package_to_guest() {
 
   vs_upload_guest "$_im_ws" "$_im_pkg" "${_im_guest_dir}/${_im_pkg_base}"
   vs_upload_guest "$_im_ws" "$_im_man" "${_im_guest_dir}/packaging.json"
+  if [ -f "${_im_pkg%.pkg}_choices.xml" ]; then
+    vs_upload_guest "$_im_ws" "${_im_pkg%.pkg}_choices.xml" "${_im_guest_dir}/choices.xml"
+  fi
 
   for _im_hlp in \
     "${LIBSCRIPT_ROOT_DIR}/synthesis/msi/click_button.sh" \
@@ -115,11 +118,11 @@ im_run_headless_install() {
       ;;
     macos:pkg|*:pkg)
       # libscript-allow-raw-pkg libscript-allow-raw-priv
-      vs_exec_guest "$_im_ws" "$_im_fam" "sudo installer -pkg '${_im_gpkg}' -target / >'${_im_guest_dir}/install_headless.log' 2>&1"
+      vs_exec_guest "$_im_ws" "$_im_fam" "printf 'AGREE_ALL_LICENSES=1\nCOMMAND_LINE_INSTALL=1\n' > /tmp/libscript-seed.env && if [ -f '${_im_guest_dir}/choices.xml' ]; then sudo env AGREE_ALL_LICENSES=1 COMMAND_LINE_INSTALL=1 installer -pkg '${_im_gpkg}' -target / -applyChoiceChangesXML '${_im_guest_dir}/choices.xml' >'${_im_guest_dir}/install_headless.log' 2>&1; else sudo env AGREE_ALL_LICENSES=1 COMMAND_LINE_INSTALL=1 installer -pkg '${_im_gpkg}' -target / >'${_im_guest_dir}/install_headless.log' 2>&1; fi"
       ;;
     macos:dmg|*:dmg)
       # libscript-allow-raw-pkg libscript-allow-raw-priv
-      vs_exec_guest "$_im_ws" "$_im_fam" "hdiutil attach -readonly -mountpoint /Volumes/libscript_dmg '${_im_gpkg}' && (set +f; for _ip in /Volumes/libscript_dmg/*.pkg; do [ -f \"\$_ip\" ] && sudo installer -pkg \"\$_ip\" -target /; done; for _ia in /Volumes/libscript_dmg/*.app; do [ -d \"\$_ia\" ] && sudo cp -R \"\$_ia\" /Applications/; done); hdiutil detach /Volumes/libscript_dmg"
+      vs_exec_guest "$_im_ws" "$_im_fam" "printf 'AGREE_ALL_LICENSES=1\nCOMMAND_LINE_INSTALL=1\n' > /tmp/libscript-seed.env && printf 'Y\n' | hdiutil attach -readonly -nobrowse -mountpoint /Volumes/libscript_dmg '${_im_gpkg}' && (set +f; _cxml=''; [ -f /Volumes/libscript_dmg/choices.xml ] && _cxml=/Volumes/libscript_dmg/choices.xml; [ -z \"\$_cxml\" ] && [ -f '${_im_guest_dir}/choices.xml' ] && _cxml='${_im_guest_dir}/choices.xml'; for _ip in /Volumes/libscript_dmg/*.pkg; do if [ -f \"\$_ip\" ]; then if [ -n \"\$_cxml\" ]; then sudo env AGREE_ALL_LICENSES=1 COMMAND_LINE_INSTALL=1 installer -pkg \"\$_ip\" -target / -applyChoiceChangesXML \"\$_cxml\" >>'${_im_guest_dir}/install_headless.log' 2>&1; else sudo env AGREE_ALL_LICENSES=1 COMMAND_LINE_INSTALL=1 installer -pkg \"\$_ip\" -target / >>'${_im_guest_dir}/install_headless.log' 2>&1; fi; fi; done; for _ia in /Volumes/libscript_dmg/*.app; do [ -d \"\$_ia\" ] && sudo cp -R \"\$_ia\" /Applications/; done); _rc=\$?; hdiutil detach /Volumes/libscript_dmg -force >/dev/null 2>&1 || true; exit \$_rc"
       ;;
     *)
       printf '[ERROR] Unsupported headless install pair: %s:%s\n' "$_im_fam" "$_im_fmt" >&2
@@ -238,13 +241,25 @@ im_run_quick_install() {
       im_guest_click_control "$_im_ws" 'windows' 'Finish' "$_im_s4" || true
       ;;
     macos:pkg|macos:dmg)
-      vs_exec_guest "$_im_ws" 'macos' "open '${_im_gpkg}'; sleep 3"
-      im_guest_click_control "$_im_ws" 'macos' 'Continue' '01_quick_welcome'
-      im_guest_click_control "$_im_ws" 'macos' 'Continue' '02_quick_license' || true
+      if [ "$_im_fmt" = 'dmg' ]; then
+        # libscript-allow-raw-priv
+        vs_exec_guest "$_im_ws" 'macos' "printf 'Y\n' | hdiutil attach -readonly -nobrowse -mountpoint /Volumes/libscript_dmg '${_im_gpkg}' && (set +f; for _ia in /Volumes/libscript_dmg/*.app; do [ -d \"\$_ia\" ] && sudo cp -R \"\$_ia\" /Applications/ || true; done; for _ip in /Volumes/libscript_dmg/*.pkg; do [ -f \"\$_ip\" ] && open -a Installer \"\$_ip\" && break; done); sleep 3"
+      else
+        vs_exec_guest "$_im_ws" 'macos' "open -a Installer '${_im_gpkg}'; sleep 3"
+      fi
+      _im_s1=''; _im_s2=''; _im_s3=''; _im_s4=''
+      if [ "$_im_cap_wiz" = 'true' ]; then
+        _im_s1='01_quick_welcome'; _im_s2='02_quick_license'; _im_s3='03_quick_install'; _im_s4='04_quick_finish'
+      fi
+      im_guest_click_control "$_im_ws" 'macos' 'Continue' "$_im_s1"
+      im_guest_click_control "$_im_ws" 'macos' 'Continue' "$_im_s2" || true
       im_guest_click_control "$_im_ws" 'macos' 'Agree' '' || true
-      im_guest_click_control "$_im_ws" 'macos' 'Install' '03_quick_install'
+      im_guest_click_control "$_im_ws" 'macos' 'Install' "$_im_s3"
       sleep 5
-      im_guest_click_control "$_im_ws" 'macos' 'Close' '04_quick_finish' || true
+      im_guest_click_control "$_im_ws" 'macos' 'Close' "$_im_s4" || true
+      if [ "$_im_fmt" = 'dmg' ]; then
+        vs_exec_guest "$_im_ws" 'macos' "hdiutil detach /Volumes/libscript_dmg -force >/dev/null 2>&1 || true"
+      fi
       ;;
     *)
       im_run_headless_install "$_im_ws" "$_im_fam" "$_im_fmt" "$_im_gpkg"
@@ -296,6 +311,37 @@ im_run_custom_install() {
         }
       " || true
       im_guest_click_control "$_im_ws" 'windows' 'Finish' "$_im_s5" || true
+      ;;
+    macos:pkg|macos:dmg)
+      _im_mc_dir=$(jq -r '.installer_e2e.install_matrix.custom_mode_overrides.install_dir_macos // "/Library/LibScript/Custom"' "$_im_suite_json")
+      _im_mc_port=$(jq -r '.installer_e2e.install_matrix.custom_mode_overrides.http_port // "8080"' "$_im_suite_json")
+      _im_mc_dbs=$(jq -r '.installer_e2e.install_matrix.custom_mode_overrides.db_strategy // "local"' "$_im_suite_json")
+      # libscript-allow-raw-priv
+      vs_exec_guest "$_im_ws" 'macos' "sudo mkdir -p /etc/libscript && printf 'AGREE_ALL_LICENSES=1\nINSTALL_DIR=%s\nHTTP_PORT=%s\nUSER_DB_STRATEGY=%s\n' '${_im_mc_dir}' '${_im_mc_port}' '${_im_mc_dbs}' | sudo tee /etc/libscript/seed.env /tmp/libscript-seed.env >/dev/null"
+      if vs_exec_guest "$_im_ws" 'macos' "pgrep -x WindowServer >/dev/null 2>&1"; then
+        if [ "$_im_fmt" = 'dmg' ]; then
+          # libscript-allow-raw-priv
+          vs_exec_guest "$_im_ws" 'macos' "printf 'Y\n' | hdiutil attach -readonly -nobrowse -mountpoint /Volumes/libscript_dmg '${_im_gpkg}' && (set +f; for _ia in /Volumes/libscript_dmg/*.app; do [ -d \"\$_ia\" ] && sudo cp -R \"\$_ia\" /Applications/ || true; done; for _ip in /Volumes/libscript_dmg/*.pkg; do [ -f \"\$_ip\" ] && open -a Installer \"\$_ip\" && break; done); sleep 3"
+        else
+          vs_exec_guest "$_im_ws" 'macos' "open -a Installer '${_im_gpkg}'; sleep 3"
+        fi
+        _im_s1=''; _im_s2=''; _im_s3=''; _im_s4=''; _im_s5=''
+        if [ "$_im_cap_wiz" = 'true' ]; then
+          _im_s1='01_custom_welcome'; _im_s2='02_custom_license'; _im_s3='03_custom_customize'; _im_s4='04_custom_install'; _im_s5='05_custom_finish'
+        fi
+        im_guest_click_control "$_im_ws" 'macos' 'Continue' "$_im_s1"
+        im_guest_click_control "$_im_ws" 'macos' 'Continue' "$_im_s2" || true
+        im_guest_click_control "$_im_ws" 'macos' 'Agree' '' || true
+        im_guest_click_control "$_im_ws" 'macos' 'Customize' "$_im_s3" || true
+        im_guest_click_control "$_im_ws" 'macos' 'Install' "$_im_s4"
+        sleep 5
+        im_guest_click_control "$_im_ws" 'macos' 'Close' "$_im_s5" || true
+        if [ "$_im_fmt" = 'dmg' ]; then
+          vs_exec_guest "$_im_ws" 'macos' "hdiutil detach /Volumes/libscript_dmg -force >/dev/null 2>&1 || true"
+        fi
+      else
+        im_run_headless_install "$_im_ws" "$_im_fam" "$_im_fmt" "$_im_gpkg"
+      fi
       ;;
     *)
       im_run_headless_install "$_im_ws" "$_im_fam" "$_im_fmt" "$_im_gpkg"

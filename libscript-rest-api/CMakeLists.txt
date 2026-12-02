@@ -77,4 +77,29 @@ add_test(
     COMMAND $<TARGET_FILE:libscript-rest-api> --dispatch-package-as invalid-distro minimal-server raw
 )
 set_tests_properties(reject_invalid_package_as PROPERTIES WILL_FAIL TRUE)
+add_test(
+    NAME dispatch_package_as_pkg
+    COMMAND $<TARGET_FILE:libscript-rest-api> --dispatch-package-as pkg synthesis/macos/specs/gitea.packaging.json pkg
+)
+add_test(
+    NAME dispatch_package_as_dmg
+    COMMAND $<TARGET_FILE:libscript-rest-api> --dispatch-package-as dmg synthesis/macos/specs/gitea.packaging.json dmg
+)
+
+add_executable(test_package_as_macos
+    tests/test_package_as_macos.c
+    src/rest_dispatch.c
+)
+if(MSVC)
+    target_compile_options(test_package_as_macos PRIVATE /W4 /WX)
+else()
+    target_compile_options(test_package_as_macos PRIVATE -Wall -Wextra -Wconversion -Wsign-conversion -Werror -pedantic)
+endif()
+if(WIN32)
+    target_link_libraries(test_package_as_macos PRIVATE bcrypt)
+endif()
+add_test(
+    NAME unit_package_as_macos_catalog
+    COMMAND $<TARGET_FILE:test_package_as_macos>
+)
 

@@ -102,6 +102,14 @@ case "${TARGET_OS}" in
     fi
     cd "${VAGRANT_DIR}"
     ;;
+  macos-*|darwin-*)
+    printf '[INFO] Building macOS .pkg and .dmg packages natively on host...\n'
+    cd "${LIBSCRIPT_ROOT_DIR}"
+    mkdir -p build
+    "${LIBSCRIPT_ROOT_DIR}/libscript.sh" package-as pkg workloads/apps/openedx --online --out "${LIBSCRIPT_ROOT_DIR}/build/OpenEdX-Setup.pkg"
+    "${LIBSCRIPT_ROOT_DIR}/libscript.sh" package-as dmg workloads/apps/openedx --online --out "${LIBSCRIPT_ROOT_DIR}/build/OpenEdX-Setup.dmg"
+    cd "${VAGRANT_DIR}"
+    ;;
 esac
 
 printf '=== Step 1: Initialization (%s) ===\n' "${TARGET_OS}"
@@ -126,6 +134,9 @@ case "${TARGET_OS}" in
   windows-*)
     vagrant ssh -c 'cmd.exe /c "msiexec /x C:\libscript\build\OpenEdX-Setup.msi /qn 2>nul || exit /b 0"'
     ;;
+  macos-*|darwin-*)
+    vagrant ssh -c "hdiutil detach /Volumes/libscript_openedx -force 2>/dev/null || true; set +f; for _u in /Library/LibScript/openedx/Uninstall*.command; do [ -x \"\$_u\" ] && sudo \"\$_u\" --yes --purge-data || true; done; sudo pkgutil --forget org.libscript.pkg.openedx 2>/dev/null || true"
+    ;;
 esac
 
 printf '[INFO] Syncing packages to target machine...\n'
@@ -148,6 +159,9 @@ case "${TARGET_OS}" in
   windows-*)
     vagrant ssh -c 'cmd.exe /c "msiexec /i C:\libscript\build\OpenEdX-Setup.msi /qn /l*v C:\libscript\install.log & exit /b 0"'
     ;;
+  macos-*|darwin-*)
+    vagrant ssh -c "printf 'Y\n' | hdiutil attach -readonly -nobrowse -mountpoint /Volumes/libscript_openedx ${REMOTE_REPO_DIR}/build/OpenEdX-Setup.dmg && hdiutil detach /Volumes/libscript_openedx -force && sudo env AGREE_ALL_LICENSES=1 COMMAND_LINE_INSTALL=1 installer -pkg ${REMOTE_REPO_DIR}/build/OpenEdX-Setup.pkg -target /"
+    ;;
   *)
     printf '[ERROR] Unsupported OS: %s\n' "${TARGET_OS}" >&2
     exit 1
@@ -161,6 +175,9 @@ case "${TARGET_OS}" in
     ;;
   omnios*|illumos*)
     vagrant ssh -c "svcs -a 2>/dev/null | grep -i openedx || true"
+    ;;
+  macos-*|darwin-*)
+    vagrant ssh -c "sudo launchctl list 2>/dev/null | grep -i libscript || true; curl -fsS http://localhost:8000 >/dev/null 2>&1 || true"
     ;;
   *)
     vagrant ssh -c "sudo /opt/repos/libscript/engine/common/service.sh is-active openedx-lms 2>/dev/null || true"
@@ -184,6 +201,9 @@ case "${TARGET_OS}" in
     ;;
   windows-*)
     vagrant ssh -c 'cmd.exe /c "msiexec /x C:\libscript\build\OpenEdX-Setup.msi /qn 2>nul || exit /b 0"'
+    ;;
+  macos-*|darwin-*)
+    vagrant ssh -c "set +f; for _u in /Library/LibScript/openedx/Uninstall*.command; do [ -x \"\$_u\" ] && sudo \"\$_u\" --yes --purge-data || true; done; sudo pkgutil --forget org.libscript.pkg.openedx 2>/dev/null || true"
     ;;
 esac
 printf '[PASS] Uninstallation complete.\n'

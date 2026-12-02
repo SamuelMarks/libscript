@@ -80,6 +80,41 @@ grep -q 'Dialog Id="Dlg_DatabaseConfig"' "$WXS_FILE" || { echo "[FAIL] MSI missi
 grep -q 'PROP_APP_IDENTIFIER' "$WXS_FILE" || { echo "[FAIL] MSI missing PROP_APP_IDENTIFIER"; exit 1; }
 printf '[PASS] WiX MSI branding assertions passed\n'
 
+# 4b. Test macOS .pkg & .dmg Branding Synthesis
+MACOS_BRAND_DIR="${TEST_TMP_DIR}/macos_brand"
+"${LIBSCRIPT_ROOT_DIR}/synthesis/macos/synthesize_branding.sh" "${LIBSCRIPT_ROOT_DIR}/workloads/apps/wordpress" --output-dir "$MACOS_BRAND_DIR" >/dev/null
+for _mfile in \
+  app.icns \
+  volume.icns \
+  shortcut.icns \
+  installer_background.png \
+  installer_background_dark.png \
+  dmg_background.png \
+  sla_license.plist \
+  sla.r \
+  Resources/en.lproj/welcome.html \
+  Resources/en.lproj/license.html \
+  Resources/en.lproj/license.rtf \
+  Resources/en.lproj/conclusion.html; do
+  if [ ! -s "${MACOS_BRAND_DIR}/${_mfile}" ]; then
+    printf '[FAIL] Missing or empty macOS branding asset: %s\n' "$_mfile" >&2
+    exit 1
+  fi
+done
+_icns_magic=$(od -An -tx1 -N4 "${MACOS_BRAND_DIR}/app.icns" | tr -d ' \n')
+[ "$_icns_magic" = '69636e73' ] || { printf '[FAIL] Invalid .icns magic header: %s\n' "$_icns_magic" >&2; exit 1; }
+_png_magic=$(od -An -tx1 -N4 "${MACOS_BRAND_DIR}/installer_background.png" | tr -d ' \n')
+[ "$_png_magic" = '89504e47' ] || { printf '[FAIL] Invalid .png magic header: %s\n' "$_png_magic" >&2; exit 1; }
+
+DIST_XML="${TEST_TMP_DIR}/Distribution.xml"
+"${LIBSCRIPT_ROOT_DIR}/synthesis/macos/template_pkg.sh" "${LIBSCRIPT_ROOT_DIR}/workloads/apps/wordpress" --out "$DIST_XML" >/dev/null
+grep -q '<background ' "$DIST_XML" || { printf '[FAIL] Distribution.xml missing <background>\n' >&2; exit 1; }
+grep -q '<background-darkAqua ' "$DIST_XML" || { printf '[FAIL] Distribution.xml missing <background-darkAqua>\n' >&2; exit 1; }
+grep -q '<welcome ' "$DIST_XML" || { printf '[FAIL] Distribution.xml missing <welcome>\n' >&2; exit 1; }
+grep -q '<license ' "$DIST_XML" || { printf '[FAIL] Distribution.xml missing <license>\n' >&2; exit 1; }
+grep -q '<conclusion ' "$DIST_XML" || { printf '[FAIL] Distribution.xml missing <conclusion>\n' >&2; exit 1; }
+printf '[PASS] macOS .pkg & .dmg branding synthesis assertions passed\n'
+
 # 5. Verify companion cc0-assets branding assets if repository is present
 if [ -d "${LIBSCRIPT_ROOT_DIR}/../cc0-assets/libscript" ]; then
   for _asset in \

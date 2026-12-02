@@ -1,9 +1,10 @@
 @echo off
 :: # dmg.cmd
 :: ## Overview
-:: Implements packaging staging logic for the macOS Disk Image (.dmg) format on Windows, generating component postinstall and uninstall trees.
+:: Format driver on Windows for `libscript.cmd package-as dmg`, routing stack `packaging.json` targets
+:: and ad-hoc component lists through `synthesis\macos\build_dmg.cmd` (cross-OS libdmg-hfsplus/xorriso or remote macOS).
 :: ## Usage
-:: call synthesis\formats\dmg.cmd [OPTIONS] [PKG VERSION ...]
+:: call synthesis\formats\dmg.cmd [STACK_OR_JSON] [OPTIONS] [COMPONENT VERSION ...]
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
@@ -48,211 +49,120 @@ goto :find_root
 :: ## root_found
 :: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if /i "%~1"=="--help" goto :show_help
+if /i "%~1"=="-h" goto :show_help
+if /i "%~1"=="/?" goto :show_help
+if /i "%~1"=="-?" goto :show_help
 
-set "APP_NAME=LibScriptDeployment"
-set "APP_VERSION=1.0.0"
-set "APP_PUBLISHER=LibScript"
-set "APP_URL=https://github.com/SamuelMarks/libscript"
-set "OUT_DIR=."
-set "OUT_FILE=installer"
-set "WELCOME_TEXT="
-set "LICENSE_PATH="
-set "OFFLINE=0"
-if "%LIBSCRIPT_OFFLINE%"=="1" set "OFFLINE=1"
+set "_F1=%~1"
+if /i "!_F1!"=="openedx" (
+    call "!LIBSCRIPT_ROOT_DIR!\synthesis\macos\build_dmg.cmd" %*
+    exit /b !ERRORLEVEL!
+)
+if /i "!_F1:~-5!"==".json" if exist "!_F1!" (
+    call "!LIBSCRIPT_ROOT_DIR!\synthesis\macos\build_dmg.cmd" %*
+    exit /b !ERRORLEVEL!
+)
+if exist "!_F1!\packaging.json" (
+    call "!LIBSCRIPT_ROOT_DIR!\synthesis\macos\build_dmg.cmd" %*
+    exit /b !ERRORLEVEL!
+)
+
+call "!SCRIPT_DIR!\_common_installer_args.cmd" %*
+if errorlevel 1 exit /b 1
+
 set "DEPS_COUNT=0"
-goto :parse_args
+goto :scan_pos
 
-:: ## parse_args
-:: Parses packaging flags and component/version pairs.
-:parse_args
-if "%~1"=="" goto :after_args
-if /I "%~1"=="--help" goto :show_help
-if /I "%~1"=="-h" goto :show_help
-if /I "%~1"=="/?" goto :show_help
-if /I "%~1"=="--offline" (
-    set "OFFLINE=1"
-    shift
-    goto :parse_args
-)
-if /I "%~1"=="--online" (
-    set "OFFLINE=0"
-    shift
-    goto :parse_args
-)
-if /I "%~1"=="--app-name" (
-    set "APP_NAME=%~2"
+:: ## show_help
+:: Displays command-line usage for the macOS .dmg format generator.
+:show_help
+echo Usage: dmg.cmd [STACK_OR_JSON] [--online ^| --offline ^| --online-remote-pkgs --pkg-base-url URL] [--dmg-layout pkg-suite^|app-dragdrop] [--out FILE.dmg] [COMPONENT VERSION ...]
+exit /b 0
+
+:: ## scan_pos
+:: Extracts non-flag positional component/version pairs from CLI arguments.
+:scan_pos
+if "%~1"=="" goto :build_adhoc
+set "_A=%~1"
+if "!_A:~0,2!"=="--" (
+    if /i "!_A!"=="--offline" ( shift & goto :scan_pos )
+    if /i "!_A!"=="--online" ( shift & goto :scan_pos )
+    if /i "!_A!"=="--online-remote-pkgs" ( shift & goto :scan_pos )
+    if /i "!_A!"=="--use-remote-macos" ( shift & goto :scan_pos )
+    if not "!_A:=!"=="!_A!" ( shift & goto :scan_pos )
     shift & shift
-    goto :parse_args
-)
-if /I "%~1"=="--app-version" (
-    set "APP_VERSION=%~2"
-    shift & shift
-    goto :parse_args
-)
-if /I "%~1"=="--app-publisher" (
-    set "APP_PUBLISHER=%~2"
-    shift & shift
-    goto :parse_args
-)
-if /I "%~1"=="--app-url" (
-    set "APP_URL=%~2"
-    shift & shift
-    goto :parse_args
-)
-if /I "%~1"=="--out-dir" (
-    set "OUT_DIR=%~2"
-    shift & shift
-    goto :parse_args
-)
-if /I "%~1"=="--out" (
-    set "OUT_FILE=%~2"
-    shift & shift
-    goto :parse_args
-)
-if /I "%~1"=="--welcome-text" (
-    set "WELCOME_TEXT=%~2"
-    shift & shift
-    goto :parse_args
-)
-if /I "%~1"=="--license" (
-    set "LICENSE_PATH=%~2"
-    shift & shift
-    goto :parse_args
-)
-set "_ARG1=%~1"
-if "!_ARG1:~0,2!"=="--" (
-    shift
-    goto :parse_args
+    goto :scan_pos
 )
 set /a DEPS_COUNT+=1
 set "DEP_PKG_!DEPS_COUNT!=%~1"
-set "_NEXT=%~2"
-if "!_NEXT!"=="" (
+set "_N=%~2"
+if "!_N!"=="" (
     set "DEP_VER_!DEPS_COUNT!=latest"
     shift
-    goto :parse_args
+    goto :scan_pos
 )
-if "!_NEXT:~0,2!"=="--" (
+if "!_N:~0,2!"=="--" (
     set "DEP_VER_!DEPS_COUNT!=latest"
     shift
-    goto :parse_args
+    goto :scan_pos
 )
 set "DEP_VER_!DEPS_COUNT!=%~2"
 shift & shift
-goto :parse_args
+goto :scan_pos
 
-:: ## show_help
-:: Displays command-line usage for this packaging format generator.
-:show_help
-echo Usage: dmg.cmd [--app-name NAME] [--app-version VER] [--out-dir DIR] [--offline] [PKG VERSION ...]
-exit /b 0
-
-:: ## sanitize_slug
-:: Converts an arbitrary identifier into a lowercase package-safe slug in SLUG_OUT.
-:sanitize_slug
-set "_RAW=%~1"
-for %%A in (A B C D E F G H I J K L M N O P Q R S T U V W X Y Z) do (
-    for %%a in (a b c d e f g h i j k l m n o p q r s t u v w x y z) do (
-        if "%%A"=="!_RAW:~0,0!%%A" rem
-    )
+:: ## build_adhoc
+:: Synthesizes a temporary packaging.json and invokes build_dmg.cmd.
+:build_adhoc
+if "!DEPS_COUNT!"=="0" (
+    set "DEPS_COUNT=1"
+    set "DEP_PKG_1=sqlite"
+    set "DEP_VER_1=latest"
 )
-set "_SLUG=!_RAW!"
-set "_SLUG=!_SLUG:A=a!"
-set "_SLUG=!_SLUG:B=b!"
-set "_SLUG=!_SLUG:C=c!"
-set "_SLUG=!_SLUG:D=d!"
-set "_SLUG=!_SLUG:E=e!"
-set "_SLUG=!_SLUG:F=f!"
-set "_SLUG=!_SLUG:G=g!"
-set "_SLUG=!_SLUG:H=h!"
-set "_SLUG=!_SLUG:I=i!"
-set "_SLUG=!_SLUG:J=j!"
-set "_SLUG=!_SLUG:K=k!"
-set "_SLUG=!_SLUG:L=l!"
-set "_SLUG=!_SLUG:M=m!"
-set "_SLUG=!_SLUG:N=n!"
-set "_SLUG=!_SLUG:O=o!"
-set "_SLUG=!_SLUG:P=p!"
-set "_SLUG=!_SLUG:Q=q!"
-set "_SLUG=!_SLUG:R=r!"
-set "_SLUG=!_SLUG:S=s!"
-set "_SLUG=!_SLUG:T=t!"
-set "_SLUG=!_SLUG:U=u!"
-set "_SLUG=!_SLUG:V=v!"
-set "_SLUG=!_SLUG:W=w!"
-set "_SLUG=!_SLUG:X=x!"
-set "_SLUG=!_SLUG:Y=y!"
-set "_SLUG=!_SLUG:Z=z!"
-set "_SLUG=!_SLUG:_=-!"
-set "_SLUG=!_SLUG:/=-!"
-set "_SLUG=!_SLUG:\=-!"
-set "_SLUG=!_SLUG: =-!"
-set "SLUG_OUT=!_SLUG!"
-exit /b 0
+set "FINAL_DMG=!OUT_FILE!"
+if /i not "!FINAL_DMG:~-4!"==".dmg" set "FINAL_DMG=!FINAL_DMG!.dmg"
 
-:: ## after_args
-:: Populates default component list if none were supplied on the command line.
-:after_args
-if "!DEPS_COUNT!" equ "0" (
-    for /d %%C in ("!LIBSCRIPT_ROOT_DIR!\_lib\*") do (
-        if /I not "%%~nxC"=="_common" (
-            for /d %%M in ("%%~fC\*") do (
-                if exist "%%~fM\setup.sh" (
-                    set /a DEPS_COUNT+=1
-                    set "DEP_PKG_!DEPS_COUNT!=%%~nxM"
-                    set "DEP_VER_!DEPS_COUNT!=latest"
-                )
-            )
-        )
-    )
-)
-
-set "PKG_STAGE=!OUT_FILE!_stage"
-if exist "!PKG_STAGE!" rmdir /s /q "!PKG_STAGE!" >nul 2>&1
-if not exist "!PKG_STAGE!\packages" mkdir "!PKG_STAGE!\packages"
-if not exist "!PKG_STAGE!\resources" mkdir "!PKG_STAGE!\resources"
-if not exist "!PKG_STAGE!\scripts" mkdir "!PKG_STAGE!\scripts"
-
-if defined WELCOME_TEXT (
-    >"!PKG_STAGE!\resources\welcome.html" echo ^<html^>^<body^>^<h1^>Welcome^</h1^>^<p^>!WELCOME_TEXT!^</p^>^</body^>^</html^>
-)
-if defined LICENSE_PATH (
-    if exist "!LICENSE_PATH!" copy /y "!LICENSE_PATH!" "!PKG_STAGE!\resources\license.html" >nul
-)
-
-for /L %%I in (1,1,!DEPS_COUNT!) do (
-    set "_P=!DEP_PKG_%%I!"
-    set "_V=!DEP_VER_%%I!"
-    call :stage_mac_comp "!_P!" "!_V!"
-)
-
-echo Created source files in !PKG_STAGE!
-echo pkgbuild/productbuild not found. Cannot build .dmg natively. 1>&2
-exit /b 0
-
-:: ## stage_mac_comp
-:: Stages macOS postinstall and uninstall scripts for a single component inside PKG_STAGE.
-:stage_mac_comp
-set "PKG=%~1"
-set "VER=%~2"
-set "COMP_DIR=!PKG_STAGE!\comp_!PKG!"
-if not exist "!COMP_DIR!\root\opt\libscript" mkdir "!COMP_DIR!\root\opt\libscript"
-if not exist "!COMP_DIR!\scripts" mkdir "!COMP_DIR!\scripts"
+set "ADHOC_DIR=%TEMP%\ls_adhoc_dmg_%RANDOM%"
+if not exist "!ADHOC_DIR!" mkdir "!ADHOC_DIR!" 2>nul
 
 (
-    echo #^^!/bin/sh
-    echo set -feu
-    echo export PATH="/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
-    echo if command -v libscript.sh ^>/dev/null 2^>^&1; then
-    echo   libscript.sh install-service "!PKG!" "!VER!"
-    echo elif [ -f "/opt/libscript/libscript.sh" ]; then
-    echo   /opt/libscript/libscript.sh install-service "!PKG!" "!VER!"
-    echo fi
-) > "!COMP_DIR!\scripts\postinstall"
+    echo {
+    echo   "app_id": "libscript-deployment",
+    echo   "app_title": "!APP_NAME!",
+    echo   "version": "!APP_VERSION!",
+    echo   "manufacturer": "!APP_PUBLISHER!",
+    echo   "website": "!APP_URL!",
+    echo   "macos_bundle_id": "!BUNDLE_ID!",
+    echo   "install_dir_default": "/Library/LibScript/!APP_NAME!",
+    echo   "dmg": { "layout": "!DMG_LAYOUT!", "format": "!DMG_FORMAT!" },
+    echo   "features": [
+    for /L %%I in (1,1,!DEPS_COUNT!) do (
+        set "_C=!DEP_PKG_%%I!"
+        set "_V=!DEP_VER_%%I!"
+        set "_COMMA=,"
+        if "%%I"=="!DEPS_COUNT!" set "_COMMA="
+        echo     {"id":"feat_!_C!","title":"Install !_C! ^(!_V!^)","default_enabled":true}!_COMMA!
+    )
+    echo   ],
+    echo   "chained_packages": [
+    for /L %%I in (1,1,!DEPS_COUNT!) do (
+        set "_C=!DEP_PKG_%%I!"
+        set "_V=!DEP_VER_%%I!"
+        set "_COMMA=,"
+        if "%%I"=="!DEPS_COUNT!" set "_COMMA="
+        echo     {"id":"!_C!","component":"!_C!","version":"!_V!","title":"!_C! ^(!_V!^)"}!_COMMA!
+    )
+    echo   ]
+    echo }
+) > "!ADHOC_DIR!\packaging.json"
 
-(
-    echo #^^!/bin/sh
-    echo set -feu
-    echo sudo libscript.sh uninstall "!PKG!"
-) > "!COMP_DIR!\root\opt\libscript\uninstall_!PKG!.command"
+set "_MODE_FLAGS=--online"
+if "!OFFLINE!"=="1" set "_MODE_FLAGS=--offline"
+if "!ONLINE_REMOTE_PKGS!"=="1" set "_MODE_FLAGS=--online-remote-pkgs --pkg-base-url !PKG_BASE_URL!"
+
+call "!LIBSCRIPT_ROOT_DIR!\synthesis\macos\build_dmg.cmd" "!ADHOC_DIR!\packaging.json" --out "!FINAL_DMG!" --bundle-id "!BUNDLE_ID!" --dmg-layout "!DMG_LAYOUT!" --dmg-format "!DMG_FORMAT!" !_MODE_FLAGS!
+set "_RC=!ERRORLEVEL!"
+rmdir /s /q "!ADHOC_DIR!" >nul 2>&1
+if not "!_RC!"=="0" exit /b !_RC!
+echo Created !FINAL_DMG!
 exit /b 0

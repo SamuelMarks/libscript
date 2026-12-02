@@ -53,29 +53,36 @@ else
 fi
 
 MANIFEST_PATH="${LIBSCRIPT_ROOT_DIR}/workloads/apps/openedx/offline_bundle.json"
+MANIFEST_EXPLICIT=0
 CACHE_DIR="${LIBSCRIPT_CACHE_DIR:-${LIBSCRIPT_ROOT_DIR}/cache}"
+CACHE_EXPLICIT=0
 VERIFY_ONLY=0
 HYDRATE_WHEELS=0
 HYDRATE_CODEBASE=0
 TARGET_COMPONENT=""
+TARGET_PLATFORM=""
 
 # Option Parsing Loop
 while [ $# -gt 0 ]; do
   case "$1" in
     --manifest)
       MANIFEST_PATH="$2"
+      MANIFEST_EXPLICIT=1
       shift 2
       ;;
     --manifest=*)
       MANIFEST_PATH="${1#*=}"
+      MANIFEST_EXPLICIT=1
       shift
       ;;
     --cache-dir)
       CACHE_DIR="$2"
+      CACHE_EXPLICIT=1
       shift 2
       ;;
     --cache-dir=*)
       CACHE_DIR="${1#*=}"
+      CACHE_EXPLICIT=1
       shift
       ;;
     --component)
@@ -84,6 +91,14 @@ while [ $# -gt 0 ]; do
       ;;
     --component=*)
       TARGET_COMPONENT="${1#*=}"
+      shift
+      ;;
+    --platform)
+      TARGET_PLATFORM="$2"
+      shift 2
+      ;;
+    --platform=*)
+      TARGET_PLATFORM="${1#*=}"
       shift
       ;;
     --verify-only)
@@ -116,6 +131,19 @@ while [ $# -gt 0 ]; do
       ;;
   esac
 done
+
+case "$TARGET_PLATFORM" in
+  darwin*)
+    set -- --platform "$TARGET_PLATFORM"
+    [ "$MANIFEST_EXPLICIT" -eq 1 ] && set -- "$@" --manifest "$MANIFEST_PATH"
+    [ "$CACHE_EXPLICIT" -eq 1 ] && set -- "$@" --cache-dir "$CACHE_DIR"
+    [ -n "$TARGET_COMPONENT" ] && set -- "$@" --component "$TARGET_COMPONENT"
+    [ "$VERIFY_ONLY" -eq 1 ] && set -- "$@" --verify-only
+    [ "$HYDRATE_WHEELS" -eq 1 ] && set -- "$@" --wheels
+    [ "$HYDRATE_CODEBASE" -eq 1 ] && set -- "$@" --codebase
+    exec "${LIBSCRIPT_ROOT_DIR}/synthesis/macos/hydrate_offline_cache.sh" "$@"
+    ;;
+esac
 
 if [ ! -f "$MANIFEST_PATH" ]; then
   log_error "Manifest file not found at: ${MANIFEST_PATH}"

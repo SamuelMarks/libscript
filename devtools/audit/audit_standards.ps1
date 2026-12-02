@@ -621,7 +621,7 @@ function Audit-File {
                     Log-Violation -File $FilePath -Rule "RAW_DAEMON_MANAGER" -Details "Raw init/daemon manager usage found (delegate to engine/common/service.sh or service_install.sh)."
                 }
             }
-            if ($normPath -notmatch '(engine/common/remote_sync\.sh|_lib/utilities/(rsync|openssh)/|synthesis/msi/|vagrant/)') {
+            if ($normPath -notmatch '(engine/common/remote_sync\.sh|_lib/utilities/(rsync|openssh)/|synthesis/(msi|macos)/|vagrant/)') {
                 if ($rawSyncLines.Count -gt 0) {
                     Log-Violation -File $FilePath -Rule "RAW_REMOTE_SYNC" -Details "Raw rsync/scp call found (delegate to engine/common/remote_sync.sh)."
                 }
@@ -631,7 +631,7 @@ function Audit-File {
                     Log-Violation -File $FilePath -Rule "RAW_PYTHON_VENV" -Details "Explicit Python venv creation found (delegate to engine/common/python_env.sh)."
                 }
             }
-            if ($normPath -notmatch '(engine/common/priv\.sh|_lib/base-system/sudo/|vagrant/|synthesis/msi/|workloads/services/|infrastructure/cli_actions/|^cli/)') {
+            if ($normPath -notmatch '(engine/common/priv\.sh|_lib/base-system/sudo/|vagrant/|synthesis/(msi|macos)/|workloads/services/|infrastructure/cli_actions/|^cli/)') {
                 if ($rawPrivLines.Count -gt 0) {
                     Log-Violation -File $FilePath -Rule "RAW_PRIV_ESCALATION" -Details "Raw sudo invocation found (delegate to priv / priv_as from engine/common/priv.sh)."
                 }
@@ -646,7 +646,7 @@ function Audit-File {
                     Log-Violation -File $FilePath -Rule "RAW_UUID_GEN" -Details "Non-deterministic UUID generation found (delegate to engine/common/uuid_gen.sh)."
                 }
             }
-            if ($normPath -notmatch '(engine/common/(hw_tune|source_builder)\.sh|synthesis/msi/)') {
+            if ($normPath -notmatch '(engine/common/(hw_tune|source_builder)\.sh|synthesis/(msi|macos)/)') {
                 if ($rawHwLines.Count -gt 0) {
                     Log-Violation -File $FilePath -Rule "RAW_HW_DETECT" -Details "Raw hardware core/RAM query found (delegate to engine/common/hw_tune.sh)."
                 }
@@ -686,7 +686,7 @@ function Audit-File {
                     Log-Violation -File $FilePath -Rule "RAW_DAEMON_MANAGER" -Details "Raw service/daemon manager call in batch script (delegate to engine\common\service.cmd or service_install.cmd)."
                 }
             }
-            if ($normPath -notmatch '(engine/common/remote_sync\.cmd|_lib/utilities/(rsync|openssh)/|synthesis/msi/|vagrant/)') {
+            if ($normPath -notmatch '(engine/common/remote_sync\.cmd|_lib/utilities/(rsync|openssh)/|synthesis/(msi|macos)/|vagrant/)') {
                 $rawSyncCmd = Select-String -Path $FilePath -Pattern '(^|[\s&(|])(rsync\s+-[A-Za-z0-9-]+.*:|scp\s+(-[A-Za-z0-9]+\s+)*[^\s|&]+)\s+' -Context 1,0 | Where-Object { $_.Line -notmatch '^\s*(::|rem\s|echo\s)' -and $_.Line -notmatch '(gcloud\s+(compute|storage)|vagrant\s+rsync|cli\.(sh|cmd)[\s"]*scp|:log_error|--version|libscript-allow-raw-sync)' -and (($_.Context.PreContext -join '') -notmatch 'libscript-allow-raw-sync') }
                 if ($rawSyncCmd) {
                     Log-Violation -File $FilePath -Rule "RAW_REMOTE_SYNC" -Details "Raw rsync/scp call in batch script (delegate to engine\common\remote_sync.cmd)."

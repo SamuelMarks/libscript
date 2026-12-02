@@ -43,9 +43,15 @@ if /i "!PR_ACT!"=="--help" goto :pr_help
 if /i "!PR_ACT!"=="-h" goto :pr_help
 if /i "!PR_ACT!"=="infer-format" ( call :pr_infer_format_for_os "%~2" "%~3" & if errorlevel 1 exit /b 1 & echo.!PR_FMT! & exit /b 0 )
 if /i "!PR_ACT!"=="sha256" ( call :pr_compute_sha256 "%~2" & echo.!PR_SHA! & exit /b 0 )
-if /i "!PR_ACT!"=="resolve" ( call :pr_resolve_artifact "%~2" "%~3" "%~4" "%~5" "%~6" "%~7" "%~8" "%~9" & exit /b !errorlevel! )
+if /i "!PR_ACT!"=="resolve" ( shift & goto :pr_do_resolve )
 echo [ERROR] Unknown pkg_resolver action: !PR_ACT! >&2
 exit /b 1
+
+:: ## pr_do_resolve
+:: Shifts CLI arguments past `resolve` so all 9+ positional arguments are accessible.
+:pr_do_resolve
+call :pr_resolve_artifact "%~1" "%~2" "%~3" "%~4" "%~5" "%~6" "%~7" "%~8" "%~9"
+exit /b !errorlevel!
 
 :: ## pr_compute_sha256
 :: Computes the SHA-256 hex digest of a file using certutil on Windows.
@@ -71,6 +77,7 @@ if /i "!_fmt!"=="auto" (
     if /i "!_os:~0,5!"=="rocky" set "PR_FMT=rpm"
     if /i "!_os:~0,4!"=="rhel" set "PR_FMT=rpm"
     if /i "!_os:~0,5!"=="macos" set "PR_FMT=pkg"
+    if /i "!_os:~0,6!"=="darwin" set "PR_FMT=pkg"
     exit /b 0
 )
 for %%F in (msi exe deb rpm pkg dmg) do (
@@ -144,17 +151,47 @@ for /f "usebackq delims=" %%V in (`jq -r ".version // \"1.0.0.0\"" "!_man!"`) do
 set "_out_dir=!LIBSCRIPT_ROOT_DIR!\build\experiments\!_suite!\packages\!_os!\!_fmt!"
 if not exist "!_out_dir!" mkdir "!_out_dir!"
 set "_out_pkg=!_out_dir!\!_app!-!_ver!-!_var!.!_fmt!"
+set "_stamp=!_out_pkg!.stamp"
+set "_git_sha=local"
+for /f "usebackq delims=" %%G in (`git -C "!LIBSCRIPT_ROOT_DIR!" rev-parse HEAD 2^>nul`) do set "_git_sha=%%G"
+call :pr_compute_sha256 "!_man!"
+set "_key=!_git_sha!:!PR_SHA!:!_var!"
 if not "!_force!"=="1" (
-    if exist "!_out_pkg!" (
-        echo [SKIP] Reusing host-built !_fmt! package: !_out_pkg! >&2
-        echo.!_out_pkg!
-        exit /b 0
+    if exist "!_out_pkg!" if exist "!_stamp!" (
+        set "_prev_key="
+        set /p _prev_key=<"!_stamp!"
+        if "!_prev_key!"=="!_key!" (
+            echo [SKIP] Reusing up-to-date host-built !_fmt! package: !_out_pkg! >&2
+            echo.!_out_pkg!
+            exit /b 0
+        )
     )
 )
 if "%LIBSCRIPT_MOCK_ARTIFACT_BUILD%"=="1" (
     echo MOCK_PACKAGE:!_app!:!_fmt!:!_ver!> "!_out_pkg!"
+    echo.!_key!> "!_stamp!"
+    call :pr_compute_sha256 "!_out_pkg!"
+    echo.!PR_SHA!> "!_out_pkg!.sha256"
     echo.!_out_pkg!
     exit /b 0
+)
+if /i "!_fmt!"=="pkg" (
+    set "STACK="
+    if exist "!_man!" (
+        call "!LIBSCRIPT_ROOT_DIR!\synthesis\macos\build_pkg.cmd" "!_man!" --variant "!_var!" --app-name "!_title!" --app-version "!_ver!" --out "!_out_pkg!" >&2
+    ) else (
+        call "!LIBSCRIPT_ROOT_DIR!\libscript.cmd" package-as pkg --variant "!_var!" --app-name "!_title!" --app-version "!_ver!" --out "!_out_pkg!" "!_app!" latest >&2
+    )
+    goto :pr_finalize_host_build
+)
+if /i "!_fmt!"=="dmg" (
+    set "STACK="
+    if exist "!_man!" (
+        call "!LIBSCRIPT_ROOT_DIR!\synthesis\macos\build_dmg.cmd" "!_man!" --variant "!_var!" --app-name "!_title!" --app-version "!_ver!" --out "!_out_pkg!" >&2
+    ) else (
+        call "!LIBSCRIPT_ROOT_DIR!\libscript.cmd" package-as dmg --variant "!_var!" --app-name "!_title!" --app-version "!_ver!" --out "!_out_pkg!" "!_app!" latest >&2
+    )
+    goto :pr_finalize_host_build
 )
 if /i "!_fmt!"=="msi" (
     if /i "!_app!"=="openedx" (
@@ -164,17 +201,24 @@ if /i "!_fmt!"=="msi" (
             for %%M in ("!_out_dir!\*.msi") do (
                 if not "%%~fM"=="!_out_pkg!" copy /y "%%~fM" "!_out_pkg!" >nul
             )
-            echo.!_out_pkg!
-            exit /b 0
+            goto :pr_finalize_host_build
         )
     )
 )
 set "STACK="
 call "!LIBSCRIPT_ROOT_DIR!\libscript.cmd" package_as "!_fmt!" --app-name "!_title!" --app-version "!_ver!" --out-file "!_out_dir!\!_app!-!_ver!-!_var!" "!_app!" latest >&2
+goto :pr_finalize_host_build
+
+:: ## pr_finalize_host_build
+:: Verifies built artifact existence and writes .stamp and .sha256 sidecars.
+:pr_finalize_host_build
 if not exist "!_out_pkg!" (
     echo [ERROR] Host package build did not produce !_out_pkg! >&2
     exit /b 1
 )
+echo.!_key!> "!_stamp!"
+call :pr_compute_sha256 "!_out_pkg!"
+echo.!PR_SHA!> "!_out_pkg!.sha256"
 echo.!_out_pkg!
 exit /b 0
 
@@ -193,7 +237,10 @@ if /i "!_src!"=="github-release" (
     exit /b !errorlevel!
 )
 if /i "!_src!"=="build" (
-    call :pr_build_anew_on_host "!_suite!" "!_man!" "!_os!" "!PR_FMT!" "offline" "!FORCE_REBUILD!"
+    set "_res_var=%~9"
+    if "!_res_var!"=="" set "_res_var=!PR_VARIANT!"
+    if "!_res_var!"=="" set "_res_var=offline"
+    call :pr_build_anew_on_host "!_suite!" "!_man!" "!_os!" "!PR_FMT!" "!_res_var!" "!FORCE_REBUILD!"
     exit /b !errorlevel!
 )
 echo [ERROR] Unsupported package source: !_src! >&2

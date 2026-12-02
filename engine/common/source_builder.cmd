@@ -269,9 +269,9 @@ if errorlevel 1 exit /b 1
 
 set "LIBSCRIPT_SOURCE_WORKDIR=%TEMP%\libscript_srcbuild_%_src_comp%_%LIBSCRIPT_RESOLVED_CC_ID%_%RANDOM%"
 if not exist "!LIBSCRIPT_SOURCE_WORKDIR!" mkdir "!LIBSCRIPT_SOURCE_WORKDIR!"
-tar -xf "!_archive_file!" -C "!LIBSCRIPT_SOURCE_WORKDIR!" 2>nul
+call "!LIBSCRIPT_ROOT_DIR!\engine\common\extract.cmd" :libscript_extract_archive "!_archive_file!" "!LIBSCRIPT_SOURCE_WORKDIR!" 0 "!_src_url!"
 if errorlevel 1 (
-    powershell -NoProfile -ExecutionPolicy Bypass -Command "Expand-Archive -Path '!_archive_file!' -DestinationPath '!LIBSCRIPT_SOURCE_WORKDIR!' -Force"
+    tar -xf "!_archive_file!" -C "!LIBSCRIPT_SOURCE_WORKDIR!" 2>nul
 )
 set "LIBSCRIPT_EXTRACTED_SRC_DIR=!LIBSCRIPT_SOURCE_WORKDIR!"
 for /d %%D in ("!LIBSCRIPT_SOURCE_WORKDIR!\*") do set "LIBSCRIPT_EXTRACTED_SRC_DIR=%%~fD"

@@ -29,7 +29,7 @@ SCRIPT_DIR=$(cd -- "$(dirname -- "${THIS_FILE}")" && pwd)
 export LIBSCRIPT_ROOT_DIR
 
 _sb_saved_script_dir="${SCRIPT_DIR}"
-for LIB in "engine/common/log.sh" "engine/common/pkg_mgr.sh" "engine/common/versioning.sh" "engine/target/triplets.sh"; do
+for LIB in 'engine/common/log.sh' 'engine/common/pkg_mgr.sh' 'engine/common/extract.sh' 'engine/common/versioning.sh' 'engine/target/triplets.sh'; do
   SCRIPT_NAME="${LIBSCRIPT_ROOT_DIR}"'/'"${LIB}"
   export SCRIPT_NAME
   # shellcheck disable=SC1090,SC1091
@@ -370,30 +370,13 @@ libscript_fetch_and_extract_source() {
       if ! command -v unzip >/dev/null 2>&1; then
         libscript_depends unzip >/dev/null 2>&1 || true
       fi
-      if command -v unzip >/dev/null 2>&1; then
-        unzip -q -o "${_archive_file}" -d "${LIBSCRIPT_SOURCE_WORKDIR}"
-      elif command -v 7z >/dev/null 2>&1; then
-        7z x "${_archive_file}" -o"${LIBSCRIPT_SOURCE_WORKDIR}" -y >/dev/null
-      elif command -v bsdtar >/dev/null 2>&1; then
-        bsdtar -xf "${_archive_file}" -C "${LIBSCRIPT_SOURCE_WORKDIR}"
-      elif command -v tar >/dev/null 2>&1; then
-        tar -xf "${_archive_file}" -C "${LIBSCRIPT_SOURCE_WORKDIR}"
-      else
-        log_error "Neither unzip, 7z, nor bsdtar available to extract ${_archive_file}"
-        return 1
-      fi
+      libscript_extract_archive "${_archive_file}" "${LIBSCRIPT_SOURCE_WORKDIR}" 0 "${_src_url}"
       ;;
-    *.tar.gz|*.tgz)
-      tar -xzf "${_archive_file}" -C "${LIBSCRIPT_SOURCE_WORKDIR}"
-      ;;
-    *.tar.xz|*.txz)
-      tar -xJf "${_archive_file}" -C "${LIBSCRIPT_SOURCE_WORKDIR}"
-      ;;
-    *.tar.bz2|*.tbz2)
-      tar -xjf "${_archive_file}" -C "${LIBSCRIPT_SOURCE_WORKDIR}"
+    *.pkg|*.mpkg|*.dmg|*.msi|*.7z|*.tar.gz|*.tgz|*.tar.xz|*.txz|*.tar.bz2|*.tbz2|*.tar.zst|*.tzst|*.tar)
+      libscript_extract_archive "${_archive_file}" "${LIBSCRIPT_SOURCE_WORKDIR}" 0 "${_src_url}"
       ;;
     *)
-      tar -xf "${_archive_file}" -C "${LIBSCRIPT_SOURCE_WORKDIR}"
+      libscript_extract_archive "${_archive_file}" "${LIBSCRIPT_SOURCE_WORKDIR}" 0 "${_src_url}"
       ;;
   esac
 

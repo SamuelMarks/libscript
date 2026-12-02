@@ -50,9 +50,18 @@ function Prepare-SingleArtifact {
         Write-Error "[FAIL] Artifact file is empty or abnormally small ($($item.Length) bytes < 1 KB): $ArtifactPath"
         return $false
     }
-    if ($item.Name -match '(?i)offline.*\.msi$' -and $item.Length -lt 1048576) {
-        Write-Error "[FAIL] Offline MSI artifact is abnormally small ($($item.Length) bytes < 1 MB): $ArtifactPath"
+    if ($item.Name -match '(?i)offline.*\.(msi|pkg|dmg)$' -and $item.Length -lt 1048576) {
+        Write-Error "[FAIL] Offline installer artifact is abnormally small ($($item.Length) bytes < 1 MB): $ArtifactPath"
         return $false
+    }
+    if ($item.Extension -match '(?i)^\.(pkg|dmg)$') {
+        $ValCmd = Join-Path (Split-Path -Parent $PSScriptRoot) "audit\pkg_dmg_validation.cmd"
+        if (Test-Path -LiteralPath $ValCmd) {
+            & $ValCmd $ArtifactPath
+            if ($LASTEXITCODE -ne 0) {
+                return $false
+            }
+        }
     }
 
     $hash = (Get-FileHash -LiteralPath $ArtifactPath -Algorithm SHA256).Hash.ToLower()

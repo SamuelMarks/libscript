@@ -2558,6 +2558,23 @@ components:
         output:
           type: string
           description: Optional relative output artifact path
+        variant:
+          type: string
+          description: Connectivity mode for native OS installers (msi, pkg, dmg)
+          enum:
+            - online
+            - online-remote-pkgs
+            - offline
+        dmg_layout:
+          type: string
+          description: macOS .dmg Finder volume layout mode when target is dmg
+          enum:
+            - pkg-suite
+            - app-dragdrop
+        pkg_base_url:
+          type: string
+          description:
+            HTTPS base URL hosting component sub-packages when variant is online-remote-pkgs
 
     PackageAsTargetCatalog:
       type: object

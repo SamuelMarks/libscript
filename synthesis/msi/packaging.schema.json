@@ -28,6 +28,15 @@
       "pattern": "^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$",
       "description": "GUID used by Windows Installer to track product versions and manage upgrades"
     },
+    "bundle_identifier": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)+$",
+      "description": "Reverse-DNS bundle and receipt identifier used by macOS pkgbuild, productbuild, and LaunchDaemons (e.g. 'org.libscript.pkg.openedx')"
+    },
+    "online_remote_pkg_base_url": {
+      "type": "string",
+      "description": "HTTPS base URL hosting standalone component .pkg files for Apple Distribution.xml remote <pkg-ref> streaming installers"
+    },
     "topology": {
       "type": "string",
       "enum": ["standalone", "suite_orchestrator", "modular_component"],
@@ -284,6 +293,10 @@
           "type": "string",
           "description": "Path to the application icon file (.ico)"
         },
+        "icon_icns": {
+          "type": "string",
+          "description": "Path to the macOS Apple Icon Image bundle resource (.icns)"
+        },
         "banner_top": {
           "type": "string",
           "description": "Path to top banner bitmap image (.bmp, 493x58)"
@@ -291,6 +304,14 @@
         "banner_side": {
           "type": "string",
           "description": "Path to welcome dialog side splash bitmap image (.bmp, 164x312)"
+        },
+        "banner_dark": {
+          "type": "string",
+          "description": "Path to macOS Installer darkAqua background image (.png, 620x418)"
+        },
+        "dmg_background": {
+          "type": "string",
+          "description": "Path to macOS Finder disk image background artwork (.png, 600x400)"
         },
         "license_rtf": {
           "type": "string",
@@ -364,6 +385,82 @@
           "type": "string",
           "default": "[CommonAppDataFolder][ProductName]\\backups",
           "description": "Default folder path for snapshots and backup archives"
+        },
+        "macos_app_default": {
+          "type": "string",
+          "default": "/Library/LibScript/[ProductName]",
+          "description": "Default macOS installation directory path for stack binaries and engine files"
+        },
+        "macos_data_default": {
+          "type": "string",
+          "default": "/Library/Application Support/[ProductName]/data",
+          "description": "Default macOS Application Support directory path for persistent database state"
+        },
+        "macos_logs_default": {
+          "type": "string",
+          "default": "/Library/Logs/[ProductName]",
+          "description": "Default macOS log directory path for launchd daemons and operational logs"
+        },
+        "macos_backups_default": {
+          "type": "string",
+          "default": "/Library/Application Support/[ProductName]/backups",
+          "description": "Default macOS directory path for database snapshots and backup archives"
+        }
+      }
+    },
+    "macos_signing": {
+      "type": "object",
+      "description": "macOS Developer ID signing, hardened runtime entitlements, and notarytool stapling settings",
+      "properties": {
+        "installer_identity": {
+          "type": "string",
+          "description": "Developer ID Installer certificate identity passed to productsign for .pkg signing"
+        },
+        "app_identity": {
+          "type": "string",
+          "description": "Developer ID Application certificate identity passed to codesign for .app and .dmg signing"
+        },
+        "keychain_profile": {
+          "type": "string",
+          "description": "Stored xcrun notarytool keychain profile name used for automated notarization and stapling"
+        },
+        "entitlements_plist": {
+          "type": "string",
+          "description": "Relative or absolute path to macOS hardened-runtime entitlements .plist file"
+        }
+      }
+    },
+    "dmg": {
+      "type": "object",
+      "description": "Apple Disk Image (.dmg) layout, filesystem, compression format, and Finder window geometry settings",
+      "properties": {
+        "layout": {
+          "type": "string",
+          "enum": ["pkg-suite", "app-dragdrop"],
+          "default": "pkg-suite",
+          "description": "Finder volume presentation mode: 'pkg-suite' stages the signed .pkg + Companion .app, while 'app-dragdrop' stages a drag-to-/Applications canvas"
+        },
+        "filesystem": {
+          "type": "string",
+          "enum": ["HFS+", "APFS"],
+          "default": "HFS+",
+          "description": "Volume filesystem encapsulated inside the UDIF disk image"
+        },
+        "format": {
+          "type": "string",
+          "enum": ["UDZO", "ULFO", "UDBZ", "UDRO"],
+          "default": "UDZO",
+          "description": "UDIF compression format code (UDZO zlib for universal compatibility or ULFO lzfse for macOS 10.11+)"
+        },
+        "window_bounds": {
+          "type": "string",
+          "default": "120,120,720,520",
+          "description": "Comma-separated Finder window bounds 'left,top,right,bottom' in screen points"
+        },
+        "icon_size": {
+          "type": "integer",
+          "default": 96,
+          "description": "Finder icon view rendering size in pixels inside the mounted .dmg window"
         }
       }
     },

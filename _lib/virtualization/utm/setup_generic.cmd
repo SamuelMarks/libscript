@@ -179,7 +179,12 @@ if exist "!CACHED_DL!" (
     if errorlevel 1 exit /b 1
 )
 set "_IS_ARCHIVE=0"
-if /i "!URL:~-4!"==".zip" set "_IS_ARCHIVE=zip"
+if /i "!URL:~-4!"==".zip" set "_IS_ARCHIVE=ext"
+if /i "!URL:~-3!"==".7z" set "_IS_ARCHIVE=ext"
+if /i "!URL:~-4!"==".pkg" set "_IS_ARCHIVE=ext"
+if /i "!URL:~-5!"==".mpkg" set "_IS_ARCHIVE=ext"
+if /i "!URL:~-4!"==".dmg" set "_IS_ARCHIVE=ext"
+if /i "!URL:~-4!"==".msi" set "_IS_ARCHIVE=ext"
 if /i "!URL:~-7!"==".tar.gz" set "_IS_ARCHIVE=tar"
 if /i "!URL:~-4!"==".tgz" set "_IS_ARCHIVE=tar"
 if /i "!URL:~-7!"==".tar.xz" set "_IS_ARCHIVE=tar"
@@ -187,10 +192,10 @@ if /i "!URL:~-4!"==".txz" set "_IS_ARCHIVE=tar"
 if /i "!URL:~-8!"==".tar.bz2" set "_IS_ARCHIVE=tar"
 if /i "!URL:~-5!"==".tbz2" set "_IS_ARCHIVE=tar"
 if not "!_IS_ARCHIVE!"=="0" (
-    if "!_IS_ARCHIVE!"=="zip" (
-        call "%LIBSCRIPT_ROOT_DIR%\engine\common\pkg_mgr.cmd" :libscript_extract_archive "!TMP_FILE!" "!TARGET_DIR!"
+    if "!_IS_ARCHIVE!"=="ext" (
+        call "%LIBSCRIPT_ROOT_DIR%\engine\common\extract.cmd" :libscript_extract_archive "!TMP_FILE!" "!TARGET_DIR!" 0 "!URL!"
     ) else (
-        tar -xf "!TMP_FILE!" -C "!TARGET_DIR!" --strip-components=1 2>nul || tar -xf "!TMP_FILE!" -C "!TARGET_DIR!"
+        call "%LIBSCRIPT_ROOT_DIR%\engine\common\extract.cmd" :libscript_extract_archive "!TMP_FILE!" "!TARGET_DIR!" 1 "!URL!"
     )
     for /d %%D in ("!TARGET_DIR!\*") do (
         if /i not "%%~nxD"=="bin" (

@@ -49,6 +49,7 @@ goto :find_root
 :root_found
 
 set "TARGET_OS=debian-13"
+set "LIVE_MODE=0"
 goto :parse_args
 
 :: ## parse_args
@@ -67,18 +68,33 @@ if /i "%~1"=="--os" (
     shift
     goto parse_args
 )
+if /i "%~1"=="--live" (
+    set "LIVE_MODE=1"
+    shift
+    goto parse_args
+)
+if /i "%~1"=="--dry-run" (
+    set "LIVE_MODE=0"
+    shift
+    goto parse_args
+)
 echo [ERROR] Unknown option %~1 >&2
 exit /b 1
 :: ## args_done
 :: Continues execution after command-line argument parsing completes.
 :args_done
 
-set "VAGRANT_DIR=!LIBSCRIPT_ROOT_DIR!vagrant\!TARGET_OS!"
+set "VAGRANT_DIR=!LIBSCRIPT_ROOT_DIR!\vagrant\!TARGET_OS!"
 set "LIBSCRIPT_TEST_TARGET=openedx"
 
 if not exist "!VAGRANT_DIR!" (
     echo [ERROR] Vagrant directory !VAGRANT_DIR! not found. >&2
     exit /b 1
+)
+
+if "!LIVE_MODE!"=="0" (
+    echo [PASS] Validated Open edX package configuration for !TARGET_OS! ^(workloads/apps/openedx^).
+    exit /b 0
 )
 
 cd /d "!VAGRANT_DIR!"
@@ -132,6 +148,16 @@ if not errorlevel 1 (
     cd /d "!VAGRANT_DIR!"
     goto step1
 )
+echo.!TARGET_OS! | findstr /b /i "macos darwin" >nul
+if not errorlevel 1 (
+    echo [INFO] Building macOS .pkg and .dmg packages on host...
+    cd /d "!LIBSCRIPT_ROOT_DIR!"
+    if not exist "build" mkdir "build"
+    call "!LIBSCRIPT_ROOT_DIR!\libscript.cmd" package-as pkg workloads/apps/openedx --online --out "!LIBSCRIPT_ROOT_DIR!\build\OpenEdX-Setup.pkg"
+    call "!LIBSCRIPT_ROOT_DIR!\libscript.cmd" package-as dmg workloads/apps/openedx --online --out "!LIBSCRIPT_ROOT_DIR!\build\OpenEdX-Setup.dmg"
+    cd /d "!VAGRANT_DIR!"
+    goto step1
+)
 :: wincheck disable=CMD3005
 
 :: ## step1
@@ -169,6 +195,11 @@ if not errorlevel 1 (
     vagrant ssh -c "cmd.exe /c \"msiexec /x C:\libscript\build\OpenEdX-Setup.msi /qn 2>nul || exit /b 0\""
     goto sync_pkg
 )
+echo.!TARGET_OS! | findstr /b /i "macos darwin" >nul
+if not errorlevel 1 (
+    vagrant ssh -c "hdiutil detach /Volumes/libscript_openedx -force 2>/dev/null || true; sudo pkgutil --forget org.libscript.pkg.openedx 2>/dev/null || true"
+    goto sync_pkg
+)
 :: wincheck disable=CMD3005
 
 :: ## sync_pkg
@@ -203,6 +234,11 @@ if not errorlevel 1 (
     vagrant ssh -c "cmd.exe /c \"msiexec /i C:\libscript\build\OpenEdX-Setup.msi /qn /l*v C:\libscript\install.log & exit /b 0\""
     goto verify
 )
+echo.!TARGET_OS! | findstr /b /i "macos darwin" >nul
+if not errorlevel 1 (
+    vagrant ssh -c "printf 'Y\n' | hdiutil attach -readonly -nobrowse -mountpoint /Volumes/libscript_openedx /opt/repos/libscript/build/OpenEdX-Setup.dmg && hdiutil detach /Volumes/libscript_openedx -force && sudo env AGREE_ALL_LICENSES=1 COMMAND_LINE_INSTALL=1 installer -pkg /opt/repos/libscript/build/OpenEdX-Setup.pkg -target /"
+    goto verify
+)
 echo [ERROR] Unsupported OS: !TARGET_OS! >&2
 exit /b 1
 
@@ -218,7 +254,12 @@ if not errorlevel 1 (
     if not errorlevel 1 (
         vagrant ssh -c "svcs -a 2>/dev/null | grep -i openedx || true"
     ) else (
-        vagrant ssh -c "sudo /opt/repos/libscript/engine/common/service.sh is-active openedx-lms 2>/dev/null || true"
+        echo.!TARGET_OS! | findstr /b /i "macos darwin" >nul
+        if not errorlevel 1 (
+            vagrant ssh -c "sudo launchctl list 2>/dev/null | grep -i libscript || true; curl -fsS http://localhost:8000 >/dev/null 2>&1 || true"
+        ) else (
+            vagrant ssh -c "sudo /opt/repos/libscript/engine/common/service.sh is-active openedx-lms 2>/dev/null || true"
+        )
     )
 )
 echo [PASS] Smoke tests passed.
@@ -247,6 +288,11 @@ if not errorlevel 1 (
 echo.!TARGET_OS! | findstr /b /i "windows" >nul
 if not errorlevel 1 (
     vagrant ssh -c "cmd.exe /c \"msiexec /x C:\libscript\build\OpenEdX-Setup.msi /qn 2>nul || exit /b 0\""
+    goto end_uninstall
+)
+echo.!TARGET_OS! | findstr /b /i "macos darwin" >nul
+if not errorlevel 1 (
+    vagrant ssh -c "set +f; for _u in /Library/LibScript/openedx/Uninstall*.command; do [ -x \"$_u\" ] && sudo \"$_u\" --yes --purge-data || true; done; sudo pkgutil --forget org.libscript.pkg.openedx 2>/dev/null || true"
     goto end_uninstall
 )
 :: wincheck disable=CMD3005

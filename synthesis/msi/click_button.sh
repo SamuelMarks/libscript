@@ -70,5 +70,15 @@ if command -v ydotool >/dev/null 2>&1; then
   exit 0
 fi
 
-printf '[ERROR] GUI control automation requires xdotool (X11), ydotool (Wayland), or Windows.\n' >&2
+if [ "$(uname -s 2>/dev/null || printf '')" = 'Darwin' ] && command -v osascript >/dev/null 2>&1 && pgrep -x WindowServer >/dev/null 2>&1; then
+  if [ -n "$TARGET_TEXT" ]; then
+    osascript -e "tell application \"System Events\" to tell process \"Installer\" to click button \"${TARGET_TEXT}\" of window 1" > "$LOG_FILE" 2>&1 || \
+      osascript -e 'tell application "System Events" to key code 36' >> "$LOG_FILE" 2>&1 || true
+  else
+    osascript -e 'tell application "System Events" to key code 36' > "$LOG_FILE" 2>&1 || true
+  fi
+  exit 0
+fi
+
+printf '[ERROR] GUI control automation requires xdotool (X11), ydotool (Wayland), osascript (macOS), or Windows.\n' >&2
 exit 1

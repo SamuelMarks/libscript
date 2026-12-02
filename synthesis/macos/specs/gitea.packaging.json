@@ -1,0 +1,145 @@
+{
+  "$schema": "../../msi/packaging.schema.json",
+  "name": "gitea",
+  "title": "Gitea Git Service",
+  "version": "1.21.0",
+  "publisher": "The Gitea Authors & LibScript Contributors",
+  "upgrade_code": "F0A1B2C3-D4E5-4F6A-9B0C-1D2E3F4A5B6C",
+  "bundle_identifier": "org.libscript.pkg.gitea",
+  "online_remote_pkg_base_url": "https://releases.libscript.org/macos/pkg",
+  "topology": "standalone",
+  "database_contracts": [
+    {
+      "engine": "postgres",
+      "min_version": "14.0",
+      "allow_shared_instance": true,
+      "default_schema_name": "gitea",
+      "default_user_name": "gitea",
+      "default_port": 5432,
+      "character_set": "utf8",
+      "collation": "en_US.UTF-8",
+      "ssl_required": false,
+      "dbaas_supported": true
+    }
+  ],
+  "services": [
+    {
+      "id": "gitea-web",
+      "type": "custom",
+      "port_binding": 3000
+    }
+  ],
+  "branding_palette": {
+    "primary_color": "#609926",
+    "secondary_color": "#8BC34A",
+    "dark_color": "#2C4B13",
+    "app_title": "Gitea Git Service",
+    "eula_components": ["Gitea Binary", "Git VCS Engine", "PostgreSQL Engine"]
+  },
+  "branding": {
+    "icon_icns": "assets/app.icns",
+    "banner_dark": "assets/installer_background_dark.png",
+    "dmg_background": "assets/dmg_background.png",
+    "license_mode": "consolidated_eula",
+    "require_all_accepted": true,
+    "bundled_licenses": [
+      {
+        "component": "gitea",
+        "title": "Gitea Self-Hosted Git Service",
+        "spdx_id": "MIT",
+        "mandatory": true
+      },
+      {
+        "component": "git",
+        "title": "Git Distributed VCS",
+        "spdx_id": "GPL-2.0-only",
+        "mandatory": true
+      },
+      {
+        "component": "postgres",
+        "title": "PostgreSQL Database Engine",
+        "spdx_id": "PostgreSQL",
+        "mandatory": true
+      }
+    ]
+  },
+  "directories": {
+    "app_default": "[ProgramFiles64Folder]Gitea",
+    "data_default": "[CommonAppDataFolder]Gitea\\data",
+    "logs_default": "[CommonAppDataFolder]Gitea\\logs",
+    "backups_default": "[CommonAppDataFolder]Gitea\\backups",
+    "macos_app_default": "/Library/LibScript/Gitea",
+    "macos_data_default": "/Library/Application Support/Gitea/data",
+    "macos_logs_default": "/Library/Logs/Gitea",
+    "macos_backups_default": "/Library/Application Support/Gitea/backups"
+  },
+  "macos_signing": {
+    "installer_identity": "",
+    "app_identity": "",
+    "keychain_profile": ""
+  },
+  "dmg": {
+    "layout": "pkg-suite",
+    "filesystem": "HFS+",
+    "format": "UDZO",
+    "window_bounds": "120,120,720,520",
+    "icon_size": 96
+  },
+  "browser_launch": {
+    "targets": [
+      {
+        "id": "gitea_portal",
+        "title": "Open Gitea Web Portal (http://localhost:3000)",
+        "default": true,
+        "url_template": "http://localhost:${PORT_1:-3000}/"
+      }
+    ]
+  },
+  "wizard_copy": {
+    "welcome_description_online": "The macOS Installer will download and configure Gitea Git Service and required runtimes on your Mac.",
+    "welcome_description_offline": "The macOS Installer will deploy Gitea Git Service and pre-bundled air-gapped runtimes on your Mac.",
+    "exit_description": "Gitea Git Service has been installed and registered with launchd.",
+    "non_optional_summary": "- Gitea Core Binary (Self-hosted Git service & web portal)\n- Git VCS Engine (Distributed version control runtime)\n- PostgreSQL / SQLite (Repository metadata datastore)",
+    "runtime_selection_description": "Configure Git VCS and Database execution runtime providers.",
+    "port_1_label": "Gitea HTTP Port:",
+    "port_1_default": "3000",
+    "port_2_label": "SSH Git Port:",
+    "port_2_default": "2222",
+    "default_admin_email": "admin@gitea.local",
+    "default_theme": "gitea-auto"
+  },
+  "features": [
+    {
+      "id": "core",
+      "title": "Gitea Core Git Engine",
+      "description": "Gitea standalone binary service, launchd daemon, and web interface.",
+      "default": true,
+      "mandatory": true
+    },
+    {
+      "id": "postgres_local",
+      "title": "Local PostgreSQL Server",
+      "description": "Provision an isolated local PostgreSQL service managed by launchd.",
+      "default": false,
+      "mandatory": false
+    }
+  ],
+  "shortcuts": [
+    {
+      "id": "SC_PORTAL",
+      "title": "Gitea Web Portal",
+      "target": "http://localhost:3000/",
+      "arguments": "",
+      "icon": "app.icns",
+      "description": "Open the local Gitea web interface in your default browser."
+    },
+    {
+      "id": "SC_CLI",
+      "title": "Gitea Administration Console",
+      "target": "/Library/LibScript/Gitea/bin/gitea-cli.command",
+      "arguments": "",
+      "icon": "app.icns",
+      "description": "Interactive macOS Terminal administration shell for Gitea."
+    }
+  ]
+}

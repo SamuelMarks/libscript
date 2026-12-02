@@ -181,8 +181,21 @@ call "!LIBSCRIPT_ROOT_DIR!\synthesis\distro\synthesize-image.cmd" %2 %3 %4 %5 %6
 exit /b !errorlevel!
 
 :: ## do_build_installer
-:: Dispatches full-stack MSI synthesis to synthesis\msi\build_msi.cmd.
+:: Dispatches full-stack installer synthesis (--format=msi|pkg|dmg, defaulting to msi).
 :do_build_installer
+set "_BI_FMT=msi"
+for %%A in (%2 %3 %4 %5 %6 %7 %8 %9) do (
+    set "_T=%%~A"
+    if /i "!_T:~0,9!"=="--format=" set "_BI_FMT=!_T:~9!"
+)
+if /i "!_BI_FMT!"=="pkg" (
+    call "!LIBSCRIPT_ROOT_DIR!\synthesis\macos\build_pkg.cmd" %2 %3 %4 %5 %6 %7 %8 %9
+    exit /b !errorlevel!
+)
+if /i "!_BI_FMT!"=="dmg" (
+    call "!LIBSCRIPT_ROOT_DIR!\synthesis\macos\build_dmg.cmd" %2 %3 %4 %5 %6 %7 %8 %9
+    exit /b !errorlevel!
+)
 call "!LIBSCRIPT_ROOT_DIR!\synthesis\msi\build_msi.cmd" %2 %3 %4 %5 %6 %7 %8 %9
 exit /b !errorlevel!
 
@@ -268,12 +281,20 @@ exit /b !errorlevel!
 :: ## fmt_pkg
 :: Dispatches macOS .pkg installer generation.
 :fmt_pkg
+if /i "%~1"=="openedx" (
+    call "!LIBSCRIPT_ROOT_DIR!\synthesis\macos\build_pkg.cmd" %1 %2 %3 %4 %5 %6 %7 %8 %9
+    exit /b !errorlevel!
+)
 call "!LIBSCRIPT_ROOT_DIR!\synthesis\formats\pkg.cmd" %1 %2 %3 %4 %5 %6 %7 %8 %9
 exit /b !errorlevel!
 
 :: ## fmt_dmg
 :: Dispatches macOS .dmg image generation.
 :fmt_dmg
+if /i "%~1"=="openedx" (
+    call "!LIBSCRIPT_ROOT_DIR!\synthesis\macos\build_dmg.cmd" %1 %2 %3 %4 %5 %6 %7 %8 %9
+    exit /b !errorlevel!
+)
 call "!LIBSCRIPT_ROOT_DIR!\synthesis\formats\dmg.cmd" %1 %2 %3 %4 %5 %6 %7 %8 %9
 exit /b !errorlevel!
 

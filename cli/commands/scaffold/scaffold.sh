@@ -1256,17 +1256,11 @@ case "$ACTION" in
         PACKAGE_NAME='__SCAF_NAME__' libscript_download "$URL" "$TMP_FILE"
       fi
       case "$URL" in
-        *.tar.gz|*.tgz)
-          tar -xzf "$TMP_FILE" -C "$TARGET_DIR" --strip-components=__SCAF_STRIP_COMPONENTS__ 2>/dev/null || tar -xzf "$TMP_FILE" -C "$TARGET_DIR"
+        *.tar.gz|*.tgz|*.tar.xz|*.txz|*.tar.bz2|*.tbz2|*.tar.zst|*.tzst|*.tar)
+          libscript_extract_archive "$TMP_FILE" "$TARGET_DIR" __SCAF_STRIP_COMPONENTS__ "$URL"
           ;;
-        *.tar.xz|*.txz)
-          tar -xJf "$TMP_FILE" -C "$TARGET_DIR" --strip-components=__SCAF_STRIP_COMPONENTS__ 2>/dev/null || tar -xJf "$TMP_FILE" -C "$TARGET_DIR"
-          ;;
-        *.tar.bz2|*.tbz2)
-          tar -xjf "$TMP_FILE" -C "$TARGET_DIR" --strip-components=__SCAF_STRIP_COMPONENTS__ 2>/dev/null || tar -xjf "$TMP_FILE" -C "$TARGET_DIR"
-          ;;
-        *.zip)
-          unzip -q -o "$TMP_FILE" -d "$TARGET_DIR"
+        *.zip|*.7z|*.pkg|*.mpkg|*.dmg|*.msi)
+          libscript_extract_archive "$TMP_FILE" "$TARGET_DIR" 0 "$URL"
           ;;
         *)
           cp -f "$TMP_FILE" "$TARGET_DIR/bin/__SCAF_BINARY_NAME__"
@@ -1512,7 +1506,12 @@ if exist "!CACHED_DL!" (
     if errorlevel 1 exit /b 1
 )
 set "_IS_ARCHIVE=0"
-if /i "!URL:~-4!"==".zip" set "_IS_ARCHIVE=zip"
+if /i "!URL:~-4!"==".zip" set "_IS_ARCHIVE=ext"
+if /i "!URL:~-3!"==".7z" set "_IS_ARCHIVE=ext"
+if /i "!URL:~-4!"==".pkg" set "_IS_ARCHIVE=ext"
+if /i "!URL:~-5!"==".mpkg" set "_IS_ARCHIVE=ext"
+if /i "!URL:~-4!"==".dmg" set "_IS_ARCHIVE=ext"
+if /i "!URL:~-4!"==".msi" set "_IS_ARCHIVE=ext"
 if /i "!URL:~-7!"==".tar.gz" set "_IS_ARCHIVE=tar"
 if /i "!URL:~-4!"==".tgz" set "_IS_ARCHIVE=tar"
 if /i "!URL:~-7!"==".tar.xz" set "_IS_ARCHIVE=tar"
@@ -1520,10 +1519,10 @@ if /i "!URL:~-4!"==".txz" set "_IS_ARCHIVE=tar"
 if /i "!URL:~-8!"==".tar.bz2" set "_IS_ARCHIVE=tar"
 if /i "!URL:~-5!"==".tbz2" set "_IS_ARCHIVE=tar"
 if not "!_IS_ARCHIVE!"=="0" (
-    if "!_IS_ARCHIVE!"=="zip" (
-        call "%LIBSCRIPT_ROOT_DIR%\engine\common\pkg_mgr.cmd" :libscript_extract_archive "!TMP_FILE!" "!TARGET_DIR!"
+    if "!_IS_ARCHIVE!"=="ext" (
+        call "%LIBSCRIPT_ROOT_DIR%\engine\common\extract.cmd" :libscript_extract_archive "!TMP_FILE!" "!TARGET_DIR!" 0 "!URL!"
     ) else (
-        tar -xf "!TMP_FILE!" -C "!TARGET_DIR!" --strip-components=__SCAF_STRIP_COMPONENTS__ 2>nul || tar -xf "!TMP_FILE!" -C "!TARGET_DIR!"
+        call "%LIBSCRIPT_ROOT_DIR%\engine\common\extract.cmd" :libscript_extract_archive "!TMP_FILE!" "!TARGET_DIR!" __SCAF_STRIP_COMPONENTS__ "!URL!"
     )
     for /d %%D in ("!TARGET_DIR!\*") do (
         if /i not "%%~nxD"=="bin" (
@@ -1608,7 +1607,7 @@ synthesize_env_scripts() {
 #
 # ## Usage
 # Source this script to prepend the isolated __SCAF_NAME__ bin directory to PATH.
-set -feu
+set -feu; _env_caller_this="${THIS_FILE:-}"; _env_caller_dir="${SCRIPT_DIR:-}"
 if [ "${SCRIPT_NAME-}" ]; then
   THIS_FILE="${SCRIPT_NAME}"
 elif [ "${BASH_SOURCE-}" ]; then
@@ -1623,7 +1622,7 @@ fi
 case "${STACK+x}" in
   *':'"${THIS_FILE}"':'*)
     printf '[STOP]     processing "%s"\n' "${THIS_FILE}" >&2
-    if (return 0 2>/dev/null); then return; else exit 0; fi ;;
+    [ -n "${_env_caller_this:-}" ] && THIS_FILE="${_env_caller_this}"; [ -n "${_env_caller_dir:-}" ] && SCRIPT_DIR="${_env_caller_dir}"; unset SCRIPT_NAME _env_caller_this _env_caller_dir || true; if (return 0 2>/dev/null); then return; else exit 0; fi ;;
   *) printf '[CONTINUE] processing "%s"\n' "${THIS_FILE}" >&2 ;;
 esac
 export STACK="${STACK:-}${THIS_FILE}"':'
@@ -1647,6 +1646,9 @@ fi
 libscript_path_prepend "${LIBSCRIPT_HOME:-${HOME:-/root}/.libscript}/__SCAF_NAME__/${EXACT_VERSION}/bin"
 STACK="${STACK%"${THIS_FILE}":}"
 export STACK
+[ -n "${_env_caller_dir:-}" ] && SCRIPT_DIR="${_env_caller_dir}"
+[ -n "${_env_caller_this:-}" ] && THIS_FILE="${_env_caller_this}"
+unset SCRIPT_NAME _env_caller_this _env_caller_dir || true
 EOF
 
   write_component_file "${_comp_dir}/env.cmd" 0 1 << 'EOF'

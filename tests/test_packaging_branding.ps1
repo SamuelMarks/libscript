@@ -98,6 +98,36 @@ function Test-BrandingGeneration {
         }
     }
 
+    # 4. macOS .pkg & .dmg branding synthesis
+    $macosBrandDir = Join-Path $TestTmpDir "macos_brand"
+    $synthCmd = Join-Path $LibscriptRootDir "synthesis\macos\synthesize_branding.cmd"
+    $wpDir = Join-Path $LibscriptRootDir "workloads/apps/wordpress"
+    if ($IsWindows -and (Test-Path $synthCmd)) {
+        & cmd.exe /c "call `"$synthCmd`" `"$wpDir`" --output-dir `"$macosBrandDir`"" | Out-Null
+    } else {
+        $synthSh = Join-Path $LibscriptRootDir "synthesis/macos/synthesize_branding.sh"
+        & /bin/sh "$synthSh" "$wpDir" --output-dir "$macosBrandDir" | Out-Null
+    }
+    foreach ($req in @("app.icns", "volume.icns", "installer_background.png", "installer_background_dark.png", "dmg_background.png", "sla_license.plist", "Resources/en.lproj/license.rtf", "Resources/en.lproj/license.html")) {
+        $p = Join-Path $macosBrandDir $req
+        if (-not (Test-Path $p)) {
+            throw "[FAIL] Missing macOS branding asset: $req"
+        }
+    }
+    $distXml = Join-Path $TestTmpDir "Distribution.xml"
+    $tplPkgCmd = Join-Path $LibscriptRootDir "synthesis\macos\template_pkg.cmd"
+    if ($IsWindows -and (Test-Path $tplPkgCmd)) {
+        & cmd.exe /c "call `"$tplPkgCmd`" `"$wpDir`" --out `"$distXml`"" | Out-Null
+    } else {
+        $tplPkgSh = Join-Path $LibscriptRootDir "synthesis/macos/template_pkg.sh"
+        & /bin/sh "$tplPkgSh" "$wpDir" --out "$distXml" | Out-Null
+    }
+    $distContent = Get-Content -Path $distXml -Raw
+    if ($distContent -notmatch "background-darkAqua") {
+        throw "[FAIL] Distribution.xml missing background-darkAqua"
+    }
+    Write-Host "[PASS] PowerShell macOS .pkg & .dmg branding assertions passed"
+
     Write-Host "=== All PowerShell branding tests passed! ==="
 }
 

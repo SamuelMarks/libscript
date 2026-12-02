@@ -1,7 +1,7 @@
 @echo off
 :: # harvest_payload.cmd
 :: ## Overview
-:: Harvests the LibScript repository or staged directories into a deployment staging directory or WiX manifest fragment while respecting exclusion rules using native Batch and gawk without PowerShell.
+:: Harvests the LibScript repository or staged directories into a deployment staging directory, 4-way macOS .pkg sub-package split, or WiX manifest fragment while respecting exclusion rules using native Batch and gawk without PowerShell.
 :: ## Usage
 :: call synthesis\msi\harvest_payload.cmd [OPTIONS]
 
@@ -50,6 +50,7 @@ goto :find_root
 
 set "SOURCE_DIR="
 set "OUTPUT_DIR="
+set "PKG_SPLIT_DIR="
 set "MANIFEST_FILE="
 set "WIX_FRAGMENT="
 set "COMPONENT_GROUP=LibscriptHarvestedComponents"
@@ -57,10 +58,12 @@ set "DIRECTORY_ID=LIBSCRIPT_FOLDER"
 set "ROOT_DIR=!LIBSCRIPT_ROOT_DIR!"
 set "INCLUDE_CACHE="
 set "INCLUDE_MSI=0"
+set "INCLUDE_PKG=0"
+set "INCLUDE_DMG=0"
 goto :parse_args
 
 :: ## parse_args
-:: Parses CLI flags for payload harvesting and WiX XML fragment synthesis.
+:: Parses CLI flags for payload harvesting, 4-way sub-package splitting, and WiX XML fragment synthesis.
 :parse_args
 if "%~1"=="" goto :execute_harvest
 set "_ARG=%~1"
@@ -72,14 +75,24 @@ if /i "!_ARG!"=="--stage-dir" ( set "SOURCE_DIR=%~2" & shift & shift & goto :par
 if /i "!_ARG:~0,13!"=="--source-dir=" ( set "SOURCE_DIR=!_ARG:~13!" & shift & goto :parse_args )
 if /i "!_ARG:~0,12!"=="--stage-dir=" ( set "SOURCE_DIR=!_ARG:~12!" & shift & goto :parse_args )
 if /i "!_ARG!"=="--output-dir" ( set "OUTPUT_DIR=%~2" & shift & shift & goto :parse_args )
+if /i "!_ARG:~0,13!"=="--output-dir=" ( set "OUTPUT_DIR=!_ARG:~13!" & shift & goto :parse_args )
+if /i "!_ARG!"=="--pkg-split-dir" ( set "PKG_SPLIT_DIR=%~2" & shift & shift & goto :parse_args )
+if /i "!_ARG:~0,16!"=="--pkg-split-dir=" ( set "PKG_SPLIT_DIR=!_ARG:~16!" & shift & goto :parse_args )
 if /i "!_ARG!"=="--manifest-file" ( set "MANIFEST_FILE=%~2" & shift & shift & goto :parse_args )
+if /i "!_ARG:~0,16!"=="--manifest-file=" ( set "MANIFEST_FILE=!_ARG:~16!" & shift & goto :parse_args )
 if /i "!_ARG!"=="--wix-fragment" ( set "WIX_FRAGMENT=%~2" & shift & shift & goto :parse_args )
+if /i "!_ARG:~0,15!"=="--wix-fragment=" ( set "WIX_FRAGMENT=!_ARG:~15!" & shift & goto :parse_args )
 if /i "!_ARG!"=="--component-group" ( set "COMPONENT_GROUP=%~2" & shift & shift & goto :parse_args )
+if /i "!_ARG:~0,18!"=="--component-group=" ( set "COMPONENT_GROUP=!_ARG:~18!" & shift & goto :parse_args )
 if /i "!_ARG!"=="--directory-id" ( set "DIRECTORY_ID=%~2" & shift & shift & goto :parse_args )
+if /i "!_ARG:~0,15!"=="--directory-id=" ( set "DIRECTORY_ID=!_ARG:~15!" & shift & goto :parse_args )
 if /i "!_ARG!"=="--root-dir" ( set "ROOT_DIR=%~2" & shift & shift & goto :parse_args )
+if /i "!_ARG:~0,11!"=="--root-dir=" ( set "ROOT_DIR=!_ARG:~11!" & shift & goto :parse_args )
 if /i "!_ARG!"=="--include-cache" ( set "INCLUDE_CACHE=%~2" & shift & shift & goto :parse_args )
 if /i "!_ARG:~0,16!"=="--include-cache=" ( set "INCLUDE_CACHE=!_ARG:~16!" & shift & goto :parse_args )
 if /i "!_ARG!"=="--include-msi" ( set "INCLUDE_MSI=1" & shift & goto :parse_args )
+if /i "!_ARG!"=="--include-pkg" ( set "INCLUDE_PKG=1" & shift & goto :parse_args )
+if /i "!_ARG!"=="--include-dmg" ( set "INCLUDE_DMG=1" & shift & goto :parse_args )
 echo [ERROR] Unknown argument: %~1 >&2
 exit /b 1
 
@@ -91,6 +104,7 @@ echo.
 echo Options:
 echo   --source-dir ^<dir^>       Source directory to harvest files from directly
 echo   --output-dir ^<dir^>       Target staging directory for harvested files
+echo   --pkg-split-dir ^<dir^>    Target directory for 4-way macOS .pkg sub-package split ^(engine, runtimes, databases, codebase^)
 echo   --manifest-file ^<path^>   Output file containing relative paths list
 echo   --wix-fragment ^<path^>    Output file containing WiX XML fragment
 echo   --component-group ^<id^>   WiX ComponentGroup ID ^(default: LibscriptHarvestedComponents^)
@@ -98,11 +112,13 @@ echo   --directory-id ^<id^>      WiX Directory ID ^(default: LIBSCRIPT_FOLDER^)
 echo   --root-dir ^<path^>        Root repository directory
 echo   --include-cache ^<dir^>    Include hydrated offline cache directory into payload
 echo   --include-msi            Allow harvesting of .msi installer packages into payload
+echo   --include-pkg            Allow harvesting of .pkg installer packages into payload
+echo   --include-dmg            Allow harvesting of .dmg disk image packages into payload
 echo   --help, -h               Show this help text
 exit /b 0
 
 :: ## execute_harvest
-:: Enumerates payload files, filters excluded artifacts, stages files, and emits WiX XML via gawk.
+:: Enumerates payload files, filters excluded artifacts, stages files, splits sub-packages, and emits WiX XML via gawk.
 :execute_harvest
 call :resolve_awk
 if "!AWK_BIN!"=="" (
@@ -160,19 +176,23 @@ set "TMP_FLT_AWK=%TEMP%\ls_harvest_flt_%RANDOM%.awk"
     echo   if ^(src_mode == "1"^) {
     echo     if ^(rel ~ /^^\.git/ ^|^| rel ~ /^^\.vagrant/ ^|^| rel ~ /\.^(tmp^|log^|ppm^|bak^|swp^|wixobj^|wxs^)$/^) next
     echo     if ^(inc_msi == "0" ^&^& rel ~ /\.msi$/^) next
+    echo     if ^(inc_pkg == "0" ^&^& rel ~ /\.m?pkg$/^) next
+    echo     if ^(inc_dmg == "0" ^&^& rel ~ /\.dmg$/^) next
     echo     print rel
     echo   } else {
     echo     if ^(rel ~ /^^^(\.git^|\.vagrant^|tests_tmp\/^|dist\/^|build\/^|tmp\/^|node_modules\/^|cache\/^)/^) next
     echo     if ^(rel ~ /\/^(\.git^|\.github^|\.githooks^|\.vagrant^|tests_tmp^|dist^|build^|tmp^|node_modules^|cache^)^(\/^|$^)/^) next
     echo     if ^(rel ~ /\.^(tmp^|log^|ppm^|bak^|swp^|wixobj^|wxs^)$/^) next
-    echo     if ^(rel ~ /^^synthesis\/msi\/screenshots\/release_test\// ^|^| rel == "TODO_PLAN.md"^) next
+    echo     if ^(rel ~ /^^synthesis\/^(msi^|macos^)\/screenshots\/release_test\// ^|^| rel == "TODO_PLAN.md"^) next
     echo     if ^(rel ~ /\.msi$/^) { if ^(inc_msi == "1"^) print rel; next }
+    echo     if ^(rel ~ /\.m?pkg$/^) { if ^(inc_pkg == "1"^) print rel; next }
+    echo     if ^(rel ~ /\.dmg$/^) { if ^(inc_dmg == "1"^) print rel; next }
     echo     print rel
     echo   }
     echo }
 ) > "!TMP_FLT_AWK!"
 
-"!AWK_BIN!" -v "root_dir=!ROOT_DIR!" -v "src_mode=!IS_SOURCE_MODE!" -v "inc_msi=!INCLUDE_MSI!" -f "!TMP_FLT_AWK!" "!TMP_RAW!" > "!TMP_FLT!"
+"!AWK_BIN!" -v "root_dir=!ROOT_DIR!" -v "src_mode=!IS_SOURCE_MODE!" -v "inc_msi=!INCLUDE_MSI!" -v "inc_pkg=!INCLUDE_PKG!" -v "inc_dmg=!INCLUDE_DMG!" -f "!TMP_FLT_AWK!" "!TMP_RAW!" > "!TMP_FLT!"
 del /f /q "!TMP_FLT_AWK!" "!TMP_RAW!" >nul 2>&1
 
 if not "!CACHE_REAL!"=="" if exist "!CACHE_REAL!" (
@@ -222,6 +242,35 @@ if not "!OUTPUT_DIR!"=="" (
         copy /y "!_SRC!" "!_DST!" >nul 2>&1
     )
     echo [INFO] Harvested files copied to: !OUTPUT_DIR!
+)
+
+if not "!PKG_SPLIT_DIR!"=="" (
+    if not exist "!PKG_SPLIT_DIR!\engine" mkdir "!PKG_SPLIT_DIR!\engine" 2>nul
+    if not exist "!PKG_SPLIT_DIR!\runtimes" mkdir "!PKG_SPLIT_DIR!\runtimes" 2>nul
+    if not exist "!PKG_SPLIT_DIR!\databases" mkdir "!PKG_SPLIT_DIR!\databases" 2>nul
+    if not exist "!PKG_SPLIT_DIR!\codebase" mkdir "!PKG_SPLIT_DIR!\codebase" 2>nul
+    for /f "usebackq delims=" %%R in ("!TMP_FLT!") do (
+        set "_REL=%%R"
+        set "_REL_WIN=!_REL:/=\!"
+        set "_SRC=!ROOT_DIR!\!_REL_WIN!"
+        if /i "!_REL:~0,6!"=="cache/" if not "!CACHE_REAL!"=="" (
+            set "_SUB=!_REL:~6!"
+            set "_SUB_WIN=!_SUB:/=\!"
+            set "_SRC=!CACHE_REAL!\!_SUB_WIN!"
+        )
+        set "_BUCKET=engine"
+        if /i "!_REL:~0,15!"=="cache/runtimes/" set "_BUCKET=runtimes"
+        if /i "!_REL:~0,17!"=="cache/webservers/" set "_BUCKET=runtimes"
+        if /i "!_REL:~0,16!"=="cache/databases/" set "_BUCKET=databases"
+        if /i "!_REL:~0,15!"=="cache/codebase/" set "_BUCKET=codebase"
+        if /i "!_REL:~0,13!"=="cache/wheels/" set "_BUCKET=codebase"
+        if /i "!_REL:~0,10!"=="cache/npm/" set "_BUCKET=codebase"
+        if /i "!_REL:~0,19!"=="cache/applications/" set "_BUCKET=codebase"
+        set "_SDST=!PKG_SPLIT_DIR!\!_BUCKET!\!_REL_WIN!"
+        for %%D in ("!_SDST!") do if not exist "%%~dpD" mkdir "%%~dpD" 2>nul
+        copy /y "!_SRC!" "!_SDST!" >nul 2>&1
+    )
+    echo [INFO] Partitioned macOS sub-package payload into: !PKG_SPLIT_DIR!\{engine,runtimes,databases,codebase}
 )
 
 if not "!WIX_FRAGMENT!"=="" (

@@ -1,10 +1,11 @@
 #!/bin/sh
 # ## Overview
-# Implements packaging logic for the 'dmg' format.
-# 
+# Format driver for `libscript.sh package-as dmg`, routing full-stack `packaging.json` targets and
+# ad-hoc `<component> [version]` lists through `synthesis/macos/build_dmg.sh` (including `.VolumeIcon.icns`,
+# `.background/dmg_background.png`, `<App>.app`, `/Applications` symlink, UDIF SLA, and `Uninstall.command`).
+#
 # ## Usage
-# This script is called by the packaging system and should not be executed manually.
-
+# ./libscript.sh package-as dmg [TARGET_OR_OPTIONS] [COMPONENT VERSION ...]
 
 set -feu
 if [ "${SCRIPT_NAME-}" ]; then
@@ -27,214 +28,161 @@ esac
 export STACK="${STACK:-}${THIS_FILE}"':'
 SCRIPT_DIR=$(cd -- "$(dirname -- "${THIS_FILE}")" && pwd)
 : "${LIBSCRIPT_ROOT_DIR:=$(d="$SCRIPT_DIR"; while [ ! -f "$d/libscript.sh" ]; do n="${d%/*}"; [ -z "$n" ] && n="/"; [ "$d" = "$n" ] && break; d="$n"; done; printf '%s\n' "$d")}"
-  _ls_src_this="${THIS_FILE:-}"; _ls_src_dir="${SCRIPT_DIR:-}"
-  SCRIPT_NAME="$LIBSCRIPT_ROOT_DIR/synthesis/formats/_common_installer_args.sh"
-  export SCRIPT_NAME
-  # shellcheck disable=SC1090,SC1091
-  . "${SCRIPT_NAME}"
-  unset SCRIPT_NAME || true
-  [ -n "${_ls_src_this:-}" ] && THIS_FILE="$_ls_src_this"
-  [ -n "${_ls_src_dir:-}" ] && SCRIPT_DIR="$_ls_src_dir"
-      PKG_STAGE="${OUT_FILE}_stage"
-      rm -rf "$PKG_STAGE"
-      mkdir -p "$PKG_STAGE/packages" "$PKG_STAGE/resources" "$PKG_STAGE/scripts"
 
-      if [ -n "$WELCOME_TEXT" ]; then
-        printf '%s\n' "<html><body><h1>Welcome</h1><p>$WELCOME_TEXT</p></body></html>" > "$PKG_STAGE/resources/welcome.html"
-      fi
-      if [ -n "$LICENSE_PATH" ] && [ -f "$LICENSE_PATH" ]; then
-        cp "$LICENSE_PATH" "$PKG_STAGE/resources/license.html"
-      fi
+# ## show_dmg_format_help
+# Prints CLI usage options for the macOS .dmg format driver.
+show_dmg_format_help() {
+  printf '%s\n' 'Usage: libscript.sh package-as dmg [STACK_OR_JSON] [OPTIONS] [COMPONENT VERSION ...]'
+  printf '%s\n' 'Options: --online | --offline | --online-remote-pkgs --pkg-base-url <url> | --dmg-layout pkg-suite|app-dragdrop | --out <file.dmg>'
+}
 
-      DEPS_LIST=""
-      if [ $# -gt 0 ]; then
-        while [ $# -gt 0 ]; do
-          DEPS_LIST="$DEPS_LIST $1 ${2:-latest}"
-          if [ "${2:-}" != "" ]; then shift 2; else shift; fi
-        done
-      elif [ -f "libscript.json" ] && command -v jq >/dev/null 2>&1; then
-        DEPS_LIST=$("${LIBSCRIPT_ROOT_DIR:-.}/engine/solver/resolve_stack.sh" "libscript.json" 2>/dev/null | jq -r '.selected[] | "\(.name) \(.version // "latest")"' 2>/dev/null | tr '\n' ' ')
-      else
-        DEPS_LIST=$(find_components | sort | awk '{printf "%s latest ", $1}')
-      fi
+case "${1:-}" in
+  --help|-h|'/?'|'-?')
+    show_dmg_format_help
+    if (return 0 2>/dev/null); then return 0; else exit 0; fi
+    ;;
+esac
 
-      # shellcheck disable=SC2086
-      set -- $DEPS_LIST
-      while [ $# -gt 0 ]; do
-        PKG=$1; VER=$2; shift 2
-        COMP_DIR="$PKG_STAGE/comp_${PKG}"
-        mkdir -p "$COMP_DIR/root/opt/libscript"
-        mkdir -p "$COMP_DIR/scripts"
-
-        cat << "EOF_SCRIPT" > "$COMP_DIR/scripts/postinstall"
-#!/bin/sh
-export PATH="/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
-USER_NAME=$(stat -f "%Su" /dev/console 2>/dev/null || printf '%s\n' "${SUDO_USER:-}")
-if [ -z "${USER_NAME:-}" ] || [ "${USER_NAME:-}" = "root" ]; then
-  USER_NAME="$USER"
-fi
-EOF_SCRIPT
-
-        SCHEMA_FILE=$(find "$LIBSCRIPT_ROOT_DIR/_lib" -name "vars.schema.json" | grep "/$PKG/" | head -n 1)
-        PARAMS=""
-        if [ -f "$SCHEMA_FILE" ]; then
-          VARS_JSON=$(jq -c '.properties | to_entries[] | select(.key | startswith("LIBSCRIPT_GLOBAL_") | not) | {key: .key, desc: (.value.description // .key), def: (.value.default // "")}' "$SCHEMA_FILE")
-          if [ -n "$VARS_JSON" ]; then
-            printf '%s\n' "$VARS_JSON" | while read -r item; do
-              VARNAME=$(printf '%s\n' "$item" | jq -r '.key')
-              DESC=$(printf '%s\n' "$item" | jq -r '.desc' | sed 's/"/\"/g')
-              DEFVAL=$(printf '%s\n' "$item" | jq -r '.def' | sed 's/"/\"/g')
-
-              if case "$VARNAME" in *"_PASSWORD"*) true;; *) false;; esac; then
-                HIDDEN="with hidden answer"
-              else
-                HIDDEN=""
-              fi
-
-              cat << EOF_PROMPT >> "$COMP_DIR/scripts/postinstall"
-VAL_${VARNAME}=\$(sudo -u "\$USER_NAME" osascript -e 'Tell application "System Events" to display dialog "Configuration for ${PKG}
-
-${DESC}:" default answer "${DEFVAL}" ${HIDDEN}' -e 'text returned of result' 2>/dev/null)
-export ${VARNAME}="\$VAL_${VARNAME}"
-EOF_PROMPT
-
-              if case "$VARNAME" in *"_PORT"*) true;; *) false;; esac; then
-                cat << EOF_PROMPT >> "$COMP_DIR/scripts/postinstall"
-while netstat -an | grep -q "[.:]\$VAL_${VARNAME} .*LISTEN"; do
-  VAL_${VARNAME}=\$(sudo -u "\$USER_NAME" osascript -e 'Tell application "System Events" to display dialog "Port '"\$VAL_${VARNAME}"' is already in use. Please enter a different port:" default answer ""' -e 'text returned of result' 2>/dev/null)
-  export ${VARNAME}="\$VAL_${VARNAME}"
+ORIG_ARGS_FILE=$(mktemp "${TMPDIR:-/tmp}/ls_dmg_fmt_args.XXXXXX")
+for _a in "$@"; do
+  printf '%s\n' "$_a" >> "$ORIG_ARGS_FILE"
 done
-EOF_PROMPT
-              fi
-            done
-            PARAMS=$(printf '%s\n' "$VARS_JSON" | jq -r '.key' | awk -v PKG="$PKG" '{printf " --%s=\"$VAL_%s\"", $1, $1}')
-          fi
-        fi
 
-        cat << EOF_SCRIPT >> "$COMP_DIR/scripts/postinstall"
-if [ "\${SCRIPT_NAME-}" ]; then
-  THIS_FILE="\${SCRIPT_NAME}"
-elif [ "\${BASH_SOURCE-}" ]; then
-  THIS_FILE="\${BASH_SOURCE}"
-elif [ "\${ZSH_VERSION-}" ]; then
-  # shellcheck disable=SC2296
-  THIS_FILE="\${(%):-%x}"
-else
-  THIS_FILE="\${0}"
-fi
-POSTINSTALL_DIR=\$(cd -- "\$(dirname -- "\${THIS_FILE}")" && pwd)
+_ls_src_this="${THIS_FILE:-}"
+_ls_src_dir="${SCRIPT_DIR:-}"
+SCRIPT_NAME="${LIBSCRIPT_ROOT_DIR}/synthesis/formats/_common_installer_args.sh"
+export SCRIPT_NAME
+# shellcheck disable=SC1090,SC1091
+. "${SCRIPT_NAME}"
+unset SCRIPT_NAME || true
+[ -n "${_ls_src_this:-}" ] && THIS_FILE="$_ls_src_this"
+[ -n "${_ls_src_dir:-}" ] && SCRIPT_DIR="$_ls_src_dir"
 
-if command -v libscript.sh >/dev/null 2>&1; then
-  libscript.sh install-service "$PKG" "$VER" $PARAMS
-elif [ -f "/opt/libscript/libscript.sh" ]; then
-  /opt/libscript/libscript.sh install-service "$PKG" "$VER" $PARAMS
-elif [ -f "\${POSTINSTALL_DIR}/../../../libscript.sh" ]; then
-  "\${POSTINSTALL_DIR}/../../../libscript.sh" install-service "$PKG" "$VER" $PARAMS
-else
-  sudo -u "\$USER_NAME" osascript -e 'Tell application "System Events" to display alert "libscript.sh not found. Installation of '"$PKG"' failed."'
-  exit 1
-fi
-
-mkdir -p "$COMP_DIR/root/opt/libscript"
-cat << "EOF_UNINST" > "$COMP_DIR/root/opt/libscript/uninstall_${PKG}.command"
-#!/bin/sh
-# ## Overview
-# Uninstaller command for ${PKG}.
-#
-# ## Usage
-# Execute this script to uninstall ${PKG}.
-
-set -feu
-if [ "\${SCRIPT_NAME-}" ]; then
-  THIS_FILE="\${SCRIPT_NAME}"
-elif [ "\${BASH_SOURCE-}" ]; then
-  THIS_FILE="\${BASH_SOURCE}"
-elif [ "\${ZSH_VERSION-}" ]; then
-  # shellcheck disable=SC2296
-  THIS_FILE="\${(%):-%x}"
-else
-  THIS_FILE="\${0}"
-fi
-export PATH="/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
-USER_NAME=\$(stat -f "%Su" /dev/console 2>/dev/null || printf '%s\n' "\$SUDO_USER")
-if [ -z "\$USER_NAME" ] || [ "\$USER_NAME" = "root" ]; then
-  USER_NAME="\$USER"
-fi
-
-ANS=\$(sudo -u "\$USER_NAME" osascript -e 'Tell application "System Events" to display dialog "Do you want to completely remove the Data Directory and all records for '"$PKG"'?" buttons {"Yes", "No"} default button "No"' -e 'button returned of result' 2>/dev/null)
-
-PURGE=""
-if [ "\$ANS" = "Yes" ]; then
-  PURGE="--purge-data"
-fi
-
-printf '%s\n' "Uninstalling $PKG..."
-sudo libscript.sh uninstall "$PKG" \$PURGE
-printf '%s\n' "Uninstalled $PKG."
-sleep 2
-EOF_UNINST
-chmod +x "$COMP_DIR/root/opt/libscript/uninstall_${PKG}.command"
-EOF_SCRIPT
-
-        chmod +x "$COMP_DIR/scripts/postinstall"
-
-        if command -v pkgbuild >/dev/null 2>&1; then
-          mkdir -p "$(dirname "$PKG_STAGE/packages/$PKG.pkg")"
-        pkgbuild --root "$COMP_DIR/root" --scripts "$COMP_DIR/scripts" --identifier "com.libscript.comp.$PKG" --version "$APP_VERSION" "$PKG_STAGE/packages/$PKG.pkg"
-        fi
-      done
-
-      SYNTH_ARGS=""
-      set +f
-      for p in "$PKG_STAGE/packages/"*.pkg; do
-        [ -f "$p" ] && SYNTH_ARGS="$SYNTH_ARGS --package $p"
-      done
-      set -f
-      if command -v productbuild >/dev/null 2>&1 && [ -n "$SYNTH_ARGS" ]; then
-        # shellcheck disable=SC2086
-        productbuild --synthesize $SYNTH_ARGS "$PKG_STAGE/Distribution.xml"
-
-        # ## sed_in_place
-        # Cross-platform in-place sed editing helper.
-        sed_in_place() {
-          _sip_expr="$2"
-          _sip_target="$3"
-          sed "$_sip_expr" "$_sip_target" > "${_sip_target}.tmp" && mv "${_sip_target}.tmp" "$_sip_target"
-        }
-
-        sed_in_place -e '/<installer-gui-script/a\
-    <title>'"$APP_NAME"'</title>\
-    <options customize="always" require-scripts="false"/>' "$PKG_STAGE/Distribution.xml"
-
-        if [ -n "$WELCOME_TEXT" ]; then
-          sed_in_place -e '/<installer-gui-script/a\
-    <welcome file="welcome.html"/>' "$PKG_STAGE/Distribution.xml"
-        fi
-
-        if [ -n "$LICENSE_PATH" ] && [ -f "$LICENSE_PATH" ]; then
-          sed_in_place -e '/<installer-gui-script/a\
-    <license file="license.html"/>' "$PKG_STAGE/Distribution.xml"
-        fi
-
-        # shellcheck disable=SC2086
-        set -- $DEPS_LIST
-        while [ $# -gt 0 ]; do
-          PKG=$1; VER=$2; shift 2
-          sed_in_place "s/choice id=\"com.libscript.comp.$PKG\" title=\"[^\"]*\"/choice id=\"com.libscript.comp.$PKG\" title=\"$PKG installer\"/g" "$PKG_STAGE/Distribution.xml"
-        done
-
-        productbuild --distribution "$PKG_STAGE/Distribution.xml" --package-path "$PKG_STAGE/packages" --resources "$PKG_STAGE/resources" "${OUT_FILE}.pkg"
-
-        if true; then
-          hdiutil create -volname "$APP_NAME" -srcfolder "${OUT_FILE}.pkg" -ov -format UDZO "${OUT_FILE}.dmg"
-          printf '%s\n' "Created ${OUT_FILE}.dmg"
-        else
-          printf '%s\n' "Created ${OUT_FILE}.pkg"
-        fi
-        rm -rf "$PKG_STAGE"
-      else
-        printf '%s\n' "Created source files in $PKG_STAGE"
-        printf '%s\n' 'pkgbuild/productbuild not found. Cannot build .pkg natively.' >&2
+STACK_TARGET=''
+if [ -n "${INSTALLER_PROFILE:-}" ]; then
+  STACK_TARGET="$INSTALLER_PROFILE"
+elif [ -n "${PROFILE_PATH:-}" ]; then
+  STACK_TARGET="$PROFILE_PATH"
+elif [ $# -eq 1 ]; then
+  case "$1" in
+    openedx|workloads/apps/*|*.json) STACK_TARGET="$1" ;;
+    *)
+      if [ -d "$1" ] && [ -f "${1%/}/packaging.json" ]; then
+        STACK_TARGET="$1"
       fi
-      exit 0
+      ;;
+  esac
+fi
 
+if [ -n "$STACK_TARGET" ]; then
+  set --
+  while IFS= read -r _line || [ -n "$_line" ]; do
+    set -- "$@" "$_line"
+  done < "$ORIG_ARGS_FILE"
+  rm -f "$ORIG_ARGS_FILE"
+  "${LIBSCRIPT_ROOT_DIR}/synthesis/macos/build_dmg.sh" "$@"
+  if (return 0 2>/dev/null); then return 0; else exit 0; fi
+fi
+rm -f "$ORIG_ARGS_FILE"
+
+FINAL_DMG="$OUT_FILE"
+case "$FINAL_DMG" in
+  *.dmg) ;;
+  *) FINAL_DMG="${FINAL_DMG}.dmg" ;;
+esac
+
+DEPS_PAIRS=''
+if [ $# -gt 0 ]; then
+  while [ $# -gt 0 ]; do
+    _c="$1"
+    _v='latest'
+    if [ $# -ge 2 ]; then
+      case "$2" in
+        --*) shift ;;
+        *) _v="$2"; shift 2 ;;
+      esac
+    else
+      shift
+    fi
+    DEPS_PAIRS="${DEPS_PAIRS}${_c}:${_v} "
+  done
+elif [ -f 'libscript.json' ] && command -v jq >/dev/null 2>&1; then
+  DEPS_PAIRS=$("${LIBSCRIPT_ROOT_DIR}/engine/solver/resolve_stack.sh" 'libscript.json' 2>/dev/null | jq -r '.selected[] | "\(.name):\(.version // "latest")"' 2>/dev/null | tr '\n' ' ')
+else
+  DEPS_PAIRS='sqlite:latest '
+fi
+
+ADHOC_DIR=$(mktemp -d "${TMPDIR:-/tmp}/ls_adhoc_dmg.XXXXXX")
+APP_SLUG=$(printf '%s' "$APP_NAME" | tr '[:upper:]' '[:lower:]' | sed 's/[^a-z0-9._-]/-/g')
+[ -z "$APP_SLUG" ] && APP_SLUG='libscript-deployment'
+
+FEATURES_JSON='['
+CHAINED_JSON='['
+_first=1
+for _pair in $DEPS_PAIRS; do
+  _comp="${_pair%%:*}"
+  _ver="${_pair#*:}"
+  [ -z "$_comp" ] && continue
+  if [ "$_first" -eq 0 ]; then
+    FEATURES_JSON="${FEATURES_JSON},"
+    CHAINED_JSON="${CHAINED_JSON},"
+  fi
+  _first=0
+  FEATURES_JSON="${FEATURES_JSON}{\"id\":\"feat_${_comp}\",\"title\":\"Install ${_comp} (${_ver})\",\"description\":\"LibScript managed ${_comp} component (${_ver})\",\"default_enabled\":true}"
+  CHAINED_JSON="${CHAINED_JSON}{\"id\":\"${_comp}\",\"component\":\"${_comp}\",\"version\":\"${_ver}\",\"title\":\"${_comp} (${_ver})\",\"required\":false}"
+done
+FEATURES_JSON="${FEATURES_JSON}]"
+CHAINED_JSON="${CHAINED_JSON}]"
+
+if [ -n "${LICENSE_PATH:-}" ] && [ -f "$LICENSE_PATH" ]; then
+  cp -f "$LICENSE_PATH" "${ADHOC_DIR}/LICENSE.txt"
+fi
+
+jq -n \
+  --arg app_id "$APP_SLUG" \
+  --arg app_title "$APP_NAME" \
+  --arg version "$APP_VERSION" \
+  --arg manufacturer "$APP_PUBLISHER" \
+  --arg website "$APP_URL" \
+  --arg bundle_id "$BUNDLE_ID" \
+  --arg welcome "${WELCOME_TEXT:-Welcome to ${APP_NAME}}" \
+  --arg dmg_layout "${DMG_LAYOUT:-pkg-suite}" \
+  --arg dmg_format "${DMG_FORMAT:-UDZO}" \
+  --argjson features "$FEATURES_JSON" \
+  --argjson chained "$CHAINED_JSON" \
+  '{
+    app_id: $app_id,
+    app_title: $app_title,
+    version: $version,
+    manufacturer: $manufacturer,
+    website: $website,
+    macos_bundle_id: $bundle_id,
+    welcome_text: $welcome,
+    install_dir_default: ("/Library/LibScript/" + $app_id),
+    dmg: { layout: $dmg_layout, format: $dmg_format },
+    features: $features,
+    chained_packages: $chained
+  }' > "${ADHOC_DIR}/packaging.json"
+
+set -- "${ADHOC_DIR}/packaging.json" --out "$FINAL_DMG" --bundle-id "$BUNDLE_ID" --dmg-layout "${DMG_LAYOUT:-pkg-suite}" --dmg-format "${DMG_FORMAT:-UDZO}"
+if [ "${OFFLINE:-0}" = '1' ]; then
+  set -- "$@" --offline
+  if [ -n "${CACHE_DIR:-}" ]; then
+    set -- "$@" --cache-dir "$CACHE_DIR"
+  fi
+elif [ "${ONLINE_REMOTE_PKGS:-0}" = '1' ]; then
+  set -- "$@" --online-remote-pkgs --pkg-base-url "$PKG_BASE_URL"
+else
+  set -- "$@" --online
+fi
+[ -n "${DMG_VOLNAME:-}" ] && set -- "$@" --dmg-volname "$DMG_VOLNAME"
+[ -n "${SIGN_IDENTITY:-}" ] && set -- "$@" --sign-identity "$SIGN_IDENTITY"
+[ -n "${APP_SIGN_IDENTITY:-}" ] && set -- "$@" --app-sign-identity "$APP_SIGN_IDENTITY"
+[ -n "${NOTARIZE_PROFILE:-}" ] && set -- "$@" --notarize-profile "$NOTARIZE_PROFILE"
+[ "${USE_REMOTE_MACOS:-0}" = '1' ] && set -- "$@" --use-remote-macos
+[ "${LIBSCRIPT_FAST_SMOKE_PAYLOAD:-0}" = '1' ] && set -- "$@" --fast-smoke
+
+"${LIBSCRIPT_ROOT_DIR}/synthesis/macos/build_dmg.sh" "$@"
+rm -rf "$ADHOC_DIR"
+printf 'Created %s\n' "$FINAL_DMG"
+if (return 0 2>/dev/null); then return 0; else exit 0; fi

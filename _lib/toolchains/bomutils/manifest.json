@@ -1,0 +1,12 @@
+{
+  "$schema": "../../../engine/schemas/manifest.schema.json",
+  "name": "bomutils",
+  "tier": "T1",
+  "title": "Apple Bill-of-Materials Utilities (mkbom & lsbom)",
+  "description": "Cross-platform open-source mkbom and lsbom utilities for authoring and inspecting macOS Installer (.pkg) Bill-of-Materials files.",
+  "category": "toolchains",
+  "provides": ["bomutils", "mkbom", "lsbom"],
+  "capabilities": ["userland-package"],
+  "os_whitelist": ["linux", "darwin", "freebsd", "sunos", "illumos", "windows"],
+  "repository": "https://github.com/hogliux/bomutils"
+}

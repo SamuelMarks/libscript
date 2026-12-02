@@ -61,5 +61,11 @@ if [ -n "${DISPLAY:-}" ] && command -v xdotool >/dev/null 2>&1; then
   exit 0
 fi
 
-printf '[ERROR] No active GUI inspection backend available (requires swaymsg on Wayland, xwininfo/xdotool on X11, or Windows).\n' >&2
+if [ "$(uname -s 2>/dev/null || printf '')" = 'Darwin' ] && command -v osascript >/dev/null 2>&1 && pgrep -x WindowServer >/dev/null 2>&1; then
+  osascript -e 'tell application "System Events" to get {name, title of windows} of (every process whose visible is true)' 2>/dev/null || \
+    printf '[INFO] macOS WindowServer active (Accessibility permission required for full window tree).\n'
+  exit 0
+fi
+
+printf '[ERROR] No active GUI inspection backend available (requires swaymsg on Wayland, xwininfo/xdotool on X11, osascript on macOS, or Windows).\n' >&2
 exit 1

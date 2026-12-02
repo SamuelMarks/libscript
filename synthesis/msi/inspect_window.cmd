@@ -1,9 +1,9 @@
 @echo off
 :: # inspect_window.cmd
 :: ## Overview
-:: Diagnostic utility to inspect UI automation element hierarchy and button properties on Windows.
+:: Diagnostic utility to inspect UI automation element hierarchy and button properties on Windows or remote macOS guests.
 :: ## Usage
-:: call "%~dp0inspect_window.cmd"
+:: call "%~dp0inspect_window.cmd" [--macos-host user@host]
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
@@ -51,8 +51,16 @@ goto :find_root
 goto :run_inspect
 
 :: ## run_inspect
-:: Invokes UIAutomation inspection PowerShell script.
+:: Invokes UIAutomation inspection PowerShell script or remote macOS osascript System Events bridge.
 :run_inspect
+if /I "%~1"=="--macos-host" (
+    if "%~2"=="" (
+        echo [ERROR] --macos-host requires an SSH target. 1>&2
+        exit /b 1
+    )
+    ssh "%~2" "osascript -e 'tell application \"System Events\" to get {name, title of every window} of (every process whose background only is false)'"
+    exit /b !ERRORLEVEL!
+)
 set "PS_SCRIPT=!SCRIPT_DIR!\inspect_window.ps1"
 if not exist "%PS_SCRIPT%" set "PS_SCRIPT=C:\libscript\inspect_window.ps1"
 

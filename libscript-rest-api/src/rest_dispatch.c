@@ -209,7 +209,8 @@ int rest_list_package_as_targets(char *json_out, size_t json_cap) {
              "\"reactos-distro\",\"unikernel-distro\",\"unikernel\",\"rtos-distro\","
              "\"zephyr-distro\",\"freertos-distro\",\"firmware-bin\",\"firmware-elf\","
              "\"firmware-hex\",\"firmware-uf2\",\"mcuboot-signed\",\"renode-resc\","
-             "\"qcow2\",\"raw\",\"iso\",\"vhd\",\"vmdk\",\"vdi\",\"box\",\"uki\",\"direct-kernel\"]}");
+             "\"qcow2\",\"raw\",\"iso\",\"vhd\",\"vmdk\",\"vdi\",\"box\",\"uki\",\"direct-kernel\","
+             "\"docker\",\"msi\",\"deb\",\"rpm\",\"apk\",\"pkg\",\"dmg\"]}");
     return 0;
 }
 

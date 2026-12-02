@@ -13,6 +13,8 @@ into immutable OS images, unikernels, MCU firmware, and native installers:
   discovery, partitioning, LUKS encryption, and filesystem formatting.
 - `synthesis/distro/` & `synthesis/repogen/`: Linux, FreeBSD, illumos, ReactOS, unikernel, RTOS, and
   Bento distro assemblers plus native package repository generators.
-- `synthesis/formats/` & `synthesis/msi/`: Unified `package-as` format drivers (`.msi`, `.deb`,
-  `.rpm`, `.apk`, `.txz`, `.dmg`, `.pkg`, `inno`, `nsis`, `qcow2`, `iso`, `raw_img`, `oci_image`,
-  `unikernel_img`, `firmware_bin`) and Modular MSI synthesis infrastructure.
+- `synthesis/formats/`, `synthesis/msi/` & `synthesis/macos/`: Unified `package-as` format drivers
+  (`.msi`, `.deb`, `.rpm`, `.apk`, `.txz`, `.dmg`, `.pkg`, `inno`, `nsis`, `qcow2`, `iso`,
+  `raw_img`, `oci_image`, `unikernel_img`, `firmware_bin`), Modular Windows MSI synthesis
+  (`synthesis/msi/`), and Modular macOS `.pkg`/`.dmg` synthesis (`synthesis/macos/`, see
+  [../MACOS_PKG_DMG.md](../MACOS_PKG_DMG.md)).

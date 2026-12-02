@@ -84,6 +84,32 @@ call "%LIBSCRIPT_ROOT_DIR%\synthesis\msi\template_msi.cmd" "%LIBSCRIPT_ROOT_DIR%
 findstr /i "PROP_APP_IDENTIFIER" "%TEST_TMP_DIR%\BrandApp.wxs" >nul || (echo [FAIL] MSI missing PROP_APP_IDENTIFIER & exit /b 1)
 echo [PASS] Windows MSI branding assertions passed
 
+set "MACOS_BRAND_DIR=%TEST_TMP_DIR%\macos_brand"
+call "%LIBSCRIPT_ROOT_DIR%\synthesis\macos\synthesize_branding.cmd" "%LIBSCRIPT_ROOT_DIR%\workloads\apps\wordpress" --output-dir "!MACOS_BRAND_DIR!" >nul
+for %%M in (
+    "app.icns"
+    "volume.icns"
+    "shortcut.icns"
+    "installer_background.png"
+    "installer_background_dark.png"
+    "dmg_background.png"
+    "sla_license.plist"
+    "sla.r"
+    "Resources\en.lproj\welcome.html"
+    "Resources\en.lproj\license.html"
+    "Resources\en.lproj\license.rtf"
+    "Resources\en.lproj\conclusion.html"
+) do (
+    if not exist "!MACOS_BRAND_DIR!\%%~M" (
+        echo [FAIL] Missing macOS branding asset: %%~M
+        exit /b 1
+    )
+)
+call "%LIBSCRIPT_ROOT_DIR%\synthesis\macos\template_pkg.cmd" "%LIBSCRIPT_ROOT_DIR%\workloads\apps\wordpress" --out "%TEST_TMP_DIR%\Distribution.xml" >nul
+findstr /i "background-darkAqua" "%TEST_TMP_DIR%\Distribution.xml" >nul || (echo [FAIL] Distribution.xml missing background-darkAqua & exit /b 1)
+findstr /i "license" "%TEST_TMP_DIR%\Distribution.xml" >nul || (echo [FAIL] Distribution.xml missing license & exit /b 1)
+echo [PASS] macOS .pkg ^& .dmg branding assertions passed on Windows
+
 if exist "%LIBSCRIPT_ROOT_DIR%\..\cc0-assets\libscript" (
     for %%A in (
         "openedx\assets\openedx.ico"

@@ -84,10 +84,17 @@ prepare_single_artifact() {
     return 1
   fi
   case "$_file" in
-    *offline*.msi|*Offline*.msi|*OFFLINE*.msi)
+    *offline*.msi|*Offline*.msi|*OFFLINE*.msi|*offline*.pkg|*Offline*.pkg|*OFFLINE*.pkg|*offline*.dmg|*Offline*.dmg|*OFFLINE*.dmg)
       if [ "$_size" -lt 1048576 ]; then
-        printf '[FAIL] Offline MSI artifact is abnormally small (%s bytes < 1 MB): %s\n' "$_size" "$_file" >&2
+        printf '[FAIL] Offline installer artifact is abnormally small (%s bytes < 1 MB): %s\n' "$_size" "$_file" >&2
         return 1
+      fi
+      ;;
+  esac
+  case "$_file" in
+    *.pkg|*.dmg)
+      if [ -x "${LIBSCRIPT_ROOT_DIR}/devtools/audit/pkg_dmg_validation.sh" ]; then
+        "${LIBSCRIPT_ROOT_DIR}/devtools/audit/pkg_dmg_validation.sh" "$_file"
       fi
       ;;
   esac

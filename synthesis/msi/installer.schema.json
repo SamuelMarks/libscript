@@ -19,6 +19,14 @@
       "type": "string",
       "description": "Primary homepage or source URL for the application"
     },
+    "bundle_identifier": {
+      "type": "string",
+      "description": "Reverse-DNS macOS bundle and package receipt identifier (e.g. 'org.libscript.pkg.app')"
+    },
+    "online_remote_pkg_base_url": {
+      "type": "string",
+      "description": "HTTPS base URL hosting standalone component .pkg files for Apple Distribution.xml remote <pkg-ref> streaming"
+    },
     "license": {
       "oneOf": [
         {
@@ -238,6 +246,10 @@
               "type": "string",
               "description": "Path to application icon (.ico / .icns / .png)"
             },
+            "icon_icns": {
+              "type": "string",
+              "description": "Path to macOS Apple Icon Image file (.icns)"
+            },
             "logo": {
               "type": "string",
               "description": "Primary high-res logo (.png / .bmp)"
@@ -249,6 +261,10 @@
             "banner_side": {
               "type": "string",
               "description": "Left/side welcome wizard image"
+            },
+            "banner_dark": {
+              "type": "string",
+              "description": "macOS Installer darkAqua background image (.png, 620x418)"
             },
             "dmg_background": {
               "type": "string",
@@ -278,6 +294,95 @@
             }
           },
           "description": "Custom text headings and body copy displayed during installer execution"
+        }
+      }
+    },
+    "directories": {
+      "type": "object",
+      "description": "Default installation, data, log, and backup target directory paths across Windows and macOS",
+      "properties": {
+        "app_default": {
+          "type": "string",
+          "description": "Default Windows installation directory path"
+        },
+        "data_default": {
+          "type": "string",
+          "description": "Default Windows persistent data directory path"
+        },
+        "logs_default": {
+          "type": "string",
+          "description": "Default Windows operational logs directory path"
+        },
+        "backups_default": {
+          "type": "string",
+          "description": "Default Windows snapshot backups directory path"
+        },
+        "macos_app_default": {
+          "type": "string",
+          "description": "Default macOS installation directory path (e.g. '/Library/LibScript/App')"
+        },
+        "macos_data_default": {
+          "type": "string",
+          "description": "Default macOS persistent data directory path (e.g. '/Library/Application Support/App/data')"
+        },
+        "macos_logs_default": {
+          "type": "string",
+          "description": "Default macOS operational logs directory path (e.g. '/Library/Logs/App')"
+        },
+        "macos_backups_default": {
+          "type": "string",
+          "description": "Default macOS snapshot backups directory path (e.g. '/Library/Application Support/App/backups')"
+        }
+      }
+    },
+    "macos_signing": {
+      "type": "object",
+      "description": "macOS Developer ID signing, entitlements, and notarization settings",
+      "properties": {
+        "installer_identity": {
+          "type": "string",
+          "description": "Developer ID Installer certificate identity for productsign"
+        },
+        "app_identity": {
+          "type": "string",
+          "description": "Developer ID Application certificate identity for codesign"
+        },
+        "keychain_profile": {
+          "type": "string",
+          "description": "xcrun notarytool keychain profile name for automated notarization"
+        },
+        "entitlements_plist": {
+          "type": "string",
+          "description": "Filesystem path to hardened runtime entitlements .plist"
+        }
+      }
+    },
+    "dmg": {
+      "type": "object",
+      "description": "Apple Disk Image (.dmg) layout, filesystem, compression format, and window bounds",
+      "properties": {
+        "layout": {
+          "type": "string",
+          "enum": ["pkg-suite", "app-dragdrop"],
+          "description": "Finder volume layout mode ('pkg-suite' or 'app-dragdrop')"
+        },
+        "filesystem": {
+          "type": "string",
+          "enum": ["HFS+", "APFS"],
+          "description": "Filesystem inside the UDIF disk image"
+        },
+        "format": {
+          "type": "string",
+          "enum": ["UDZO", "ULFO", "UDBZ", "UDRO"],
+          "description": "UDIF compression format code"
+        },
+        "window_bounds": {
+          "type": "string",
+          "description": "Comma-separated Finder window bounds 'left,top,right,bottom'"
+        },
+        "icon_size": {
+          "type": "integer",
+          "description": "Finder icon view rendering size in pixels"
         }
       }
     },

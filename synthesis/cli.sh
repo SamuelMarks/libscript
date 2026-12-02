@@ -67,7 +67,24 @@ case "$SUBCMD" in
     exec "${LIBSCRIPT_ROOT_DIR}/synthesis/distro/synthesize-image.sh" "$@"
     ;;
   build-installer)
-    exec "${LIBSCRIPT_ROOT_DIR}/synthesis/msi/build_msi.sh" "$@"
+    _bi_fmt='msi'
+    _bi_prev=''
+    for _bi_arg in "$@"; do
+      if [ "$_bi_prev" = '--format' ]; then
+        _bi_fmt="$_bi_arg"
+        _bi_prev=''
+        continue
+      fi
+      case "$_bi_arg" in
+        --format=*) _bi_fmt="${_bi_arg#*=}" ;;
+        --format) _bi_prev='--format' ;;
+      esac
+    done
+    case "$_bi_fmt" in
+      pkg) exec "${LIBSCRIPT_ROOT_DIR}/synthesis/macos/build_pkg.sh" "$@" ;;
+      dmg) exec "${LIBSCRIPT_ROOT_DIR}/synthesis/macos/build_dmg.sh" "$@" ;;
+      *) exec "${LIBSCRIPT_ROOT_DIR}/synthesis/msi/build_msi.sh" "$@" ;;
+    esac
     ;;
   hydrate-cache)
     exec "${LIBSCRIPT_ROOT_DIR}/synthesis/msi/hydrate_offline_cache.sh" "$@"
@@ -106,8 +123,18 @@ case "${pkg_type:-}" in
     ;;
   innosetup|inno) source_format_driver "${LIBSCRIPT_ROOT_DIR}/synthesis/formats/inno.sh" "$@" ;;
   nsis) source_format_driver "${LIBSCRIPT_ROOT_DIR}/synthesis/formats/nsis.sh" "$@" ;;
-  pkg) source_format_driver "${LIBSCRIPT_ROOT_DIR}/synthesis/formats/pkg.sh" "$@" ;;
-  dmg) source_format_driver "${LIBSCRIPT_ROOT_DIR}/synthesis/formats/dmg.sh" "$@" ;;
+  pkg)
+    case "${1:-}" in
+      workloads/apps/*|openedx|*.json) exec "${LIBSCRIPT_ROOT_DIR}/synthesis/macos/build_pkg.sh" "$@" ;;
+      *) source_format_driver "${LIBSCRIPT_ROOT_DIR}/synthesis/formats/pkg.sh" "$@" ;;
+    esac
+    ;;
+  dmg)
+    case "${1:-}" in
+      workloads/apps/*|openedx|*.json) exec "${LIBSCRIPT_ROOT_DIR}/synthesis/macos/build_dmg.sh" "$@" ;;
+      *) source_format_driver "${LIBSCRIPT_ROOT_DIR}/synthesis/formats/dmg.sh" "$@" ;;
+    esac
+    ;;
   deb) source_format_driver "${LIBSCRIPT_ROOT_DIR}/synthesis/formats/deb.sh" "$@" ;;
   rpm) source_format_driver "${LIBSCRIPT_ROOT_DIR}/synthesis/formats/rpm.sh" "$@" ;;
   apk) source_format_driver "${LIBSCRIPT_ROOT_DIR}/synthesis/formats/apk.sh" "$@" ;;

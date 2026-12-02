@@ -20,7 +20,45 @@
     "target_platform": {
       "type": "string",
       "default": "windows-x64",
-      "description": "Target operating system and architecture (e.g. 'windows-x64', 'linux-x86_64')."
+      "description": "Target operating system and architecture (e.g. 'windows-x64', 'darwin-arm64', 'darwin-x64', 'linux-x86_64')."
+    },
+    "platforms": {
+      "type": "object",
+      "description": "Optional multi-platform artifact override map keyed by target platform identifier (e.g. 'darwin-arm64', 'darwin-x64', 'windows-x64', 'linux-x86_64').",
+      "additionalProperties": {
+        "type": "object",
+        "description": "Platform-specific artifact overrides for runtimes, databases, and webservers.",
+        "properties": {
+          "runtimes": {
+            "type": "object",
+            "description": "Platform-specific runtime archive URL and checksum overrides.",
+            "additionalProperties": {
+              "$ref": "#/$defs/platform_artifact_override"
+            }
+          },
+          "databases": {
+            "type": "object",
+            "description": "Platform-specific database archive URL and checksum overrides.",
+            "additionalProperties": {
+              "$ref": "#/$defs/platform_artifact_override"
+            }
+          },
+          "webservers": {
+            "type": "object",
+            "description": "Platform-specific webserver archive URL and checksum overrides.",
+            "additionalProperties": {
+              "$ref": "#/$defs/platform_artifact_override"
+            }
+          },
+          "applications": {
+            "type": "object",
+            "description": "Platform-specific application archive URL and checksum overrides.",
+            "additionalProperties": {
+              "$ref": "#/$defs/platform_artifact_override"
+            }
+          }
+        }
+      }
     },
     "runtimes": {
       "type": "object",
@@ -54,8 +92,26 @@
           },
           "type": {
             "type": "string",
-            "enum": ["zip", "tar.gz", "tar.xz", "exe"],
-            "description": "Archive compression format or executable type."
+            "enum": [
+              "zip",
+              "tar.gz",
+              "tgz",
+              "tar.xz",
+              "tar.bz2",
+              "exe",
+              "dmg",
+              "pkg",
+              "binary",
+              "file"
+            ],
+            "description": "Archive compression format, macOS disk/package container, or executable type."
+          },
+          "platforms": {
+            "type": "object",
+            "description": "Optional per-platform download URL, filename, and SHA-256 overrides keyed by platform (e.g. 'darwin-arm64', 'darwin-x64').",
+            "additionalProperties": {
+              "$ref": "#/$defs/platform_artifact_override"
+            }
           },
           "extract_dir": {
             "type": "string",
@@ -100,7 +156,30 @@
           },
           "service_name": {
             "type": "string",
-            "description": "Windows Service or daemon name used for service management."
+            "description": "Windows Service or launchd daemon name used for service management."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "zip",
+              "tar.gz",
+              "tgz",
+              "tar.xz",
+              "tar.bz2",
+              "exe",
+              "dmg",
+              "pkg",
+              "binary",
+              "file"
+            ],
+            "description": "Archive compression format, macOS disk/package container, or executable type."
+          },
+          "platforms": {
+            "type": "object",
+            "description": "Optional per-platform download URL, filename, and SHA-256 overrides keyed by platform (e.g. 'darwin-arm64', 'darwin-x64').",
+            "additionalProperties": {
+              "$ref": "#/$defs/platform_artifact_override"
+            }
           },
           "extract_dir": {
             "type": "string",
@@ -145,7 +224,30 @@
           },
           "service_name": {
             "type": "string",
-            "description": "Windows Service or daemon name used for service management."
+            "description": "Windows Service or launchd daemon name used for service management."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "zip",
+              "tar.gz",
+              "tgz",
+              "tar.xz",
+              "tar.bz2",
+              "exe",
+              "dmg",
+              "pkg",
+              "binary",
+              "file"
+            ],
+            "description": "Archive compression format, macOS disk/package container, or executable type."
+          },
+          "platforms": {
+            "type": "object",
+            "description": "Optional per-platform download URL, filename, and SHA-256 overrides keyed by platform (e.g. 'darwin-arm64', 'darwin-x64').",
+            "additionalProperties": {
+              "$ref": "#/$defs/platform_artifact_override"
+            }
           },
           "extract_dir": {
             "type": "string",
@@ -186,8 +288,26 @@
           },
           "type": {
             "type": "string",
-            "enum": ["zip", "tar.gz", "tar.xz", "exe", "file"],
+            "enum": [
+              "zip",
+              "tar.gz",
+              "tgz",
+              "tar.xz",
+              "tar.bz2",
+              "exe",
+              "dmg",
+              "pkg",
+              "binary",
+              "file"
+            ],
             "description": "Format or file type of the application artifact."
+          },
+          "platforms": {
+            "type": "object",
+            "description": "Optional per-platform download URL, filename, and SHA-256 overrides keyed by platform (e.g. 'darwin-arm64', 'darwin-x64').",
+            "additionalProperties": {
+              "$ref": "#/$defs/platform_artifact_override"
+            }
           },
           "extract_dir": {
             "type": "string",
@@ -363,6 +483,45 @@
         "type": "string",
         "pattern": "^[0-9a-fA-F]{64}$",
         "description": "64-character lowercase SHA-256 hex integrity digest."
+      }
+    }
+  },
+  "$defs": {
+    "platform_artifact_override": {
+      "type": "object",
+      "description": "Platform-specific artifact filename, download URL, format type, and SHA-256 checksum override.",
+      "required": ["filename", "url", "sha256"],
+      "properties": {
+        "filename": {
+          "type": "string",
+          "description": "Platform-specific archive or installer filename stored in the offline cache."
+        },
+        "url": {
+          "type": "string",
+          "format": "uri",
+          "description": "Platform-specific upstream download URL."
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-fA-F]{64}$",
+          "description": "64-character SHA-256 hex digest of the platform-specific artifact."
+        },
+        "type": {
+          "type": "string",
+          "enum": [
+            "zip",
+            "tar.gz",
+            "tgz",
+            "tar.xz",
+            "tar.bz2",
+            "exe",
+            "dmg",
+            "pkg",
+            "binary",
+            "file"
+          ],
+          "description": "Archive compression format, macOS disk/package container, or executable type."
+        }
       }
     }
   }

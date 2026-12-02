@@ -244,3 +244,12 @@ https://github.com/SamuelMarks/win-cmd-rs/releases/download/v0.0.1/win-cmd-rs-v0
 https://github.com/SamuelMarks/win-cmd-rs/releases/download/v0.0.1/win-cmd-rs-v0.0.1-x86_64-pc-windows-msvc.zip 099f8d5ca8cd561fe8ed9dba5c0ad696660c3dc1f436b2b4890fb7e9ed5cdd98
 https://github.com/SamuelMarks/win-cmd-rs/releases/download/v0.0.1/win-cmd-rs-v0.0.1-x86_64-unknown-linux-gnu.tar.gz 8ba405565a0d2317be26bf97e824afbd9d88872e65562cee671ba4a7c00d542c
 https://github.com/SamuelMarks/win-cmd-rs/releases/download/v0.0.1/win-cmd-rs-v0.0.1-x86_64-unknown-linux-musl.tar.gz af2bc0d5f28d6152bd4d0881bbd7443002be7fb67e3621086527653537b817fe
+https://github.com/hogliux/bomutils/archive/refs/tags/0.2.tar.gz fb1f4ae37045eaa034ddd921ef6e16fb961e95f0364e5d76c9867bc8b92eb8a4
+https://github.com/mackyle/xar/archive/refs/tags/xar-1.6.1.tar.gz 5e7d50dab73f5cb1713b49fa67c455c2a0dd2b0a7770cbc81b675e21f6210e25
+https://github.com/planetbeing/libdmg-hfsplus/archive/refs/heads/master.tar.gz 5f1098014c4ffa1087b77d2d404cfaac9c2d751730d44ddde297eb95d9d2794b
+https://github.com/hogliux/bomutils/archive/refs/tags/0.2.tar.gz fb1f4ae37045eaa034ddd921ef6e16fb961e95f0364e5d76c9867bc8b92eb8a4
+https://github.com/hogliux/bomutils/archive/refs/tags/0.2.zip 2ba7d49b11fa6e40b07c7175466a0ce8a5e464f68faef47cd8f45b333bf0ccfa
+https://github.com/mackyle/xar/archive/refs/tags/xar-1.6.1.tar.gz 5e7d50dab73f5cb1713b49fa67c455c2a0dd2b0a7770cbc81b675e21f6210e25
+https://github.com/mackyle/xar/archive/refs/tags/xar-1.6.1.zip 162c7d6440b3a7a1b4a2cf9af47499275b455246715bbcb1ccc40acc19f0d3ab
+https://github.com/planetbeing/libdmg-hfsplus/archive/7ac55ec64c96f7800d9818ce64c79670e7f02b67.tar.gz 56fbdc48ec110966342f0ecddd6f8f89202f4143ed2a3336e42bbf88f940850c
+https://github.com/planetbeing/libdmg-hfsplus/archive/7ac55ec64c96f7800d9818ce64c79670e7f02b67.zip ed963e4d644c1596c5239252ba758c4ee9648378b64c176e29009e35dc9c60fc

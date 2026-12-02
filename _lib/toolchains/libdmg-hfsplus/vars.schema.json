@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "/_lib/toolchains/libdmg-hfsplus/vars.schema.json",
+  "title": "libdmg-hfsplus variables",
+  "description": "Configuration variables for libdmg-hfsplus",
+  "type": "object",
+  "properties": {
+    "LIBDMG_HFSPLUS_INSTALL_METHOD": {
+      "type": "string",
+      "description": "How to install libdmg-hfsplus. 'libscript_native' uses isolated version dirs, 'system' uses OS package manager, and 'from-source' compiles from source.",
+      "enum": ["libscript_native", "system", "from-source"],
+      "default": "libscript_native"
+    },
+    "LIBDMG_HFSPLUS_VERSION": {
+      "description": "Specific version of libdmg-hfsplus to install.",
+      "type": "string",
+      "default": "0.1.0",
+      "version_aliases": ["latest", "lts"]
+    },
+    "LIBDMG_HFSPLUS_DOWNLOAD_URL": {
+      "type": "string",
+      "description": "Override URL for downloading libdmg-hfsplus binary or archive artifacts."
+    },
+    "LIBDMG_HFSPLUS_RELEASES_URL": {
+      "type": "string",
+      "description": "Override URL for querying libdmg-hfsplus available remote releases."
+    }
+  }
+}

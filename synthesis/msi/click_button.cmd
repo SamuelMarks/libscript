@@ -1,9 +1,9 @@
 @echo off
 :: # click_button.cmd
 :: ## Overview
-:: Automates finding and clicking UI controls (buttons, checkboxes, radio buttons) by text in Windows GUI sessions.
+:: Automates finding and clicking UI controls by text in Windows GUI sessions or remote macOS WindowServer sessions.
 :: ## Usage
-:: call "%~dp0click_button.cmd" [button_text]
+:: call "%~dp0click_button.cmd" [--macos-host user@host] [button_text]
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
@@ -51,8 +51,20 @@ goto :find_root
 goto :setup_target
 
 :: ## setup_target
-:: Configures target button text and log location.
+:: Configures target button text and log location, or delegates to macOS System Events over SSH.
 :setup_target
+if /I "%~1"=="--macos-host" (
+    if "%~2"=="" (
+        echo [ERROR] --macos-host requires an SSH target. 1>&2
+        exit /b 1
+    )
+    if "%~3"=="" (
+        echo [ERROR] Button label required after --macos-host. 1>&2
+        exit /b 1
+    )
+    ssh "%~2" "osascript -e 'tell application \"System Events\" to click button \"%~3\" of window 1 of (first process whose frontmost is true)'"
+    exit /b !ERRORLEVEL!
+)
 set "PS_SCRIPT=!SCRIPT_DIR!\click_button.ps1"
 if not exist "%PS_SCRIPT%" set "PS_SCRIPT=C:\libscript\click_button.ps1"
 

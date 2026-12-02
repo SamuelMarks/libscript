@@ -127,7 +127,7 @@ report_sh_violation() {
       ;;
     RAW_REMOTE_SYNC)
       case "$file" in
-        *engine/common/remote_sync.sh|*_lib/utilities/rsync/*|*_lib/utilities/openssh/*|*synthesis/msi/*|*devtools/*|*tests/*|*vagrant/*) ;;
+        *engine/common/remote_sync.sh|*_lib/utilities/rsync/*|*_lib/utilities/openssh/*|*synthesis/msi/*|*synthesis/macos/*|*devtools/*|*tests/*|*vagrant/*) ;;
         *) log_failure "$file" "$v_rule" "$v_msg" ;;
       esac
       ;;
@@ -139,7 +139,7 @@ report_sh_violation() {
       ;;
     RAW_PRIV_ESCALATION)
       case "$file" in
-        *engine/common/priv.sh|*_lib/base-system/sudo/*|*devtools/*|*tests/*|*vagrant/*|*synthesis/msi/*|*workloads/services/*|*infrastructure/cli_actions/*|cli/*) ;;
+        *engine/common/priv.sh|*_lib/base-system/sudo/*|*devtools/*|*tests/*|*vagrant/*|*synthesis/msi/*|*synthesis/macos/*|*workloads/services/*|*infrastructure/cli_actions/*|cli/*) ;;
         *) log_failure "$file" "$v_rule" "$v_msg" ;;
       esac
       ;;
@@ -157,7 +157,7 @@ report_sh_violation() {
       ;;
     RAW_HW_DETECT)
       case "$file" in
-        *engine/common/hw_tune.sh|*engine/common/source_builder.sh|*devtools/*|*tests/*|*synthesis/msi/*) ;;
+        *engine/common/hw_tune.sh|*engine/common/source_builder.sh|*devtools/*|*tests/*|*synthesis/msi/*|*synthesis/macos/*) ;;
         *) log_failure "$file" "$v_rule" "$v_msg" ;;
       esac
       ;;
@@ -257,7 +257,7 @@ report_cmd_violation() {
       ;;
     RAW_REMOTE_SYNC)
       case "$file" in
-        *engine/common/remote_sync.cmd|*_lib/utilities/rsync/*|*_lib/utilities/openssh/*|*synthesis/msi/*|*devtools/*|*tests/*|*vagrant/*) ;;
+        *engine/common/remote_sync.cmd|*_lib/utilities/rsync/*|*_lib/utilities/openssh/*|*synthesis/msi/*|*synthesis/macos/*|*devtools/*|*tests/*|*vagrant/*) ;;
         *) log_failure "$file" "$v_rule" "$v_msg" ;;
       esac
       ;;

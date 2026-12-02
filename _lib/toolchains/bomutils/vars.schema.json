@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "/_lib/toolchains/bomutils/vars.schema.json",
+  "title": "bomutils variables",
+  "description": "Configuration variables for bomutils",
+  "type": "object",
+  "properties": {
+    "BOMUTILS_INSTALL_METHOD": {
+      "type": "string",
+      "description": "How to install bomutils. 'libscript_native' uses isolated version dirs, 'system' uses OS package manager, and 'from-source' compiles from source.",
+      "enum": ["libscript_native", "system", "from-source"],
+      "default": "libscript_native"
+    },
+    "BOMUTILS_VERSION": {
+      "description": "Specific version of bomutils to install.",
+      "type": "string",
+      "default": "0.2",
+      "version_aliases": ["latest", "lts"]
+    },
+    "BOMUTILS_DOWNLOAD_URL": {
+      "type": "string",
+      "description": "Override URL for downloading bomutils binary or archive artifacts."
+    },
+    "BOMUTILS_RELEASES_URL": {
+      "type": "string",
+      "description": "Override URL for querying bomutils available remote releases."
+    }
+  }
+}

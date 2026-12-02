@@ -244,13 +244,39 @@ pr_build_anew_on_host() {
       done
       set -f
       ;;
-    pkg|dmg)
-      STACK='' "${LIBSCRIPT_ROOT_DIR}/libscript.sh" package_as "$_pr_fmt" \
-        --app-name "$_pr_title" \
-        --app-version "$_pr_ver" \
-        --app-publisher "$_pr_pub" \
-        --out-file "$_pr_out_stem" \
-        "$_pr_app" latest >&2
+    pkg)
+      if [ -f "$_pr_manifest" ]; then
+        STACK='' "${LIBSCRIPT_ROOT_DIR}/synthesis/macos/build_pkg.sh" "$_pr_manifest" \
+          --variant "$_pr_variant" \
+          --app-name "$_pr_title" \
+          --app-version "$_pr_ver" \
+          --out "$_pr_out_pkg" >&2
+      else
+        STACK='' "${LIBSCRIPT_ROOT_DIR}/libscript.sh" package-as pkg \
+          --variant "$_pr_variant" \
+          --app-name "$_pr_title" \
+          --app-version "$_pr_ver" \
+          --app-publisher "$_pr_pub" \
+          --out "$_pr_out_pkg" \
+          "$_pr_app" latest >&2
+      fi
+      ;;
+    dmg)
+      if [ -f "$_pr_manifest" ]; then
+        STACK='' "${LIBSCRIPT_ROOT_DIR}/synthesis/macos/build_dmg.sh" "$_pr_manifest" \
+          --variant "$_pr_variant" \
+          --app-name "$_pr_title" \
+          --app-version "$_pr_ver" \
+          --out "$_pr_out_pkg" >&2
+      else
+        STACK='' "${LIBSCRIPT_ROOT_DIR}/libscript.sh" package-as dmg \
+          --variant "$_pr_variant" \
+          --app-name "$_pr_title" \
+          --app-version "$_pr_ver" \
+          --app-publisher "$_pr_pub" \
+          --out "$_pr_out_pkg" \
+          "$_pr_app" latest >&2
+      fi
       ;;
     *)
       printf '[ERROR] Unsupported host build format: %s\n' "$_pr_fmt" >&2

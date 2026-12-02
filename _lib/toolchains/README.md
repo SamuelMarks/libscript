@@ -32,7 +32,7 @@ component's local `cli.sh` / `cli.cmd`:
 .\_lib\toolchains\android-sdk\cli.cmd test
 ```
 
-## Components (63)
+## Components (66)
 
 <!-- BEGIN_COMPONENTS -->
 
@@ -54,6 +54,8 @@ component's local `cli.sh` / `cli.cmd`:
 - [`bear`](./bear/README.md) (`T1` — `userland-package`): Standalone version manager and installer
   for Build EAR (bear), generating Clang JSON compilation databases (compile_commands.json) for Make
   and Kbuild projects.
+- [`bomutils`](./bomutils/README.md) (`T1` — `userland-package`): Cross-platform open-source mkbom
+  and lsbom utilities for authoring and inspecting macOS Installer (.pkg) Bill-of-Materials files.
 - [`bootstrap`](./bootstrap/README.md) (`T1` — `userland-package`): T1 Linux LFS multi-stage
   cross-toolchain bootstrapping
 - [`buck2`](./buck2/README.md) (`T1` — `userland-package`): Fast, hermetic, multi-language
@@ -102,6 +104,9 @@ component's local `cli.sh` / `cli.cmd`:
   for LCOV (lcov, geninfo, genhtml), extracting function, line, and branch gcov coverage metrics.
 - [`lfs-toolchain`](./lfs-toolchain/README.md) (`T1` — `userland-package`): Linux From Scratch (LFS)
   Chapter 5 Stage 1 & 2 cross-compiler and binutils toolchain.
+- [`libdmg-hfsplus`](./libdmg-hfsplus/README.md) (`T1` — `userland-package`): Portable C toolchain
+  providing dmg and hfsplus utilities for cross-platform compressed UDIF/UDZO Apple Disk Image
+  (.dmg) synthesis and extraction.
 - [`libtool`](./libtool/README.md) (`T1` — `userland-package`): Generic shared library support
   script abstracting platform library conventions.
 - [`libtpu-rs`](./libtpu-rs/README.md) (`T1` — `userland-package`): Clean-room Rust PJRT TPU
@@ -164,6 +169,8 @@ component's local `cli.sh` / `cli.cmd`:
   interpreter (wincmd) and linear Packrat 50-rule linter / 4-pass CST rewriter (wincheck).
 - [`wix`](./wix/README.md) (`T1` — `userland-package`): Cross-platform .NET 8 WiX v4/v5 CLI and
   Windows WiX v3.14 Toolset for building MSI installation packages.
+- [`xar`](./xar/README.md) (`T1` — `userland-package`): Cross-platform eXtensible ARchiver (xar)
+  toolchain for packing, inspecting, and extracting Apple macOS Flat Packages (.pkg).
 - [`xmake`](./xmake/README.md) (`T1` — `userland-package`): A cross-platform Lua-based build
   utility.
 - [`xpk`](./xpk/README.md) (`T1` — `userland-package`): Google Cloud Accelerated Processing Kit

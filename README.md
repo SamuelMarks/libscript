@@ -892,6 +892,9 @@ cd libscript
 - [WINDOWS.md](WINDOWS.md) & [WINDOWS_MSI.md](WINDOWS_MSI.md): Native Windows
   Batch/PowerShell/MS-DOS (`dos32`) architecture, modular Windows Installer (`.msi`) generation, and
   zero-emulation binary porting architecture (`engine/common/win32/` & `engine/common/dos32/`).
+- [MACOS_PKG_DMG.md](MACOS_PKG_DMG.md): Native & cross-OS macOS Flat Package (`.pkg`) and Apple Disk
+  Image (`.dmg`) synthesis (`--online`, `--online-remote-pkgs`, `--offline`), receipt reference
+  counting, UDIF SLA, and Gatekeeper notarization.
 - [PAAS.md](PAAS.md): Universal PaaS orchestration, reverse proxy (`netctl`), and daemon
   supervision.
 - [DEPENDENCIES.md](DEPENDENCIES.md): Dependency management and Tarjan SCC solver mechanics.
@@ -952,6 +955,7 @@ cross-cutting planes (see [`ARCHITECTURE.md`](ARCHITECTURE.md)).
 | `bazel`                 | `toolchains`       | -           | ✅          | ✅          | ✅      | -     | ✅      | ✅    |
 | `bear`                  | `toolchains`       | ❓          | ❓          | ❓          | ❓      | ❓    | ❓      | ❓    |
 | `bind9`                 | `networking`       | ❓          | ❓          | ❓          | ❓      | ❓    | ❓      | ❓    |
+| `bomutils`              | `toolchains`       | ❓          | ❓          | ❓          | ❓      | ❓    | ❓      | ❓    |
 | `bootstrap`             | `toolchains`       | ✅          | ✅          | ✅          | -       | -     | -       | -     |
 | `brew`                  | `package-managers` | -           | -           | -           | -       | -     | -       | ✅    |
 | `buck2`                 | `toolchains`       | ❓          | ❓          | ❓          | ❓      | ❓    | ❓      | ❓    |
@@ -1102,6 +1106,7 @@ cross-cutting planes (see [`ARCHITECTURE.md`](ARCHITECTURE.md)).
 | `lcov`                  | `toolchains`       | ❓          | ❓          | ❓          | ❓      | ❓    | ❓      | ❓    |
 | `lfs-toolchain`         | `toolchains`       | ✅          | ✅          | ✅          | -       | -     | -       | -     |
 | `libarchive`            | `utilities`        | ❓          | ❓          | ❓          | ❓      | ❓    | ❓      | ❓    |
+| `libdmg-hfsplus`        | `toolchains`       | ❓          | ❓          | ❓          | ❓      | ❓    | ❓      | ❓    |
 | `libtool`               | `toolchains`       | ❓          | ❓          | ❓          | ❓      | ❓    | ❓      | ❓    |
 | `libtpu`                | `runtimes`         | ❓          | ❓          | ❓          | ❓      | ❓    | ❓      | ❓    |
 | `libtpu-rs`             | `toolchains`       | ❓          | ❓          | ❓          | ❓      | ❓    | ❓      | ❓    |
@@ -1312,6 +1317,7 @@ cross-cutting planes (see [`ARCHITECTURE.md`](ARCHITECTURE.md)).
 | `wireguard`             | `security`         | ❓          | ❓          | ❓          | ❓      | ❓    | ❓      | ❓    |
 | `wix`                   | `toolchains`       | -           | -           | -           | ✅      | -     | -       | -     |
 | `wsl`                   | `virtualization`   | -           | -           | -           | ❓      | -     | -       | -     |
+| `xar`                   | `toolchains`       | ❓          | ❓          | ❓          | ❓      | ❓    | ❓      | ❓    |
 | `xbps`                  | `package-managers` | -           | -           | -           | -       | -     | -       | -     |
 | `xmake`                 | `toolchains`       | ❓          | ❓          | ❓          | ❓      | ❓    | ❓      | ❓    |
 | `xorriso`               | `utilities`        | ❓          | ❓          | ❓          | ❓      | ❓    | ❓      | ❓    |

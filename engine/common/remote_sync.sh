@@ -480,6 +480,8 @@ libscript_sync_runtime_to_remote() {
       --exclude='*.vhdx' \
       --exclude='*.vmdk' \
       --exclude='*.msi' \
+      --exclude='*.pkg' \
+      --exclude='*.dmg' \
       --exclude='.DS_Store' \
       -e "ssh ${_srr_ssh_opts}" \
       "${_srr_src}/" "${_srr_target}:${_srr_rsync_dest}"; then
@@ -515,6 +517,8 @@ libscript_sync_runtime_to_remote() {
       --exclude='*.vhdx' \
       --exclude='*.vmdk' \
       --exclude='*.msi' \
+      --exclude='*.pkg' \
+      --exclude='*.dmg' \
       --exclude='.DS_Store' \
       -C "$_srr_src" . | ssh $_srr_ssh_opts "$_srr_target" "tar -xzf - -C ${_srr_dest}"; then
       printf '%s\n' "$_srr_cur_hash" > "$_srr_hash_file" 2>/dev/null || true

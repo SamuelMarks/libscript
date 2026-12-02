@@ -1,0 +1,12 @@
+{
+  "$schema": "../../../engine/schemas/manifest.schema.json",
+  "name": "xar",
+  "tier": "T1",
+  "title": "eXtensible ARchiver (xar)",
+  "description": "Cross-platform eXtensible ARchiver (xar) toolchain for packing, inspecting, and extracting Apple macOS Flat Packages (.pkg).",
+  "category": "toolchains",
+  "provides": ["xar"],
+  "capabilities": ["userland-package"],
+  "os_whitelist": ["linux", "darwin", "freebsd", "sunos", "illumos", "windows"],
+  "repository": "https://github.com/mackyle/xar"
+}

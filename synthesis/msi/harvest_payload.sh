@@ -50,6 +50,9 @@ DIRECTORY_ID='LIBSCRIPT_FOLDER'
 ROOT_DIR="${LIBSCRIPT_ROOT_DIR}"
 INCLUDE_CACHE=""
 INCLUDE_MSI=0
+INCLUDE_PKG=0
+INCLUDE_DMG=0
+PKG_SPLIT_DIR=""
 
 # ## show_help
 # Prints usage and parameter documentation.
@@ -58,6 +61,7 @@ show_help() {
   printf 'Options:\n'
   printf '  --source-dir <dir>       Source directory to harvest files from directly\n'
   printf '  --output-dir <dir>       Target staging directory for harvested files\n'
+  printf '  --pkg-split-dir <dir>    Target directory for 4-way macOS .pkg sub-package split (engine, runtimes, databases, codebase)\n'
   printf '  --manifest-file <path>   Output file containing relative paths list\n'
   printf '  --wix-fragment <path>    Output file containing WiX XML fragment\n'
   printf '  --component-group <id>   WiX ComponentGroup ID (default: LibscriptHarvestedComponents)\n'
@@ -65,6 +69,8 @@ show_help() {
   printf '  --root-dir <path>        Root repository directory\n'
   printf '  --include-cache <dir>    Include hydrated offline cache directory into payload\n'
   printf '  --include-msi            Allow harvesting of .msi installer packages\n'
+  printf '  --include-pkg            Allow harvesting of .pkg installer packages\n'
+  printf '  --include-dmg            Allow harvesting of .dmg disk image packages\n'
   printf '  --help, -h               Show this help text\n'
   exit 0
 }
@@ -85,25 +91,57 @@ while [ $# -gt 0 ]; do
       OUTPUT_DIR="$2"
       shift 2
       ;;
+    --output-dir=*)
+      OUTPUT_DIR="${1#*=}"
+      shift
+      ;;
+    --pkg-split-dir)
+      PKG_SPLIT_DIR="$2"
+      shift 2
+      ;;
+    --pkg-split-dir=*)
+      PKG_SPLIT_DIR="${1#*=}"
+      shift
+      ;;
     --manifest-file)
       MANIFEST_FILE="$2"
       shift 2
+      ;;
+    --manifest-file=*)
+      MANIFEST_FILE="${1#*=}"
+      shift
       ;;
     --wix-fragment)
       WIX_FRAGMENT="$2"
       shift 2
       ;;
+    --wix-fragment=*)
+      WIX_FRAGMENT="${1#*=}"
+      shift
+      ;;
     --component-group)
       COMPONENT_GROUP="$2"
       shift 2
+      ;;
+    --component-group=*)
+      COMPONENT_GROUP="${1#*=}"
+      shift
       ;;
     --directory-id)
       DIRECTORY_ID="$2"
       shift 2
       ;;
+    --directory-id=*)
+      DIRECTORY_ID="${1#*=}"
+      shift
+      ;;
     --root-dir)
       ROOT_DIR="$2"
       shift 2
+      ;;
+    --root-dir=*)
+      ROOT_DIR="${1#*=}"
+      shift
       ;;
     --include-cache)
       INCLUDE_CACHE="$2"
@@ -115,6 +153,14 @@ while [ $# -gt 0 ]; do
       ;;
     --include-msi)
       INCLUDE_MSI=1
+      shift
+      ;;
+    --include-pkg)
+      INCLUDE_PKG=1
+      shift
+      ;;
+    --include-dmg)
+      INCLUDE_DMG=1
       shift
       ;;
     --help|-h|/?)
@@ -154,6 +200,12 @@ else
         if [ "$INCLUDE_MSI" -eq 0 ]; then
           case "$_f" in *.msi) continue ;; esac
         fi
+        if [ "$INCLUDE_PKG" -eq 0 ]; then
+          case "$_f" in *.pkg|*.mpkg) continue ;; esac
+        fi
+        if [ "$INCLUDE_DMG" -eq 0 ]; then
+          case "$_f" in *.dmg) continue ;; esac
+        fi
         printf '%s\n' "$_f"
         ;;
     esac
@@ -172,6 +224,12 @@ while IFS= read -r _rel || [ -n "$_rel" ]; do
         if [ "$INCLUDE_MSI" -eq 0 ]; then
           case "$_rel" in *.msi) continue ;; esac
         fi
+        if [ "$INCLUDE_PKG" -eq 0 ]; then
+          case "$_rel" in *.pkg|*.mpkg) continue ;; esac
+        fi
+        if [ "$INCLUDE_DMG" -eq 0 ]; then
+          case "$_rel" in *.dmg) continue ;; esac
+        fi
         printf '%s\n' "$_rel" >> "${TMP_FILTERED}"
         ;;
     esac
@@ -185,7 +243,15 @@ while IFS= read -r _rel || [ -n "$_rel" ]; do
         [ "$INCLUDE_MSI" -eq 1 ] && printf '%s\n' "$_rel" >> "${TMP_FILTERED}"
         continue
         ;;
-      synthesis/msi/screenshots/release_test/*|TODO_PLAN.md) continue ;;
+      *.pkg|*.mpkg)
+        [ "$INCLUDE_PKG" -eq 1 ] && printf '%s\n' "$_rel" >> "${TMP_FILTERED}"
+        continue
+        ;;
+      *.dmg)
+        [ "$INCLUDE_DMG" -eq 1 ] && printf '%s\n' "$_rel" >> "${TMP_FILTERED}"
+        continue
+        ;;
+      synthesis/msi/screenshots/release_test/*|synthesis/macos/screenshots/release_test/*|TODO_PLAN.md) continue ;;
       *) printf '%s\n' "$_rel" >> "${TMP_FILTERED}" ;;
     esac
   fi
@@ -236,6 +302,33 @@ if [ -n "${OUTPUT_DIR}" ]; then
     cp -p "$_src" "$_dst"
   done < "${TMP_FILTERED}"
   printf '[INFO] Harvested files copied to: %s\n' "${OUTPUT_DIR}"
+fi
+
+# ## copy_pkg_split_payload
+# Partitions harvested payload files across 4 macOS sub-package roots (engine, runtimes, databases, codebase) mirroring MSI DiskId 1-4.
+if [ -n "${PKG_SPLIT_DIR}" ]; then
+  mkdir -p "${PKG_SPLIT_DIR}/engine" "${PKG_SPLIT_DIR}/runtimes" "${PKG_SPLIT_DIR}/databases" "${PKG_SPLIT_DIR}/codebase"
+  while IFS= read -r _rel || [ -n "$_rel" ]; do
+    [ -z "$_rel" ] && continue
+    if [ "${_rel#cache/}" != "$_rel" ] && [ -n "${INCLUDE_CACHE}" ]; then
+      _cache_sub="${_rel#cache/}"
+      _src="${_cache_real:-${INCLUDE_CACHE}}/${_cache_sub}"
+    else
+      _src="${ROOT_DIR}/${_rel}"
+    fi
+    _bucket='engine'
+    case "$_rel" in
+      cache/runtimes/*|cache/webservers/*) _bucket='runtimes' ;;
+      cache/databases/*) _bucket='databases' ;;
+      cache/codebase/*|cache/wheels/*|cache/npm/*|cache/applications/*) _bucket='codebase' ;;
+      *) _bucket='engine' ;;
+    esac
+    _dst="${PKG_SPLIT_DIR}/${_bucket}/${_rel}"
+    _dst_dir="$(dirname "$_dst")"
+    [ -d "$_dst_dir" ] || mkdir -p "$_dst_dir"
+    cp -p "$_src" "$_dst"
+  done < "${TMP_FILTERED}"
+  printf '[INFO] Partitioned macOS sub-package payload into: %s/{engine,runtimes,databases,codebase}\n' "${PKG_SPLIT_DIR}"
 fi
 
 # ## generate_wix_fragment

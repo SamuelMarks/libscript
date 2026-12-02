@@ -52,6 +52,7 @@ goto :find_root
 set "MANIFEST="
 set "CACHE_DIR="
 set "COMPONENT="
+set "TARGET_PLATFORM="
 set "VERIFY_ONLY="
 set "WHEELS="
 set "CODEBASE="
@@ -73,6 +74,11 @@ if /i "%~1"=="--cache-dir" (
 )
 if /i "%~1"=="--component" (
     set "COMPONENT=%~2"
+    shift & shift
+    goto :parse_loop
+)
+if /i "%~1"=="--platform" (
+    set "TARGET_PLATFORM=%~2"
     shift & shift
     goto :parse_loop
 )
@@ -116,6 +122,17 @@ exit /b 0
 :: ## execute
 :: Executes the primary orchestration workflow for this script.
 :execute
+if /i "!TARGET_PLATFORM:~0,6!"=="darwin" (
+    set "_MAC_ARGS=--platform !TARGET_PLATFORM!"
+    if not "!MANIFEST!"=="" set "_MAC_ARGS=!_MAC_ARGS! --manifest=!MANIFEST!"
+    if not "!CACHE_DIR!"=="" set "_MAC_ARGS=!_MAC_ARGS! --cache-dir=!CACHE_DIR!"
+    if not "!COMPONENT!"=="" set "_MAC_ARGS=!_MAC_ARGS! --component=!COMPONENT!"
+    if "!VERIFY_ONLY!"=="1" set "_MAC_ARGS=!_MAC_ARGS! --verify-only"
+    if "!WHEELS!"=="1" set "_MAC_ARGS=!_MAC_ARGS! --wheels"
+    if "!CODEBASE!"=="1" set "_MAC_ARGS=!_MAC_ARGS! --codebase"
+    call "!LIBSCRIPT_ROOT_DIR!\synthesis\macos\hydrate_offline_cache.cmd" !_MAC_ARGS!
+    exit /b !errorlevel!
+)
 set "PS_ARGS="
 if not "%MANIFEST%"=="" set PS_ARGS=!PS_ARGS! -Manifest "%MANIFEST%"
 if not "%CACHE_DIR%"=="" set PS_ARGS=!PS_ARGS! -CacheDir "%CACHE_DIR%"

@@ -15,9 +15,10 @@ LibScript, maintaining 100% static documentation coverage (`devtools/audit/doc_c
 - [x] **Packaging, Unikernel Constellation & Cloud Marketplace Guides:** Documented `package-as`
       installer targets, UEFI/GPT cloud-boot unikernels, compliance-gated `publish-marketplace`
       workflows (`infrastructure/marketplace/marketplace-offer.schema.json`), online/offline
-      air-gapped variants, and modular WiX/MSI chaining in
+      air-gapped variants, and modular WiX/MSI + macOS `.pkg`/`.dmg` chaining in
       [PACKAGING_BRANDING_GUIDE.md](PACKAGING_BRANDING_GUIDE.md), [PAAS.md](PAAS.md),
-      [WINDOWS_MSI.md](WINDOWS_MSI.md), and [WINDOWS.md](WINDOWS.md).
+      [WINDOWS_MSI.md](WINDOWS_MSI.md), [MACOS_PKG_DMG.md](MACOS_PKG_DMG.md), and
+      [WINDOWS.md](WINDOWS.md).
 - [x] **ReactOS, FreeDOS & MIT MS-DOS Synthesis & Native Windows/DOS Porting Specifications:**
       Documented modular ReactOS (`i686`/`x86_64`) synthesis
       (`synthesis/schemas/execution-plan.reactos.schema.json`), rootless FreeDOS (`1.3`/`1.4`) and

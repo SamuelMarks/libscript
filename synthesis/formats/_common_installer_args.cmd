@@ -1,9 +1,9 @@
 @echo off
 :: # _common_installer_args.cmd
 :: ## Overview
-:: Shared argument parser and utility functions for Windows package installers.
+:: Shared argument parser and deterministic identifier generator for package installers (.msi, .pkg, .dmg, .exe).
 :: ## Usage
-:: Call this script to parse installer arguments and generate GUIDs.
+:: call synthesis\formats\_common_installer_args.cmd [OPTIONS] [ARGS...]
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
@@ -58,16 +58,18 @@ set "APP_PUBLISHER=LibScript"
 set "APP_URL="
 set "UPGRADE_CODE=PUT-GUID-HERE"
 set "OUT_FILE=LibScriptInstaller"
+set "OUT_DIR="
+set "_DEFAULT_OUT_SET=0"
 if defined pkg_type (
-  if "%pkg_type%"=="msi" set "OUT_FILE=!LIBSCRIPT_ROOT_DIR!\build\packages\msi\LibScriptInstaller"
-  if "%pkg_type%"=="exe" set "OUT_FILE=!LIBSCRIPT_ROOT_DIR!\build\packages\exe\LibScriptInstaller"
-  if "%pkg_type%"=="innosetup" set "OUT_FILE=!LIBSCRIPT_ROOT_DIR!\build\packages\exe\LibScriptInstaller"
-  if "%pkg_type%"=="nsis" set "OUT_FILE=!LIBSCRIPT_ROOT_DIR!\build\packages\exe\LibScriptInstaller"
-  if "%pkg_type%"=="pkg" set "OUT_FILE=!LIBSCRIPT_ROOT_DIR!\build\packages\pkg\LibScriptInstaller"
-  if "%pkg_type%"=="dmg" set "OUT_FILE=!LIBSCRIPT_ROOT_DIR!\build\packages\dmg\LibScriptInstaller"
-  if not exist "!LIBSCRIPT_ROOT_DIR!\build\packages\%pkg_type%" mkdir "!LIBSCRIPT_ROOT_DIR!\build\packages\%pkg_type%" 2>nul
-  if "%pkg_type%"=="innosetup" if not exist "!LIBSCRIPT_ROOT_DIR!\build\packages\exe" mkdir "!LIBSCRIPT_ROOT_DIR!\build\packages\exe" 2>nul
-  if "%pkg_type%"=="nsis" if not exist "!LIBSCRIPT_ROOT_DIR!\build\packages\exe" mkdir "!LIBSCRIPT_ROOT_DIR!\build\packages\exe" 2>nul
+    if /i "%pkg_type%"=="msi" ( set "OUT_FILE=!LIBSCRIPT_ROOT_DIR!\build\packages\msi\LibScriptInstaller" & set "_DEFAULT_OUT_SET=1" )
+    if /i "%pkg_type%"=="exe" ( set "OUT_FILE=!LIBSCRIPT_ROOT_DIR!\build\packages\exe\LibScriptInstaller" & set "_DEFAULT_OUT_SET=1" )
+    if /i "%pkg_type%"=="innosetup" ( set "OUT_FILE=!LIBSCRIPT_ROOT_DIR!\build\packages\exe\LibScriptInstaller" & set "_DEFAULT_OUT_SET=1" )
+    if /i "%pkg_type%"=="nsis" ( set "OUT_FILE=!LIBSCRIPT_ROOT_DIR!\build\packages\exe\LibScriptInstaller" & set "_DEFAULT_OUT_SET=1" )
+    if /i "%pkg_type%"=="pkg" ( set "OUT_FILE=!LIBSCRIPT_ROOT_DIR!\build\packages\pkg\LibScriptInstaller" & set "_DEFAULT_OUT_SET=1" )
+    if /i "%pkg_type%"=="dmg" ( set "OUT_FILE=!LIBSCRIPT_ROOT_DIR!\build\packages\dmg\LibScriptInstaller" & set "_DEFAULT_OUT_SET=1" )
+    if not exist "!LIBSCRIPT_ROOT_DIR!\build\packages\%pkg_type%" mkdir "!LIBSCRIPT_ROOT_DIR!\build\packages\%pkg_type%" 2>nul
+    if /i "%pkg_type%"=="innosetup" if not exist "!LIBSCRIPT_ROOT_DIR!\build\packages\exe" mkdir "!LIBSCRIPT_ROOT_DIR!\build\packages\exe" 2>nul
+    if /i "%pkg_type%"=="nsis" if not exist "!LIBSCRIPT_ROOT_DIR!\build\packages\exe" mkdir "!LIBSCRIPT_ROOT_DIR!\build\packages\exe" 2>nul
 )
 set "ICON_PATH="
 set "IMAGE_PATH="
@@ -83,155 +85,247 @@ set "WELCOME_TEXT=Welcome to the LibScript Deployment Installer"
 set "FINISH_TITLE="
 set "FINISH_TEXT="
 set "OFFLINE=0"
+if "%LIBSCRIPT_OFFLINE%"=="1" set "OFFLINE=1"
+if "!OFFLINE!"=="1" (
+    set "VARIANT=offline"
+) else (
+    set "VARIANT=online"
+)
+set "ONLINE_REMOTE_PKGS=0"
+set "PKG_BASE_URL="
+set "CACHE_DIR="
+set "INSTALLER_PROFILE="
+set "INSTALLER_FORMAT=%pkg_type%"
+set "TARGET_ARCH=x64"
+if /i "%PROCESSOR_ARCHITECTURE%"=="ARM64" set "TARGET_ARCH=arm64"
+set "BUNDLE_ID="
+set "DMG_BACKGROUND="
+set "DMG_LAYOUT=pkg-suite"
+set "SIGN_IDENTITY=%MACOS_INSTALLER_IDENTITY%"
+set "APP_SIGN_IDENTITY=%MACOS_APP_IDENTITY%"
+set "NOTARIZE_PROFILE=%MACOS_NOTARIZE_PROFILE%"
+set "USE_REMOTE_MACOS=0"
+set "_OUT_EXPLICIT=0"
+set "pos_args="
 goto :args_loop
 
 :: ## args_loop
 :: Iterates through command-line arguments and populates installer configuration options.
 :args_loop
-if "%~1"=="" goto args_done
-if /i "%~1"=="--user-mode" (
-    set "install_scope=perUser"
-    set "inno_priv=lowest"
-    set "nsis_admin=user"
+if "%~1"=="" goto :args_done
+set "_A=%~1"
+if /i "!_A!"=="--user-mode" ( set "install_scope=perUser" & set "inno_priv=lowest" & set "nsis_admin=user" & shift & goto :args_loop )
+if /i "!_A!"=="--elevated-mode" ( set "install_scope=perMachine" & set "inno_priv=admin" & set "nsis_admin=admin" & shift & goto :args_loop )
+if /i "!_A!"=="--app-name" ( set "APP_NAME=%~2" & shift & shift & goto :args_loop )
+if /i "!_A:~0,11!"=="--app-name=" ( set "APP_NAME=!_A:~11!" & shift & goto :args_loop )
+if /i "!_A!"=="--app-version" ( set "APP_VERSION=%~2" & shift & shift & goto :args_loop )
+if /i "!_A:~0,14!"=="--app-version=" ( set "APP_VERSION=!_A:~14!" & shift & goto :args_loop )
+if /i "!_A!"=="--app-publisher" ( set "APP_PUBLISHER=%~2" & shift & shift & goto :args_loop )
+if /i "!_A:~0,16!"=="--app-publisher=" ( set "APP_PUBLISHER=!_A:~16!" & shift & goto :args_loop )
+if /i "!_A!"=="--app-url" ( set "APP_URL=%~2" & shift & shift & goto :args_loop )
+if /i "!_A:~0,10!"=="--app-url=" ( set "APP_URL=!_A:~10!" & shift & goto :args_loop )
+if /i "!_A!"=="--upgrade-code" ( set "UPGRADE_CODE=%~2" & shift & shift & goto :args_loop )
+if /i "!_A:~0,15!"=="--upgrade-code=" ( set "UPGRADE_CODE=!_A:~15!" & shift & goto :args_loop )
+if /i "!_A!"=="--out" ( set "OUT_FILE=%~2" & set "_OUT_EXPLICIT=1" & shift & shift & goto :args_loop )
+if /i "!_A:~0,6!"=="--out=" ( set "OUT_FILE=!_A:~6!" & set "_OUT_EXPLICIT=1" & shift & goto :args_loop )
+if /i "!_A!"=="--output" ( set "OUT_FILE=%~2" & set "_OUT_EXPLICIT=1" & shift & shift & goto :args_loop )
+if /i "!_A:~0,9!"=="--output=" ( set "OUT_FILE=!_A:~9!" & set "_OUT_EXPLICIT=1" & shift & goto :args_loop )
+if /i "!_A!"=="--out-file" ( set "OUT_FILE=%~2" & set "_OUT_EXPLICIT=1" & shift & shift & goto :args_loop )
+if /i "!_A:~0,11!"=="--out-file=" ( set "OUT_FILE=!_A:~11!" & set "_OUT_EXPLICIT=1" & shift & goto :args_loop )
+if /i "!_A!"=="--out-dir" ( set "OUT_DIR=%~2" & shift & shift & goto :args_loop )
+if /i "!_A:~0,10!"=="--out-dir=" ( set "OUT_DIR=!_A:~10!" & shift & goto :args_loop )
+if /i "!_A!"=="--cache-dir" ( set "CACHE_DIR=%~2" & shift & shift & goto :args_loop )
+if /i "!_A:~0,12!"=="--cache-dir=" ( set "CACHE_DIR=!_A:~12!" & shift & goto :args_loop )
+if /i "!_A!"=="--profile" ( set "INSTALLER_PROFILE=%~2" & shift & shift & goto :args_loop )
+if /i "!_A:~0,10!"=="--profile=" ( set "INSTALLER_PROFILE=!_A:~10!" & shift & goto :args_loop )
+if /i "!_A!"=="--format" ( set "INSTALLER_FORMAT=%~2" & shift & shift & goto :args_loop )
+if /i "!_A:~0,9!"=="--format=" ( set "INSTALLER_FORMAT=!_A:~9!" & shift & goto :args_loop )
+if /i "!_A!"=="--arch" ( set "TARGET_ARCH=%~2" & shift & shift & goto :args_loop )
+if /i "!_A:~0,7!"=="--arch=" ( set "TARGET_ARCH=!_A:~7!" & shift & goto :args_loop )
+if /i "!_A!"=="--bundle-id" ( set "BUNDLE_ID=%~2" & shift & shift & goto :args_loop )
+if /i "!_A:~0,12!"=="--bundle-id=" ( set "BUNDLE_ID=!_A:~12!" & shift & goto :args_loop )
+if /i "!_A!"=="--dmg-background" ( set "DMG_BACKGROUND=%~2" & shift & shift & goto :args_loop )
+if /i "!_A:~0,17!"=="--dmg-background=" ( set "DMG_BACKGROUND=!_A:~17!" & shift & goto :args_loop )
+if /i "!_A!"=="--dmg-layout" ( set "DMG_LAYOUT=%~2" & shift & shift & goto :args_loop )
+if /i "!_A:~0,13!"=="--dmg-layout=" ( set "DMG_LAYOUT=!_A:~13!" & shift & goto :args_loop )
+if /i "!_A!"=="--sign-identity" ( set "SIGN_IDENTITY=%~2" & shift & shift & goto :args_loop )
+if /i "!_A:~0,16!"=="--sign-identity=" ( set "SIGN_IDENTITY=!_A:~16!" & shift & goto :args_loop )
+if /i "!_A!"=="--app-sign-identity" ( set "APP_SIGN_IDENTITY=%~2" & shift & shift & goto :args_loop )
+if /i "!_A:~0,20!"=="--app-sign-identity=" ( set "APP_SIGN_IDENTITY=!_A:~20!" & shift & goto :args_loop )
+if /i "!_A!"=="--notarize-profile" ( set "NOTARIZE_PROFILE=%~2" & shift & shift & goto :args_loop )
+if /i "!_A:~0,19!"=="--notarize-profile=" ( set "NOTARIZE_PROFILE=!_A:~19!" & shift & goto :args_loop )
+if /i "!_A!"=="--use-remote-macos" ( set "USE_REMOTE_MACOS=1" & shift & goto :args_loop )
+if /i "!_A!"=="--icon" ( set "ICON_PATH=%~2" & shift & shift & goto :args_loop )
+if /i "!_A:~0,7!"=="--icon=" ( set "ICON_PATH=!_A:~7!" & shift & goto :args_loop )
+if /i "!_A!"=="--image" ( set "IMAGE_PATH=%~2" & shift & shift & goto :args_loop )
+if /i "!_A:~0,8!"=="--image=" ( set "IMAGE_PATH=!_A:~8!" & shift & goto :args_loop )
+if /i "!_A!"=="--logo" ( set "LOGO_PATH=%~2" & shift & shift & goto :args_loop )
+if /i "!_A:~0,7!"=="--logo=" ( set "LOGO_PATH=!_A:~7!" & shift & goto :args_loop )
+if /i "!_A!"=="--banner-top" ( set "BANNER_TOP_PATH=%~2" & shift & shift & goto :args_loop )
+if /i "!_A:~0,13!"=="--banner-top=" ( set "BANNER_TOP_PATH=!_A:~13!" & shift & goto :args_loop )
+if /i "!_A!"=="--banner-side" ( set "BANNER_SIDE_PATH=%~2" & shift & shift & goto :args_loop )
+if /i "!_A:~0,14!"=="--banner-side=" ( set "BANNER_SIDE_PATH=!_A:~14!" & shift & goto :args_loop )
+if /i "!_A!"=="--license" ( set "LICENSE_PATH=%~2" & shift & shift & goto :args_loop )
+if /i "!_A:~0,10!"=="--license=" ( set "LICENSE_PATH=!_A:~10!" & shift & goto :args_loop )
+if /i "!_A!"=="--license-file" ( set "LICENSE_PATH=%~2" & shift & shift & goto :args_loop )
+if /i "!_A:~0,15!"=="--license-file=" ( set "LICENSE_PATH=!_A:~15!" & shift & goto :args_loop )
+if /i "!_A!"=="--license-type" ( set "LICENSE_TYPE=%~2" & shift & shift & goto :args_loop )
+if /i "!_A:~0,15!"=="--license-type=" ( set "LICENSE_TYPE=!_A:~15!" & shift & goto :args_loop )
+if /i "!_A!"=="--require-agree" ( set "REQUIRE_AGREE=1" & shift & goto :args_loop )
+if /i "!_A!"=="--no-require-agree" ( set "REQUIRE_AGREE=0" & shift & goto :args_loop )
+if /i "!_A!"=="--agreement-text" ( set "AGREEMENT_TEXT=%~2" & shift & shift & goto :args_loop )
+if /i "!_A:~0,17!"=="--agreement-text=" ( set "AGREEMENT_TEXT=!_A:~17!" & shift & goto :args_loop )
+if /i "!_A!"=="--welcome-title" ( set "WELCOME_TITLE=%~2" & shift & shift & goto :args_loop )
+if /i "!_A:~0,16!"=="--welcome-title=" ( set "WELCOME_TITLE=!_A:~16!" & shift & goto :args_loop )
+if /i "!_A!"=="--welcome" ( set "WELCOME_TEXT=%~2" & shift & shift & goto :args_loop )
+if /i "!_A:~0,10!"=="--welcome=" ( set "WELCOME_TEXT=!_A:~10!" & shift & goto :args_loop )
+if /i "!_A!"=="--welcome-body" ( set "WELCOME_TEXT=%~2" & shift & shift & goto :args_loop )
+if /i "!_A:~0,15!"=="--welcome-body=" ( set "WELCOME_TEXT=!_A:~15!" & shift & goto :args_loop )
+if /i "!_A!"=="--welcome-text" ( set "WELCOME_TEXT=%~2" & shift & shift & goto :args_loop )
+if /i "!_A:~0,15!"=="--welcome-text=" ( set "WELCOME_TEXT=!_A:~15!" & shift & goto :args_loop )
+if /i "!_A!"=="--finish-title" ( set "FINISH_TITLE=%~2" & shift & shift & goto :args_loop )
+if /i "!_A:~0,15!"=="--finish-title=" ( set "FINISH_TITLE=!_A:~15!" & shift & goto :args_loop )
+if /i "!_A!"=="--finish-body" ( set "FINISH_TEXT=%~2" & shift & shift & goto :args_loop )
+if /i "!_A:~0,14!"=="--finish-body=" ( set "FINISH_TEXT=!_A:~14!" & shift & goto :args_loop )
+if /i "!_A!"=="--offline" ( set "OFFLINE=1" & set "VARIANT=offline" & set "ONLINE_REMOTE_PKGS=0" & shift & goto :args_loop )
+if /i "!_A!"=="--online" ( set "OFFLINE=0" & set "VARIANT=online" & shift & goto :args_loop )
+if /i "!_A!"=="--variant" (
+    set "VARIANT=%~2"
+    if /i "!VARIANT!"=="offline" ( set "OFFLINE=1" & set "ONLINE_REMOTE_PKGS=0" ) else ( set "OFFLINE=0" )
+    shift & shift
+    goto :args_loop
+)
+if /i "!_A:~0,10!"=="--variant=" (
+    set "VARIANT=!_A:~10!"
+    if /i "!VARIANT!"=="offline" ( set "OFFLINE=1" & set "ONLINE_REMOTE_PKGS=0" ) else ( set "OFFLINE=0" )
     shift
-    goto args_loop
+    goto :args_loop
 )
-if /i "%~1"=="--elevated-mode" (
-    set "install_scope=perMachine"
-    set "inno_priv=admin"
-    set "nsis_admin=admin"
-    shift
-    goto args_loop
+if /i "!_A!"=="--online-remote-pkgs" ( set "ONLINE_REMOTE_PKGS=1" & set "OFFLINE=0" & set "VARIANT=online" & shift & goto :args_loop )
+if /i "!_A!"=="--pkg-base-url" ( set "PKG_BASE_URL=%~2" & shift & shift & goto :args_loop )
+if /i "!_A:~0,15!"=="--pkg-base-url=" ( set "PKG_BASE_URL=!_A:~15!" & shift & goto :args_loop )
+if "!_A:~0,1!"=="-" (
+    echo Error: Unknown option !_A! 1>&2
+    exit /b 1
 )
-if /i "%~1"=="--app-name" (
-    set "APP_NAME=%~2"
-    shift & shift
-    goto args_loop
+if defined pos_args (
+    set "pos_args=!pos_args! %~1"
+) else (
+    set "pos_args=%~1"
 )
-if /i "%~1"=="--app-version" (
-    set "APP_VERSION=%~2"
-    shift & shift
-    goto args_loop
-)
-if /i "%~1"=="--app-publisher" (
-    set "APP_PUBLISHER=%~2"
-    shift & shift
-    goto args_loop
-)
-if /i "%~1"=="--app-url" (
-    set "APP_URL=%~2"
-    shift & shift
-    goto args_loop
-)
-if /i "%~1"=="--upgrade-code" (
-    set "UPGRADE_CODE=%~2"
-    shift & shift
-    goto args_loop
-)
-if /i "%~1"=="--out-file" (
-    set "OUT_FILE=%~2"
-    shift & shift
-    goto args_loop
-)
-if /i "%~1"=="--icon" (
-    set "ICON_PATH=%~2"
-    shift & shift
-    goto args_loop
-)
-if /i "%~1"=="--image" (
-    set "IMAGE_PATH=%~2"
-    shift & shift
-    goto args_loop
-)
-if /i "%~1"=="--logo" (
-    set "LOGO_PATH=%~2"
-    shift & shift
-    goto args_loop
-)
-if /i "%~1"=="--banner-top" (
-    set "BANNER_TOP_PATH=%~2"
-    shift & shift
-    goto args_loop
-)
-if /i "%~1"=="--banner-side" (
-    set "BANNER_SIDE_PATH=%~2"
-    shift & shift
-    goto args_loop
-)
-if /i "%~1"=="--license" (
-    set "LICENSE_PATH=%~2"
-    shift & shift
-    goto args_loop
-)
-if /i "%~1"=="--license-file" (
-    set "LICENSE_PATH=%~2"
-    shift & shift
-    goto args_loop
-)
-if /i "%~1"=="--license-type" (
-    set "LICENSE_TYPE=%~2"
-    shift & shift
-    goto args_loop
-)
-if /i "%~1"=="--require-agree" (
-    set "REQUIRE_AGREE=1"
-    shift
-    goto args_loop
-)
-if /i "%~1"=="--no-require-agree" (
-    set "REQUIRE_AGREE=0"
-    shift
-    goto args_loop
-)
-if /i "%~1"=="--agreement-text" (
-    set "AGREEMENT_TEXT=%~2"
-    shift & shift
-    goto args_loop
-)
-if /i "%~1"=="--welcome-title" (
-    set "WELCOME_TITLE=%~2"
-    shift & shift
-    goto args_loop
-)
-if /i "%~1"=="--welcome" (
-    set "WELCOME_TEXT=%~2"
-    shift & shift
-    goto args_loop
-)
-if /i "%~1"=="--welcome-body" (
-    set "WELCOME_TEXT=%~2"
-    shift & shift
-    goto args_loop
-)
-if /i "%~1"=="--finish-title" (
-    set "FINISH_TITLE=%~2"
-    shift & shift
-    goto args_loop
-)
-if /i "%~1"=="--finish-body" (
-    set "FINISH_TEXT=%~2"
-    shift & shift
-    goto args_loop
-)
-if /i "%~1"=="--offline" (
-    set "OFFLINE=1"
-    shift
-    goto args_loop
-)
-set "pos_args=!pos_args! %~1"
 shift
-goto args_loop
+goto :args_loop
 
 :: ## args_done
-:: Continues execution after command-line argument parsing completes.
+:: Finalizes output paths, reverse-DNS BUNDLE_ID, and deterministic UUIDv5 GUIDs.
 :args_done
+if not "!OUT_DIR!"=="" (
+    if not exist "!OUT_DIR!" mkdir "!OUT_DIR!" 2>nul
+    if "!_OUT_EXPLICIT!"=="0" if "!_DEFAULT_OUT_SET!"=="1" (
+        set "OUT_FILE=!OUT_DIR!\LibScriptInstaller"
+    )
+)
+if not "!OUT_FILE!"=="" (
+    for %%O in ("!OUT_FILE!") do if not exist "%%~dpO" mkdir "%%~dpO" 2>nul
+)
+
+if "!BUNDLE_ID!"=="" (
+    call :sanitize_bundle_slug "!APP_NAME!"
+    set "BUNDLE_ID=org.libscript.pkg.!_BUNDLE_SLUG!"
+)
+
 set "PRODUCT_CODE=*"
 set "_SVC_NAME=%APP_NAME: =_%"
 set "_UPGRADE_ID=%APP_NAME%|%_SVC_NAME%|x64"
 set "_PRODUCT_ID=%APP_NAME%|%_SVC_NAME%|x64|%APP_VERSION%"
 
 if "%UPGRADE_CODE%"=="PUT-GUID-HERE" (
-    for /f "usebackq tokens=*" %%G in (`call "!LIBSCRIPT_ROOT_DIR!\engine\common\uuid_gen.cmd" "6ba7b810-9dad-11d1-80b4-00c04fd430c8" "%_UPGRADE_ID%"`) do set "UPGRADE_CODE=%%G"
+    for /f "usebackq tokens=*" %%G in (`call "!LIBSCRIPT_ROOT_DIR!\engine\common\uuid_gen.cmd" "6ba7b810-9dad-11d1-80b4-00c04fd430c8" "!_UPGRADE_ID!"`) do set "UPGRADE_CODE=%%G"
+)
+if /i "%pkg_type%"=="msi" (
+    for /f "usebackq tokens=*" %%G in (`call "!LIBSCRIPT_ROOT_DIR!\engine\common\uuid_gen.cmd" "6ba7b810-9dad-11d1-80b4-00c04fd430c8" "!_PRODUCT_ID!"`) do set "PRODUCT_CODE=%%G"
 )
 
+endlocal & (
+    set "install_scope=%install_scope%"
+    set "inno_priv=%inno_priv%"
+    set "nsis_admin=%nsis_admin%"
+    set "APP_NAME=%APP_NAME%"
+    set "APP_VERSION=%APP_VERSION%"
+    set "APP_PUBLISHER=%APP_PUBLISHER%"
+    set "APP_URL=%APP_URL%"
+    set "UPGRADE_CODE=%UPGRADE_CODE%"
+    set "PRODUCT_CODE=%PRODUCT_CODE%"
+    set "BUNDLE_ID=%BUNDLE_ID%"
+    set "OUT_FILE=%OUT_FILE%"
+    set "OUT_DIR=%OUT_DIR%"
+    set "ICON_PATH=%ICON_PATH%"
+    set "IMAGE_PATH=%IMAGE_PATH%"
+    set "LOGO_PATH=%LOGO_PATH%"
+    set "BANNER_TOP_PATH=%BANNER_TOP_PATH%"
+    set "BANNER_SIDE_PATH=%BANNER_SIDE_PATH%"
+    set "LICENSE_PATH=%LICENSE_PATH%"
+    set "LICENSE_TYPE=%LICENSE_TYPE%"
+    set "REQUIRE_AGREE=%REQUIRE_AGREE%"
+    set "AGREEMENT_TEXT=%AGREEMENT_TEXT%"
+    set "WELCOME_TITLE=%WELCOME_TITLE%"
+    set "WELCOME_TEXT=%WELCOME_TEXT%"
+    set "FINISH_TITLE=%FINISH_TITLE%"
+    set "FINISH_TEXT=%FINISH_TEXT%"
+    set "OFFLINE=%OFFLINE%"
+    set "VARIANT=%VARIANT%"
+    set "ONLINE_REMOTE_PKGS=%ONLINE_REMOTE_PKGS%"
+    set "PKG_BASE_URL=%PKG_BASE_URL%"
+    set "CACHE_DIR=%CACHE_DIR%"
+    set "INSTALLER_PROFILE=%INSTALLER_PROFILE%"
+    set "INSTALLER_FORMAT=%INSTALLER_FORMAT%"
+    set "TARGET_ARCH=%TARGET_ARCH%"
+    set "DMG_BACKGROUND=%DMG_BACKGROUND%"
+    set "DMG_LAYOUT=%DMG_LAYOUT%"
+    set "SIGN_IDENTITY=%SIGN_IDENTITY%"
+    set "APP_SIGN_IDENTITY=%APP_SIGN_IDENTITY%"
+    set "NOTARIZE_PROFILE=%NOTARIZE_PROFILE%"
+    set "USE_REMOTE_MACOS=%USE_REMOTE_MACOS%"
+    set "pos_args=%pos_args%"
+)
+exit /b 0
+
+:: ## sanitize_bundle_slug
+:: Converts an arbitrary application name into a lowercase reverse-DNS slug in _BUNDLE_SLUG.
+:sanitize_bundle_slug
+set "_SLUG=%~1"
+set "_SLUG=!_SLUG:A=a!"
+set "_SLUG=!_SLUG:B=b!"
+set "_SLUG=!_SLUG:C=c!"
+set "_SLUG=!_SLUG:D=d!"
+set "_SLUG=!_SLUG:E=e!"
+set "_SLUG=!_SLUG:F=f!"
+set "_SLUG=!_SLUG:G=g!"
+set "_SLUG=!_SLUG:H=h!"
+set "_SLUG=!_SLUG:I=i!"
+set "_SLUG=!_SLUG:J=j!"
+set "_SLUG=!_SLUG:K=k!"
+set "_SLUG=!_SLUG:L=l!"
+set "_SLUG=!_SLUG:M=m!"
+set "_SLUG=!_SLUG:N=n!"
+set "_SLUG=!_SLUG:O=o!"
+set "_SLUG=!_SLUG:P=p!"
+set "_SLUG=!_SLUG:Q=q!"
+set "_SLUG=!_SLUG:R=r!"
+set "_SLUG=!_SLUG:S=s!"
+set "_SLUG=!_SLUG:T=t!"
+set "_SLUG=!_SLUG:U=u!"
+set "_SLUG=!_SLUG:V=v!"
+set "_SLUG=!_SLUG:W=w!"
+set "_SLUG=!_SLUG:X=x!"
+set "_SLUG=!_SLUG:Y=y!"
+set "_SLUG=!_SLUG:Z=z!"
+set "_SLUG=!_SLUG:_=-!"
+set "_SLUG=!_SLUG:/=-!"
+set "_SLUG=!_SLUG:\=-!"
+set "_SLUG=!_SLUG: =-!"
+set "_SLUG=!_SLUG:.=-!"
+set "_SLUG=!_SLUG:--=-!"
+if "!_SLUG!"=="" set "_SLUG=deployment"
+set "_BUNDLE_SLUG=!_SLUG!"
 exit /b 0

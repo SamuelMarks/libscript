@@ -1,9 +1,9 @@
 #!/bin/sh
 # ## Overview
-# Shared arguments and utility functions for package installers.
-# 
+# Shared arguments and utility functions for package installers (.msi, .pkg, .dmg, .exe).
+#
 # ## Usage
-# This script is called by the packaging system and should not be executed manually.
+# Sourced by synthesis/formats/*.sh to parse installer CLI flags and synthesize deterministic IDs.
 
 set -feu; __common_installer_args_caller_this="${THIS_FILE:-}"; __common_installer_args_caller_dir="${SCRIPT_DIR:-}"
 if [ "${SCRIPT_NAME-}" ]; then
@@ -27,128 +27,229 @@ esac
 export STACK="${STACK:-}${THIS_FILE}"':'
 SCRIPT_DIR=$(cd -- "$(dirname -- "${THIS_FILE}")" && pwd)
 : "${LIBSCRIPT_ROOT_DIR:=$(d="$SCRIPT_DIR"; while [ ! -f "$d/libscript.sh" ]; do n="${d%/*}"; [ -z "$n" ] && n="/"; [ "$d" = "$n" ] && break; d="$n"; done; printf '%s\n' "$d")}"
-    export install_scope='perMachine'
-    export inno_priv='admin'
-    export nsis_admin='admin'
-    APP_NAME="LibScript Deployment"
-    APP_VERSION='1.0.0.0'
-    export APP_PUBLISHER='LibScript'
-    export APP_URL=""
-    UPGRADE_CODE='PUT-GUID-HERE'
-    export OUT_FILE='LibScriptInstaller'
-    if [ -n "${pkg_type:-}" ]; then
-      case "${pkg_type}" in
-        msi|exe|pkg|dmg|innosetup|nsis)
-          _fmt="${pkg_type}"
-          if [ "$_fmt" = "innosetup" ] || [ "$_fmt" = "nsis" ]; then _fmt="exe"; fi
-          export OUT_FILE="${LIBSCRIPT_ROOT_DIR}/build/packages/${_fmt}/LibScriptInstaller"
-          mkdir -p "${LIBSCRIPT_ROOT_DIR}/build/packages/${_fmt}" 2>/dev/null || true
-          ;;
-      esac
-    fi
-    export ICON_PATH=""
-    export IMAGE_PATH=""
-    export LOGO_PATH=""
-    export BANNER_TOP_PATH=""
-    export BANNER_SIDE_PATH=""
-    export LICENSE_PATH=""
-    export LICENSE_TYPE='text'
-    export REQUIRE_AGREE='1'
-    export AGREEMENT_TEXT=""
-    export WELCOME_TITLE=""
-    export WELCOME_TEXT="Welcome to the LibScript Deployment Installer"
-    export FINISH_TITLE=""
-    export FINISH_TEXT=""
-    export OFFLINE='0'
 
-    pos_args=""
-    while [ $# -gt 0 ]; do
-      case "$1" in
-        --user-mode) export install_scope="perUser"; export inno_priv="lowest"; export nsis_admin="user"; shift ;;
-        --elevated-mode) export install_scope="perMachine"; export inno_priv="admin"; export nsis_admin="admin"; shift ;;
-        --app-name) APP_NAME="$2"; shift 2 ;;
-        --app-version) APP_VERSION="$2"; shift 2 ;;
-        --app-publisher) export APP_PUBLISHER="$2"; shift 2 ;;
-        --app-url) export APP_URL="$2"; shift 2 ;;
-        --upgrade-code) UPGRADE_CODE="$2"; shift 2 ;;
-        --out-file) export OUT_FILE="$2"; shift 2 ;;
-        --icon) export ICON_PATH="$2"; shift 2 ;;
-        --image) export IMAGE_PATH="$2"; shift 2 ;;
-        --logo) export LOGO_PATH="$2"; shift 2 ;;
-        --banner-top) export BANNER_TOP_PATH="$2"; shift 2 ;;
-        --banner-side) export BANNER_SIDE_PATH="$2"; shift 2 ;;
-        --license) export LICENSE_PATH="$2"; shift 2 ;;
-        --license-file) export LICENSE_PATH="$2"; shift 2 ;;
-        --license-type) export LICENSE_TYPE="$2"; shift 2 ;;
-        --require-agree) export REQUIRE_AGREE="1"; shift ;;
-        --no-require-agree) export REQUIRE_AGREE="0"; shift ;;
-        --agreement-text) export AGREEMENT_TEXT="$2"; shift 2 ;;
-        --welcome-title) export WELCOME_TITLE="$2"; shift 2 ;;
-        --welcome) export WELCOME_TEXT="$2"; shift 2 ;;
-        --welcome-body) export WELCOME_TEXT="$2"; shift 2 ;;
-        --finish-title) export FINISH_TITLE="$2"; shift 2 ;;
-        --finish-body) export FINISH_TEXT="$2"; shift 2 ;;
-        --offline) export OFFLINE="1"; shift ;;
-        -*) printf '%s\n' "Error: Unknown option $1" >&2; exit 1 ;;
-        *)
-          pos_args="${pos_args}${pos_args:+ }$1"
-          shift
-          ;;
-      esac
-    done
-    set --
-    for _pos_arg in ${pos_args:-}; do
-      set -- "$@" "$_pos_arg"
-    done
+export install_scope='perMachine'
+export inno_priv='admin'
+export nsis_admin='admin'
+APP_NAME='LibScript Deployment'
+APP_VERSION='1.0.0.0'
+export APP_PUBLISHER='LibScript'
+export APP_URL=''
+UPGRADE_CODE='PUT-GUID-HERE'
+export OUT_FILE='LibScriptInstaller'
+export OUT_DIR=''
+_default_out_set='0'
+if [ -n "${pkg_type:-}" ]; then
+  case "${pkg_type}" in
+    msi|exe|pkg|dmg|innosetup|nsis)
+      _fmt="${pkg_type}"
+      if [ "$_fmt" = 'innosetup' ] || [ "$_fmt" = 'nsis' ]; then _fmt='exe'; fi
+      export OUT_FILE="${LIBSCRIPT_ROOT_DIR}/build/packages/${_fmt}/LibScriptInstaller"
+      _default_out_set='1'
+      mkdir -p "${LIBSCRIPT_ROOT_DIR}/build/packages/${_fmt}" 2>/dev/null || true
+      ;;
+  esac
+fi
+export ICON_PATH=''
+export IMAGE_PATH=''
+export LOGO_PATH=''
+export BANNER_TOP_PATH=''
+export BANNER_SIDE_PATH=''
+export LICENSE_PATH=''
+export LICENSE_TYPE='text'
+export REQUIRE_AGREE='1'
+export AGREEMENT_TEXT=''
+export WELCOME_TITLE=''
+export WELCOME_TEXT='Welcome to the LibScript Deployment Installer'
+export FINISH_TITLE=''
+export FINISH_TEXT=''
+export OFFLINE="${LIBSCRIPT_OFFLINE:-0}"
+if [ "$OFFLINE" = '1' ]; then
+  export VARIANT='offline'
+else
+  export VARIANT='online'
+fi
+export ONLINE_REMOTE_PKGS='0'
+export PKG_BASE_URL=''
+export CACHE_DIR=''
+export INSTALLER_PROFILE=''
+export INSTALLER_FORMAT="${pkg_type:-}"
+_host_arch=$(uname -m 2>/dev/null || printf 'x86_64')
+case "$_host_arch" in
+  arm64|aarch64) export TARGET_ARCH='arm64' ;;
+  *) export TARGET_ARCH='x64' ;;
+esac
+export BUNDLE_ID=''
+export DMG_BACKGROUND=''
+export DMG_LAYOUT='pkg-suite'
+export SIGN_IDENTITY="${MACOS_INSTALLER_IDENTITY:-}"
+export APP_SIGN_IDENTITY="${MACOS_APP_IDENTITY:-}"
+export NOTARIZE_PROFILE="${MACOS_NOTARIZE_PROFILE:-}"
+export USE_REMOTE_MACOS='0'
 
-    if [ -n "${OUT_FILE:-}" ]; then
-      _out_parent=$(dirname -- "$OUT_FILE")
-      [ -z "$_out_parent" ] || mkdir -p "$_out_parent" 2>/dev/null || true
-    fi
+_out_explicit='0'
+pos_args=''
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --user-mode) export install_scope='perUser'; export inno_priv='lowest'; export nsis_admin='user'; shift ;;
+    --elevated-mode) export install_scope='perMachine'; export inno_priv='admin'; export nsis_admin='admin'; shift ;;
+    --app-name) APP_NAME="$2"; shift 2 ;;
+    --app-name=*) APP_NAME="${1#*=}"; shift ;;
+    --app-version) APP_VERSION="$2"; shift 2 ;;
+    --app-version=*) APP_VERSION="${1#*=}"; shift ;;
+    --app-publisher) export APP_PUBLISHER="$2"; shift 2 ;;
+    --app-publisher=*) export APP_PUBLISHER="${1#*=}"; shift ;;
+    --app-url) export APP_URL="$2"; shift 2 ;;
+    --app-url=*) export APP_URL="${1#*=}"; shift ;;
+    --upgrade-code) UPGRADE_CODE="$2"; shift 2 ;;
+    --upgrade-code=*) UPGRADE_CODE="${1#*=}"; shift ;;
+    --out|--output|--out-file) export OUT_FILE="$2"; _out_explicit='1'; shift 2 ;;
+    --out=*|--output=*|--out-file=*) export OUT_FILE="${1#*=}"; _out_explicit='1'; shift ;;
+    --out-dir) export OUT_DIR="$2"; shift 2 ;;
+    --out-dir=*) export OUT_DIR="${1#*=}"; shift ;;
+    --cache-dir) export CACHE_DIR="$2"; shift 2 ;;
+    --cache-dir=*) export CACHE_DIR="${1#*=}"; shift ;;
+    --profile) export INSTALLER_PROFILE="$2"; shift 2 ;;
+    --profile=*) export INSTALLER_PROFILE="${1#*=}"; shift ;;
+    --format) export INSTALLER_FORMAT="$2"; shift 2 ;;
+    --format=*) export INSTALLER_FORMAT="${1#*=}"; shift ;;
+    --arch) export TARGET_ARCH="$2"; shift 2 ;;
+    --arch=*) export TARGET_ARCH="${1#*=}"; shift ;;
+    --bundle-id) export BUNDLE_ID="$2"; shift 2 ;;
+    --bundle-id=*) export BUNDLE_ID="${1#*=}"; shift ;;
+    --dmg-background) export DMG_BACKGROUND="$2"; shift 2 ;;
+    --dmg-background=*) export DMG_BACKGROUND="${1#*=}"; shift ;;
+    --dmg-layout) export DMG_LAYOUT="$2"; shift 2 ;;
+    --dmg-layout=*) export DMG_LAYOUT="${1#*=}"; shift ;;
+    --sign-identity) export SIGN_IDENTITY="$2"; shift 2 ;;
+    --sign-identity=*) export SIGN_IDENTITY="${1#*=}"; shift ;;
+    --app-sign-identity) export APP_SIGN_IDENTITY="$2"; shift 2 ;;
+    --app-sign-identity=*) export APP_SIGN_IDENTITY="${1#*=}"; shift ;;
+    --notarize-profile) export NOTARIZE_PROFILE="$2"; shift 2 ;;
+    --notarize-profile=*) export NOTARIZE_PROFILE="${1#*=}"; shift ;;
+    --use-remote-macos) export USE_REMOTE_MACOS='1'; shift ;;
+    --icon) export ICON_PATH="$2"; shift 2 ;;
+    --icon=*) export ICON_PATH="${1#*=}"; shift ;;
+    --image) export IMAGE_PATH="$2"; shift 2 ;;
+    --image=*) export IMAGE_PATH="${1#*=}"; shift ;;
+    --logo) export LOGO_PATH="$2"; shift 2 ;;
+    --logo=*) export LOGO_PATH="${1#*=}"; shift ;;
+    --banner-top) export BANNER_TOP_PATH="$2"; shift 2 ;;
+    --banner-top=*) export BANNER_TOP_PATH="${1#*=}"; shift ;;
+    --banner-side) export BANNER_SIDE_PATH="$2"; shift 2 ;;
+    --banner-side=*) export BANNER_SIDE_PATH="${1#*=}"; shift ;;
+    --license|--license-file) export LICENSE_PATH="$2"; shift 2 ;;
+    --license=*|--license-file=*) export LICENSE_PATH="${1#*=}"; shift ;;
+    --license-type) export LICENSE_TYPE="$2"; shift 2 ;;
+    --license-type=*) export LICENSE_TYPE="${1#*=}"; shift ;;
+    --require-agree) export REQUIRE_AGREE='1'; shift ;;
+    --no-require-agree) export REQUIRE_AGREE='0'; shift ;;
+    --agreement-text) export AGREEMENT_TEXT="$2"; shift 2 ;;
+    --agreement-text=*) export AGREEMENT_TEXT="${1#*=}"; shift ;;
+    --welcome-title) export WELCOME_TITLE="$2"; shift 2 ;;
+    --welcome-title=*) export WELCOME_TITLE="${1#*=}"; shift ;;
+    --welcome|--welcome-body|--welcome-text) export WELCOME_TEXT="$2"; shift 2 ;;
+    --welcome=*|--welcome-body=*|--welcome-text=*) export WELCOME_TEXT="${1#*=}"; shift ;;
+    --finish-title) export FINISH_TITLE="$2"; shift 2 ;;
+    --finish-title=*) export FINISH_TITLE="${1#*=}"; shift ;;
+    --finish-body) export FINISH_TEXT="$2"; shift 2 ;;
+    --finish-body=*) export FINISH_TEXT="${1#*=}"; shift ;;
+    --offline) export OFFLINE='1'; export VARIANT='offline'; export ONLINE_REMOTE_PKGS='0'; shift ;;
+    --online) export OFFLINE='0'; export VARIANT='online'; shift ;;
+    --variant)
+      export VARIANT="$2"
+      if [ "$VARIANT" = 'offline' ]; then export OFFLINE='1'; export ONLINE_REMOTE_PKGS='0'; else export OFFLINE='0'; fi
+      shift 2
+      ;;
+    --variant=*)
+      export VARIANT="${1#*=}"
+      if [ "$VARIANT" = 'offline' ]; then export OFFLINE='1'; export ONLINE_REMOTE_PKGS='0'; else export OFFLINE='0'; fi
+      shift
+      ;;
+    --online-remote-pkgs) export ONLINE_REMOTE_PKGS='1'; export OFFLINE='0'; export VARIANT='online'; shift ;;
+    --pkg-base-url) export PKG_BASE_URL="$2"; shift 2 ;;
+    --pkg-base-url=*) export PKG_BASE_URL="${1#*=}"; shift ;;
+    -*)
+      printf 'Error: Unknown option %s\n' "$1" >&2
+      exit 1
+      ;;
+    *)
+      pos_args="${pos_args}${pos_args:+ }$1"
+      shift
+      ;;
+  esac
+done
+set --
+for _pos_arg in ${pos_args:-}; do
+  set -- "$@" "$_pos_arg"
+done
 
+if [ -n "${OUT_DIR:-}" ]; then
+  mkdir -p "$OUT_DIR" 2>/dev/null || true
+  if [ "$_out_explicit" = '0' ] && [ "$_default_out_set" = '1' ]; then
+    OUT_FILE="${OUT_DIR}/LibScriptInstaller"
+    export OUT_FILE
+  elif [ "${OUT_FILE#*/}" = "$OUT_FILE" ]; then
+    OUT_FILE="${OUT_DIR}/${OUT_FILE}"
+    export OUT_FILE
+  fi
+fi
 
+if [ -n "${OUT_FILE:-}" ]; then
+  _out_parent=$(dirname -- "$OUT_FILE")
+  [ -z "$_out_parent" ] || mkdir -p "$_out_parent" 2>/dev/null || true
+fi
 
-    export PRODUCT_CODE="*"
-    _SVC_NAME=$(printf '%s\n' "$APP_NAME" | tr " " "_")
-    _UPGRADE_ID="${APP_NAME}|${_SVC_NAME}|x64"
-    _PRODUCT_ID="${APP_NAME}|${_SVC_NAME}|x64|${APP_VERSION}"
+export APP_NAME APP_VERSION
 
-    if command -v jq >/dev/null 2>&1 && command -v sha256sum >/dev/null 2>&1; then
-      if [ "$UPGRADE_CODE" = "PUT-GUID-HERE" ]; then
-        _UPGRADE_HASH=$(printf "%s" "$_UPGRADE_ID" | sha256sum | awk '{print $1}')
-        UPGRADE_CODE=$(jq -n -r '
-          def hex_to_guid: .[0:8] + "-" + .[8:12] + "-" + .[12:16] + "-" + .[16:20] + "-" + .[20:32];
-          def as_uuidv5_bits: .[0:12] + "5" + .[13:] | .[0:16] + "a" + .[17:];
-          def guid_from_string: .[0:32] | as_uuidv5_bits | hex_to_guid;
-          $ARGS.positional[0] | guid_from_string
-        ' --args "$_UPGRADE_HASH")
-      fi
-      if [ "${pkg_type:-}" = "msi" ]; then
-        _PRODUCT_HASH=$(printf "%s" "$_PRODUCT_ID" | sha256sum | awk '{print $1}')
-        PRODUCT_CODE=$(jq -n -r '
-          def hex_to_guid: .[0:8] + "-" + .[8:12] + "-" + .[12:16] + "-" + .[16:20] + "-" + .[20:32];
-          def as_uuidv5_bits: .[0:12] + "5" + .[13:] | .[0:16] + "a" + .[17:];
-          def guid_from_string: .[0:32] | as_uuidv5_bits | hex_to_guid;
-          $ARGS.positional[0] | guid_from_string
-        ' --args "$_PRODUCT_HASH")
-      fi
-    elif command -v powershell >/dev/null 2>&1 || command -v pwsh >/dev/null 2>&1; then
-      _PS='powershell'
-      command -v pwsh >/dev/null 2>&1 && _PS="pwsh"
-      _PS_SCRIPT="
-        param([string]\$id)
-        \$b = [System.Text.Encoding]::UTF8.GetBytes(\$id)
-        \$h = [System.Security.Cryptography.SHA256]::Create().ComputeHash(\$b)
-        \$x = [System.BitConverter]::ToString(\$h).Replace('-', '').ToLower()
-        Write-Output (\$x.Substring(0,8) + '-' + \$x.Substring(8,4) + '-5' + \$x.Substring(13,3) + '-a' + \$x.Substring(17,3) + '-' + \$x.Substring(20,12))
-      "
-      if [ "$UPGRADE_CODE" = "PUT-GUID-HERE" ]; then
-        UPGRADE_CODE=$($_PS -NoProfile -Command "$_PS_SCRIPT" -id "$_UPGRADE_ID")
-      fi
-      if [ "${pkg_type:-}" = "msi" ]; then
-        PRODUCT_CODE=$($_PS -NoProfile -Command "$_PS_SCRIPT" -id "$_PRODUCT_ID")
-      fi
-    fi
+# Synthesize deterministic reverse-DNS BUNDLE_ID if not explicitly supplied
+if [ -z "${BUNDLE_ID:-}" ]; then
+  _bundle_slug=$(printf '%s' "$APP_NAME" | tr '[:upper:]' '[:lower:]' | sed 's/[^a-z0-9]/-/g; s/-\{1,\}/-/g; s/^-//; s/-$//')
+  [ -z "$_bundle_slug" ] && _bundle_slug='deployment'
+  BUNDLE_ID="org.libscript.pkg.${_bundle_slug}"
+  export BUNDLE_ID
+fi
+
+# ## _ls_sha256_str
+# Computes a 64-char lowercase SHA-256 hex digest of an input string using available POSIX tools.
+_ls_sha256_str() {
+  if command -v sha256sum >/dev/null 2>&1; then
+    printf '%s' "$1" | sha256sum | awk '{print $1}'
+  elif command -v shasum >/dev/null 2>&1; then
+    printf '%s' "$1" | shasum -a 256 | awk '{print $1}'
+  elif command -v openssl >/dev/null 2>&1; then
+    printf '%s' "$1" | openssl dgst -sha256 | awk '{print $NF}'
+  else
+    printf ''
+  fi
+}
+
+export PRODUCT_CODE='*'
+_SVC_NAME=$(printf '%s\n' "$APP_NAME" | tr ' ' '_')
+_UPGRADE_ID="${APP_NAME}|${_SVC_NAME}|x64"
+_PRODUCT_ID="${APP_NAME}|${_SVC_NAME}|x64|${APP_VERSION}"
+
+_UPGRADE_HASH=$(_ls_sha256_str "$_UPGRADE_ID")
+if command -v jq >/dev/null 2>&1 && [ -n "$_UPGRADE_HASH" ]; then
+  if [ "$UPGRADE_CODE" = 'PUT-GUID-HERE' ]; then
+    UPGRADE_CODE=$(jq -n -r '
+      def hex_to_guid: .[0:8] + "-" + .[8:12] + "-" + .[12:16] + "-" + .[16:20] + "-" + .[20:32];
+      def as_uuidv5_bits: .[0:12] + "5" + .[13:] | .[0:16] + "a" + .[17:];
+      def guid_from_string: .[0:32] | as_uuidv5_bits | hex_to_guid;
+      $ARGS.positional[0] | guid_from_string
+    ' --args "$_UPGRADE_HASH")
+  fi
+  if [ "${pkg_type:-}" = 'msi' ]; then
+    _PRODUCT_HASH=$(_ls_sha256_str "$_PRODUCT_ID")
+    PRODUCT_CODE=$(jq -n -r '
+      def hex_to_guid: .[0:8] + "-" + .[8:12] + "-" + .[12:16] + "-" + .[16:20] + "-" + .[20:32];
+      def as_uuidv5_bits: .[0:12] + "5" + .[13:] | .[0:16] + "a" + .[17:];
+      def guid_from_string: .[0:32] | as_uuidv5_bits | hex_to_guid;
+      $ARGS.positional[0] | guid_from_string
+    ' --args "$_PRODUCT_HASH")
+  fi
+fi
+export UPGRADE_CODE PRODUCT_CODE
 
 STACK="${STACK%"${THIS_FILE}":}"
 export STACK

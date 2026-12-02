@@ -65,6 +65,10 @@ if /i "!_fam!"=="windows" (
 )
 call "!SCRIPT_DIR!\vagrant_substrate.cmd" upload "!_ws!" "!_pkg!" "!_guest_dir!/!_pkg_base!"
 call "!SCRIPT_DIR!\vagrant_substrate.cmd" upload "!_ws!" "!_man!" "!_guest_dir!/packaging.json"
+if /i "!_pkg:~-4!"==".pkg" (
+    set "_choices_host=!_pkg:~0,-4!_choices.xml"
+    if exist "!_choices_host!" call "!SCRIPT_DIR!\vagrant_substrate.cmd" upload "!_ws!" "!_choices_host!" "!_guest_dir!/choices.xml"
+)
 for %%H in (click_button.ps1 click_button.sh open_browser.ps1 open_browser.sh create_desktop_shortcuts.ps1 create_desktop_shortcuts.sh) do (
     if exist "!LIBSCRIPT_ROOT_DIR!\synthesis\msi\%%H" call "!SCRIPT_DIR!\vagrant_substrate.cmd" upload "!_ws!" "!LIBSCRIPT_ROOT_DIR!\synthesis\msi\%%H" "!_guest_dir!/%%H"
 )
@@ -99,7 +103,11 @@ if /i "!_fmt!"=="rpm" (
     exit /b !errorlevel!
 )
 if /i "!_fmt!"=="pkg" (
-    call "!SCRIPT_DIR!\vagrant_substrate.cmd" exec "!_ws!" "!_fam!" "sudo installer -pkg '!_gpkg!' -target /"
+    call "!SCRIPT_DIR!\vagrant_substrate.cmd" exec "!_ws!" "!_fam!" "printf 'AGREE_ALL_LICENSES=1\nCOMMAND_LINE_INSTALL=1\n' > /tmp/libscript-seed.env && if [ -f /tmp/libscript_exp/choices.xml ]; then sudo env AGREE_ALL_LICENSES=1 COMMAND_LINE_INSTALL=1 installer -pkg '!_gpkg!' -target / -applyChoiceChangesXML /tmp/libscript_exp/choices.xml; else sudo env AGREE_ALL_LICENSES=1 COMMAND_LINE_INSTALL=1 installer -pkg '!_gpkg!' -target /; fi"
+    exit /b !errorlevel!
+)
+if /i "!_fmt!"=="dmg" (
+    call "!SCRIPT_DIR!\vagrant_substrate.cmd" exec "!_ws!" "!_fam!" "printf 'AGREE_ALL_LICENSES=1\nCOMMAND_LINE_INSTALL=1\n' > /tmp/libscript-seed.env && printf 'Y\n' | hdiutil attach -readonly -nobrowse -mountpoint /Volumes/libscript_dmg '!_gpkg!' && (set +f; for _ip in /Volumes/libscript_dmg/*.pkg; do [ -f \"$_ip\" ] && sudo env AGREE_ALL_LICENSES=1 COMMAND_LINE_INSTALL=1 installer -pkg \"$_ip\" -target /; done; for _ia in /Volumes/libscript_dmg/*.app; do [ -d \"$_ia\" ] && sudo cp -R \"$_ia\" /Applications/; done); hdiutil detach /Volumes/libscript_dmg -force"
     exit /b !errorlevel!
 )
 exit /b 0
@@ -129,6 +137,18 @@ if /i "!_fam!"=="windows" (
     )
     exit /b 0
 )
+if /i "!_fam!"=="macos" (
+    if /i "!_fmt!"=="dmg" (
+        call "!SCRIPT_DIR!\vagrant_substrate.cmd" exec "!_ws!" "macos" "printf 'Y\n' | hdiutil attach -readonly -nobrowse -mountpoint /Volumes/libscript_dmg '!_gpkg!' && (set +f; for _ip in /Volumes/libscript_dmg/*.pkg; do [ -f \"$_ip\" ] && open -a Installer \"$_ip\" && break; done); sleep 3"
+    ) else (
+        call "!SCRIPT_DIR!\vagrant_substrate.cmd" exec "!_ws!" "macos" "open -a Installer '!_gpkg!'; sleep 3"
+    )
+    for %%B in ("Continue" "Continue" "Agree" "Install" "Close") do (
+        call "!SCRIPT_DIR!\vagrant_substrate.cmd" exec "!_ws!" "macos" "osascript -e 'tell application \"System Events\" to tell process \"Installer\" to click button \"%%~B\" of window 1' 2>/dev/null || true; sleep 2"
+    )
+    if /i "!_fmt!"=="dmg" call "!SCRIPT_DIR!\vagrant_substrate.cmd" exec "!_ws!" "macos" "hdiutil detach /Volumes/libscript_dmg -force >/dev/null 2>&1 || true"
+    exit /b 0
+)
 call :im_run_headless_install "!_ws!" "!_fam!" "!_fmt!" "!_gpkg!"
 exit /b !errorlevel!
 
@@ -146,6 +166,21 @@ if /i "!_fam!"=="windows" (
     for %%B in ("Next" "I accept" "Next" "Custom" "Next" "Next" "Install" "Finish") do (
         call "!SCRIPT_DIR!\vagrant_substrate.cmd" exec "!_ws!" "windows" "Set-Content -Path 'C:/libscript_exp/run_gui_step.ps1' -Value '& C:/libscript_exp/click_button.ps1 -ButtonText %%~B'; Start-ScheduledTask -TaskName 'LibScriptExpGui'; Start-Sleep -Seconds 3"
     )
+    exit /b 0
+)
+if /i "!_fam!"=="macos" (
+    set "_mc_dir=/Library/LibScript/Custom"
+    for /f "usebackq delims=" %%D in (`jq -r ".installer_e2e.install_matrix.custom_mode_overrides.install_dir_macos // \"/Library/LibScript/Custom\"" "!_sj!" 2^>nul`) do set "_mc_dir=%%D"
+    call "!SCRIPT_DIR!\vagrant_substrate.cmd" exec "!_ws!" "macos" "sudo mkdir -p /etc/libscript && printf 'AGREE_ALL_LICENSES=1\nINSTALL_DIR=!_mc_dir!\n' | sudo tee /etc/libscript/seed.env /tmp/libscript-seed.env >/dev/null"
+    if /i "!_fmt!"=="dmg" (
+        call "!SCRIPT_DIR!\vagrant_substrate.cmd" exec "!_ws!" "macos" "printf 'Y\n' | hdiutil attach -readonly -nobrowse -mountpoint /Volumes/libscript_dmg '!_gpkg!' && (set +f; for _ip in /Volumes/libscript_dmg/*.pkg; do [ -f \"$_ip\" ] && open -a Installer \"$_ip\" && break; done); sleep 3"
+    ) else (
+        call "!SCRIPT_DIR!\vagrant_substrate.cmd" exec "!_ws!" "macos" "open -a Installer '!_gpkg!'; sleep 3"
+    )
+    for %%B in ("Continue" "Continue" "Agree" "Customize" "Install" "Close") do (
+        call "!SCRIPT_DIR!\vagrant_substrate.cmd" exec "!_ws!" "macos" "osascript -e 'tell application \"System Events\" to tell process \"Installer\" to click button \"%%~B\" of window 1' 2>/dev/null || true; sleep 2"
+    )
+    if /i "!_fmt!"=="dmg" call "!SCRIPT_DIR!\vagrant_substrate.cmd" exec "!_ws!" "macos" "hdiutil detach /Volumes/libscript_dmg -force >/dev/null 2>&1 || true"
     exit /b 0
 )
 call :im_run_headless_install "!_ws!" "!_fam!" "!_fmt!" "!_gpkg!"

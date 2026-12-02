@@ -1,0 +1,74 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "LibScript macOS Package Receipt & Reference-Counting Registry Schema",
+  "type": "object",
+  "description": "Defines canonical reverse-DNS package identifiers, launchd daemon labels, installation prefixes, data directories, and reference-counting rules for modular macOS .pkg components.",
+  "required": ["version", "components"],
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "JSON Schema URI validating this registry document."
+    },
+    "version": {
+      "type": "string",
+      "description": "Semantic version of the macOS package receipt registry."
+    },
+    "components": {
+      "type": "object",
+      "description": "Map of LibScript component names to their canonical macOS .pkg receipt and launchd metadata.",
+      "additionalProperties": {
+        "type": "object",
+        "description": "Canonical macOS receipt, path, service, and cross-linked MSI UpgradeCode metadata for a single component.",
+        "required": [
+          "pkg_identifier",
+          "title",
+          "category",
+          "install_prefix",
+          "shared_ref_counted",
+          "msi_upgrade_code"
+        ],
+        "properties": {
+          "pkg_identifier": {
+            "type": "string",
+            "pattern": "^org\\.libscript\\.(component|pkg)\\.[a-z0-9-]+$",
+            "description": "Reverse-DNS Apple pkgutil receipt identifier (e.g. 'org.libscript.component.mysql')."
+          },
+          "title": {
+            "type": "string",
+            "description": "Human-readable component display title shown in Installer.app Customize trees."
+          },
+          "category": {
+            "type": "string",
+            "enum": ["runtimes", "databases", "webservers", "wheels", "codebase"],
+            "description": "Offline cache and sub-package partition bucket for this component."
+          },
+          "launchd_label": {
+            "type": ["string", "null"],
+            "description": "macOS LaunchDaemon label under /Library/LaunchDaemons/<label>.plist, or null for pure CLI runtimes."
+          },
+          "default_port": {
+            "type": ["integer", "null"],
+            "description": "Default TCP listening port for daemon components, or null when not network-bound."
+          },
+          "install_prefix": {
+            "type": "string",
+            "description": "Filesystem prefix on macOS where component binaries are installed (e.g. '/Library/LibScript/MySQL')."
+          },
+          "data_dir": {
+            "type": ["string", "null"],
+            "description": "Persistent mutable state directory preserved across upgrades and uninstallation unless --purge-data is passed."
+          },
+          "shared_ref_counted": {
+            "type": "boolean",
+            "description": "Whether multiple parent stacks reference-count this component via /Library/Application Support/LibScript/receipts/<comp>/<app_id>.ref."
+          },
+          "msi_upgrade_code": {
+            "type": "string",
+            "pattern": "^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$",
+            "description": "Cross-linked Windows MSI UpgradeCode GUID from synthesis/msi/guid_registry.json for parity auditing."
+          }
+        }
+      }
+    }
+  }
+}

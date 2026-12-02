@@ -6,19 +6,19 @@ firmware, and Cloud Marketplace targets.
 
 ## Supported Packaging Targets & Visual Branding Features
 
-| Target Format                    | Generator Script                                             | Custom License / EULA              | Custom Logo / Icon                | Top Banner                     | Left/Side Splash Banner        | Non-Interactive Silent Flag         |
-| :------------------------------- | :----------------------------------------------------------- | :--------------------------------- | :-------------------------------- | :----------------------------- | :----------------------------- | :---------------------------------- |
-| **WiX Windows Installer (.msi)** | `synthesis/formats/msi.*` (`synthesis/msi/template_msi.*`)   | Scrollable RTF EULA with checkbox  | `.ico` (embedded & ARP icon)      | `WixUIBannerBmp` (493x58)      | `WixUIDialogBmp` (493x312)     | `/qn`                               |
-| **Inno Setup (.exe)**            | `synthesis/formats/inno.*` (`synthesis/msi/template_inno.*`) | `LicenseFile=` directive           | `SetupIconFile=` (`.ico`)         | `WizardSmallImageFile` (55x58) | `WizardImageFile` (164x314)    | `/VERYSILENT /SUPPRESSMSGBOXES`     |
-| **NSIS (.exe)**                  | `synthesis/formats/nsis.*` (`synthesis/msi/template_nsis.*`) | Modern UI `Page license`           | `MUI_ICON` (`.ico`)               | `MUI_HEADERIMAGE_BITMAP`       | `MUI_WELCOMEFINISHPAGE_BITMAP` | `/S`                                |
-| **macOS Disk Image (.dmg)**      | `synthesis/formats/dmg.*`                                    | Embedded SLA agreement via UDIF    | Custom Volume `.icns`             | N/A                            | Finder background (600x400)    | Headless mount via `hdiutil attach` |
-| **macOS Flat Package (.pkg)**    | `synthesis/formats/pkg.*`                                    | Embedded distribution SLA          | Package installer bundle icon     | Installer header banner        | N/A                            | `installer -pkg ... -target /`      |
-| **Debian (.deb)**                | `synthesis/formats/deb.*`                                    | `/usr/share/doc/.../copyright`     | Desktop icon `/usr/share/pixmaps` | N/A                            | N/A                            | `DEBIAN_FRONTEND=noninteractive`    |
-| **Red Hat (.rpm)**               | `synthesis/formats/rpm.*`                                    | `/usr/share/licenses/.../LICENSE`  | Desktop icon `/usr/share/pixmaps` | N/A                            | N/A                            | `-y` / `--nogpgcheck`               |
-| **Alpine Linux (.apk)**          | `synthesis/formats/apk.*`                                    | Package metadata license field     | N/A                               | N/A                            | N/A                            | `--no-interactive`                  |
-| **FreeBSD Package (.txz)**       | `synthesis/formats/txz.*`                                    | `/usr/local/share/licenses/...`    | Desktop entry / pixmap            | N/A                            | N/A                            | `pkg add -y`                        |
-| **Live Multiboot Media (.iso)**  | `devtools/build_live_installer.*`                            | Scrollable EULA / RTF & Text       | Branded boot splash & desktop     | Top wizard banner              | Welcome sidebar dialog         | `msiexec /i ... /qn`                |
-| **Terminal UI (TUI)**            | `synthesis/formats/tui.*`                                    | Terminal pager with `[Y/n]` prompt | ASCII / Sixel logo display        | Header bar                     | N/A                            | `--accept-license --yes`            |
+| Target Format                    | Generator Script                                             | Custom License / EULA                | Custom Logo / Icon                  | Top Banner                     | Left/Side Splash Banner        | Non-Interactive Silent Flag      |
+| :------------------------------- | :----------------------------------------------------------- | :----------------------------------- | :---------------------------------- | :----------------------------- | :----------------------------- | :------------------------------- |
+| **WiX Windows Installer (.msi)** | `synthesis/formats/msi.*` (`synthesis/msi/template_msi.*`)   | Scrollable RTF EULA with checkbox    | `.ico` (embedded & ARP icon)        | `WixUIBannerBmp` (493x58)      | `WixUIDialogBmp` (493x312)     | `/qn`                            |
+| **Inno Setup (.exe)**            | `synthesis/formats/inno.*` (`synthesis/msi/template_inno.*`) | `LicenseFile=` directive             | `SetupIconFile=` (`.ico`)           | `WizardSmallImageFile` (55x58) | `WizardImageFile` (164x314)    | `/VERYSILENT /SUPPRESSMSGBOXES`  |
+| **NSIS (.exe)**                  | `synthesis/formats/nsis.*` (`synthesis/msi/template_nsis.*`) | Modern UI `Page license`             | `MUI_ICON` (`.ico`)                 | `MUI_HEADERIMAGE_BITMAP`       | `MUI_WELCOMEFINISHPAGE_BITMAP` | `/S`                             |
+| **macOS Disk Image (.dmg)**      | `synthesis/formats/dmg.*` (`synthesis/macos/build_dmg.*`)    | Embedded UDIF SLA + HTML/RTF EULA    | `.VolumeIcon.icns` & `.app` `.icns` | N/A                            | Finder background (600x400)    | `run_pkg_dmg.sh --headless`      |
+| **macOS Flat Package (.pkg)**    | `synthesis/formats/pkg.*` (`synthesis/macos/build_pkg.*`)    | HTML/RTF EULA + `AGREE_ALL_LICENSES` | Package bundle `.icns`              | Aqua + `darkAqua` (620x418)    | Aqua + `darkAqua` (620x418)    | `installer -pkg ... -target /`   |
+| **Debian (.deb)**                | `synthesis/formats/deb.*`                                    | `/usr/share/doc/.../copyright`       | Desktop icon `/usr/share/pixmaps`   | N/A                            | N/A                            | `DEBIAN_FRONTEND=noninteractive` |
+| **Red Hat (.rpm)**               | `synthesis/formats/rpm.*`                                    | `/usr/share/licenses/.../LICENSE`    | Desktop icon `/usr/share/pixmaps`   | N/A                            | N/A                            | `-y` / `--nogpgcheck`            |
+| **Alpine Linux (.apk)**          | `synthesis/formats/apk.*`                                    | Package metadata license field       | N/A                                 | N/A                            | N/A                            | `--no-interactive`               |
+| **FreeBSD Package (.txz)**       | `synthesis/formats/txz.*`                                    | `/usr/local/share/licenses/...`      | Desktop entry / pixmap              | N/A                            | N/A                            | `pkg add -y`                     |
+| **Live Multiboot Media (.iso)**  | `devtools/build_live_installer.*`                            | Scrollable EULA / RTF & Text         | Branded boot splash & desktop       | Top wizard banner              | Welcome sidebar dialog         | `msiexec /i ... /qn`             |
+| **Terminal UI (TUI)**            | `synthesis/formats/tui.*`                                    | Terminal pager with `[Y/n]` prompt   | ASCII / Sixel logo display          | Header bar                     | N/A                            | `--accept-license --yes`         |
 
 ---
 
@@ -85,21 +85,28 @@ All packaging generators accept normalized command-line flags across POSIX `/bin
 
 ---
 
-## Dual Distribution Variants (Online & Air-Gapped Offline)
+## Dual & Streaming Distribution Variants (`--online`, `--online-remote-pkgs`, `--offline`)
 
-LibScript supports building two distinct deployment variants from the same stack recipes:
+LibScript supports building online, remote-streaming, and air-gapped offline variants from the same
+stack recipes (see [WINDOWS_MSI.md](WINDOWS_MSI.md) and [MACOS_PKG_DMG.md](MACOS_PKG_DMG.md)):
 
 1. **Online Variant (`--online`)**:
    - Lightweight installer (~4 MB).
    - Dynamically resolves runtimes and datastores from official network mirrors during installation.
    - Recommended for developer environments and dynamic cloud VMs.
 
-2. **Air-Gapped Offline Variant (`--offline`)**:
-   - Self-contained archive/MSI (~800 MB - 1.5 GB).
+2. **Native macOS Remote `<pkg-ref>` Streaming Variant
+   (`--online-remote-pkgs --pkg-base-url <url>`)**:
+   - Ultra-thin (~50 KB) macOS `.pkg` / `.dmg` shell where `Installer.app` and `installer(8)` stream
+     only user-selected component sub-packages over HTTPS on demand.
+
+3. **Air-Gapped Offline Variant (`--offline`)**:
+   - Self-contained archive/MSI/PKG/DMG (~800 MB - 1.5 GB).
    - Pre-bundles runtimes, datastore binaries, pip wheels, and codebase archives.
    - Strictly prohibits network access during installation.
-   - Utilizes multi-cabinet partitioning in WiX (`engine.cab`, `runtimes.cab`, `databases.cab`,
-     `codebase.cab`) to avoid 2 GB MSI cabinet limits.
+   - Utilizes 4-way multi-cabinet partitioning in WiX (`engine.cab`, `runtimes.cab`,
+     `databases.cab`, `codebase.cab`) and 4-way sub-package partitioning in macOS flat `.pkg`s
+     (`engine.pkg`, `runtimes.pkg`, `databases.pkg`, `codebase.pkg`).
    - Recommended for secure intranets, defense, banking, and air-gapped server environments.
 
 ---

@@ -110,13 +110,22 @@ if !FILE_SIZE! LSS 1024 (
     echo [FAIL] Artifact is abnormally small ^(!FILE_SIZE! bytes ^< 1 KB^): %TARGET_FILE% >&2
     exit /b 1
 )
-echo "%FILE_NAME%" | findstr /I "offline" | findstr /I ".msi" >nul 2>&1
+echo "%FILE_NAME%" | findstr /I "offline" | findstr /I ".msi .pkg .dmg" >nul 2>&1
 if not errorlevel 1 (
     REM wincheck disable=CMD2003
     if !FILE_SIZE! LSS 1048576 (
-        echo [FAIL] Offline MSI artifact is abnormally small ^(!FILE_SIZE! bytes ^< 1 MB^): %TARGET_FILE% >&2
+        echo [FAIL] Offline installer artifact is abnormally small ^(!FILE_SIZE! bytes ^< 1 MB^): %TARGET_FILE% >&2
         exit /b 1
     )
+)
+set "_EXT=%~x1"
+if /i "!_EXT!"==".pkg" if exist "!LIBSCRIPT_ROOT_DIR!\devtools\audit\pkg_dmg_validation.cmd" (
+    call "!LIBSCRIPT_ROOT_DIR!\devtools\audit\pkg_dmg_validation.cmd" "%TARGET_FILE%"
+    if errorlevel 1 exit /b 1
+)
+if /i "!_EXT!"==".dmg" if exist "!LIBSCRIPT_ROOT_DIR!\devtools\audit\pkg_dmg_validation.cmd" (
+    call "!LIBSCRIPT_ROOT_DIR!\devtools\audit\pkg_dmg_validation.cmd" "%TARGET_FILE%"
+    if errorlevel 1 exit /b 1
 )
 
 set "SHA256_HASH="

@@ -1,0 +1,82 @@
+{
+  "$schema": "../../msi/offline.schema.json",
+  "name": "gitea",
+  "title": "Gitea Git Service macOS Air-Gapped Offline Bundle",
+  "version": "1.21.0",
+  "target_platform": "darwin-arm64",
+  "runtimes": {
+    "git": {
+      "name": "git",
+      "version": "2.56.1",
+      "filename": "git-2.56.1.tar.xz",
+      "url": "https://mirrors.edge.kernel.org/pub/software/scm/git/git-2.56.1.tar.xz",
+      "sha256": "f0b0bf89264b9bd2e1c640363e7529643989da76281600473c50745cd34a607f",
+      "type": "tar.xz",
+      "extract_dir": "runtimes/git"
+    }
+  },
+  "databases": {
+    "postgres": {
+      "name": "postgres",
+      "version": "16.16",
+      "filename": "postgresql-16.16.tar.bz2",
+      "url": "https://ftp.postgresql.org/pub/source/v16.16/postgresql-16.16.tar.bz2",
+      "sha256": "9d5cd8633043b75740d5d59749c6b7365e6aeb53c47098b1a5e80bb18f87881a",
+      "port": 5432,
+      "service_name": "org.libscript.postgres",
+      "type": "tar.bz2",
+      "extract_dir": "databases/postgres"
+    },
+    "sqlite": {
+      "name": "sqlite",
+      "version": "3.54.1",
+      "filename": "sqlite-autoconf-3540100.tar.gz",
+      "url": "https://www.sqlite.org/2026/sqlite-autoconf-3540100.tar.gz",
+      "sha256": "926ef8d3eab93fbf6e06011901273eec076b25594a4e1cdadd50c987f4f6d64e",
+      "port": 0,
+      "service_name": "org.libscript.sqlite",
+      "type": "tar.gz",
+      "extract_dir": "databases/sqlite"
+    }
+  },
+  "applications": {
+    "gitea": {
+      "name": "gitea",
+      "version": "1.21.0",
+      "filename": "gitea-1.21.0-darwin-10.12-arm64",
+      "url": "https://github.com/go-gitea/gitea/releases/download/v1.21.0/gitea-1.21.0-darwin-10.12-arm64",
+      "sha256": "1c2449f0ebf8f7df87eeb2ec8d359be863bb784e07255f86c11a1b1b08665a9d",
+      "type": "binary",
+      "platforms": {
+        "darwin-arm64": {
+          "filename": "gitea-1.21.0-darwin-10.12-arm64",
+          "url": "https://github.com/go-gitea/gitea/releases/download/v1.21.0/gitea-1.21.0-darwin-10.12-arm64",
+          "sha256": "1c2449f0ebf8f7df87eeb2ec8d359be863bb784e07255f86c11a1b1b08665a9d",
+          "type": "binary"
+        },
+        "darwin-x64": {
+          "filename": "gitea-1.21.0-darwin-10.12-amd64",
+          "url": "https://github.com/go-gitea/gitea/releases/download/v1.21.0/gitea-1.21.0-darwin-10.12-amd64",
+          "sha256": "20f8e20d273103124acef669c91594cb6efc507babf26d118fc885a86a43ab90",
+          "type": "binary"
+        }
+      },
+      "extract_dir": "applications/gitea"
+    }
+  },
+  "codebase": {
+    "name": "gitea-binary",
+    "release_tag": "v1.21.0",
+    "archive_filename": "gitea-1.21.0-darwin-10.12-arm64",
+    "archive_url": "https://github.com/go-gitea/gitea/releases/download/v1.21.0/gitea-1.21.0-darwin-10.12-arm64",
+    "archive_sha256": "1c2449f0ebf8f7df87eeb2ec8d359be863bb784e07255f86c11a1b1b08665a9d",
+    "extract_target": "codebase"
+  },
+  "checksums": {
+    "git-2.56.1.tar.xz": "f0b0bf89264b9bd2e1c640363e7529643989da76281600473c50745cd34a607f",
+    "postgresql-16.16.tar.bz2": "9d5cd8633043b75740d5d59749c6b7365e6aeb53c47098b1a5e80bb18f87881a",
+    "sqlite-autoconf-3540100.tar.gz": "926ef8d3eab93fbf6e06011901273eec076b25594a4e1cdadd50c987f4f6d64e",
+    "gitea-1.21.0-darwin-10.12-arm64": "1c2449f0ebf8f7df87eeb2ec8d359be863bb784e07255f86c11a1b1b08665a9d",
+    "gitea-1.21.0-darwin-10.12-amd64": "20f8e20d273103124acef669c91594cb6efc507babf26d118fc885a86a43ab90"
+  }
+}
