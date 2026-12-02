@@ -102,6 +102,26 @@
       "data_dir": null,
       "shared_dll_ref_count": true
     },
+    "postgres": {
+      "upgrade_code": "E0F45901-83B4-4B21-9B5A-01D38FE81011",
+      "component_guid": "5B2783B0-9A1F-4348-9F93-87CE43C21011",
+      "title": "PostgreSQL Relational Database Server",
+      "service_name": "LibScript_PostgreSQL",
+      "default_port": 5432,
+      "install_dir": "[ProgramFiles64Folder]LibScript\\PostgreSQL",
+      "data_dir": "[CommonAppDataFolder]LibScript\\PostgreSQL\\data",
+      "shared_dll_ref_count": true
+    },
+    "nginx": {
+      "upgrade_code": "E0F45901-83B4-4B21-9B5A-01D38FE81012",
+      "component_guid": "5B2783B0-9A1F-4348-9F93-87CE43C21012",
+      "title": "Nginx HTTP & Reverse Proxy Server",
+      "service_name": "LibScript_Nginx",
+      "default_port": 80,
+      "install_dir": "[ProgramFiles64Folder]LibScript\\Nginx",
+      "data_dir": "[CommonAppDataFolder]LibScript\\Nginx\\data",
+      "shared_dll_ref_count": true
+    },
     "openedx-core": {
       "upgrade_code": "B8C8E64E-9B5A-4B7C-A5D8-0F18B9918239",
       "component_guid": "E2A89C15-99BD-4720-A0E8-A97A2E504F63",

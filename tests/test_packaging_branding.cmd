@@ -110,6 +110,17 @@ findstr /i "background-darkAqua" "%TEST_TMP_DIR%\Distribution.xml" >nul || (echo
 findstr /i "license" "%TEST_TMP_DIR%\Distribution.xml" >nul || (echo [FAIL] Distribution.xml missing license & exit /b 1)
 echo [PASS] macOS .pkg ^& .dmg branding assertions passed on Windows
 
+set "LINUX_BRAND_DIR=%TEST_TMP_DIR%\linux_brand"
+call "%LIBSCRIPT_ROOT_DIR%\synthesis\linux\synthesize_branding.cmd" "%LIBSCRIPT_ROOT_DIR%\workloads\apps\wordpress" --output-dir "!LINUX_BRAND_DIR!" >nul
+for %%L in ("copyright" "LICENSE.txt" "spdx_expression.txt" "welcome.txt" "conclusion.txt") do (
+    if not exist "!LINUX_BRAND_DIR!\%%~L" (
+        echo [FAIL] Missing Linux branding asset: %%~L
+        exit /b 1
+    )
+)
+findstr /i "copyright-format/1.0" "!LINUX_BRAND_DIR!\copyright" >nul || (echo [FAIL] Linux copyright missing DEP-5 header & exit /b 1)
+echo [PASS] Linux .deb, .rpm, ^& .apk branding assertions passed on Windows
+
 if exist "%LIBSCRIPT_ROOT_DIR%\..\cc0-assets\libscript" (
     for %%A in (
         "openedx\assets\openedx.ico"

@@ -1,0 +1,92 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "LibScript Linux Package Receipt & Reference-Counting Registry Schema",
+  "type": "object",
+  "description": "Defines canonical Debian (.deb), Red Hat (.rpm), and Alpine (.apk) package identifiers, virtual capabilities, systemd/OpenRC service names, FHS prefixes, persistent data directories, and cross-linked macOS/MSI receipt identities.",
+  "required": ["version", "components"],
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "JSON Schema URI validating this Linux package receipt registry document."
+    },
+    "version": {
+      "type": "string",
+      "description": "Semantic version of the Linux package receipt registry."
+    },
+    "components": {
+      "type": "object",
+      "description": "Map of LibScript component names to their canonical Linux package, service, and reference-counting metadata.",
+      "additionalProperties": {
+        "type": "object",
+        "description": "Canonical Linux package names, init units, FHS paths, and cross-linked macOS/MSI receipt metadata for a single component.",
+        "required": [
+          "pkg_name",
+          "title",
+          "category",
+          "install_prefix",
+          "shared_ref_counted",
+          "macos_pkg_identifier",
+          "msi_upgrade_code"
+        ],
+        "properties": {
+          "pkg_name": {
+            "type": "string",
+            "pattern": "^libscript-[a-z0-9-]+$",
+            "description": "Canonical Debian (.deb), Red Hat (.rpm), and Alpine (.apk) package name (e.g. 'libscript-postgres')."
+          },
+          "title": {
+            "type": "string",
+            "description": "Human-readable component display title shown in package descriptions and Debconf prompts."
+          },
+          "category": {
+            "type": "string",
+            "enum": ["runtimes", "databases", "webservers", "wheels", "codebase"],
+            "description": "Offline cache and 4-way sub-package partition bucket for this component."
+          },
+          "virtual_provides": {
+            "type": "array",
+            "description": "Virtual package capability tokens emitted into Provides headers across DEB, RPM, and APK.",
+            "items": {
+              "type": "string",
+              "description": "Virtual capability token (e.g. 'libscript-db-engine', 'libscript-reverse-proxy')."
+            }
+          },
+          "systemd_unit": {
+            "type": ["string", "null"],
+            "description": "Systemd service unit filename under /lib/systemd/system/<unit>, or null for pure CLI runtimes."
+          },
+          "openrc_service": {
+            "type": ["string", "null"],
+            "description": "Alpine OpenRC init script name under /etc/init.d/<service>, or null for pure CLI runtimes."
+          },
+          "default_port": {
+            "type": ["integer", "null"],
+            "description": "Default TCP listening port for daemon components, or null when not network-bound."
+          },
+          "install_prefix": {
+            "type": "string",
+            "description": "Filesystem prefix on Linux where component binaries are installed (e.g. '/opt/libscript/postgres')."
+          },
+          "data_dir": {
+            "type": ["string", "null"],
+            "description": "Persistent mutable state directory under /var/lib/libscript preserved across upgrades and standard removal unless --purge-data / dpkg --purge is invoked."
+          },
+          "shared_ref_counted": {
+            "type": "boolean",
+            "description": "Whether multiple parent stacks reference-count this component via /var/lib/libscript/receipts/<comp>/<app_id>.ref."
+          },
+          "macos_pkg_identifier": {
+            "type": "string",
+            "pattern": "^org\\.libscript\\.(component|pkg)\\.[a-z0-9-]+$",
+            "description": "Cross-linked macOS flat package receipt identifier from synthesis/macos/pkg_receipt_registry.json."
+          },
+          "msi_upgrade_code": {
+            "type": "string",
+            "pattern": "^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$",
+            "description": "Cross-linked Windows MSI UpgradeCode GUID from synthesis/msi/guid_registry.json."
+          }
+        }
+      }
+    }
+  }
+}

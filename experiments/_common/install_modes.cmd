@@ -95,11 +95,15 @@ if /i "!_fam!"=="windows" (
     exit /b !errorlevel!
 )
 if /i "!_fmt!"=="deb" (
-    call "!SCRIPT_DIR!\vagrant_substrate.cmd" exec "!_ws!" "!_fam!" "sudo DEBIAN_FRONTEND=noninteractive apt-get install -y '!_gpkg!'"
+    call "!SCRIPT_DIR!\vagrant_substrate.cmd" exec "!_ws!" "!_fam!" "sudo AGREE_ALL_LICENSES=1 DEBIAN_FRONTEND=noninteractive apt-get install -y '!_gpkg!'"
     exit /b !errorlevel!
 )
 if /i "!_fmt!"=="rpm" (
-    call "!SCRIPT_DIR!\vagrant_substrate.cmd" exec "!_ws!" "!_fam!" "sudo dnf install -y '!_gpkg!' || sudo rpm -Uvh '!_gpkg!'"
+    call "!SCRIPT_DIR!\vagrant_substrate.cmd" exec "!_ws!" "!_fam!" "sudo AGREE_ALL_LICENSES=1 dnf install -y '!_gpkg!' || sudo AGREE_ALL_LICENSES=1 rpm -Uvh '!_gpkg!'"
+    exit /b !errorlevel!
+)
+if /i "!_fmt!"=="apk" (
+    call "!SCRIPT_DIR!\vagrant_substrate.cmd" exec "!_ws!" "!_fam!" "sudo AGREE_ALL_LICENSES=1 apk add --allow-untrusted '!_gpkg!'"
     exit /b !errorlevel!
 )
 if /i "!_fmt!"=="pkg" (

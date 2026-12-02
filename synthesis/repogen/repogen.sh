@@ -1,10 +1,10 @@
 #!/bin/sh
 # ## Overview
-# Universal package repository generation and hosting engine for Debian (APT),
-# Alpine (APK), and Red Hat (RPM/YUM) distribution archives.
+# Universal package repository generation and static HTTP hosting engine for Debian (APT),
+# Alpine (APKv2), and Red Hat (RPM/YUM/DNF) distribution archives, with optional GPG & RSA signing.
 #
 # ## Usage
-# ./synthesis/repogen/repogen.sh [--all | --apk | --deb | --rpm] [--serve [port]] [repo_base_dir]
+# ./synthesis/repogen/repogen.sh [--all | --apk | --deb | --rpm] [--gpg-key <id>] [--apk-key <pem>] [--serve [port]] [repo_base_dir]
 
 set -feu
 
@@ -21,9 +21,9 @@ fi
 
 case "${STACK+x}" in
   *':'"${THIS_FILE}"':'*)
-    printf '[STOP]     processing "%s"\n' "${THIS_FILE}" >&2
+    if [ "${LIBSCRIPT_DEBUG:-0}" = '1' ]; then printf '[STOP]     processing "%s"\n' "${THIS_FILE}" >&2; fi
     if (return 0 2>/dev/null); then return; else exit 0; fi ;;
-  *) printf '[CONTINUE] processing "%s"\n' "${THIS_FILE}" >&2 ;;
+  *) if [ "${LIBSCRIPT_DEBUG:-0}" = '1' ]; then printf '[CONTINUE] processing "%s"\n' "${THIS_FILE}" >&2; fi ;;
 esac
 export STACK="${STACK:-}${THIS_FILE}"':'
 SCRIPT_DIR=$(cd -- "$(dirname -- "${THIS_FILE}")" && pwd)
@@ -35,19 +35,26 @@ REPO_BASE="${LIBSCRIPT_ROOT_DIR}/build/packages"
 ACTION='all'
 SERVE=0
 PORT=8080
+GPG_KEY="${LINUX_GPG_KEY_ID:-}"
+APK_KEY="${LINUX_APK_PRIVATE_KEY:-}"
 
 while [ $# -gt 0 ]; do
   case "$1" in
-    --apk) ACTION="apk"; shift ;;
-    --deb) ACTION="deb"; shift ;;
-    --rpm) ACTION="rpm"; shift ;;
-    --all) ACTION="all"; shift ;;
+    --apk) ACTION='apk'; shift ;;
+    --deb) ACTION='deb'; shift ;;
+    --rpm) ACTION='rpm'; shift ;;
+    --all) ACTION='all'; shift ;;
+    --gpg-key) GPG_KEY="$2"; shift 2 ;;
+    --gpg-key=*) GPG_KEY="${1#*=}"; shift ;;
+    --apk-key) APK_KEY="$2"; shift 2 ;;
+    --apk-key=*) APK_KEY="${1#*=}"; shift ;;
     --serve)
       SERVE=1
       shift
-      if [ $# -gt 0 ] && case "$1" in [0-9]*) true ;; *) false ;; esac; then
-        PORT="$1"
-        shift
+      if [ $# -gt 0 ]; then
+        case "$1" in
+          [0-9]*) PORT="$1"; shift ;;
+        esac
       fi
       ;;
     *)
@@ -59,23 +66,42 @@ while [ $# -gt 0 ]; do
   esac
 done
 
-mkdir -p "$REPO_BASE/apk" "$REPO_BASE/deb" "$REPO_BASE/rpm"
+export LINUX_GPG_KEY_ID="$GPG_KEY"
+export LINUX_APK_PRIVATE_KEY="$APK_KEY"
+
+if [ "$ACTION" = 'all' ]; then
+  mkdir -p "$REPO_BASE/apk" "$REPO_BASE/deb" "$REPO_BASE/rpm"
+  APK_DIR="$REPO_BASE/apk"
+  DEB_DIR="$REPO_BASE/deb"
+  RPM_DIR="$REPO_BASE/rpm"
+else
+  # Support passing either a parent repo dir containing deb/rpm/apk subdirs or a direct package dir
+  if [ -d "${REPO_BASE}/${ACTION}" ]; then
+    APK_DIR="${REPO_BASE}/apk"
+    DEB_DIR="${REPO_BASE}/deb"
+    RPM_DIR="${REPO_BASE}/rpm"
+  else
+    mkdir -p "$REPO_BASE"
+    APK_DIR="$REPO_BASE"
+    DEB_DIR="$REPO_BASE"
+    RPM_DIR="$REPO_BASE"
+  fi
+fi
 
 printf '[REPOGEN] Running repository generator for mode: %s...\n' "$ACTION"
 
-if [ "$ACTION" = "all" ] || [ "$ACTION" = "apk" ]; then
-  "${LIBSCRIPT_ROOT_DIR}/synthesis/repogen/apk_index.sh" "$REPO_BASE/apk"
+if [ "$ACTION" = 'all' ] || [ "$ACTION" = 'apk' ]; then
+  "${LIBSCRIPT_ROOT_DIR}/synthesis/repogen/apk_index.sh" "$APK_DIR"
 fi
 
-if [ "$ACTION" = "all" ] || [ "$ACTION" = "deb" ]; then
-  "${LIBSCRIPT_ROOT_DIR}/synthesis/repogen/deb_index.sh" "$REPO_BASE/deb"
+if [ "$ACTION" = 'all' ] || [ "$ACTION" = 'deb' ]; then
+  "${LIBSCRIPT_ROOT_DIR}/synthesis/repogen/deb_index.sh" "$DEB_DIR"
 fi
 
-if [ "$ACTION" = "all" ] || [ "$ACTION" = "rpm" ]; then
-  "${LIBSCRIPT_ROOT_DIR}/synthesis/repogen/rpm_index.sh" "$REPO_BASE/rpm"
+if [ "$ACTION" = 'all' ] || [ "$ACTION" = 'rpm' ]; then
+  "${LIBSCRIPT_ROOT_DIR}/synthesis/repogen/rpm_index.sh" "$RPM_DIR"
 fi
 
-# Export universal trust store keys
 KEY_DIR="${REPO_BASE}/keys"
 mkdir -p "$KEY_DIR"
 
@@ -95,12 +121,12 @@ printf '[OK] All repository metadata generated under: %s\n' "$REPO_BASE"
 
 if [ "$SERVE" -eq 1 ]; then
   printf '[REPOGEN-SERVER] Launching static HTTP repository server on port %s...\n' "$PORT"
-  if command -v python3 >/dev/null 2>&1; then
-    exec python3 -m http.server "$PORT" --directory "$REPO_BASE"
-  elif command -v python >/dev/null 2>&1; then
-    exec python -m SimpleHTTPServer "$PORT"
+  if [ -x "${LIBSCRIPT_ROOT_DIR}/libscript-rest-api/build/libscript_httpd" ]; then
+    exec "${LIBSCRIPT_ROOT_DIR}/libscript-rest-api/build/libscript_httpd" --port "$PORT"
+  elif command -v busybox >/dev/null 2>&1; then
+    exec busybox httpd -f -p "$PORT" -h "$REPO_BASE"
   else
-    printf '[WARN] python3 not found; unable to start background HTTP server.\n' >&2
+    printf '[WARN] Native HTTP server binary not found; build libscript-rest-api or serve %s via nginx/caddy.\n' "$REPO_BASE" >&2
   fi
 fi
 

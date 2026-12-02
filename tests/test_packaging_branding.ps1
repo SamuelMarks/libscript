@@ -128,6 +128,23 @@ function Test-BrandingGeneration {
     }
     Write-Host "[PASS] PowerShell macOS .pkg & .dmg branding assertions passed"
 
+    # 5. Linux .deb, .rpm, & .apk branding synthesis
+    $linuxBrandDir = Join-Path $TestTmpDir "linux_brand"
+    $synthLinuxCmd = Join-Path $LibscriptRootDir "synthesis\linux\synthesize_branding.cmd"
+    if ($IsWindows -and (Test-Path $synthLinuxCmd)) {
+        & cmd.exe /c "call `"$synthLinuxCmd`" `"$wpDir`" --output-dir `"$linuxBrandDir`"" | Out-Null
+    } else {
+        $synthLinuxSh = Join-Path $LibscriptRootDir "synthesis/linux/synthesize_branding.sh"
+        & /bin/sh "$synthLinuxSh" "$wpDir" --output-dir "$linuxBrandDir" | Out-Null
+    }
+    foreach ($req in @("copyright", "LICENSE.txt", "spdx_expression.txt", "welcome.txt", "conclusion.txt")) {
+        $lp = Join-Path $linuxBrandDir $req
+        if (-not (Test-Path $lp)) {
+            throw "[FAIL] Missing Linux branding asset: $req"
+        }
+    }
+    Write-Host "[PASS] PowerShell Linux .deb, .rpm, & .apk branding assertions passed"
+
     Write-Host "=== All PowerShell branding tests passed! ==="
 }
 

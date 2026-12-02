@@ -115,6 +115,32 @@ grep -q '<license ' "$DIST_XML" || { printf '[FAIL] Distribution.xml missing <li
 grep -q '<conclusion ' "$DIST_XML" || { printf '[FAIL] Distribution.xml missing <conclusion>\n' >&2; exit 1; }
 printf '[PASS] macOS .pkg & .dmg branding synthesis assertions passed\n'
 
+# 4c. Test Linux .deb, .rpm, & .apk Branding, DEP-5 Copyright, .desktop, & Debconf Synthesis
+LINUX_BRAND_DIR="${TEST_TMP_DIR}/linux_brand"
+"${LIBSCRIPT_ROOT_DIR}/synthesis/linux/synthesize_branding.sh" "${LIBSCRIPT_ROOT_DIR}/workloads/apps/wordpress" --output-dir "$LINUX_BRAND_DIR" >/dev/null
+for _lfile in \
+  copyright \
+  LICENSE.txt \
+  spdx_expression.txt \
+  welcome.txt \
+  conclusion.txt; do
+  if [ ! -s "${LINUX_BRAND_DIR}/${_lfile}" ]; then
+    printf '[FAIL] Missing or empty Linux branding asset: %s\n' "$_lfile" >&2
+    exit 1
+  fi
+done
+grep -q 'copyright-format/1.0' "${LINUX_BRAND_DIR}/copyright" || { printf '[FAIL] Linux copyright missing DEP-5 header\n' >&2; exit 1; }
+set +f
+_desk_found=0
+for _df in "${LINUX_BRAND_DIR}"/applications/*.desktop; do
+  if [ -f "$_df" ] && grep -q '^\[Desktop Entry\]' "$_df"; then
+    _desk_found=1
+  fi
+done
+set -f
+[ "$_desk_found" -eq 1 ] || { printf '[FAIL] Linux branding missing freedesktop.org .desktop launcher\n' >&2; exit 1; }
+printf '[PASS] Linux .deb, .rpm, & .apk branding synthesis assertions passed\n'
+
 # 5. Verify companion cc0-assets branding assets if repository is present
 if [ -d "${LIBSCRIPT_ROOT_DIR}/../cc0-assets/libscript" ]; then
   for _asset in \

@@ -1,0 +1,51 @@
+{
+  "$schema": "../../../synthesis/msi/offline.schema.json",
+  "name": "gitea",
+  "title": "Gitea Linux Air-Gapped Offline Bundle",
+  "version": "1.22.3",
+  "target_platform": "linux-x64",
+  "runtimes": {
+    "python": {
+      "name": "python",
+      "version": "3.12.7",
+      "filename": "python-3.12.7-linux-x86_64.tar.gz",
+      "url": "https://github.com/indygreg/python-build-standalone/releases/download/20241016/cpython-3.12.7+20241016-x86_64-unknown-linux-gnu-install_only.tar.gz",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "type": "tar.gz"
+    }
+  },
+  "databases": {
+    "postgres": {
+      "name": "postgres",
+      "version": "16.4",
+      "filename": "postgresql-16.4-linux-x86_64.tar.gz",
+      "url": "https://ftp.postgresql.org/pub/source/v16.4/postgresql-16.4.tar.gz",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "port": 5432,
+      "type": "tar.gz"
+    },
+    "redis": {
+      "name": "redis",
+      "version": "7.2.5",
+      "filename": "redis-7.2.5-linux-x86_64.tar.gz",
+      "url": "https://download.redis.io/releases/redis-7.2.5.tar.gz",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "port": 6379,
+      "type": "tar.gz"
+    }
+  },
+  "codebase": {
+    "name": "gitea",
+    "release_tag": "v1.22.3",
+    "archive_filename": "gitea-1.22.3-linux-amd64.tar.gz",
+    "archive_url": "https://dl.gitea.com/gitea/1.22.3/gitea-1.22.3-linux-amd64.xz",
+    "archive_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "extract_target": "/opt/libscript/gitea"
+  },
+  "checksums": {
+    "python-3.12.7-linux-x86_64.tar.gz": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "postgresql-16.4-linux-x86_64.tar.gz": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "redis-7.2.5-linux-x86_64.tar.gz": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "gitea-1.22.3-linux-amd64.tar.gz": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  }
+}

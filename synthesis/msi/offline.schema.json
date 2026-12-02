@@ -20,7 +20,7 @@
     "target_platform": {
       "type": "string",
       "default": "windows-x64",
-      "description": "Target operating system and architecture (e.g. 'windows-x64', 'darwin-arm64', 'darwin-x64', 'linux-x86_64')."
+      "description": "Target operating system and architecture (e.g. 'windows-x64', 'darwin-arm64', 'darwin-x64', 'linux-x64', 'linux-arm64', 'linux-musl-x64', 'linux-musl-arm64')."
     },
     "platforms": {
       "type": "object",
@@ -98,9 +98,13 @@
               "tgz",
               "tar.xz",
               "tar.bz2",
+              "tar.zst",
               "exe",
               "dmg",
               "pkg",
+              "deb",
+              "rpm",
+              "apk",
               "binary",
               "file"
             ],
@@ -166,9 +170,13 @@
               "tgz",
               "tar.xz",
               "tar.bz2",
+              "tar.zst",
               "exe",
               "dmg",
               "pkg",
+              "deb",
+              "rpm",
+              "apk",
               "binary",
               "file"
             ],
@@ -234,9 +242,13 @@
               "tgz",
               "tar.xz",
               "tar.bz2",
+              "tar.zst",
               "exe",
               "dmg",
               "pkg",
+              "deb",
+              "rpm",
+              "apk",
               "binary",
               "file"
             ],
@@ -294,9 +306,13 @@
               "tgz",
               "tar.xz",
               "tar.bz2",
+              "tar.zst",
               "exe",
               "dmg",
               "pkg",
+              "deb",
+              "rpm",
+              "apk",
               "binary",
               "file"
             ],

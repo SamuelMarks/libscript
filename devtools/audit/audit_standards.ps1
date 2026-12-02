@@ -611,7 +611,7 @@ function Audit-File {
                     Log-Violation -File $FilePath -Rule "RAW_NETWORK_FETCH" -Details "Raw curl/wget/aria2c network call found (delegate to libscript_download or libscript_fetch_stdout)."
                 }
             }
-            if ($normPath -notmatch '(engine/common/(pkg_mgr|service)\.sh|_lib/package-managers/|synthesis/distro/linux/|docker)') {
+            if ($normPath -notmatch '(engine/common/(pkg_mgr|service)\.sh|_lib/package-managers/|synthesis/distro/linux/|synthesis/linux/|docker)') {
                 if ($rawPkgLines.Count -gt 0) {
                     Log-Violation -File $FilePath -Rule "RAW_PACKAGE_MANAGER" -Details "Raw package manager usage found (delegate to pkg_mgr.sh / libscript_depends)."
                 }
@@ -621,7 +621,7 @@ function Audit-File {
                     Log-Violation -File $FilePath -Rule "RAW_DAEMON_MANAGER" -Details "Raw init/daemon manager usage found (delegate to engine/common/service.sh or service_install.sh)."
                 }
             }
-            if ($normPath -notmatch '(engine/common/remote_sync\.sh|_lib/utilities/(rsync|openssh)/|synthesis/(msi|macos)/|vagrant/)') {
+            if ($normPath -notmatch '(engine/common/remote_sync\.sh|_lib/utilities/(rsync|openssh)/|synthesis/(msi|macos|linux)/|vagrant/)') {
                 if ($rawSyncLines.Count -gt 0) {
                     Log-Violation -File $FilePath -Rule "RAW_REMOTE_SYNC" -Details "Raw rsync/scp call found (delegate to engine/common/remote_sync.sh)."
                 }
@@ -631,7 +631,7 @@ function Audit-File {
                     Log-Violation -File $FilePath -Rule "RAW_PYTHON_VENV" -Details "Explicit Python venv creation found (delegate to engine/common/python_env.sh)."
                 }
             }
-            if ($normPath -notmatch '(engine/common/priv\.sh|_lib/base-system/sudo/|vagrant/|synthesis/(msi|macos)/|workloads/services/|infrastructure/cli_actions/|^cli/)') {
+            if ($normPath -notmatch '(engine/common/priv\.sh|_lib/base-system/sudo/|vagrant/|synthesis/(msi|macos|linux)/|workloads/services/|infrastructure/cli_actions/|^cli/)') {
                 if ($rawPrivLines.Count -gt 0) {
                     Log-Violation -File $FilePath -Rule "RAW_PRIV_ESCALATION" -Details "Raw sudo invocation found (delegate to priv / priv_as from engine/common/priv.sh)."
                 }
@@ -646,7 +646,7 @@ function Audit-File {
                     Log-Violation -File $FilePath -Rule "RAW_UUID_GEN" -Details "Non-deterministic UUID generation found (delegate to engine/common/uuid_gen.sh)."
                 }
             }
-            if ($normPath -notmatch '(engine/common/(hw_tune|source_builder)\.sh|synthesis/(msi|macos)/)') {
+            if ($normPath -notmatch '(engine/common/(hw_tune|source_builder)\.sh|synthesis/(msi|macos|linux)/)') {
                 if ($rawHwLines.Count -gt 0) {
                     Log-Violation -File $FilePath -Rule "RAW_HW_DETECT" -Details "Raw hardware core/RAM query found (delegate to engine/common/hw_tune.sh)."
                 }

@@ -110,11 +110,15 @@ im_run_headless_install() {
       ;;
     *:deb)
       # libscript-allow-raw-pkg libscript-allow-raw-priv
-      vs_exec_guest "$_im_ws" "$_im_fam" "sudo DEBIAN_FRONTEND=noninteractive apt-get install -y '${_im_gpkg}' >'${_im_guest_dir}/install_headless.log' 2>&1 || (sudo dpkg -i '${_im_gpkg}' >>'${_im_guest_dir}/install_headless.log' 2>&1 || sudo DEBIAN_FRONTEND=noninteractive apt-get -f install -y >>'${_im_guest_dir}/install_headless.log' 2>&1)"
+      vs_exec_guest "$_im_ws" "$_im_fam" "sudo AGREE_ALL_LICENSES=1 DEBIAN_FRONTEND=noninteractive apt-get install -y '${_im_gpkg}' >'${_im_guest_dir}/install_headless.log' 2>&1 || (sudo AGREE_ALL_LICENSES=1 DEBIAN_FRONTEND=noninteractive dpkg -i '${_im_gpkg}' >>'${_im_guest_dir}/install_headless.log' 2>&1 || sudo AGREE_ALL_LICENSES=1 DEBIAN_FRONTEND=noninteractive apt-get -f install -y >>'${_im_guest_dir}/install_headless.log' 2>&1)"
       ;;
     *:rpm)
       # libscript-allow-raw-pkg libscript-allow-raw-priv
-      vs_exec_guest "$_im_ws" "$_im_fam" "if command -v dnf >/dev/null 2>&1; then sudo dnf install -y '${_im_gpkg}' >'${_im_guest_dir}/install_headless.log' 2>&1; else sudo rpm -Uvh '${_im_gpkg}' >'${_im_guest_dir}/install_headless.log' 2>&1; fi"
+      vs_exec_guest "$_im_ws" "$_im_fam" "if command -v dnf >/dev/null 2>&1; then sudo AGREE_ALL_LICENSES=1 dnf install -y '${_im_gpkg}' >'${_im_guest_dir}/install_headless.log' 2>&1; else sudo AGREE_ALL_LICENSES=1 rpm -Uvh '${_im_gpkg}' >'${_im_guest_dir}/install_headless.log' 2>&1; fi"
+      ;;
+    *:apk)
+      # libscript-allow-raw-pkg libscript-allow-raw-priv
+      vs_exec_guest "$_im_ws" "$_im_fam" "sudo AGREE_ALL_LICENSES=1 apk add --allow-untrusted '${_im_gpkg}' >'${_im_guest_dir}/install_headless.log' 2>&1"
       ;;
     macos:pkg|*:pkg)
       # libscript-allow-raw-pkg libscript-allow-raw-priv

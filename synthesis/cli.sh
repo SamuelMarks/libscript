@@ -83,10 +83,22 @@ case "$SUBCMD" in
     case "$_bi_fmt" in
       pkg) exec "${LIBSCRIPT_ROOT_DIR}/synthesis/macos/build_pkg.sh" "$@" ;;
       dmg) exec "${LIBSCRIPT_ROOT_DIR}/synthesis/macos/build_dmg.sh" "$@" ;;
+      deb) exec "${LIBSCRIPT_ROOT_DIR}/synthesis/linux/build_deb.sh" "$@" ;;
+      rpm) exec "${LIBSCRIPT_ROOT_DIR}/synthesis/linux/build_rpm.sh" "$@" ;;
+      apk) exec "${LIBSCRIPT_ROOT_DIR}/synthesis/linux/build_apk.sh" "$@" ;;
       *) exec "${LIBSCRIPT_ROOT_DIR}/synthesis/msi/build_msi.sh" "$@" ;;
     esac
     ;;
   hydrate-cache)
+    _hc_linux=0
+    for _hc_arg in "$@"; do
+      case "$_hc_arg" in
+        *.linux.json|--format=deb|--format=rpm|--format=apk|--format=linux) _hc_linux=1 ;;
+      esac
+    done
+    if [ "$_hc_linux" -eq 1 ]; then
+      exec "${LIBSCRIPT_ROOT_DIR}/synthesis/linux/hydrate_offline_cache.sh" "$@"
+    fi
     exec "${LIBSCRIPT_ROOT_DIR}/synthesis/msi/hydrate_offline_cache.sh" "$@"
     ;;
   distro)
@@ -135,9 +147,18 @@ case "${pkg_type:-}" in
       *) source_format_driver "${LIBSCRIPT_ROOT_DIR}/synthesis/formats/dmg.sh" "$@" ;;
     esac
     ;;
-  deb) source_format_driver "${LIBSCRIPT_ROOT_DIR}/synthesis/formats/deb.sh" "$@" ;;
-  rpm) source_format_driver "${LIBSCRIPT_ROOT_DIR}/synthesis/formats/rpm.sh" "$@" ;;
-  apk) source_format_driver "${LIBSCRIPT_ROOT_DIR}/synthesis/formats/apk.sh" "$@" ;;
+  deb|rpm|apk)
+    _linux_emit_script=0
+    for _la in "$@"; do
+      if [ "$_la" = '--emit-script' ]; then _linux_emit_script=1; fi
+    done
+    if [ "$_linux_emit_script" -eq 0 ]; then
+      case "${1:-}" in
+        workloads/apps/*|openedx|*.json) exec "${LIBSCRIPT_ROOT_DIR}/synthesis/linux/build_${pkg_type}.sh" "$@" ;;
+      esac
+    fi
+    source_format_driver "${LIBSCRIPT_ROOT_DIR}/synthesis/formats/${pkg_type}.sh" "$@"
+    ;;
   txz) source_format_driver "${LIBSCRIPT_ROOT_DIR}/synthesis/formats/txz.sh" "$@" ;;
   tui) source_format_driver "${LIBSCRIPT_ROOT_DIR}/synthesis/formats/tui.sh" "$@" ;;
   linux-distro|linux_distro) exec "${LIBSCRIPT_ROOT_DIR}/synthesis/formats/linux_distro.sh" "$@" ;;

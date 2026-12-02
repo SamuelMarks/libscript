@@ -181,7 +181,7 @@ call "!LIBSCRIPT_ROOT_DIR!\synthesis\distro\synthesize-image.cmd" %2 %3 %4 %5 %6
 exit /b !errorlevel!
 
 :: ## do_build_installer
-:: Dispatches full-stack installer synthesis (--format=msi|pkg|dmg, defaulting to msi).
+:: Dispatches full-stack installer synthesis (--format=msi|pkg|dmg|deb|rpm|apk, defaulting to msi).
 :do_build_installer
 set "_BI_FMT=msi"
 for %%A in (%2 %3 %4 %5 %6 %7 %8 %9) do (
@@ -196,12 +196,31 @@ if /i "!_BI_FMT!"=="dmg" (
     call "!LIBSCRIPT_ROOT_DIR!\synthesis\macos\build_dmg.cmd" %2 %3 %4 %5 %6 %7 %8 %9
     exit /b !errorlevel!
 )
+if /i "!_BI_FMT!"=="deb" (
+    call "!LIBSCRIPT_ROOT_DIR!\synthesis\linux\build_deb.cmd" %2 %3 %4 %5 %6 %7 %8 %9
+    exit /b !errorlevel!
+)
+if /i "!_BI_FMT!"=="rpm" (
+    call "!LIBSCRIPT_ROOT_DIR!\synthesis\linux\build_rpm.cmd" %2 %3 %4 %5 %6 %7 %8 %9
+    exit /b !errorlevel!
+)
+if /i "!_BI_FMT!"=="apk" (
+    call "!LIBSCRIPT_ROOT_DIR!\synthesis\linux\build_apk.cmd" %2 %3 %4 %5 %6 %7 %8 %9
+    exit /b !errorlevel!
+)
 call "!LIBSCRIPT_ROOT_DIR!\synthesis\msi\build_msi.cmd" %2 %3 %4 %5 %6 %7 %8 %9
 exit /b !errorlevel!
 
 :: ## do_hydrate_cache
-:: Dispatches offline installer cache hydration to synthesis\msi\hydrate_offline_cache.cmd.
+:: Dispatches offline installer cache hydration to synthesis\msi or synthesis\linux.
 :do_hydrate_cache
+for %%A in (%2 %3 %4 %5 %6 %7 %8 %9) do (
+    set "_HT=%%~A"
+    if /i "!_HT:~-11!"==".linux.json" (
+        call "!LIBSCRIPT_ROOT_DIR!\synthesis\linux\hydrate_offline_cache.cmd" %2 %3 %4 %5 %6 %7 %8 %9
+        exit /b !errorlevel!
+    )
+)
 call "!LIBSCRIPT_ROOT_DIR!\synthesis\msi\hydrate_offline_cache.cmd" %2 %3 %4 %5 %6 %7 %8 %9
 exit /b !errorlevel!
 
@@ -257,18 +276,30 @@ exit /b !errorlevel!
 :: ## fmt_deb
 :: Dispatches Debian .deb package generation.
 :fmt_deb
+if /i "%~1"=="openedx" (
+    call "!LIBSCRIPT_ROOT_DIR!\synthesis\linux\build_deb.cmd" %1 %2 %3 %4 %5 %6 %7 %8 %9
+    exit /b !errorlevel!
+)
 call "!LIBSCRIPT_ROOT_DIR!\synthesis\formats\deb.cmd" %1 %2 %3 %4 %5 %6 %7 %8 %9
 exit /b !errorlevel!
 
 :: ## fmt_rpm
 :: Dispatches RPM package generation.
 :fmt_rpm
+if /i "%~1"=="openedx" (
+    call "!LIBSCRIPT_ROOT_DIR!\synthesis\linux\build_rpm.cmd" %1 %2 %3 %4 %5 %6 %7 %8 %9
+    exit /b !errorlevel!
+)
 call "!LIBSCRIPT_ROOT_DIR!\synthesis\formats\rpm.cmd" %1 %2 %3 %4 %5 %6 %7 %8 %9
 exit /b !errorlevel!
 
 :: ## fmt_apk
 :: Dispatches Alpine .apk package generation.
 :fmt_apk
+if /i "%~1"=="openedx" (
+    call "!LIBSCRIPT_ROOT_DIR!\synthesis\linux\build_apk.cmd" %1 %2 %3 %4 %5 %6 %7 %8 %9
+    exit /b !errorlevel!
+)
 call "!LIBSCRIPT_ROOT_DIR!\synthesis\formats\apk.cmd" %1 %2 %3 %4 %5 %6 %7 %8 %9
 exit /b !errorlevel!
 

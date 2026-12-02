@@ -109,7 +109,7 @@ report_sh_violation() {
       ;;
     RAW_PACKAGE_MANAGER)
       case "$file" in
-        *engine/common/pkg_mgr.sh|*engine/common/service.sh|*_lib/package-managers/*|*synthesis/distro/linux/*|*tests/*|*devtools/ci/*|*devtools/audit/*|*docker*) ;;
+        *engine/common/pkg_mgr.sh|*engine/common/service.sh|*_lib/package-managers/*|*synthesis/distro/linux/*|*synthesis/linux/*|*tests/*|*devtools/ci/*|*devtools/audit/*|*docker*) ;;
         *) log_failure "$file" "$v_rule" "$v_msg" ;;
       esac
       ;;
@@ -127,7 +127,7 @@ report_sh_violation() {
       ;;
     RAW_REMOTE_SYNC)
       case "$file" in
-        *engine/common/remote_sync.sh|*_lib/utilities/rsync/*|*_lib/utilities/openssh/*|*synthesis/msi/*|*synthesis/macos/*|*devtools/*|*tests/*|*vagrant/*) ;;
+        *engine/common/remote_sync.sh|*_lib/utilities/rsync/*|*_lib/utilities/openssh/*|*synthesis/msi/*|*synthesis/macos/*|*synthesis/linux/*|*devtools/*|*tests/*|*vagrant/*) ;;
         *) log_failure "$file" "$v_rule" "$v_msg" ;;
       esac
       ;;
@@ -139,7 +139,7 @@ report_sh_violation() {
       ;;
     RAW_PRIV_ESCALATION)
       case "$file" in
-        *engine/common/priv.sh|*_lib/base-system/sudo/*|*devtools/*|*tests/*|*vagrant/*|*synthesis/msi/*|*synthesis/macos/*|*workloads/services/*|*infrastructure/cli_actions/*|cli/*) ;;
+        *engine/common/priv.sh|*_lib/base-system/sudo/*|*devtools/*|*tests/*|*vagrant/*|*synthesis/msi/*|*synthesis/macos/*|*synthesis/linux/*|*workloads/services/*|*infrastructure/cli_actions/*|cli/*) ;;
         *) log_failure "$file" "$v_rule" "$v_msg" ;;
       esac
       ;;
@@ -157,7 +157,7 @@ report_sh_violation() {
       ;;
     RAW_HW_DETECT)
       case "$file" in
-        *engine/common/hw_tune.sh|*engine/common/source_builder.sh|*devtools/*|*tests/*|*synthesis/msi/*|*synthesis/macos/*) ;;
+        *engine/common/hw_tune.sh|*engine/common/source_builder.sh|*devtools/*|*tests/*|*synthesis/msi/*|*synthesis/macos/*|*synthesis/linux/*) ;;
         *) log_failure "$file" "$v_rule" "$v_msg" ;;
       esac
       ;;
@@ -245,7 +245,7 @@ report_cmd_violation() {
       ;;
     RAW_PACKAGE_MANAGER)
       case "$file" in
-        *engine/common/pkg_mgr.cmd|*_lib/package-managers/*|*devtools/*|*tests/*) ;;
+        *engine/common/pkg_mgr.cmd|*_lib/package-managers/*|*synthesis/linux/*|*devtools/*|*tests/*) ;;
         *) log_failure "$file" "$v_rule" "$v_msg" ;;
       esac
       ;;
@@ -257,7 +257,7 @@ report_cmd_violation() {
       ;;
     RAW_REMOTE_SYNC)
       case "$file" in
-        *engine/common/remote_sync.cmd|*_lib/utilities/rsync/*|*_lib/utilities/openssh/*|*synthesis/msi/*|*synthesis/macos/*|*devtools/*|*tests/*|*vagrant/*) ;;
+        *engine/common/remote_sync.cmd|*_lib/utilities/rsync/*|*_lib/utilities/openssh/*|*synthesis/msi/*|*synthesis/macos/*|*synthesis/linux/*|*devtools/*|*tests/*|*vagrant/*) ;;
         *) log_failure "$file" "$v_rule" "$v_msg" ;;
       esac
       ;;

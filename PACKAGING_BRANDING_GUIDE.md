@@ -13,9 +13,9 @@ firmware, and Cloud Marketplace targets.
 | **NSIS (.exe)**                  | `synthesis/formats/nsis.*` (`synthesis/msi/template_nsis.*`) | Modern UI `Page license`             | `MUI_ICON` (`.ico`)                 | `MUI_HEADERIMAGE_BITMAP`       | `MUI_WELCOMEFINISHPAGE_BITMAP` | `/S`                             |
 | **macOS Disk Image (.dmg)**      | `synthesis/formats/dmg.*` (`synthesis/macos/build_dmg.*`)    | Embedded UDIF SLA + HTML/RTF EULA    | `.VolumeIcon.icns` & `.app` `.icns` | N/A                            | Finder background (600x400)    | `run_pkg_dmg.sh --headless`      |
 | **macOS Flat Package (.pkg)**    | `synthesis/formats/pkg.*` (`synthesis/macos/build_pkg.*`)    | HTML/RTF EULA + `AGREE_ALL_LICENSES` | Package bundle `.icns`              | Aqua + `darkAqua` (620x418)    | Aqua + `darkAqua` (620x418)    | `installer -pkg ... -target /`   |
-| **Debian (.deb)**                | `synthesis/formats/deb.*`                                    | `/usr/share/doc/.../copyright`       | Desktop icon `/usr/share/pixmaps`   | N/A                            | N/A                            | `DEBIAN_FRONTEND=noninteractive` |
-| **Red Hat (.rpm)**               | `synthesis/formats/rpm.*`                                    | `/usr/share/licenses/.../LICENSE`    | Desktop icon `/usr/share/pixmaps`   | N/A                            | N/A                            | `-y` / `--nogpgcheck`            |
-| **Alpine Linux (.apk)**          | `synthesis/formats/apk.*`                                    | Package metadata license field       | N/A                                 | N/A                            | N/A                            | `--no-interactive`               |
+| **Debian (.deb)**                | `synthesis/formats/deb.*` (`synthesis/linux/build_deb.*`)    | DEP-5 `copyright` + Debconf EULA     | `.desktop` + `/usr/share/icons`     | Debconf `whiptail` title       | Debconf wizard dialogs         | `AGREE_ALL_LICENSES=1` + preseed |
+| **Red Hat (.rpm)**               | `synthesis/formats/rpm.*` (`synthesis/linux/build_rpm.*`)    | `%license` + `AGREE_ALL_LICENSES=1`  | `.desktop` + `/usr/share/pixmaps`   | N/A                            | N/A                            | `AGREE_ALL_LICENSES=1 dnf -y`    |
+| **Alpine Linux (.apk)**          | `synthesis/formats/apk.*` (`synthesis/linux/build_apk.*`)    | `LICENSE` + `AGREE_ALL_LICENSES=1`   | `.desktop` + `/usr/share/pixmaps`   | N/A                            | N/A                            | `AGREE_ALL_LICENSES=1 apk add`   |
 | **FreeBSD Package (.txz)**       | `synthesis/formats/txz.*`                                    | `/usr/local/share/licenses/...`      | Desktop entry / pixmap              | N/A                            | N/A                            | `pkg add -y`                     |
 | **Live Multiboot Media (.iso)**  | `devtools/build_live_installer.*`                            | Scrollable EULA / RTF & Text         | Branded boot splash & desktop       | Top wizard banner              | Welcome sidebar dialog         | `msiexec /i ... /qn`             |
 | **Terminal UI (TUI)**            | `synthesis/formats/tui.*`                                    | Terminal pager with `[Y/n]` prompt   | ASCII / Sixel logo display          | Header bar                     | N/A                            | `--accept-license --yes`         |
@@ -88,7 +88,8 @@ All packaging generators accept normalized command-line flags across POSIX `/bin
 ## Dual & Streaming Distribution Variants (`--online`, `--online-remote-pkgs`, `--offline`)
 
 LibScript supports building online, remote-streaming, and air-gapped offline variants from the same
-stack recipes (see [WINDOWS_MSI.md](WINDOWS_MSI.md) and [MACOS_PKG_DMG.md](MACOS_PKG_DMG.md)):
+stack recipes (see [WINDOWS_MSI.md](WINDOWS_MSI.md), [MACOS_PKG_DMG.md](MACOS_PKG_DMG.md), and
+[LINUX_DEB_RPM_APK.md](LINUX_DEB_RPM_APK.md)):
 
 1. **Online Variant (`--online`)**:
    - Lightweight installer (~4 MB).
@@ -105,8 +106,10 @@ stack recipes (see [WINDOWS_MSI.md](WINDOWS_MSI.md) and [MACOS_PKG_DMG.md](MACOS
    - Pre-bundles runtimes, datastore binaries, pip wheels, and codebase archives.
    - Strictly prohibits network access during installation.
    - Utilizes 4-way multi-cabinet partitioning in WiX (`engine.cab`, `runtimes.cab`,
-     `databases.cab`, `codebase.cab`) and 4-way sub-package partitioning in macOS flat `.pkg`s
-     (`engine.pkg`, `runtimes.pkg`, `databases.pkg`, `codebase.pkg`).
+     `databases.cab`, `codebase.cab`), 4-way sub-package partitioning in macOS flat `.pkg`s
+     (`engine.pkg`, `runtimes.pkg`, `databases.pkg`, `codebase.pkg`), and 4-way sub-package +
+     `<app>-meta` partitioning across Linux `.deb`, `.rpm`, and `.apk` suites (`<app>-engine`,
+     `<app>-runtimes`, `<app>-databases`, `<app>-codebase`).
    - Recommended for secure intranets, defense, banking, and air-gapped server environments.
 
 ---

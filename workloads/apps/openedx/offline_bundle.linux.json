@@ -1,0 +1,111 @@
+{
+  "$schema": "../../../synthesis/msi/offline.schema.json",
+  "name": "openedx",
+  "title": "Open edX Platform Linux Air-Gapped Offline Bundle",
+  "version": "22.1.0",
+  "target_platform": "linux-x64",
+  "platforms": {
+    "linux-x64": {
+      "runtimes": {
+        "python": {
+          "filename": "python-3.11.10-linux-x86_64.tar.gz",
+          "url": "https://github.com/indygreg/python-build-standalone/releases/download/20241016/cpython-3.11.10+20241016-x86_64-unknown-linux-gnu-install_only.tar.gz",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "type": "tar.gz"
+        },
+        "nodejs": {
+          "filename": "node-v20.18.0-linux-x64.tar.xz",
+          "url": "https://nodejs.org/dist/v20.18.0/node-v20.18.0-linux-x64.tar.xz",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "type": "tar.xz"
+        }
+      }
+    },
+    "linux-arm64": {
+      "runtimes": {
+        "python": {
+          "filename": "python-3.11.10-linux-aarch64.tar.gz",
+          "url": "https://github.com/indygreg/python-build-standalone/releases/download/20241016/cpython-3.11.10+20241016-aarch64-unknown-linux-gnu-install_only.tar.gz",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "type": "tar.gz"
+        }
+      }
+    }
+  },
+  "runtimes": {
+    "python": {
+      "name": "python",
+      "version": "3.11.10",
+      "filename": "python-3.11.10-linux-x86_64.tar.gz",
+      "url": "https://github.com/indygreg/python-build-standalone/releases/download/20241016/cpython-3.11.10+20241016-x86_64-unknown-linux-gnu-install_only.tar.gz",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "type": "tar.gz"
+    },
+    "nodejs": {
+      "name": "nodejs",
+      "version": "20.18.0",
+      "filename": "node-v20.18.0-linux-x64.tar.xz",
+      "url": "https://nodejs.org/dist/v20.18.0/node-v20.18.0-linux-x64.tar.xz",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "type": "tar.xz"
+    }
+  },
+  "databases": {
+    "mysql": {
+      "name": "mysql",
+      "version": "8.0.40",
+      "filename": "mysql-8.0.40-linux-glibc2.28-x86_64.tar.xz",
+      "url": "https://dev.mysql.com/get/Downloads/MySQL-8.0/mysql-8.0.40-linux-glibc2.28-x86_64.tar.xz",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "port": 3306,
+      "type": "tar.xz"
+    },
+    "redis": {
+      "name": "redis",
+      "version": "7.2.5",
+      "filename": "redis-7.2.5-linux-x86_64.tar.gz",
+      "url": "https://download.redis.io/releases/redis-7.2.5.tar.gz",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "port": 6379,
+      "type": "tar.gz"
+    },
+    "mongodb": {
+      "name": "mongodb",
+      "version": "7.0.14",
+      "filename": "mongodb-linux-x86_64-debian12-7.0.14.tgz",
+      "url": "https://fastdl.mongodb.org/linux/mongodb-linux-x86_64-debian12-7.0.14.tgz",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "port": 27017,
+      "type": "tgz"
+    }
+  },
+  "wheels": {
+    "target_dir": "cache/wheels",
+    "packages": [
+      {
+        "name": "gunicorn",
+        "version": "23.0.0",
+        "filename": "gunicorn-23.0.0-py3-none-any.whl",
+        "url": "https://files.pythonhosted.org/packages/py3/g/gunicorn/gunicorn-23.0.0-py3-none-any.whl",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    ]
+  },
+  "codebase": {
+    "name": "edx-platform",
+    "release_tag": "release/verawood.1",
+    "archive_filename": "edx-platform-verawood.1.tar.gz",
+    "archive_url": "https://github.com/openedx/edx-platform/archive/refs/tags/open-release/verawood.1.tar.gz",
+    "archive_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "extract_target": "/opt/libscript/openedx/edx-platform"
+  },
+  "checksums": {
+    "python-3.11.10-linux-x86_64.tar.gz": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "node-v20.18.0-linux-x64.tar.xz": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "mysql-8.0.40-linux-glibc2.28-x86_64.tar.xz": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "redis-7.2.5-linux-x86_64.tar.gz": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "mongodb-linux-x86_64-debian12-7.0.14.tgz": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "gunicorn-23.0.0-py3-none-any.whl": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "edx-platform-verawood.1.tar.gz": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  }
+}

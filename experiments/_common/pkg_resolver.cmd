@@ -76,11 +76,12 @@ if /i "!_fmt!"=="auto" (
     if /i "!_os:~0,6!"=="ubuntu" set "PR_FMT=deb"
     if /i "!_os:~0,5!"=="rocky" set "PR_FMT=rpm"
     if /i "!_os:~0,4!"=="rhel" set "PR_FMT=rpm"
+    if /i "!_os:~0,6!"=="alpine" set "PR_FMT=apk"
     if /i "!_os:~0,5!"=="macos" set "PR_FMT=pkg"
     if /i "!_os:~0,6!"=="darwin" set "PR_FMT=pkg"
     exit /b 0
 )
-for %%F in (msi exe deb rpm pkg dmg) do (
+for %%F in (msi exe deb rpm apk pkg dmg) do (
     if /i "!_fmt!"=="%%F" ( set "PR_FMT=%%F" & exit /b 0 )
 )
 echo [ERROR] Unsupported package format: !_fmt! >&2
@@ -192,6 +193,17 @@ if /i "!_fmt!"=="dmg" (
         call "!LIBSCRIPT_ROOT_DIR!\libscript.cmd" package-as dmg --variant "!_var!" --app-name "!_title!" --app-version "!_ver!" --out "!_out_pkg!" "!_app!" latest >&2
     )
     goto :pr_finalize_host_build
+)
+for %%L in (deb rpm apk) do (
+    if /i "!_fmt!"=="%%L" (
+        set "STACK="
+        if exist "!_man!" (
+            call "!LIBSCRIPT_ROOT_DIR!\synthesis\linux\build_%%L.cmd" "!_man!" --variant "!_var!" --app-name "!_title!" --app-version "!_ver!" --out "!_out_pkg!" >&2
+        ) else (
+            call "!LIBSCRIPT_ROOT_DIR!\libscript.cmd" package-as %%L --variant "!_var!" --app-name "!_title!" --app-version "!_ver!" --out "!_out_pkg!" "!_app!" latest >&2
+        )
+        goto :pr_finalize_host_build
+    )
 )
 if /i "!_fmt!"=="msi" (
     if /i "!_app!"=="openedx" (

@@ -102,28 +102,35 @@ cd /d "!VAGRANT_DIR!"
 echo === Step 0: Package Compilation (!TARGET_OS!) ===
 echo.!TARGET_OS! | findstr /b /i "debian ubuntu" >nul
 if not errorlevel 1 (
-    echo [INFO] Building .deb package inside VM...
+    echo [INFO] Building .deb package natively on host...
+    cd /d "!LIBSCRIPT_ROOT_DIR!"
+    if not exist "build" mkdir "build"
+    call "!LIBSCRIPT_ROOT_DIR!\libscript.cmd" package-as deb workloads/apps/openedx --online --out "!LIBSCRIPT_ROOT_DIR!\build\openedx-setup.deb"
+    cd /d "!VAGRANT_DIR!"
     vagrant up --no-provision || ( echo [ERROR] Vagrant up failed. >&2 & exit /b 1 )
     vagrant rsync || rem
-    vagrant ssh -c "cd /opt/repos/libscript && OUT_DIR=build ./libscript.sh package-as deb workloads/apps/openedx --app-name openedx-setup --offline > build_pkg.sh && sh build_pkg.sh && cp build/openedx-setup*_*.deb build/openedx-setup.deb"
     goto step1
 )
 echo.!TARGET_OS! | findstr /b /i "rockylinux almalinux fedora centos" >nul
 if not errorlevel 1 (
-    echo [INFO] Building .rpm package inside VM...
+    echo [INFO] Building .rpm package natively on host...
+    cd /d "!LIBSCRIPT_ROOT_DIR!"
+    if not exist "build" mkdir "build"
+    call "!LIBSCRIPT_ROOT_DIR!\libscript.cmd" package-as rpm workloads/apps/openedx --online --out "!LIBSCRIPT_ROOT_DIR!\build\openedx-setup.rpm"
+    cd /d "!VAGRANT_DIR!"
     vagrant up --no-provision || ( echo [ERROR] Vagrant up failed. >&2 & exit /b 1 )
     vagrant rsync || rem
-    vagrant ssh -c "sudo dnf install -y rpm-build"
-    vagrant ssh -c "cd /opt/repos/libscript && OUT_DIR=build ./libscript.sh package-as rpm workloads/apps/openedx --app-name openedx-setup > build_pkg.sh && sh build_pkg.sh && cp build/openedx-setup*.rpm build/openedx-setup.rpm"
     goto step1
 )
 echo.!TARGET_OS! | findstr /b /i "alpine" >nul
 if not errorlevel 1 (
-    echo [INFO] Building .apk package inside VM...
+    echo [INFO] Building .apk package natively on host...
+    cd /d "!LIBSCRIPT_ROOT_DIR!"
+    if not exist "build" mkdir "build"
+    call "!LIBSCRIPT_ROOT_DIR!\libscript.cmd" package-as apk workloads/apps/openedx --online --out "!LIBSCRIPT_ROOT_DIR!\build\openedx-setup.apk"
+    cd /d "!VAGRANT_DIR!"
     vagrant up --no-provision || ( echo [ERROR] Vagrant up failed. >&2 & exit /b 1 )
     vagrant rsync || rem
-    vagrant ssh -c "sudo apk add abuild && abuild-keygen -a -n 2>/dev/null || true; sudo cp -f ~/.abuild/*.rsa.pub /etc/apk/keys/ 2>/dev/null || true"
-    vagrant ssh -c "cd /opt/repos/libscript && OUT_DIR=build ./libscript.sh package-as apk workloads/apps/openedx --app-name openedx-setup > build_pkg.sh && sh build_pkg.sh && cp build/openedx-setup*.apk build/openedx-setup.apk"
     goto step1
 )
 if "%REMOTE_TMPDIR%"=="" set "REMOTE_TMPDIR=/tmp"
@@ -211,17 +218,17 @@ vagrant rsync || ( echo [ERROR] Failed to rsync to Vagrant. >&2 & exit /b 1 )
 echo === Step 2: Installation (!TARGET_OS!) ===
 echo.!TARGET_OS! | findstr /b /i "debian ubuntu" >nul
 if not errorlevel 1 (
-    vagrant ssh -c "sudo apt-get update && sudo apt-get install -y /opt/repos/libscript/build/openedx-setup.deb || { sudo dpkg -i /opt/repos/libscript/build/openedx-setup.deb; sudo apt-get install -f -y; }"
+    vagrant ssh -c "sudo apt-get update && sudo AGREE_ALL_LICENSES=1 DEBIAN_FRONTEND=noninteractive apt-get install -y /opt/repos/libscript/build/openedx-setup.deb || { sudo AGREE_ALL_LICENSES=1 DEBIAN_FRONTEND=noninteractive dpkg -i /opt/repos/libscript/build/openedx-setup.deb; sudo AGREE_ALL_LICENSES=1 DEBIAN_FRONTEND=noninteractive apt-get install -f -y; }"
     goto verify
 )
 echo.!TARGET_OS! | findstr /b /i "rockylinux almalinux fedora centos" >nul
 if not errorlevel 1 (
-    vagrant ssh -c "sudo dnf install -y /opt/repos/libscript/build/openedx-setup.rpm"
+    vagrant ssh -c "sudo AGREE_ALL_LICENSES=1 dnf install -y /opt/repos/libscript/build/openedx-setup.rpm"
     goto verify
 )
 echo.!TARGET_OS! | findstr /b /i "alpine" >nul
 if not errorlevel 1 (
-    vagrant ssh -c "sudo apk add --allow-untrusted /opt/repos/libscript/build/openedx-setup.apk"
+    vagrant ssh -c "sudo AGREE_ALL_LICENSES=1 apk add --allow-untrusted /opt/repos/libscript/build/openedx-setup.apk"
     goto verify
 )
 echo.!TARGET_OS! | findstr /b /i "omnios illumos" >nul

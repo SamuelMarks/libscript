@@ -63,6 +63,15 @@ function Prepare-SingleArtifact {
             }
         }
     }
+    if ($item.Extension -match '(?i)^\.(deb|rpm|apk)$') {
+        $ValLinuxCmd = Join-Path (Split-Path -Parent $PSScriptRoot) "audit\linux_pkg_validation.cmd"
+        if (Test-Path -LiteralPath $ValLinuxCmd) {
+            & $ValLinuxCmd $ArtifactPath
+            if ($LASTEXITCODE -ne 0) {
+                return $false
+            }
+        }
+    }
 
     $hash = (Get-FileHash -LiteralPath $ArtifactPath -Algorithm SHA256).Hash.ToLower()
     $fileName = $item.Name

@@ -101,9 +101,9 @@ if "!TARGET_INPUT!"=="" (
     exit /b 1
 )
 set "_FMT_OK=0"
-for %%F in (rtf txt html sla all) do if /i "!FORMAT!"=="%%F" set "_FMT_OK=1"
+for %%F in (rtf txt html sla dep5 all) do if /i "!FORMAT!"=="%%F" set "_FMT_OK=1"
 if "!_FMT_OK!"=="0" (
-    echo [ERROR] Invalid --format "!FORMAT!" ^(expected rtf, txt, html, sla, or all^) 1>&2
+    echo [ERROR] Invalid --format "!FORMAT!" ^(expected rtf, txt, html, sla, dep5, or all^) 1>&2
     exit /b 1
 )
 if not exist "!TARGET_INPUT!" (
@@ -170,7 +170,7 @@ set "JQ_APPEND=!TMP_DIR!\append.jq"
 >"!JQ_APPEND!" echo . += [{name: $name, title: $title, spdx: $spdx, rtf_file: $rtf, txt_file: $txt, html_file: $html, property_id: $prop, mandatory: $mand}]
 
 set "JQ_MANIFEST=!TMP_DIR!\manifest.jq"
->"!JQ_MANIFEST!" echo {target: $target, format: $format, count: ^($count ^| tonumber^), consolidated_txt: "licenses/consolidated_license.txt", consolidated_rtf: "licenses/consolidated_license.rtf", consolidated_html: "licenses/consolidated_license.html", sla_plist: "licenses/sla_license.plist", sla_r: "licenses/sla.r", licenses: $items[0]}
+>"!JQ_MANIFEST!" echo {target: $target, format: $format, count: ^($count ^| tonumber^), spdx_expression: $spdx_expr, consolidated_txt: "licenses/consolidated_license.txt", consolidated_rtf: "licenses/consolidated_license.rtf", consolidated_html: "licenses/consolidated_license.html", debian_copyright: "licenses/debian_copyright", sla_plist: "licenses/sla_license.plist", sla_r: "licenses/sla.r", licenses: $items[0]}
 
 set "PKG_JSON="
 set "MAN_JSON="
@@ -206,6 +206,14 @@ set "FINAL_LICENSES_JSON=!TMP_DIR!\final_licenses.json"
 >"!FINAL_LICENSES_JSON!" echo []
 set "CONS_TXT=!TMP_DIR!\consolidated_license.txt"
 type nul > "!CONS_TXT!"
+set "DEP5_TXT=!TMP_DIR!\debian_copyright"
+(
+    echo Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+    echo Upstream-Name: LibScriptStack
+    echo Source: https://github.com/SamuelMarks/libscript
+    echo.
+) > "!DEP5_TXT!"
+set "SPDX_ACCUM="
 
 for /f "usebackq delims=" %%C in (`"!JQ_BIN!" -r "length" "!ITEMS_JSON!"`) do set "ITEM_COUNT=%%C"
 echo [INFO] Harvesting licenses for !ITEM_COUNT! components ^(format=!FORMAT!^)...
@@ -286,8 +294,17 @@ if /i "!FORMAT!"=="all" "!AWK_BIN!" -v "mode=html" -v "title=Consolidated Softwa
 
 if /i "!FORMAT!"=="sla" call :emit_sla_files
 if /i "!FORMAT!"=="all" call :emit_sla_files
+if "!SPDX_ACCUM!"=="" set "SPDX_ACCUM=MIT"
+if /i "!FORMAT!"=="dep5" (
+    copy /y "!DEP5_TXT!" "!OUT_DIR!\debian_copyright" >nul
+    echo(!SPDX_ACCUM!>"!OUT_DIR!\spdx_expression.txt"
+)
+if /i "!FORMAT!"=="all" (
+    copy /y "!DEP5_TXT!" "!OUT_DIR!\debian_copyright" >nul
+    echo(!SPDX_ACCUM!>"!OUT_DIR!\spdx_expression.txt"
+)
 
-"!JQ_BIN!" -n --arg target "!TARGET_PATH!" --arg format "!FORMAT!" --arg count "!ITEM_COUNT!" --slurpfile items "!FINAL_LICENSES_JSON!" -f "!JQ_MANIFEST!" > "!OUT_DIR!\licenses_manifest.json"
+"!JQ_BIN!" -n --arg target "!TARGET_PATH!" --arg format "!FORMAT!" --arg count "!ITEM_COUNT!" --arg spdx_expr "!SPDX_ACCUM!" --slurpfile items "!FINAL_LICENSES_JSON!" -f "!JQ_MANIFEST!" > "!OUT_DIR!\licenses_manifest.json"
 
 echo(!FORMAT!>"!STAMP_FILE!"
 rmdir /s /q "!TMP_DIR!" >nul 2>&1
@@ -346,6 +363,18 @@ if not "!_SRC_FOUND!"=="" (
     echo This component is distributed under the terms of the !_L_SPDX! license.>> "!_WORK_TXT!"
 )
 type "!_WORK_TXT!" >> "!CONS_TXT!"
+if "!SPDX_ACCUM!"=="" (
+    set "SPDX_ACCUM=!_L_SPDX!"
+) else (
+    set "SPDX_ACCUM=!SPDX_ACCUM! AND !_L_SPDX!"
+)
+(
+    echo Files: opt/libscript/!_L_NAME!/*
+    echo Copyright: Upstream Contributors ^(!_L_TITLE!^)
+    echo License: !_L_SPDX!
+    echo  Distributed under the terms of !_L_SPDX!.
+    echo.
+) >> "!DEP5_TXT!"
 
 if /i "!FORMAT!"=="txt" copy /y "!_WORK_TXT!" "!OUT_DIR!\!_SAFE!_license.txt" >nul
 if /i "!FORMAT!"=="all" copy /y "!_WORK_TXT!" "!OUT_DIR!\!_SAFE!_license.txt" >nul

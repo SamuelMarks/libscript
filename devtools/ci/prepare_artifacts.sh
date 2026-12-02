@@ -97,6 +97,11 @@ prepare_single_artifact() {
         "${LIBSCRIPT_ROOT_DIR}/devtools/audit/pkg_dmg_validation.sh" "$_file"
       fi
       ;;
+    *.deb|*.rpm|*.apk)
+      if [ -x "${LIBSCRIPT_ROOT_DIR}/devtools/audit/linux_pkg_validation.sh" ]; then
+        "${LIBSCRIPT_ROOT_DIR}/devtools/audit/linux_pkg_validation.sh" "$_file"
+      fi
+      ;;
   esac
 
   _base=$(basename "$_file")

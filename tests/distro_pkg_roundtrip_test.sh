@@ -54,6 +54,7 @@ if [ ! -f "$DEB_FILE" ]; then
   printf '[FAIL] Debian package not produced.\n' >&2
   exit 1
 fi
+"${LIBSCRIPT_ROOT_DIR}/devtools/audit/linux_pkg_validation.sh" "$DEB_FILE"
 printf '[PASS] Debian package synthesized and verified.\n'
 
 # 2. Alpine Round-Trip
@@ -67,6 +68,7 @@ if [ ! -f "$APK_FILE" ]; then
   printf '[FAIL] Alpine package not found in indexed repository.\n' >&2
   exit 1
 fi
+"${LIBSCRIPT_ROOT_DIR}/devtools/audit/linux_pkg_validation.sh" "$APK_FILE"
 printf '[PASS] Alpine package synthesized and indexed successfully.\n'
 
 # 3. Red Hat Round-Trip
@@ -81,6 +83,7 @@ if [ ! -f "$RPM_FILE" ]; then
   printf '[FAIL] RPM package not found in repository pool.\n' >&2
   exit 1
 fi
+"${LIBSCRIPT_ROOT_DIR}/devtools/audit/linux_pkg_validation.sh" "$RPM_FILE"
 printf '[PASS] Red Hat package synthesized and repodata generated.\n'
 
 # 4. End-to-end Idempotency Test (repeat without mutation)

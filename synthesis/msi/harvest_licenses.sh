@@ -39,7 +39,7 @@ show_help() {
   printf 'Usage: %s <TARGET_DIR_OR_PLAN> [OPTIONS]\n\n' "$(basename "$THIS_FILE")"
   printf 'Options:\n'
   printf '  --out-dir <dir>   Output directory for harvested license assets (default: <target>/licenses)\n'
-  printf '  --format <type>   Format to generate: rtf, txt, html, sla, or all (default: all)\n'
+  printf '  --format <type>   Format to generate: rtf, txt, html, sla, dep5, or all (default: all)\n'
   printf '  --force           Regenerate licenses even if stamp file exists\n'
   printf '  --help, -h        Show this help text\n'
   exit 0
@@ -95,9 +95,9 @@ while [ $# -gt 0 ]; do
 done
 
 case "$FORMAT" in
-  rtf|txt|html|sla|all) ;;
+  rtf|txt|html|sla|dep5|all) ;;
   *)
-    printf '[ERROR] Invalid --format "%s" (expected rtf, txt, html, sla, or all)\n' "$FORMAT" >&2
+    printf '[ERROR] Invalid --format "%s" (expected rtf, txt, html, sla, dep5, or all)\n' "$FORMAT" >&2
     exit 1
     ;;
 esac
@@ -450,9 +450,21 @@ printf '[]' > "$FINAL_LICENSES_JSON"
 CONS_TXT_WORK="$TMP_DIR/consolidated_license.txt"
 CONS_HTML_BODY="$TMP_DIR/consolidated_body.html"
 CONS_HTML_TOC="$TMP_DIR/consolidated_toc.html"
+DEP5_WORK="$TMP_DIR/debian_copyright"
+SPDX_ACCUM=''
 : > "$CONS_TXT_WORK"
 : > "$CONS_HTML_BODY"
 : > "$CONS_HTML_TOC"
+_dep5_upstream=$(basename -- "$TARGET_PATH")
+if [ -n "$PKG_JSON" ] && [ -f "$PKG_JSON" ]; then
+  _dep5_cand=$(jq -r '.title // .app_title // .name // .app_id // empty' "$PKG_JSON" 2>/dev/null || printf '')
+  [ -n "$_dep5_cand" ] && _dep5_upstream="$_dep5_cand"
+fi
+{
+  printf 'Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/\n'
+  printf 'Upstream-Name: %s\n' "$_dep5_upstream"
+  printf 'Source: https://github.com/SamuelMarks/libscript\n\n'
+} > "$DEP5_WORK"
 
 _item_count=$(jq 'length' "$ITEMS_JSON")
 printf '[INFO] Harvesting licenses for %s components (format=%s)...\n' "$_item_count" "$FORMAT"
@@ -505,6 +517,22 @@ while [ "$_idx" -lt "$_item_count" ]; do
   cat "$_work_txt" >> "$CONS_TXT_WORK"
   printf '\n' >> "$CONS_TXT_WORK"
 
+  if [ -z "$SPDX_ACCUM" ]; then
+    SPDX_ACCUM="$_spdx"
+  else
+    case " $SPDX_ACCUM " in
+      *" $_spdx "*) ;;
+      *) SPDX_ACCUM="${SPDX_ACCUM} AND ${_spdx}" ;;
+    esac
+  fi
+  {
+    printf 'Files: opt/libscript/%s/*\n' "$_name"
+    printf 'Copyright: Upstream Contributors (%s)\n' "$_title"
+    printf 'License: %s\n' "$_spdx"
+    awk '{ if ($0 == "") print " ."; else print " " $0 }' "$_work_txt"
+    printf '\n'
+  } >> "$DEP5_WORK"
+
   _esc_t=$(printf '%s' "$_title" | html_escape)
   _esc_s=$(printf '%s' "$_spdx" | html_escape)
   _mand_lbl='Required'
@@ -529,7 +557,7 @@ while [ "$_idx" -lt "$_item_count" ]; do
       convert_to_html "$_work_txt" "$_html_out" "$_title" "$_spdx"
       rm -f "$_txt_out" "$_rtf_out"
       ;;
-    sla)
+    sla|dep5)
       rm -f "$_txt_out" "$_rtf_out" "$_html_out"
       ;;
     all)
@@ -598,19 +626,33 @@ fi
 if [ "$FORMAT" = 'sla' ] || [ "$FORMAT" = 'all' ]; then
   write_udif_sla "$CONS_TXT_WORK" "$OUT_DIR/sla_license.plist" "$OUT_DIR/sla.r"
 fi
+[ -z "$SPDX_ACCUM" ] && SPDX_ACCUM='MIT'
+if [ "$FORMAT" = 'dep5' ] || [ "$FORMAT" = 'all' ]; then
+  if [ "$_item_count" -eq 0 ]; then
+    {
+      printf 'Files: *\nCopyright: LibScript Contributors\nLicense: MIT\n'
+      printf ' Permission is hereby granted, free of charge, to any person obtaining a copy.\n'
+    } >> "$DEP5_WORK"
+  fi
+  cp -f "$DEP5_WORK" "$OUT_DIR/debian_copyright"
+  printf '%s\n' "$SPDX_ACCUM" > "$OUT_DIR/spdx_expression.txt"
+fi
 
 jq -n \
   --arg target "$TARGET_PATH" \
   --arg format "$FORMAT" \
   --arg count "$_item_count" \
+  --arg spdx_expr "$SPDX_ACCUM" \
   --slurpfile items "$FINAL_LICENSES_JSON" \
   '{
     target: $target,
     format: $format,
     count: ($count | tonumber),
+    spdx_expression: $spdx_expr,
     consolidated_txt: "licenses/consolidated_license.txt",
     consolidated_rtf: "licenses/consolidated_license.rtf",
     consolidated_html: "licenses/consolidated_license.html",
+    debian_copyright: "licenses/debian_copyright",
     sla_plist: "licenses/sla_license.plist",
     sla_r: "licenses/sla.r",
     licenses: $items[0]

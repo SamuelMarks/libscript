@@ -168,6 +168,7 @@ standardize_*
 !synthesis/msi/create_installer_from_json.*
 !synthesis/macos/create_app_bundle.*
 !synthesis/macos/create_installer_from_json.*
+!synthesis/linux/create_installer_from_json.*
 !libscript-rest-api/tests/test_*
 !synthesis/msi/generate_openedx_branding.*
 !synthesis/msi/generate_wordpress_branding.*
@@ -241,6 +242,7 @@ kubernetes-the-hard-way/
 detect_*.sh
 !synthesis/msi/detect_runtimes.sh
 !synthesis/macos/detect_runtimes.sh
+!synthesis/linux/detect_runtimes.sh
 !engine/hooks/databases/detect_openedx_db.sh
 missing_*.txt
 fn_style_*.txt
@@ -334,6 +336,8 @@ synthesis/msi/assets/*.ico
 synthesis/msi/assets/*.bmp
 synthesis/macos/assets/*
 !synthesis/macos/assets/README.md
+synthesis/linux/assets/*
+!synthesis/linux/assets/README.md
 
 # Generated installer build artifacts
 *.wxs
@@ -345,6 +349,9 @@ synthesis/msi/*.wxs
 synthesis/msi/*.wixobj
 synthesis/macos/*.pkg
 synthesis/macos/*.dmg
+synthesis/linux/*.deb
+synthesis/linux/*.rpm
+synthesis/linux/*.apk
 
 
 streams/

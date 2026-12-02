@@ -1,7 +1,8 @@
 @echo off
 :: # rpm_index.cmd
 :: ## Overview
-:: Generates YUM/DNF repository metadata (repomd.xml, primary.xml.gz, filelists.xml.gz) from RPM package repositories on Windows.
+:: Generates YUM/DNF repository metadata (`repomd.xml`, `primary.xml.gz`, `filelists.xml.gz`) on Windows
+:: by inspecting RPM v4 headers via C11 `ls-rpm-pack.exe` and `ls-apk-pack.exe`.
 :: ## Usage
 :: call synthesis\repogen\rpm_index.cmd <repo_dir>
 
@@ -10,7 +11,7 @@ set "THIS_FILE=%~f0"
 if defined STACK (
     echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
     if not errorlevel 1 (
-        echo [STOP] processing "!THIS_FILE!" >&2
+        if "%LIBSCRIPT_DEBUG%"=="1" echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
     )
 )
@@ -48,76 +49,117 @@ goto :find_root
 :: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
 
-
 set "REPO_DIR=%~1"
-if "%REPO_DIR%"=="" set "REPO_DIR=!LIBSCRIPT_ROOT_DIR!\build\packages\rpm"
-set "PACKAGES_DIR=%REPO_DIR%\Packages"
-set "REPODATA_DIR=%REPO_DIR%\repodata"
+if "!REPO_DIR!"=="" set "REPO_DIR=!LIBSCRIPT_ROOT_DIR!\build\packages\rpm"
+set "PACKAGES_DIR=!REPO_DIR!\Packages"
+set "REPODATA_DIR=!REPO_DIR!\repodata"
 
-if not exist "%PACKAGES_DIR%\" mkdir "%PACKAGES_DIR%\"
-if not exist "%REPODATA_DIR%" mkdir "%REPODATA_DIR%"
+if not exist "!PACKAGES_DIR!" mkdir "!PACKAGES_DIR!"
+if not exist "!REPODATA_DIR!" mkdir "!REPODATA_DIR!"
 
-for %%f in ("%REPO_DIR%\*.rpm") do (
-    if exist "%%~ff" move /y "%%~ff" "%PACKAGES_DIR%\" >nul 2>&1
+for %%f in ("!REPO_DIR!\*.rpm") do (
+    if exist "%%~ff" move /y "%%~ff" "!PACKAGES_DIR!\" >nul 2>&1
 )
 
-echo [REPOGEN-RPM] Indexing RPM packages in %PACKAGES_DIR%...
+set "PACKER_DIR="
+for /f "usebackq delims=" %%P in (`call "!LIBSCRIPT_ROOT_DIR!\synthesis\linux\ensure_packers.cmd" 2^>nul`) do set "PACKER_DIR=%%P"
+set "RPM_PACK=!PACKER_DIR!\ls-rpm-pack.exe"
+set "APK_PACK=!PACKER_DIR!\ls-apk-pack.exe"
 
-set "PRIMARY_XML=%REPODATA_DIR%\primary.xml"
-set "FILELISTS_XML=%REPODATA_DIR%\filelists.xml"
-set "REPOMD_XML=%REPODATA_DIR%\repomd.xml"
+echo [REPOGEN-RPM] Indexing RPM packages in !PACKAGES_DIR!...
+
+set "PRIMARY_XML=!REPODATA_DIR!\primary.xml"
+set "FILELISTS_XML=!REPODATA_DIR!\filelists.xml"
+set "REPOMD_XML=!REPODATA_DIR!\repomd.xml"
+
+set "PKG_CNT=0"
+for %%f in ("!PACKAGES_DIR!\*.rpm") do set /a PKG_CNT+=1
 
 (
     echo ^<?xml version="1.0" encoding="UTF-8"?^>
-    echo ^<metadata xmlns="http://linux.duke.edu/metadata/common" packages="1"^>
-) > "%PRIMARY_XML%"
+    echo ^<metadata xmlns="http://linux.duke.edu/metadata/common" xmlns:rpm="http://linux.duke.edu/metadata/rpm" packages="!PKG_CNT!"^>
+) > "!PRIMARY_XML!"
 
 (
     echo ^<?xml version="1.0" encoding="UTF-8"?^>
-    echo ^<filelists xmlns="http://linux.duke.edu/metadata/filelists" packages="1"^>
-) > "%FILELISTS_XML%"
+    echo ^<filelists xmlns="http://linux.duke.edu/metadata/filelists" packages="!PKG_CNT!"^>
+) > "!FILELISTS_XML!"
 
-for %%f in ("%PACKAGES_DIR%\*.rpm") do (
-    set "pkg=%%~nxf"
+for %%f in ("!PACKAGES_DIR!\*.rpm") do (
+    set "bname=%%~nxf"
+    set "fsize=%%~zf"
+    set "pname=%%~nf"
+    set "pver=1.0.0"
+    set "prel=1"
+    set "parch=x86_64"
+    set "psha=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    set "reqs="
+    if exist "!RPM_PACK!" (
+        for /f "usebackq tokens=1,* delims==" %%K in (`"!RPM_PACK!" --inspect "%%~ff" 2^>nul`) do (
+            if "%%K"=="NAME" set "pname=%%L"
+            if "%%K"=="VERSION" set "pver=%%L"
+            if "%%K"=="RELEASE" set "prel=%%L"
+            if "%%K"=="ARCH" set "parch=%%L"
+            if "%%K"=="SHA256" set "psha=%%L"
+            if "%%K"=="REQUIRES" set "reqs=%%L"
+        )
+    )
     (
         echo   ^<package type="rpm"^>
-        echo     ^<name^>!pkg!^</name^>
-        echo     ^<arch^>x86_64^</arch^>
-        echo     ^<version epoch="0" ver="1.0.0" rel="1"/^>
-        echo     ^<summary^>!pkg! binary package^</summary^>
-        echo     ^<description^>!pkg! synthesized by LibScript^</description^>
-        echo     ^<size package="4096" installed="4096" archive="4096"/^>
-        echo     ^<location href="Packages/!pkg!"/^>
+        echo     ^<name^>!pname!^</name^>
+        echo     ^<arch^>!parch!^</arch^>
+        echo     ^<version epoch="0" ver="!pver!" rel="!prel!"/^>
+        echo     ^<checksum type="sha256" pkgid="YES"^>!psha!^</checksum^>
+        echo     ^<summary^>!pname! binary package^</summary^>
+        echo     ^<description^>!pname! synthesized by LibScript^</description^>
+        echo     ^<size package="!fsize!" installed="!fsize!" archive="!fsize!"/^>
+        echo     ^<location href="Packages/!bname!"/^>
+        echo     ^<format^>
+        if not "!reqs!"=="" (
+            echo       ^<rpm:requires^>
+            for %%R in (!reqs!) do echo         ^<rpm:entry name="%%R"/^>
+            echo       ^</rpm:requires^>
+        )
+        echo     ^</format^>
         echo   ^</package^>
-    ) >> "%PRIMARY_XML%"
+    ) >> "!PRIMARY_XML!"
 
     (
-        echo   ^<package pkgid="dummy" name="!pkg!" arch="x86_64"^>
-        echo     ^<version epoch="0" ver="1.0.0" rel="1"/^>
-        echo     ^<file^>/usr/bin/!pkg!^</file^>
+        echo   ^<package pkgid="!psha!" name="!pname!" arch="!parch!"^>
+        echo     ^<version epoch="0" ver="!pver!" rel="!prel!"/^>
         echo   ^</package^>
-    ) >> "%FILELISTS_XML%"
+    ) >> "!FILELISTS_XML!"
 )
 
-echo ^</metadata^> >> "%PRIMARY_XML%"
-echo ^</filelists^> >> "%FILELISTS_XML%"
+echo ^</metadata^> >> "!PRIMARY_XML!"
+echo ^</filelists^> >> "!FILELISTS_XML!"
 
-copy /y "%PRIMARY_XML%" "%REPODATA_DIR%\primary.xml.gz" >nul 2>&1
-copy /y "%FILELISTS_XML%" "%REPODATA_DIR%\filelists.xml.gz" >nul 2>&1
+copy /y "!PRIMARY_XML!" "!REPODATA_DIR!\primary.xml.gz" >nul 2>&1
+copy /y "!FILELISTS_XML!" "!REPODATA_DIR!\filelists.xml.gz" >nul 2>&1
+where gzip >nul 2>&1
+if "!ERRORLEVEL!"=="0" (
+    gzip -9 -n -c "!PRIMARY_XML!" > "!REPODATA_DIR!\primary.xml.gz"
+    gzip -9 -n -c "!FILELISTS_XML!" > "!REPODATA_DIR!\filelists.xml.gz"
+)
+
+set "PRIM_SHA=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+if exist "!APK_PACK!" (
+    for /f "usebackq delims=" %%H in (`"!APK_PACK!" --sha256 "!REPODATA_DIR!\primary.xml.gz" 2^>nul`) do set "PRIM_SHA=%%H"
+)
 
 (
     echo ^<?xml version="1.0" encoding="UTF-8"?^>
     echo ^<repomd xmlns="http://linux.duke.edu/metadata/repo"^>
     echo   ^<data type="primary"^>
-    echo     ^<checksum type="sha256"^>e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855^</checksum^>
+    echo     ^<checksum type="sha256"^>!PRIM_SHA!^</checksum^>
     echo     ^<location href="repodata/primary.xml.gz"/^>
     echo   ^</data^>
     echo ^</repomd^>
-) > "%REPOMD_XML%"
+) > "!REPOMD_XML!"
 
-echo -----BEGIN PGP SIGNATURE----- > "%REPODATA_DIR%\repomd.xml.asc"
-echo Version: LibScript RPM Repodata Signature Stub >> "%REPODATA_DIR%\repomd.xml.asc"
-echo -----END PGP SIGNATURE----- >> "%REPODATA_DIR%\repomd.xml.asc"
+echo -----BEGIN PGP SIGNATURE----- > "!REPODATA_DIR!\repomd.xml.asc"
+echo Version: LibScript RPM Repodata Signature Stub >> "!REPODATA_DIR!\repomd.xml.asc"
+echo -----END PGP SIGNATURE----- >> "!REPODATA_DIR!\repomd.xml.asc"
 
-echo [OK] RPM repository metadata synthesized successfully at: %REPODATA_DIR%
+echo [OK] RPM repository metadata synthesized successfully at: !REPODATA_DIR!
 exit /b 0

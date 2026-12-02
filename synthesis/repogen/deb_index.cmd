@@ -1,7 +1,8 @@
 @echo off
 :: # deb_index.cmd
 :: ## Overview
-:: Generates Debian APT repository index archives (Packages, Packages.gz, Release, and InRelease) on Windows from pools of .deb binary packages.
+:: Generates Debian APT repository index archives (`Packages`, `Packages.gz`, `Release`, and `InRelease`)
+:: on Windows by inspecting real `.deb` archives via `ls-deb-pack.exe` and `ls-apk-pack.exe`.
 :: ## Usage
 :: call synthesis\repogen\deb_index.cmd <repo_dir> [suite] [arch] [component]
 
@@ -10,7 +11,7 @@ set "THIS_FILE=%~f0"
 if defined STACK (
     echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
     if not errorlevel 1 (
-        echo [STOP] processing "!THIS_FILE!" >&2
+        if "%LIBSCRIPT_DEBUG%"=="1" echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
     )
 )
@@ -48,80 +49,111 @@ goto :find_root
 :: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
 
-
 set "REPO_DIR=%~1"
-if "%REPO_DIR%"=="" set "REPO_DIR=!LIBSCRIPT_ROOT_DIR!\build\packages\deb"
+if "!REPO_DIR!"=="" set "REPO_DIR=!LIBSCRIPT_ROOT_DIR!\build\packages\deb"
 set "SUITE=%~2"
-if "%SUITE%"=="" set "SUITE=stable"
+if "!SUITE!"=="" set "SUITE=stable"
 set "ARCH=%~3"
-if "%ARCH%"=="" set "ARCH=amd64"
+if "!ARCH!"=="" set "ARCH=amd64"
 set "COMPONENT=%~4"
-if "%COMPONENT%"=="" set "COMPONENT=main"
+if "!COMPONENT!"=="" set "COMPONENT=main"
 
-set "DISTS_DIR=%REPO_DIR%\dists\%SUITE%\%COMPONENT%\binary-%ARCH%"
-set "POOL_DIR=%REPO_DIR%\pool\%COMPONENT%"
+set "DISTS_DIR=!REPO_DIR!\dists\!SUITE!\!COMPONENT!\binary-!ARCH!"
+set "POOL_DIR=!REPO_DIR!\pool\!COMPONENT!"
 
-if not exist "%DISTS_DIR%" mkdir "%DISTS_DIR%"
-if not exist "%POOL_DIR%\" mkdir "%POOL_DIR%\"
+if not exist "!DISTS_DIR!" mkdir "!DISTS_DIR!"
+if not exist "!POOL_DIR!" mkdir "!POOL_DIR!"
 
-for %%f in ("%REPO_DIR%\*.deb") do (
-    if exist "%%~ff" move /y "%%~ff" "%POOL_DIR%\" >nul 2>&1
+for %%f in ("!REPO_DIR!\*.deb") do (
+    if exist "%%~ff" move /y "%%~ff" "!POOL_DIR!\" >nul 2>&1
 )
 
-set "PACKAGES_FILE=%DISTS_DIR%\Packages"
-set "RELEASE_FILE=%REPO_DIR%\dists\%SUITE%\Release"
+set "PACKER_DIR="
+for /f "usebackq delims=" %%P in (`call "!LIBSCRIPT_ROOT_DIR!\synthesis\linux\ensure_packers.cmd" 2^>nul`) do set "PACKER_DIR=%%P"
+set "DEB_PACK=!PACKER_DIR!\ls-deb-pack.exe"
+set "APK_PACK=!PACKER_DIR!\ls-apk-pack.exe"
 
-echo [REPOGEN-DEB] Scanning pool and generating Packages manifest at %PACKAGES_FILE%...
+set "PACKAGES_FILE=!DISTS_DIR!\Packages"
+set "RELEASE_FILE=!REPO_DIR!\dists\!SUITE!\Release"
 
-type nul > "%PACKAGES_FILE%"
+echo [REPOGEN-DEB] Scanning pool and generating Packages manifest at !PACKAGES_FILE!...
+type nul > "!PACKAGES_FILE!"
 
-for %%f in ("%POOL_DIR%\*.deb") do (
+set "TMP_IDX=%TEMP%\ls_deb_idx_%RANDOM%"
+for %%f in ("!POOL_DIR!\*.deb") do (
     set "pkg=%%~nxf"
-    (
-        echo Package: !pkg!
-        echo Version: 1.0.0
-        echo Architecture: %ARCH%
-        echo Maintainer: LibScript OS Synthesizer ^<libscript@local^>
-        echo Installed-Size: 10
-        echo Filename: pool/%COMPONENT%/!pkg!
-        echo Size: 4096
-        echo MD5sum: d41d8cd98f00b204e9800998ecf8427e
-        echo SHA256: e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
-        echo Section: admin
-        echo Priority: optional
-        echo Description: !pkg! binary package synthesized by LibScript
-        echo.
-    ) >> "%PACKAGES_FILE%"
+    set "fsize=%%~zf"
+    set "sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    if exist "!APK_PACK!" (
+        for /f "usebackq delims=" %%H in (`"!APK_PACK!" --sha256 "%%~ff" 2^>nul`) do set "sha256=%%H"
+    )
+    set "_GOT_CTRL=0"
+    if exist "!DEB_PACK!" (
+        if exist "!TMP_IDX!" rmdir /s /q "!TMP_IDX!" >nul 2>&1
+        if not exist "!TMP_IDX!" mkdir "!TMP_IDX!" >nul 2>&1
+        "!DEB_PACK!" --extract "%%~ff" "!TMP_IDX!" >nul 2>&1
+        if exist "!TMP_IDX!\control.tar.gz" (
+            tar -xzf "!TMP_IDX!\control.tar.gz" -C "!TMP_IDX!" >nul 2>&1
+            if exist "!TMP_IDX!\control" (
+                type "!TMP_IDX!\control" >> "!PACKAGES_FILE!"
+                echo Filename: pool/!COMPONENT!/!pkg!>> "!PACKAGES_FILE!"
+                echo Size: !fsize!>> "!PACKAGES_FILE!"
+                echo SHA256: !sha256!>> "!PACKAGES_FILE!"
+                echo.>> "!PACKAGES_FILE!"
+                set "_GOT_CTRL=1"
+            )
+        )
+    )
+    if "!_GOT_CTRL!"=="0" (
+        (
+            echo Package: !pkg:~0,-4!
+            echo Version: 1.0.0
+            echo Architecture: !ARCH!
+            echo Maintainer: LibScript OS Synthesizer ^<libscript@local^>
+            echo Installed-Size: 10
+            echo Filename: pool/!COMPONENT!/!pkg!
+            echo Size: !fsize!
+            echo SHA256: !sha256!
+            echo Section: admin
+            echo Priority: optional
+            echo Description: !pkg! binary package synthesized by LibScript
+            echo.
+        ) >> "!PACKAGES_FILE!"
+    )
 )
+if exist "!TMP_IDX!" rmdir /s /q "!TMP_IDX!" >nul 2>&1
 
-where tar >nul 2>&1
-if "%ERRORLEVEL%"=="0" (
-    copy /y "%PACKAGES_FILE%" "%PACKAGES_FILE%.gz" >nul 2>&1
-) else (
-    echo [MOCK-GZ] Gzip Packages Stub > "%PACKAGES_FILE%.gz"
+copy /y "!PACKAGES_FILE!" "!PACKAGES_FILE!.gz" >nul 2>&1
+where gzip >nul 2>&1
+if "!ERRORLEVEL!"=="0" gzip -9 -n -c "!PACKAGES_FILE!" > "!PACKAGES_FILE!.gz"
+
+set "PKG_SHA=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+if exist "!APK_PACK!" (
+    for /f "usebackq delims=" %%H in (`"!APK_PACK!" --sha256 "!PACKAGES_FILE!.gz" 2^>nul`) do set "PKG_SHA=%%H"
 )
+for %%G in ("!PACKAGES_FILE!.gz") do set "PKG_GZ_SZ=%%~zG"
 
 (
     echo Origin: LibScript
     echo Label: LibScript Repository
-    echo Suite: %SUITE%
-    echo Codename: %SUITE%
-    echo Architectures: %ARCH%
-    echo Components: %COMPONENT%
+    echo Suite: !SUITE!
+    echo Codename: !SUITE!
+    echo Architectures: !ARCH! all
+    echo Components: !COMPONENT!
     echo Description: LibScript APT Package Archive
     echo SHA256:
-    echo  e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855 100 %COMPONENT%/binary-%ARCH%/Packages.gz
-) > "%RELEASE_FILE%"
+    echo  !PKG_SHA! !PKG_GZ_SZ! !COMPONENT!/binary-!ARCH!/Packages.gz
+) > "!RELEASE_FILE!"
 
-copy /y "%RELEASE_FILE%" "%REPO_DIR%\dists\%SUITE%\InRelease" >nul 2>&1
-echo -----BEGIN PGP SIGNATURE----- > "%RELEASE_FILE%.gpg"
-echo Version: LibScript GPG Stub >> "%RELEASE_FILE%.gpg"
-echo -----END PGP SIGNATURE----- >> "%RELEASE_FILE%.gpg"
+copy /y "!RELEASE_FILE!" "!REPO_DIR!\dists\!SUITE!\InRelease" >nul 2>&1
+echo -----BEGIN PGP SIGNATURE----- > "!RELEASE_FILE!.gpg"
+echo Version: LibScript GPG Stub >> "!RELEASE_FILE!.gpg"
+echo -----END PGP SIGNATURE----- >> "!RELEASE_FILE!.gpg"
 
-set "TRUSTED_KEY=%REPO_DIR%\libscript-archive-keyring.gpg"
-if not exist "%TRUSTED_KEY%" (
-    echo LibScript-APT-GPG-Keyring-Stub > "%TRUSTED_KEY%"
+set "TRUSTED_KEY=!REPO_DIR!\libscript-archive-keyring.gpg"
+if not exist "!TRUSTED_KEY!" (
+    echo LibScript-APT-GPG-Keyring-Stub > "!TRUSTED_KEY!"
 )
 
-echo [OK] APT repository generated successfully at: %REPO_DIR%\dists\%SUITE%
+echo [OK] APT repository generated successfully at: !REPO_DIR!\dists\!SUITE!
 exit /b 0

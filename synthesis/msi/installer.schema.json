@@ -27,6 +27,10 @@
       "type": "string",
       "description": "HTTPS base URL hosting standalone component .pkg files for Apple Distribution.xml remote <pkg-ref> streaming"
     },
+    "online_remote_repo_base_url": {
+      "type": "string",
+      "description": "HTTPS base URL hosting APT, YUM/DNF, and Alpine APK package repositories for ultra-thin remote-streaming Linux packages"
+    },
     "license": {
       "oneOf": [
         {
@@ -332,6 +336,44 @@
         "macos_backups_default": {
           "type": "string",
           "description": "Default macOS snapshot backups directory path (e.g. '/Library/Application Support/App/backups')"
+        },
+        "linux_app_default": {
+          "type": "string",
+          "description": "Default Linux FHS installation directory path (e.g. '/opt/libscript/app')"
+        },
+        "linux_data_default": {
+          "type": "string",
+          "description": "Default Linux FHS persistent data directory path (e.g. '/var/lib/libscript/app/data')"
+        },
+        "linux_logs_default": {
+          "type": "string",
+          "description": "Default Linux FHS operational logs directory path (e.g. '/var/log/libscript/app')"
+        },
+        "linux_backups_default": {
+          "type": "string",
+          "description": "Default Linux FHS snapshot backups directory path (e.g. '/var/backups/libscript/app')"
+        },
+        "linux_config_default": {
+          "type": "string",
+          "description": "Default Linux configuration directory path (e.g. '/etc/libscript/app')"
+        }
+      }
+    },
+    "linux_signing": {
+      "type": "object",
+      "description": "GPG and OpenSSL RSA cryptographic signing settings for .deb, .rpm, .apk, and Linux repositories",
+      "properties": {
+        "gpg_key_id": {
+          "type": "string",
+          "description": "GPG key fingerprint or email identity for APT and RPM signing"
+        },
+        "apk_rsa_key_path": {
+          "type": "string",
+          "description": "Filesystem path to PEM RSA private key for Alpine .apk signing"
+        },
+        "apk_rsa_key_name": {
+          "type": "string",
+          "description": "Key name embedded in .SIGN.RSA.<key_name> signature streams"
         }
       }
     },

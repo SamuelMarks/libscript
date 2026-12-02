@@ -895,6 +895,9 @@ cd libscript
 - [MACOS_PKG_DMG.md](MACOS_PKG_DMG.md): Native & cross-OS macOS Flat Package (`.pkg`) and Apple Disk
   Image (`.dmg`) synthesis (`--online`, `--online-remote-pkgs`, `--offline`), receipt reference
   counting, UDIF SLA, and Gatekeeper notarization.
+- [LINUX_DEB_RPM_APK.md](LINUX_DEB_RPM_APK.md): Native & cross-OS Debian (`.deb`), Red Hat (`.rpm`),
+  and Alpine (`.apk`) binary package, multi-package suite, `<app>-meta` orchestrator, APT/DNF/APK
+  repository (`repogen`), and air-gapped 4-subpackage offline architecture.
 - [PAAS.md](PAAS.md): Universal PaaS orchestration, reverse proxy (`netctl`), and daemon
   supervision.
 - [DEPENDENCIES.md](DEPENDENCIES.md): Dependency management and Tarjan SCC solver mechanics.

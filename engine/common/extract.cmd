@@ -2,7 +2,7 @@
 :: # extract.cmd
 :: ## Overview
 :: Unified Tier 0 (T0) Windows Batch archive and native OS installer extraction library supporting
-:: `.zip`, `.7z`, `.tar.*`, Windows Installer (`.msi`), macOS Flat Packages (`.pkg`), and Apple Disk Images (`.dmg`).
+:: `.zip`, `.7z`, `.tar.*`, Windows Installer (`.msi`), macOS (`.pkg`, `.dmg`), and Linux (`.deb`, `.rpm`, `.apk`).
 :: ## Usage
 :: call "%LIBSCRIPT_ROOT_DIR%\engine\common\extract.cmd" [:libscript_extract_archive] "<archive>" "<dest_dir>" [strip_components] [url_or_hint]
 
@@ -70,6 +70,21 @@ if /i "%~1"==":libscript_extract_msi" (
     call :libscript_extract_msi "%~1" "%~2"
     exit /b !errorlevel!
 )
+if /i "%~1"==":libscript_extract_deb" (
+    shift
+    call :libscript_extract_deb "%~1" "%~2"
+    exit /b !errorlevel!
+)
+if /i "%~1"==":libscript_extract_rpm" (
+    shift
+    call :libscript_extract_rpm "%~1" "%~2"
+    exit /b !errorlevel!
+)
+if /i "%~1"==":libscript_extract_apk" (
+    shift
+    call :libscript_extract_apk "%~1" "%~2"
+    exit /b !errorlevel!
+)
 call :libscript_extract_archive "%~1" "%~2" "%~3" "%~4"
 exit /b !errorlevel!
 
@@ -132,6 +147,10 @@ for %%R in ("%~2" "%~1") do (
             if /i "!_clean:~-5!"==".mpkg" set "_EXT_FMT=pkg"
             if /i "!_clean:~-4!"==".dmg" set "_EXT_FMT=dmg"
             if /i "!_clean:~-4!"==".msi" set "_EXT_FMT=msi"
+            if /i "!_clean:~-4!"==".deb" set "_EXT_FMT=deb"
+            if /i "!_clean:~-5!"==".udeb" set "_EXT_FMT=deb"
+            if /i "!_clean:~-4!"==".rpm" set "_EXT_FMT=rpm"
+            if /i "!_clean:~-4!"==".apk" set "_EXT_FMT=apk"
         )
     )
 )
@@ -259,6 +278,105 @@ if exist "!_led_work!" rmdir /s /q "!_led_work!" >nul 2>&1
 echo [ERROR] Unable to extract .dmg image !_led_arc! 1>&2
 exit /b 1
 
+:: ## libscript_extract_deb
+:: Extracts a Debian (.deb) package on Windows via ls-deb-pack.exe + tar or 7z.
+:libscript_extract_deb
+set "_ledeb_arc=%~f1"
+set "_ledeb_dest=%~f2"
+if not exist "!_ledeb_dest!" mkdir "!_ledeb_dest!"
+set "_ledeb_work=%TEMP%\ls_ext_deb_!RANDOM!_!RANDOM!"
+if not exist "!_ledeb_work!" mkdir "!_ledeb_work!"
+set "_ext_home=%LIBSCRIPT_HOME%"
+if "!_ext_home!"=="" set "_ext_home=%USERPROFILE%\.libscript"
+set "_deb_pack="
+where ls-deb-pack >nul 2>&1
+if not errorlevel 1 set "_deb_pack=ls-deb-pack"
+if "!_deb_pack!"=="" if exist "!_ext_home!\linux-pkg\bin\ls-deb-pack.exe" set "_deb_pack=!_ext_home!\linux-pkg\bin\ls-deb-pack.exe"
+if "!_deb_pack!"=="" if exist "!_ext_home!\bin\ls-deb-pack.exe" set "_deb_pack=!_ext_home!\bin\ls-deb-pack.exe"
+if defined _deb_pack (
+    "!_deb_pack!" --extract "!_ledeb_arc!" "!_ledeb_work!" >nul 2>&1
+    for %%D in ("!_ledeb_work!\data.tar.*") do (
+        if exist "%%~fD" (
+            tar -xf "%%~fD" -C "!_ledeb_dest!" 2>nul
+            if exist "!_ledeb_work!" rmdir /s /q "!_ledeb_work!" >nul 2>&1
+            exit /b 0
+        )
+    )
+)
+call :resolve_7z
+if defined _EXT_7Z (
+    "!_EXT_7Z!" x -y -o"!_ledeb_work!" "!_ledeb_arc!" >nul 2>&1
+    for %%D in ("!_ledeb_work!\data.tar*") do (
+        if exist "%%~fD" (
+            tar -xf "%%~fD" -C "!_ledeb_dest!" 2>nul
+            if exist "!_ledeb_work!" rmdir /s /q "!_ledeb_work!" >nul 2>&1
+            exit /b 0
+        )
+    )
+)
+if exist "!_ledeb_work!" rmdir /s /q "!_ledeb_work!" >nul 2>&1
+echo [ERROR] Unable to extract .deb package !_ledeb_arc! 1>&2
+exit /b 1
+
+:: ## libscript_extract_rpm
+:: Extracts an RPM v4 (.rpm) package on Windows via ls-rpm-pack.exe or bsdtar/7z.
+:libscript_extract_rpm
+set "_lerpm_arc=%~f1"
+set "_lerpm_dest=%~f2"
+if not exist "!_lerpm_dest!" mkdir "!_lerpm_dest!"
+set "_lerpm_work=%TEMP%\ls_ext_rpm_!RANDOM!_!RANDOM!"
+if not exist "!_lerpm_work!" mkdir "!_lerpm_work!"
+set "_ext_home=%LIBSCRIPT_HOME%"
+if "!_ext_home!"=="" set "_ext_home=%USERPROFILE%\.libscript"
+set "_rpm_pack="
+where ls-rpm-pack >nul 2>&1
+if not errorlevel 1 set "_rpm_pack=ls-rpm-pack"
+if "!_rpm_pack!"=="" if exist "!_ext_home!\linux-pkg\bin\ls-rpm-pack.exe" set "_rpm_pack=!_ext_home!\linux-pkg\bin\ls-rpm-pack.exe"
+if "!_rpm_pack!"=="" if exist "!_ext_home!\bin\ls-rpm-pack.exe" set "_rpm_pack=!_ext_home!\bin\ls-rpm-pack.exe"
+if defined _rpm_pack (
+    "!_rpm_pack!" --extract-payload "!_lerpm_arc!" "!_lerpm_work!\payload.cpio.gz" >nul 2>&1
+    if exist "!_lerpm_work!\payload.cpio.gz" (
+        tar -xf "!_lerpm_work!\payload.cpio.gz" -C "!_lerpm_dest!" 2>nul
+        if not errorlevel 1 (
+            if exist "!_lerpm_work!" rmdir /s /q "!_lerpm_work!" >nul 2>&1
+            exit /b 0
+        )
+    )
+)
+tar -xf "!_lerpm_arc!" -C "!_lerpm_dest!" 2>nul
+if not errorlevel 1 (
+    if exist "!_lerpm_work!" rmdir /s /q "!_lerpm_work!" >nul 2>&1
+    exit /b 0
+)
+if exist "!_lerpm_work!" rmdir /s /q "!_lerpm_work!" >nul 2>&1
+echo [ERROR] Unable to extract .rpm package !_lerpm_arc! 1>&2
+exit /b 1
+
+:: ## libscript_extract_apk
+:: Extracts a multi-stream Alpine APKv2 (.apk) package on Windows via ls-apk-pack.exe or tar.
+:libscript_extract_apk
+set "_leapk_arc=%~f1"
+set "_leapk_dest=%~f2"
+if not exist "!_leapk_dest!" mkdir "!_leapk_dest!"
+set "_ext_home=%LIBSCRIPT_HOME%"
+if "!_ext_home!"=="" set "_ext_home=%USERPROFILE%\.libscript"
+set "_apk_pack="
+where ls-apk-pack >nul 2>&1
+if not errorlevel 1 set "_apk_pack=ls-apk-pack"
+if "!_apk_pack!"=="" if exist "!_ext_home!\linux-pkg\bin\ls-apk-pack.exe" set "_apk_pack=!_ext_home!\linux-pkg\bin\ls-apk-pack.exe"
+if "!_apk_pack!"=="" if exist "!_ext_home!\bin\ls-apk-pack.exe" set "_apk_pack=!_ext_home!\bin\ls-apk-pack.exe"
+if defined _apk_pack (
+    "!_apk_pack!" --extract "!_leapk_arc!" "!_leapk_dest!" >nul 2>&1
+    if not errorlevel 1 exit /b 0
+)
+tar -xzf "!_leapk_arc!" -C "!_leapk_dest!" 2>nul
+if not errorlevel 1 (
+    del /q "!_leapk_dest!\.PKGINFO" >nul 2>&1
+    exit /b 0
+)
+echo [ERROR] Unable to extract .apk package !_leapk_arc! 1>&2
+exit /b 1
+
 :: ## libscript_extract_archive
 :: Unified dispatcher extracting .zip, .7z, .tar.*, .msi, .pkg, or .dmg archives into dest_dir.
 :libscript_extract_archive
@@ -288,6 +406,18 @@ if "!_EXT_FMT!"=="pkg" (
 )
 if "!_EXT_FMT!"=="dmg" (
     call :libscript_extract_dmg "!_lea_arc!" "!_lea_dest!"
+    exit /b !errorlevel!
+)
+if "!_EXT_FMT!"=="deb" (
+    call :libscript_extract_deb "!_lea_arc!" "!_lea_dest!"
+    exit /b !errorlevel!
+)
+if "!_EXT_FMT!"=="rpm" (
+    call :libscript_extract_rpm "!_lea_arc!" "!_lea_dest!"
+    exit /b !errorlevel!
+)
+if "!_EXT_FMT!"=="apk" (
+    call :libscript_extract_apk "!_lea_arc!" "!_lea_dest!"
     exit /b !errorlevel!
 )
 if "!_EXT_FMT!"=="zip" (

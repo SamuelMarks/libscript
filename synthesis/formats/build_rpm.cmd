@@ -1,7 +1,8 @@
 @echo off
 :: # build_rpm.cmd
 :: ## Overview
-:: Synthesizes Red Hat-compatible binary packages (.rpm) directly from component staging directories or manifests on Windows.
+:: Synthesizes spec-compliant Red Hat / Rocky / Fedora RPM v4 binary packages (`.rpm`) directly from
+:: component staging directories on Windows via `synthesis\linux\_pack_archive.cmd` (`ls-rpm-pack.exe`).
 :: ## Usage
 :: call synthesis\formats\build_rpm.cmd <pkg_name> <pkg_version> <staging_dir> [out_dir]
 
@@ -10,7 +11,7 @@ set "THIS_FILE=%~f0"
 if defined STACK (
     echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
     if not errorlevel 1 (
-        echo [STOP] processing "!THIS_FILE!" >&2
+        if "%LIBSCRIPT_DEBUG%"=="1" echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
     )
 )
@@ -48,49 +49,50 @@ goto :find_root
 :: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
 
-
 set "PKG_NAME=%~1"
-if "%PKG_NAME%"=="" set "PKG_NAME=sample-pkg"
+if "!PKG_NAME!"=="" set "PKG_NAME=sample-pkg"
 set "PKG_VER=%~2"
-if "%PKG_VER%"=="" set "PKG_VER=1.0.0"
+if "!PKG_VER!"=="" set "PKG_VER=1.0.0"
 set "STAGE_DIR=%~3"
-if "%STAGE_DIR%"=="" set "STAGE_DIR=!LIBSCRIPT_ROOT_DIR!\build\stage_rpm"
+if "!STAGE_DIR!"=="" set "STAGE_DIR=!LIBSCRIPT_ROOT_DIR!\build\stage_rpm"
 set "OUT_DIR=%~4"
-if "%OUT_DIR%"=="" set "OUT_DIR=!LIBSCRIPT_ROOT_DIR!\build\packages\rpm"
+if "!OUT_DIR!"=="" set "OUT_DIR=!LIBSCRIPT_ROOT_DIR!\build\packages\rpm"
 
-if "%VARIANT%"=="" set "VARIANT=online"
-if "%TARGET_ARCH%"=="" set "TARGET_ARCH=x86_64"
+if "!VARIANT!"=="" set "VARIANT=online"
+if "!TARGET_ARCH!"=="" set "TARGET_ARCH=x86_64"
 
-if not exist "%OUT_DIR%" mkdir "%OUT_DIR%"
-set "TARGET_RPM=%OUT_DIR%\%PKG_NAME%-%TARGET_ARCH%-%PKG_VER%-%VARIANT%.rpm"
+if not exist "!OUT_DIR!" mkdir "!OUT_DIR!"
+set "TARGET_RPM=!OUT_DIR!\!PKG_NAME!-!TARGET_ARCH!-!PKG_VER!-!VARIANT!.rpm"
+set "POOLED_RPM=!OUT_DIR!\Packages\!PKG_NAME!-!TARGET_ARCH!-!PKG_VER!-!VARIANT!.rpm"
 
-if exist "%TARGET_RPM%" (
-    echo [IDEMPOTENT] Target RPM already exists: %TARGET_RPM%
+if exist "!TARGET_RPM!" (
+    echo [IDEMPOTENT] Target RPM already exists: !TARGET_RPM!
+    exit /b 0
+)
+if exist "!POOLED_RPM!" (
+    echo [IDEMPOTENT] Target RPM already exists: !POOLED_RPM!
     exit /b 0
 )
 
-echo [BUILD-RPM] Building RPM package %PKG_NAME% version %PKG_VER%...
+echo [BUILD-RPM] Building RPM package !PKG_NAME! version !PKG_VER!...
 
-set "WORK_DIR=!LIBSCRIPT_ROOT_DIR!\build\tmp_rpm_%PKG_NAME%"
-if exist "%WORK_DIR%" rmdir /s /q "%WORK_DIR%"
-if not exist "%WORK_DIR%\pkg\" mkdir "%WORK_DIR%\pkg\"
+set "WORK_DIR=%TEMP%\ls_fmt_rpm_!PKG_NAME!_%RANDOM%"
+if not exist "!WORK_DIR!\pkg" mkdir "!WORK_DIR!\pkg"
 
-if exist "%STAGE_DIR%" (
-    xcopy /e /i /y "%STAGE_DIR%\*" "%WORK_DIR%\pkg\" >nul 2>&1
+if exist "!STAGE_DIR!" (
+    xcopy /e /i /y /q "!STAGE_DIR!\*" "!WORK_DIR!\pkg\" >nul 2>&1
 ) else (
-    if not exist "%WORK_DIR%\pkg\usr\bin" mkdir "%WORK_DIR%\pkg\usr\bin"
-    echo echo %PKG_NAME% %PKG_VER% > "%WORK_DIR%\pkg\usr\bin\%PKG_NAME%.cmd"
+    if not exist "!WORK_DIR!\pkg\usr\bin" mkdir "!WORK_DIR!\pkg\usr\bin"
+    echo echo !PKG_NAME! !PKG_VER! > "!WORK_DIR!\pkg\usr\bin\!PKG_NAME!.cmd"
 )
 
-where tar >nul 2>&1
-if "%ERRORLEVEL%" equ "0" (
-    pushd "%WORK_DIR%\pkg\"
-    tar -czf "%TARGET_RPM%" . >nul 2>&1
-    popd
-) else (
-    echo [MOCK-RPM] Generating RPM container stub for %PKG_NAME% > "%TARGET_RPM%"
-)
+set "RPM_PKG_NAME=!PKG_NAME!"
+if /i "!VARIANT!"=="offline" set "RPM_PKG_NAME=!PKG_NAME!-offline"
 
-if exist "%WORK_DIR%" rmdir /s /q "%WORK_DIR%"
-echo [OK] RPM package generated successfully: %TARGET_RPM%
+call "!LIBSCRIPT_ROOT_DIR!\synthesis\linux\_pack_archive.cmd" --format rpm --out "!TARGET_RPM!" --name "!RPM_PKG_NAME!" --version "!PKG_VER!" --arch "!TARGET_ARCH!" --summary "!PKG_NAME! packaged by LibScript" --root-dir "!WORK_DIR!\pkg"
+set "_RC=!ERRORLEVEL!"
+rmdir /s /q "!WORK_DIR!" >nul 2>&1
+if not "!_RC!"=="0" exit /b !_RC!
+
+echo [OK] RPM package generated successfully: !TARGET_RPM!
 exit /b 0

@@ -37,6 +37,10 @@
       "type": "string",
       "description": "HTTPS base URL hosting standalone component .pkg files for Apple Distribution.xml remote <pkg-ref> streaming installers"
     },
+    "online_remote_repo_base_url": {
+      "type": "string",
+      "description": "HTTPS base URL hosting APT, YUM/DNF, and Alpine APK package repositories for ultra-thin remote-streaming Linux packages"
+    },
     "topology": {
       "type": "string",
       "enum": ["standalone", "suite_orchestrator", "modular_component"],
@@ -405,6 +409,132 @@
           "type": "string",
           "default": "/Library/Application Support/[ProductName]/backups",
           "description": "Default macOS directory path for database snapshots and backup archives"
+        },
+        "linux_app_default": {
+          "type": "string",
+          "default": "/opt/libscript/[ProductName]",
+          "description": "Default Linux FHS installation directory path for stack binaries and embedded engine"
+        },
+        "linux_data_default": {
+          "type": "string",
+          "default": "/var/lib/libscript/[ProductName]/data",
+          "description": "Default Linux FHS persistent data directory path for databases and mutable state"
+        },
+        "linux_logs_default": {
+          "type": "string",
+          "default": "/var/log/libscript/[ProductName]",
+          "description": "Default Linux FHS operational log directory path for systemd and OpenRC daemons"
+        },
+        "linux_backups_default": {
+          "type": "string",
+          "default": "/var/backups/libscript/[ProductName]",
+          "description": "Default Linux FHS directory path for database snapshots and backup archives"
+        },
+        "linux_config_default": {
+          "type": "string",
+          "default": "/etc/libscript/[ProductName]",
+          "description": "Default Linux configuration directory path marked as conffiles / %config(noreplace)"
+        }
+      }
+    },
+    "linux_package": {
+      "type": "object",
+      "description": "Debian (.deb), Red Hat (.rpm), and Alpine (.apk) package metadata, dependency relationships, and init-system settings",
+      "properties": {
+        "package_prefix": {
+          "type": "string",
+          "default": "libscript",
+          "description": "Prefix prepended to reusable modular component packages (e.g. 'libscript' -> 'libscript-postgres')"
+        },
+        "section": {
+          "type": "string",
+          "default": "admin",
+          "description": "Debian archive section classification (e.g. 'admin', 'web', 'database', 'devel')"
+        },
+        "priority": {
+          "type": "string",
+          "enum": ["required", "important", "standard", "optional", "extra"],
+          "default": "optional",
+          "description": "Debian policy package priority level"
+        },
+        "rpm_group": {
+          "type": "string",
+          "default": "Applications/System",
+          "description": "Red Hat RPM package group classification"
+        },
+        "maintainer_email": {
+          "type": "string",
+          "default": "libscript@local",
+          "description": "Maintainer email address formatted into Debian Maintainer, RPM Packager, and Alpine packager fields"
+        },
+        "recommends": {
+          "type": "array",
+          "description": "Soft recommended package dependencies emitted into Debian Recommends and RPM Recommends headers",
+          "items": {
+            "type": "string",
+            "description": "Recommended package name or versioned constraint"
+          }
+        },
+        "suggests": {
+          "type": "array",
+          "description": "Optional suggested package names emitted into Debian Suggests and RPM Suggests headers",
+          "items": {
+            "type": "string",
+            "description": "Suggested package name"
+          }
+        },
+        "conflicts": {
+          "type": "array",
+          "description": "Mutually exclusive package names emitted into Conflicts headers across DEB, RPM, and APK",
+          "items": {
+            "type": "string",
+            "description": "Conflicting package identifier"
+          }
+        },
+        "replaces": {
+          "type": "array",
+          "description": "Superseded package names emitted into Debian Replaces, RPM Obsoletes, and Alpine replaces headers",
+          "items": {
+            "type": "string",
+            "description": "Replaced or obsoleted package identifier"
+          }
+        },
+        "conffiles": {
+          "type": "array",
+          "description": "Absolute /etc configuration file paths preserved across upgrades via DEBIAN/conffiles and %config(noreplace)",
+          "items": {
+            "type": "string",
+            "description": "Absolute configuration file path inside package root"
+          }
+        },
+        "init_systems": {
+          "type": "array",
+          "default": ["systemd", "openrc"],
+          "description": "Target Linux service supervision scripts synthesized into packages",
+          "items": {
+            "type": "string",
+            "enum": ["systemd", "openrc", "sysvinit"],
+            "description": "Linux init system identifier"
+          }
+        }
+      }
+    },
+    "linux_signing": {
+      "type": "object",
+      "description": "GPG and OpenSSL RSA cryptographic signing configuration for .deb, .rpm, .apk, and repository indices",
+      "properties": {
+        "gpg_key_id": {
+          "type": "string",
+          "description": "GPG key fingerprint or email identity used to sign APT InRelease/Release.gpg and RPM packages/repomd.xml.asc"
+        },
+        "apk_rsa_key_path": {
+          "type": "string",
+          "description": "Filesystem path to PEM-encoded RSA private key used to sign Alpine .apk and APKINDEX.tar.gz archives"
+        },
+        "apk_rsa_key_name": {
+          "type": "string",
+          "default": "libscript-alpine.rsa.pub",
+          "description": "Public key filename embedded in .SIGN.RSA.<key_name> stream for /etc/apk/keys/ verification"
         }
       }
     },

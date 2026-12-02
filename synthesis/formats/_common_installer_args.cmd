@@ -1,7 +1,7 @@
 @echo off
 :: # _common_installer_args.cmd
 :: ## Overview
-:: Shared argument parser and deterministic identifier generator for package installers (.msi, .pkg, .dmg, .exe).
+:: Shared argument parser and deterministic identifier generator for package installers (.msi, .pkg, .dmg, .deb, .rpm, .apk, .exe).
 :: ## Usage
 :: call synthesis\formats\_common_installer_args.cmd [OPTIONS] [ARGS...]
 
@@ -67,6 +67,9 @@ if defined pkg_type (
     if /i "%pkg_type%"=="nsis" ( set "OUT_FILE=!LIBSCRIPT_ROOT_DIR!\build\packages\exe\LibScriptInstaller" & set "_DEFAULT_OUT_SET=1" )
     if /i "%pkg_type%"=="pkg" ( set "OUT_FILE=!LIBSCRIPT_ROOT_DIR!\build\packages\pkg\LibScriptInstaller" & set "_DEFAULT_OUT_SET=1" )
     if /i "%pkg_type%"=="dmg" ( set "OUT_FILE=!LIBSCRIPT_ROOT_DIR!\build\packages\dmg\LibScriptInstaller" & set "_DEFAULT_OUT_SET=1" )
+    if /i "%pkg_type%"=="deb" ( set "OUT_FILE=!LIBSCRIPT_ROOT_DIR!\build\packages\deb\LibScriptInstaller" & set "_DEFAULT_OUT_SET=1" )
+    if /i "%pkg_type%"=="rpm" ( set "OUT_FILE=!LIBSCRIPT_ROOT_DIR!\build\packages\rpm\LibScriptInstaller" & set "_DEFAULT_OUT_SET=1" )
+    if /i "%pkg_type%"=="apk" ( set "OUT_FILE=!LIBSCRIPT_ROOT_DIR!\build\packages\apk\LibScriptInstaller" & set "_DEFAULT_OUT_SET=1" )
     if not exist "!LIBSCRIPT_ROOT_DIR!\build\packages\%pkg_type%" mkdir "!LIBSCRIPT_ROOT_DIR!\build\packages\%pkg_type%" 2>nul
     if /i "%pkg_type%"=="innosetup" if not exist "!LIBSCRIPT_ROOT_DIR!\build\packages\exe" mkdir "!LIBSCRIPT_ROOT_DIR!\build\packages\exe" 2>nul
     if /i "%pkg_type%"=="nsis" if not exist "!LIBSCRIPT_ROOT_DIR!\build\packages\exe" mkdir "!LIBSCRIPT_ROOT_DIR!\build\packages\exe" 2>nul
@@ -93,6 +96,8 @@ if "!OFFLINE!"=="1" (
 )
 set "ONLINE_REMOTE_PKGS=0"
 set "PKG_BASE_URL="
+set "ONLINE_REMOTE_REPO=0"
+set "REPO_BASE_URL="
 set "CACHE_DIR="
 set "INSTALLER_PROFILE="
 set "INSTALLER_FORMAT=%pkg_type%"
@@ -105,6 +110,18 @@ set "SIGN_IDENTITY=%MACOS_INSTALLER_IDENTITY%"
 set "APP_SIGN_IDENTITY=%MACOS_APP_IDENTITY%"
 set "NOTARIZE_PROFILE=%MACOS_NOTARIZE_PROFILE%"
 set "USE_REMOTE_MACOS=0"
+set "GPG_KEY=%LINUX_GPG_KEY_ID%"
+set "APK_KEY=%LINUX_APK_PRIVATE_KEY%"
+set "APK_KEY_NAME=%LINUX_APK_KEY_NAME%"
+if "!APK_KEY_NAME!"=="" set "APK_KEY_NAME=libscript-alpine.rsa.pub"
+set "WITH_REPO=0"
+set "EMIT_SCRIPT=0"
+set "MULTI_PACKAGE=1"
+set "APP_PAYLOAD_DIR="
+set "USE_REMOTE_LINUX=0"
+set "FORCE_CROSS=0"
+if "%LIBSCRIPT_FORCE_CROSS_LINUX_PKG%"=="1" set "FORCE_CROSS=1"
+set "PURGE_ON_UNINSTALL=0"
 set "_OUT_EXPLICIT=0"
 set "pos_args="
 goto :args_loop
@@ -187,23 +204,42 @@ if /i "!_A!"=="--finish-title" ( set "FINISH_TITLE=%~2" & shift & shift & goto :
 if /i "!_A:~0,15!"=="--finish-title=" ( set "FINISH_TITLE=!_A:~15!" & shift & goto :args_loop )
 if /i "!_A!"=="--finish-body" ( set "FINISH_TEXT=%~2" & shift & shift & goto :args_loop )
 if /i "!_A:~0,14!"=="--finish-body=" ( set "FINISH_TEXT=!_A:~14!" & shift & goto :args_loop )
-if /i "!_A!"=="--offline" ( set "OFFLINE=1" & set "VARIANT=offline" & set "ONLINE_REMOTE_PKGS=0" & shift & goto :args_loop )
+if /i "!_A!"=="--offline" ( set "OFFLINE=1" & set "VARIANT=offline" & set "ONLINE_REMOTE_PKGS=0" & set "ONLINE_REMOTE_REPO=0" & shift & goto :args_loop )
 if /i "!_A!"=="--online" ( set "OFFLINE=0" & set "VARIANT=online" & shift & goto :args_loop )
 if /i "!_A!"=="--variant" (
     set "VARIANT=%~2"
-    if /i "!VARIANT!"=="offline" ( set "OFFLINE=1" & set "ONLINE_REMOTE_PKGS=0" ) else ( set "OFFLINE=0" )
+    if /i "!VARIANT!"=="offline" ( set "OFFLINE=1" & set "ONLINE_REMOTE_PKGS=0" & set "ONLINE_REMOTE_REPO=0" ) else ( set "OFFLINE=0" )
     shift & shift
     goto :args_loop
 )
 if /i "!_A:~0,10!"=="--variant=" (
     set "VARIANT=!_A:~10!"
-    if /i "!VARIANT!"=="offline" ( set "OFFLINE=1" & set "ONLINE_REMOTE_PKGS=0" ) else ( set "OFFLINE=0" )
+    if /i "!VARIANT!"=="offline" ( set "OFFLINE=1" & set "ONLINE_REMOTE_PKGS=0" & set "ONLINE_REMOTE_REPO=0" ) else ( set "OFFLINE=0" )
     shift
     goto :args_loop
 )
 if /i "!_A!"=="--online-remote-pkgs" ( set "ONLINE_REMOTE_PKGS=1" & set "OFFLINE=0" & set "VARIANT=online" & shift & goto :args_loop )
 if /i "!_A!"=="--pkg-base-url" ( set "PKG_BASE_URL=%~2" & shift & shift & goto :args_loop )
 if /i "!_A:~0,15!"=="--pkg-base-url=" ( set "PKG_BASE_URL=!_A:~15!" & shift & goto :args_loop )
+if /i "!_A!"=="--online-remote-repo" ( set "ONLINE_REMOTE_REPO=1" & set "OFFLINE=0" & set "VARIANT=online" & shift & goto :args_loop )
+if /i "!_A!"=="--repo-base-url" ( set "REPO_BASE_URL=%~2" & shift & shift & goto :args_loop )
+if /i "!_A:~0,16!"=="--repo-base-url=" ( set "REPO_BASE_URL=!_A:~16!" & shift & goto :args_loop )
+if /i "!_A!"=="--gpg-key" ( set "GPG_KEY=%~2" & shift & shift & goto :args_loop )
+if /i "!_A:~0,10!"=="--gpg-key=" ( set "GPG_KEY=!_A:~10!" & shift & goto :args_loop )
+if /i "!_A!"=="--apk-key" ( set "APK_KEY=%~2" & shift & shift & goto :args_loop )
+if /i "!_A:~0,10!"=="--apk-key=" ( set "APK_KEY=!_A:~10!" & shift & goto :args_loop )
+if /i "!_A!"=="--apk-key-name" ( set "APK_KEY_NAME=%~2" & shift & shift & goto :args_loop )
+if /i "!_A:~0,15!"=="--apk-key-name=" ( set "APK_KEY_NAME=!_A:~15!" & shift & goto :args_loop )
+if /i "!_A!"=="--with-repo" ( set "WITH_REPO=1" & shift & goto :args_loop )
+if /i "!_A!"=="--emit-script" ( set "EMIT_SCRIPT=1" & shift & goto :args_loop )
+if /i "!_A!"=="--multi-package" ( set "MULTI_PACKAGE=1" & shift & goto :args_loop )
+if /i "!_A!"=="--monolithic" ( set "MULTI_PACKAGE=0" & shift & goto :args_loop )
+if /i "!_A!"=="--app-payload-dir" ( set "APP_PAYLOAD_DIR=%~2" & shift & shift & goto :args_loop )
+if /i "!_A:~0,18!"=="--app-payload-dir=" ( set "APP_PAYLOAD_DIR=!_A:~18!" & shift & goto :args_loop )
+if /i "!_A!"=="--use-remote-linux" ( set "USE_REMOTE_LINUX=1" & shift & goto :args_loop )
+if /i "!_A!"=="--force-cross" ( set "FORCE_CROSS=1" & shift & goto :args_loop )
+if /i "!_A!"=="--fast-smoke" ( set "LIBSCRIPT_FAST_SMOKE_PAYLOAD=1" & shift & goto :args_loop )
+if /i "!_A!"=="--purge-on-uninstall" ( set "PURGE_ON_UNINSTALL=1" & shift & goto :args_loop )
 if "!_A:~0,1!"=="-" (
     echo Error: Unknown option !_A! 1>&2
     exit /b 1
@@ -276,6 +312,8 @@ endlocal & (
     set "VARIANT=%VARIANT%"
     set "ONLINE_REMOTE_PKGS=%ONLINE_REMOTE_PKGS%"
     set "PKG_BASE_URL=%PKG_BASE_URL%"
+    set "ONLINE_REMOTE_REPO=%ONLINE_REMOTE_REPO%"
+    set "REPO_BASE_URL=%REPO_BASE_URL%"
     set "CACHE_DIR=%CACHE_DIR%"
     set "INSTALLER_PROFILE=%INSTALLER_PROFILE%"
     set "INSTALLER_FORMAT=%INSTALLER_FORMAT%"
@@ -286,6 +324,16 @@ endlocal & (
     set "APP_SIGN_IDENTITY=%APP_SIGN_IDENTITY%"
     set "NOTARIZE_PROFILE=%NOTARIZE_PROFILE%"
     set "USE_REMOTE_MACOS=%USE_REMOTE_MACOS%"
+    set "GPG_KEY=%GPG_KEY%"
+    set "APK_KEY=%APK_KEY%"
+    set "APK_KEY_NAME=%APK_KEY_NAME%"
+    set "WITH_REPO=%WITH_REPO%"
+    set "EMIT_SCRIPT=%EMIT_SCRIPT%"
+    set "MULTI_PACKAGE=%MULTI_PACKAGE%"
+    set "APP_PAYLOAD_DIR=%APP_PAYLOAD_DIR%"
+    set "USE_REMOTE_LINUX=%USE_REMOTE_LINUX%"
+    set "FORCE_CROSS=%FORCE_CROSS%"
+    set "PURGE_ON_UNINSTALL=%PURGE_ON_UNINSTALL%"
     set "pos_args=%pos_args%"
 )
 exit /b 0

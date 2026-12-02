@@ -1,9 +1,11 @@
 @echo off
 :: # rpm.cmd
 :: ## Overview
-:: Implements packaging logic for the RPM (.rpm) format on Windows by emitting a reproducible rpmbuild script.
+:: Format driver on Windows for `libscript.cmd package-as rpm`, compiling native Red Hat / Rocky / Fedora
+:: RPM v4 `.rpm` binary component packages and `<app>-meta` orchestrator packages directly on disk via
+:: `synthesis\linux\build_rpm.cmd` (cross-OS C11 `ls-rpm-pack` or remote Vagrant Linux), while preserving `--emit-script`.
 :: ## Usage
-:: call synthesis\formats\rpm.cmd [OPTIONS] [PKG VERSION ...]
+:: call synthesis\formats\rpm.cmd [STACK_OR_JSON] [OPTIONS] [COMPONENT VERSION ...]
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
@@ -48,115 +50,176 @@ goto :find_root
 :: ## root_found
 :: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if /i "%~1"=="--help" goto :show_help
+if /i "%~1"=="-h" goto :show_help
+if /i "%~1"=="/?" goto :show_help
+if /i "%~1"=="-?" goto :show_help
 
-set "APP_NAME=LibScriptDeployment"
-set "APP_VERSION=1.0.0"
-set "APP_PUBLISHER=LibScript"
-set "APP_URL=https://github.com/SamuelMarks/libscript"
-set "OUT_DIR=."
-set "OUT_FILE=installer"
-set "WELCOME_TEXT="
-set "LICENSE_PATH="
-set "OFFLINE=0"
-if "%LIBSCRIPT_OFFLINE%"=="1" set "OFFLINE=1"
+set "_HAS_EMIT=0"
+for %%A in (%*) do if /i "%%~A"=="--emit-script" set "_HAS_EMIT=1"
+
+if "!_HAS_EMIT!"=="0" (
+    set "_F1=%~1"
+    if /i "!_F1!"=="openedx" (
+        call "!LIBSCRIPT_ROOT_DIR!\synthesis\linux\build_rpm.cmd" %*
+        exit /b !ERRORLEVEL!
+    )
+    if /i "!_F1:~-5!"==".json" if exist "!_F1!" (
+        call "!LIBSCRIPT_ROOT_DIR!\synthesis\linux\build_rpm.cmd" %*
+        exit /b !ERRORLEVEL!
+    )
+    if exist "!_F1!\packaging.json" (
+        call "!LIBSCRIPT_ROOT_DIR!\synthesis\linux\build_rpm.cmd" %*
+        exit /b !ERRORLEVEL!
+    )
+)
+
+set "pkg_type=rpm"
+call "!SCRIPT_DIR!\_common_installer_args.cmd" %*
+if errorlevel 1 exit /b 1
+
 set "DEPS_COUNT=0"
-goto :parse_args
+goto :scan_pos
 
-:: ## parse_args
-:: Parses packaging flags and component/version pairs.
-:parse_args
-if "%~1"=="" goto :after_args
-if /I "%~1"=="--help" goto :show_help
-if /I "%~1"=="-h" goto :show_help
-if /I "%~1"=="/?" goto :show_help
-if /I "%~1"=="--offline" (
-    set "OFFLINE=1"
-    shift
-    goto :parse_args
-)
-if /I "%~1"=="--online" (
-    set "OFFLINE=0"
-    shift
-    goto :parse_args
-)
-if /I "%~1"=="--app-name" (
-    set "APP_NAME=%~2"
+:: ## show_help
+:: Displays command-line usage for the RPM .rpm format generator.
+:show_help
+echo Usage: rpm.cmd [STACK_OR_JSON] [--online ^| --offline ^| --online-remote-repo --repo-base-url URL] [--out FILE.rpm] [--out-dir DIR] [--with-repo] [COMPONENT VERSION ...]
+exit /b 0
+
+:: ## scan_pos
+:: Extracts non-flag positional component/version pairs from CLI arguments.
+:scan_pos
+if "%~1"=="" goto :after_scan
+set "_A=%~1"
+if "!_A:~0,2!"=="--" (
+    if /i "!_A!"=="--offline" ( shift & goto :scan_pos )
+    if /i "!_A!"=="--online" ( shift & goto :scan_pos )
+    if /i "!_A!"=="--online-remote-repo" ( shift & goto :scan_pos )
+    if /i "!_A!"=="--online-remote-pkgs" ( shift & goto :scan_pos )
+    if /i "!_A!"=="--with-repo" ( shift & goto :scan_pos )
+    if /i "!_A!"=="--emit-script" ( shift & goto :scan_pos )
+    if /i "!_A!"=="--multi-package" ( shift & goto :scan_pos )
+    if /i "!_A!"=="--monolithic" ( shift & goto :scan_pos )
+    if /i "!_A!"=="--use-remote-linux" ( shift & goto :scan_pos )
+    if /i "!_A!"=="--force-cross" ( shift & goto :scan_pos )
+    if /i "!_A!"=="--fast-smoke" ( shift & goto :scan_pos )
+    if /i "!_A!"=="--user-mode" ( shift & goto :scan_pos )
+    if /i "!_A!"=="--elevated-mode" ( shift & goto :scan_pos )
+    if not "!_A:=!"=="!_A!" ( shift & goto :scan_pos )
     shift & shift
-    goto :parse_args
-)
-if /I "%~1"=="--app-version" (
-    set "APP_VERSION=%~2"
-    shift & shift
-    goto :parse_args
-)
-if /I "%~1"=="--app-publisher" (
-    set "APP_PUBLISHER=%~2"
-    shift & shift
-    goto :parse_args
-)
-if /I "%~1"=="--app-url" (
-    set "APP_URL=%~2"
-    shift & shift
-    goto :parse_args
-)
-if /I "%~1"=="--out-dir" (
-    set "OUT_DIR=%~2"
-    shift & shift
-    goto :parse_args
-)
-if /I "%~1"=="--out" (
-    set "OUT_FILE=%~2"
-    shift & shift
-    goto :parse_args
-)
-if /I "%~1"=="--welcome-text" (
-    set "WELCOME_TEXT=%~2"
-    shift & shift
-    goto :parse_args
-)
-if /I "%~1"=="--license" (
-    set "LICENSE_PATH=%~2"
-    shift & shift
-    goto :parse_args
-)
-set "_ARG1=%~1"
-if "!_ARG1:~0,2!"=="--" (
-    shift
-    goto :parse_args
+    goto :scan_pos
 )
 set /a DEPS_COUNT+=1
 set "DEP_PKG_!DEPS_COUNT!=%~1"
-set "_NEXT=%~2"
-if "!_NEXT!"=="" (
+set "_N=%~2"
+if "!_N!"=="" (
     set "DEP_VER_!DEPS_COUNT!=latest"
     shift
-    goto :parse_args
+    goto :scan_pos
 )
-if "!_NEXT:~0,2!"=="--" (
+if "!_N:~0,2!"=="--" (
     set "DEP_VER_!DEPS_COUNT!=latest"
     shift
-    goto :parse_args
+    goto :scan_pos
 )
 set "DEP_VER_!DEPS_COUNT!=%~2"
 shift & shift
-goto :parse_args
+goto :scan_pos
 
-:: ## show_help
-:: Displays command-line usage for this packaging format generator.
-:show_help
-echo Usage: rpm.cmd [--app-name NAME] [--app-version VER] [--out-dir DIR] [--offline] [PKG VERSION ...]
+:: ## after_scan
+:: Branches between legacy script emission and direct binary compilation.
+:after_scan
+if "!DEPS_COUNT!"=="0" (
+    set "DEPS_COUNT=1"
+    set "DEP_PKG_1=sqlite"
+    set "DEP_VER_1=latest"
+)
+call :sanitize_slug "!APP_NAME!"
+set "SAFE_APP=!SLUG_OUT!"
+
+if "!EMIT_SCRIPT!"=="1" goto :emit_legacy
+goto :build_adhoc
+
+:: ## emit_legacy
+:: Emits legacy rpmbuild shell script to stdout when --emit-script is specified.
+:emit_legacy
+echo #^^!/bin/sh
+echo set -eu
+echo OUT_DIR="!OUT_DIR!"
+for /L %%I in (1,1,!DEPS_COUNT!) do (
+    echo rpmbuild -bb "!SAFE_APP!-!DEP_PKG_%%I!.spec"
+)
+echo rpmbuild -bb "!SAFE_APP!-meta.spec"
 exit /b 0
+
+:: ## build_adhoc
+:: Synthesizes a temporary packaging.json and invokes synthesis\linux\build_rpm.cmd.
+:build_adhoc
+set "ADHOC_DIR=%TEMP%\ls_adhoc_rpm_%RANDOM%"
+if not exist "!ADHOC_DIR!" mkdir "!ADHOC_DIR!" 2>nul
+
+set "_TOPO=suite_orchestrator"
+if "!MULTI_PACKAGE!"=="0" set "_TOPO=monolithic"
+if "!APP_URL!"=="" set "APP_URL=https://github.com/SamuelMarks/libscript"
+
+(
+    echo {
+    echo   "app_id": "!SAFE_APP!",
+    echo   "app_title": "!APP_NAME!",
+    echo   "version": "!APP_VERSION!",
+    echo   "manufacturer": "!APP_PUBLISHER!",
+    echo   "website": "!APP_URL!",
+    echo   "linux_package_topology": "!_TOPO!",
+    echo   "install_dir_default": "/opt/libscript/!SAFE_APP!",
+    echo   "features": [
+    for /L %%I in (1,1,!DEPS_COUNT!) do (
+        set "_C=!DEP_PKG_%%I!"
+        set "_V=!DEP_VER_%%I!"
+        set "_COMMA=,"
+        if "%%I"=="!DEPS_COUNT!" set "_COMMA="
+        echo     {"id":"feat_!_C!","title":"Install !_C! ^(!_V!^)","default_enabled":true}!_COMMA!
+    )
+    echo   ],
+    echo   "chained_packages": [
+    for /L %%I in (1,1,!DEPS_COUNT!) do (
+        set "_C=!DEP_PKG_%%I!"
+        set "_V=!DEP_VER_%%I!"
+        set "_COMMA=,"
+        if "%%I"=="!DEPS_COUNT!" set "_COMMA="
+        echo     {"id":"!_C!","component":"!_C!","version":"!_V!","title":"!_C! ^(!_V!^)"}!_COMMA!
+    )
+    echo   ]
+    echo }
+) > "!ADHOC_DIR!\packaging.json"
+
+set "_OUT_ARGS="
+for %%F in ("!OUT_FILE!") do set "_BASE_OUT=%%~nxF"
+if not "!OUT_DIR!"=="" if /i "!_BASE_OUT!"=="LibScriptInstaller" (
+    set "_OUT_ARGS=--out-dir "!OUT_DIR!""
+)
+if "!_OUT_ARGS!"=="" (
+    set "FINAL_RPM=!OUT_FILE!"
+    if /i not "!FINAL_RPM:~-4!"==".rpm" set "FINAL_RPM=!FINAL_RPM!.rpm"
+    set "_OUT_ARGS=--out "!FINAL_RPM!""
+)
+
+set "_MODE_FLAGS=--online"
+if "!OFFLINE!"=="1" set "_MODE_FLAGS=--offline"
+if "!ONLINE_REMOTE_REPO!"=="1" set "_MODE_FLAGS=--online-remote-repo --repo-base-url "!REPO_BASE_URL!""
+if "!MULTI_PACKAGE!"=="1" ( set "_MODE_FLAGS=!_MODE_FLAGS! --multi-package" ) else ( set "_MODE_FLAGS=!_MODE_FLAGS! --monolithic" )
+if "!WITH_REPO!"=="1" set "_MODE_FLAGS=!_MODE_FLAGS! --with-repo"
+if "!FORCE_CROSS!"=="1" set "_MODE_FLAGS=!_MODE_FLAGS! --force-cross"
+
+call "!LIBSCRIPT_ROOT_DIR!\synthesis\linux\build_rpm.cmd" "!ADHOC_DIR!\packaging.json" !_OUT_ARGS! !_MODE_FLAGS!
+set "_RC=!ERRORLEVEL!"
+rmdir /s /q "!ADHOC_DIR!" >nul 2>&1
+exit /b !_RC!
 
 :: ## sanitize_slug
 :: Converts an arbitrary identifier into a lowercase package-safe slug in SLUG_OUT.
 :sanitize_slug
-set "_RAW=%~1"
-for %%A in (A B C D E F G H I J K L M N O P Q R S T U V W X Y Z) do (
-    for %%a in (a b c d e f g h i j k l m n o p q r s t u v w x y z) do (
-        if "%%A"=="!_RAW:~0,0!%%A" rem
-    )
-)
-set "_SLUG=!_RAW!"
+set "_SLUG=%~1"
 set "_SLUG=!_SLUG:A=a!"
 set "_SLUG=!_SLUG:B=b!"
 set "_SLUG=!_SLUG:C=c!"
@@ -187,104 +250,7 @@ set "_SLUG=!_SLUG:_=-!"
 set "_SLUG=!_SLUG:/=-!"
 set "_SLUG=!_SLUG:\=-!"
 set "_SLUG=!_SLUG: =-!"
+set "_SLUG=!_SLUG:--=-!"
+if "!_SLUG!"=="" set "_SLUG=libscript-deployment"
 set "SLUG_OUT=!_SLUG!"
-exit /b 0
-
-:: ## after_args
-:: Populates default component list if none were supplied on the command line.
-:after_args
-if "!DEPS_COUNT!" equ "0" (
-    for /d %%C in ("!LIBSCRIPT_ROOT_DIR!\_lib\*") do (
-        if /I not "%%~nxC"=="_common" (
-            for /d %%M in ("%%~fC\*") do (
-                if exist "%%~fM\setup.sh" (
-                    set /a DEPS_COUNT+=1
-                    set "DEP_PKG_!DEPS_COUNT!=%%~nxM"
-                    set "DEP_VER_!DEPS_COUNT!=latest"
-                )
-            )
-        )
-    )
-)
-
-call :sanitize_slug "!APP_NAME!"
-set "SAFE_APP=!SLUG_OUT!"
-set "META_DEPENDS="
-
-echo #^^!/bin/sh
-echo set -e
-echo OUT_DIR="!OUT_DIR!"
-echo mkdir -p "$OUT_DIR"
-echo OUT_DIR="$(cd "$OUT_DIR" && pwd)"
-
-for /L %%I in (1,1,!DEPS_COUNT!) do (
-    set "_P=!DEP_PKG_%%I!"
-    set "_V=!DEP_VER_%%I!"
-    call :emit_rpm_pkg "!_P!" "!_V!"
-)
-
-set "META_PKG=!SAFE_APP!-meta"
-echo printf '%%s\n' "Building !META_PKG! ..."
-echo BUILD_DIR="${TMPDIR:-/tmp}/!META_PKG!_rpmbuild"
-echo mkdir -p "$BUILD_DIR/BUILD" "$BUILD_DIR/RPMS" "$BUILD_DIR/SOURCES" "$BUILD_DIR/SPECS" "$BUILD_DIR/SRPMS"
-echo cat ^<^< 'EOF' ^> "$BUILD_DIR/SPECS/!META_PKG!.spec"
-echo Name: !META_PKG!
-echo Version: !APP_VERSION!
-echo Release: 1%%{?dist}
-echo Summary: !APP_NAME! deployment metapackage
-echo License: MIT
-echo BuildArch: noarch
-if defined META_DEPENDS echo Requires: !META_DEPENDS!
-echo %%description
-echo !APP_NAME! deployment metapackage
-echo %%install
-echo mkdir -p %%{buildroot}/var/LIB/libscript
-echo touch %%{buildroot}/var/LIB/libscript/.!META_PKG!_installed
-echo %%files
-echo /var/LIB/libscript/.!META_PKG!_installed
-echo EOF
-echo rpmbuild --define "_topdir $BUILD_DIR" -bb "$BUILD_DIR/SPECS/!META_PKG!.spec"
-echo find "$BUILD_DIR/RPMS" -name "*.rpm" -exec cp {} "$OUT_DIR/" \;
-echo rm -rf "$BUILD_DIR"
-echo printf '%%s\n' "Done^!"
-exit /b 0
-
-:: ## emit_rpm_pkg
-:: Emits rpmbuild spec and build commands for a single component package.
-:emit_rpm_pkg
-set "PKG=%~1"
-set "VER=%~2"
-call :sanitize_slug "!PKG!"
-set "SAFE_PKG=!SLUG_OUT!"
-set "PKG_NAME=!SAFE_APP!-!SAFE_PKG!"
-if defined META_DEPENDS (
-    set "META_DEPENDS=!META_DEPENDS!, !PKG_NAME! = !APP_VERSION!"
-) else (
-    set "META_DEPENDS=!PKG_NAME! = !APP_VERSION!"
-)
-echo printf '%%s\n' "Building !PKG_NAME! ..."
-echo BUILD_DIR="${TMPDIR:-/tmp}/!PKG_NAME!_rpmbuild"
-echo mkdir -p "$BUILD_DIR/BUILD" "$BUILD_DIR/RPMS" "$BUILD_DIR/SOURCES" "$BUILD_DIR/SPECS" "$BUILD_DIR/SRPMS"
-echo cat ^<^< 'EOF' ^> "$BUILD_DIR/SPECS/!PKG_NAME!.spec"
-echo Name: !PKG_NAME!
-echo Version: !APP_VERSION!
-echo Release: 1%%{?dist}
-echo Summary: !APP_NAME! deployment - !PKG!
-echo License: MIT
-echo BuildArch: noarch
-echo %%description
-echo !APP_NAME! deployment - !PKG!
-echo %%install
-echo mkdir -p %%{buildroot}/opt/libscript %%{buildroot}/var/LIB/libscript
-echo touch %%{buildroot}/var/LIB/libscript/.!PKG_NAME!_installed
-echo %%post
-echo if command -v libscript.sh ^>/dev/null; then libscript.sh install-service !PKG! !VER!; elif [ -f /opt/libscript/libscript.sh ]; then cd /opt/libscript ^&^& ./libscript.sh install-service !PKG! !VER!; fi
-echo %%preun
-echo if command -v libscript.sh ^>/dev/null; then libscript.sh uninstall !PKG! --purge-data; elif [ -f /opt/libscript/libscript.sh ]; then cd /opt/libscript ^&^& ./libscript.sh uninstall !PKG! --purge-data; fi
-echo %%files
-echo /var/LIB/libscript/.!PKG_NAME!_installed
-echo EOF
-echo rpmbuild --define "_topdir $BUILD_DIR" -bb "$BUILD_DIR/SPECS/!PKG_NAME!.spec"
-echo find "$BUILD_DIR/RPMS" -name "*.rpm" -exec cp {} "$OUT_DIR/" \;
-echo rm -rf "$BUILD_DIR"
 exit /b 0

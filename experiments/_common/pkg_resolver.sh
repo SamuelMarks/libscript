@@ -55,7 +55,7 @@ pr_infer_format_for_os() {
   _pr_os="${1:-windows-11}"
   _pr_fmt="${2:-auto}"
   case "$_pr_fmt" in
-    msi|exe|deb|rpm|pkg|dmg)
+    msi|exe|deb|rpm|apk|pkg|dmg)
       printf '%s\n' "$_pr_fmt"
       return 0
       ;;
@@ -64,6 +64,7 @@ pr_infer_format_for_os() {
         windows*|win*) printf '%s\n' 'msi' ;;
         debian*|ubuntu*) printf '%s\n' 'deb' ;;
         rocky*|alma*|rhel*|fedora*|centos*) printf '%s\n' 'rpm' ;;
+        alpine*) printf '%s\n' 'apk' ;;
         macos*|darwin*) printf '%s\n' 'pkg' ;;
         *) printf '%s\n' 'deb' ;;
       esac
@@ -227,22 +228,22 @@ pr_build_anew_on_host() {
         makensis -D OUT_FILE="$_pr_out_pkg" "${_pr_out_stem}.nsi" >&2
       fi
       ;;
-    deb|rpm)
-      _pr_gen="${_pr_out_dir}/build_${_pr_fmt}.gen.sh"
-      STACK='' "${LIBSCRIPT_ROOT_DIR}/libscript.sh" package_as "$_pr_fmt" \
-        --app-name "$_pr_title" \
-        --app-version "$_pr_ver" \
-        --app-publisher "$_pr_pub" \
-        "$_pr_app" latest > "$_pr_gen"
-      OUT_DIR="$_pr_out_dir" sh "$_pr_gen" >&2
-      set +f
-      for _pr_built in "${_pr_out_dir}"/*."${_pr_fmt}"; do
-        if [ -f "$_pr_built" ] && [ "$_pr_built" != "$_pr_out_pkg" ]; then
-          cp "$_pr_built" "$_pr_out_pkg"
-          break
-        fi
-      done
-      set -f
+    deb|rpm|apk)
+      if [ -f "$_pr_manifest" ]; then
+        STACK='' "${LIBSCRIPT_ROOT_DIR}/synthesis/linux/build_${_pr_fmt}.sh" "$_pr_manifest" \
+          --variant "$_pr_variant" \
+          --app-name "$_pr_title" \
+          --app-version "$_pr_ver" \
+          --out "$_pr_out_pkg" >&2
+      else
+        STACK='' "${LIBSCRIPT_ROOT_DIR}/libscript.sh" package-as "$_pr_fmt" \
+          --variant "$_pr_variant" \
+          --app-name "$_pr_title" \
+          --app-version "$_pr_ver" \
+          --app-publisher "$_pr_pub" \
+          --out "$_pr_out_pkg" \
+          "$_pr_app" latest >&2
+      fi
       ;;
     pkg)
       if [ -f "$_pr_manifest" ]; then

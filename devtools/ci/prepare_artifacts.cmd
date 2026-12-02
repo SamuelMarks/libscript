@@ -127,6 +127,18 @@ if /i "!_EXT!"==".dmg" if exist "!LIBSCRIPT_ROOT_DIR!\devtools\audit\pkg_dmg_val
     call "!LIBSCRIPT_ROOT_DIR!\devtools\audit\pkg_dmg_validation.cmd" "%TARGET_FILE%"
     if errorlevel 1 exit /b 1
 )
+if /i "!_EXT!"==".deb" if exist "!LIBSCRIPT_ROOT_DIR!\devtools\audit\linux_pkg_validation.cmd" (
+    call "!LIBSCRIPT_ROOT_DIR!\devtools\audit\linux_pkg_validation.cmd" "%TARGET_FILE%"
+    if errorlevel 1 exit /b 1
+)
+if /i "!_EXT!"==".rpm" if exist "!LIBSCRIPT_ROOT_DIR!\devtools\audit\linux_pkg_validation.cmd" (
+    call "!LIBSCRIPT_ROOT_DIR!\devtools\audit\linux_pkg_validation.cmd" "%TARGET_FILE%"
+    if errorlevel 1 exit /b 1
+)
+if /i "!_EXT!"==".apk" if exist "!LIBSCRIPT_ROOT_DIR!\devtools\audit\linux_pkg_validation.cmd" (
+    call "!LIBSCRIPT_ROOT_DIR!\devtools\audit\linux_pkg_validation.cmd" "%TARGET_FILE%"
+    if errorlevel 1 exit /b 1
+)
 
 set "SHA256_HASH="
 :: Prefer PowerShell .NET SHA256 if available

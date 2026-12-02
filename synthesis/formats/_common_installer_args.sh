@@ -1,6 +1,6 @@
 #!/bin/sh
 # ## Overview
-# Shared arguments and utility functions for package installers (.msi, .pkg, .dmg, .exe).
+# Shared arguments and utility functions for package installers (.msi, .pkg, .dmg, .deb, .rpm, .apk, .exe).
 #
 # ## Usage
 # Sourced by synthesis/formats/*.sh to parse installer CLI flags and synthesize deterministic IDs.
@@ -41,7 +41,7 @@ export OUT_DIR=''
 _default_out_set='0'
 if [ -n "${pkg_type:-}" ]; then
   case "${pkg_type}" in
-    msi|exe|pkg|dmg|innosetup|nsis)
+    msi|exe|pkg|dmg|deb|rpm|apk|innosetup|nsis)
       _fmt="${pkg_type}"
       if [ "$_fmt" = 'innosetup' ] || [ "$_fmt" = 'nsis' ]; then _fmt='exe'; fi
       export OUT_FILE="${LIBSCRIPT_ROOT_DIR}/build/packages/${_fmt}/LibScriptInstaller"
@@ -71,6 +71,8 @@ else
 fi
 export ONLINE_REMOTE_PKGS='0'
 export PKG_BASE_URL=''
+export ONLINE_REMOTE_REPO='0'
+export REPO_BASE_URL=''
 export CACHE_DIR=''
 export INSTALLER_PROFILE=''
 export INSTALLER_FORMAT="${pkg_type:-}"
@@ -86,6 +88,16 @@ export SIGN_IDENTITY="${MACOS_INSTALLER_IDENTITY:-}"
 export APP_SIGN_IDENTITY="${MACOS_APP_IDENTITY:-}"
 export NOTARIZE_PROFILE="${MACOS_NOTARIZE_PROFILE:-}"
 export USE_REMOTE_MACOS='0'
+export GPG_KEY="${LINUX_GPG_KEY_ID:-}"
+export APK_KEY="${LINUX_APK_PRIVATE_KEY:-}"
+export APK_KEY_NAME="${LINUX_APK_KEY_NAME:-libscript-alpine.rsa.pub}"
+export WITH_REPO='0'
+export EMIT_SCRIPT='0'
+export MULTI_PACKAGE='1'
+export APP_PAYLOAD_DIR=''
+export USE_REMOTE_LINUX='0'
+export FORCE_CROSS="${LIBSCRIPT_FORCE_CROSS_LINUX_PKG:-0}"
+export PURGE_ON_UNINSTALL='0'
 
 _out_explicit='0'
 pos_args=''
@@ -154,21 +166,40 @@ while [ $# -gt 0 ]; do
     --finish-title=*) export FINISH_TITLE="${1#*=}"; shift ;;
     --finish-body) export FINISH_TEXT="$2"; shift 2 ;;
     --finish-body=*) export FINISH_TEXT="${1#*=}"; shift ;;
-    --offline) export OFFLINE='1'; export VARIANT='offline'; export ONLINE_REMOTE_PKGS='0'; shift ;;
+    --offline) export OFFLINE='1'; export VARIANT='offline'; export ONLINE_REMOTE_PKGS='0'; export ONLINE_REMOTE_REPO='0'; shift ;;
     --online) export OFFLINE='0'; export VARIANT='online'; shift ;;
     --variant)
       export VARIANT="$2"
-      if [ "$VARIANT" = 'offline' ]; then export OFFLINE='1'; export ONLINE_REMOTE_PKGS='0'; else export OFFLINE='0'; fi
+      if [ "$VARIANT" = 'offline' ]; then export OFFLINE='1'; export ONLINE_REMOTE_PKGS='0'; export ONLINE_REMOTE_REPO='0'; else export OFFLINE='0'; fi
       shift 2
       ;;
     --variant=*)
       export VARIANT="${1#*=}"
-      if [ "$VARIANT" = 'offline' ]; then export OFFLINE='1'; export ONLINE_REMOTE_PKGS='0'; else export OFFLINE='0'; fi
+      if [ "$VARIANT" = 'offline' ]; then export OFFLINE='1'; export ONLINE_REMOTE_PKGS='0'; export ONLINE_REMOTE_REPO='0'; else export OFFLINE='0'; fi
       shift
       ;;
     --online-remote-pkgs) export ONLINE_REMOTE_PKGS='1'; export OFFLINE='0'; export VARIANT='online'; shift ;;
     --pkg-base-url) export PKG_BASE_URL="$2"; shift 2 ;;
     --pkg-base-url=*) export PKG_BASE_URL="${1#*=}"; shift ;;
+    --online-remote-repo) export ONLINE_REMOTE_REPO='1'; export OFFLINE='0'; export VARIANT='online'; shift ;;
+    --repo-base-url) export REPO_BASE_URL="$2"; shift 2 ;;
+    --repo-base-url=*) export REPO_BASE_URL="${1#*=}"; shift ;;
+    --gpg-key) export GPG_KEY="$2"; shift 2 ;;
+    --gpg-key=*) export GPG_KEY="${1#*=}"; shift ;;
+    --apk-key) export APK_KEY="$2"; shift 2 ;;
+    --apk-key=*) export APK_KEY="${1#*=}"; shift ;;
+    --apk-key-name) export APK_KEY_NAME="$2"; shift 2 ;;
+    --apk-key-name=*) export APK_KEY_NAME="${1#*=}"; shift ;;
+    --with-repo) export WITH_REPO='1'; shift ;;
+    --emit-script) export EMIT_SCRIPT='1'; shift ;;
+    --multi-package) export MULTI_PACKAGE='1'; shift ;;
+    --monolithic) export MULTI_PACKAGE='0'; shift ;;
+    --app-payload-dir) export APP_PAYLOAD_DIR="$2"; shift 2 ;;
+    --app-payload-dir=*) export APP_PAYLOAD_DIR="${1#*=}"; shift ;;
+    --use-remote-linux) export USE_REMOTE_LINUX='1'; shift ;;
+    --force-cross) export FORCE_CROSS='1'; shift ;;
+    --fast-smoke) export LIBSCRIPT_FAST_SMOKE_PAYLOAD='1'; shift ;;
+    --purge-on-uninstall) export PURGE_ON_UNINSTALL='1'; shift ;;
     -*)
       printf 'Error: Unknown option %s\n' "$1" >&2
       exit 1

@@ -85,6 +85,18 @@ add_test(
     NAME dispatch_package_as_dmg
     COMMAND $<TARGET_FILE:libscript-rest-api> --dispatch-package-as dmg synthesis/macos/specs/gitea.packaging.json dmg
 )
+add_test(
+    NAME dispatch_package_as_deb
+    COMMAND $<TARGET_FILE:libscript-rest-api> --dispatch-package-as deb synthesis/linux/specs/my_server_api_stack.packaging.json deb
+)
+add_test(
+    NAME dispatch_package_as_rpm
+    COMMAND $<TARGET_FILE:libscript-rest-api> --dispatch-package-as rpm synthesis/linux/specs/my_server_api_stack.packaging.json rpm
+)
+add_test(
+    NAME dispatch_package_as_apk
+    COMMAND $<TARGET_FILE:libscript-rest-api> --dispatch-package-as apk synthesis/linux/specs/my_server_api_stack.packaging.json apk
+)
 
 add_executable(test_package_as_macos
     tests/test_package_as_macos.c
@@ -101,5 +113,22 @@ endif()
 add_test(
     NAME unit_package_as_macos_catalog
     COMMAND $<TARGET_FILE:test_package_as_macos>
+)
+
+add_executable(test_package_as_linux
+    tests/test_package_as_linux.c
+    src/rest_dispatch.c
+)
+if(MSVC)
+    target_compile_options(test_package_as_linux PRIVATE /W4 /WX)
+else()
+    target_compile_options(test_package_as_linux PRIVATE -Wall -Wextra -Wconversion -Wsign-conversion -Werror -pedantic)
+endif()
+if(WIN32)
+    target_link_libraries(test_package_as_linux PRIVATE bcrypt)
+endif()
+add_test(
+    NAME unit_package_as_linux_catalog
+    COMMAND $<TARGET_FILE:test_package_as_linux>
 )
 

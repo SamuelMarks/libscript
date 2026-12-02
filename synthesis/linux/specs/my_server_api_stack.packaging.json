@@ -1,0 +1,119 @@
+{
+  "$schema": "../../../synthesis/msi/packaging.schema.json",
+  "name": "my-server-api-stack",
+  "title": "My Server API Full-Stack Suite",
+  "version": "2.4.0",
+  "publisher": "LibScript Enterprise Packaging",
+  "upgrade_code": "A1B2C3D4-1111-4222-8333-444455556666",
+  "bundle_identifier": "org.libscript.pkg.my-server-api-stack",
+  "topology": "suite_orchestrator",
+  "database_contracts": [
+    {
+      "engine": "postgres",
+      "min_version": "16.0",
+      "allow_shared_instance": true,
+      "default_schema_name": "my_server_api",
+      "default_user_name": "my_server_api",
+      "default_port": 5432,
+      "dbaas_supported": true
+    },
+    {
+      "engine": "redis",
+      "min_version": "7.2",
+      "allow_shared_instance": true,
+      "default_port": 6379,
+      "dbaas_supported": true
+    }
+  ],
+  "services": [
+    {
+      "id": "my_server_api",
+      "type": "asgi",
+      "port_binding": 8080,
+      "wsgi_entrypoint": "my_server_api.app:application"
+    }
+  ],
+  "chained_packages": [
+    {
+      "id": "redis",
+      "component": "_lib/caches/redis",
+      "upgrade_code": "E0F45901-83B4-4B21-9B5A-01D38FE81002"
+    },
+    {
+      "id": "nginx",
+      "component": "_lib/web-servers/nginx",
+      "upgrade_code": "E0F45901-83B4-4B21-9B5A-01D38FE81012"
+    },
+    {
+      "id": "python",
+      "component": "_lib/languages/python",
+      "upgrade_code": "E0F45901-83B4-4B21-9B5A-01D38FE81004"
+    },
+    {
+      "id": "postgres",
+      "component": "_lib/databases/postgres",
+      "upgrade_code": "E0F45901-83B4-4B21-9B5A-01D38FE81011"
+    }
+  ],
+  "branding": {
+    "license_mode": "consolidated_eula",
+    "require_all_accepted": true,
+    "bundled_licenses": [
+      {
+        "component": "my_server_api",
+        "title": "My Server API Service",
+        "spdx_id": "Apache-2.0",
+        "mandatory": true
+      },
+      {
+        "component": "postgres",
+        "title": "PostgreSQL Relational Database",
+        "spdx_id": "PostgreSQL",
+        "mandatory": true
+      },
+      {
+        "component": "redis",
+        "title": "Redis Cache & Broker",
+        "spdx_id": "BSD-3-Clause",
+        "mandatory": true
+      },
+      {
+        "component": "nginx",
+        "title": "Nginx HTTP Reverse Proxy",
+        "spdx_id": "BSD-2-Clause",
+        "mandatory": true
+      },
+      {
+        "component": "python",
+        "title": "Python Execution Runtime",
+        "spdx_id": "Python-2.0",
+        "mandatory": true
+      }
+    ]
+  },
+  "linux_package": {
+    "package_prefix": "libscript",
+    "section": "web",
+    "priority": "optional",
+    "rpm_group": "System Environment/Daemons",
+    "maintainer_email": "ops@libscript.org",
+    "recommends": ["ca-certificates"],
+    "init_systems": ["systemd", "openrc"]
+  },
+  "features": [
+    {
+      "id": "my_server_api",
+      "title": "My Server API ASGI Service",
+      "description": "Primary Python API service proxied behind Nginx and backed by PostgreSQL & Redis.",
+      "default": true,
+      "mandatory": true
+    },
+    {
+      "id": "metrics_exporter",
+      "title": "Prometheus Metrics Sidecar",
+      "description": "Optional OpenMetrics telemetry endpoint.",
+      "default": false,
+      "mandatory": false
+    }
+  ]
+}

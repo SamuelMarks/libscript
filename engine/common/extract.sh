@@ -1,6 +1,6 @@
 #!/bin/sh
 # ## Overview
-# Unified Tier 0 (T0) archive and native OS installer extraction library supporting `.tar.*`, `.zip`, `.7z`, `.pkg`, `.dmg`, and `.msi` without root privileges.
+# Unified Tier 0 (T0) archive and native OS installer extraction library supporting `.tar.*`, `.zip`, `.7z`, `.pkg`, `.dmg`, `.msi`, `.deb`, `.rpm`, and `.apk` without root privileges.
 # ## Usage
 # Source this file and call `libscript_extract_archive <archive> <dest_dir> [strip_components] [url_or_hint]`, or invoke `./engine/common/extract.sh <archive> <dest_dir>`.
 set -feu
@@ -50,6 +50,7 @@ _libscript_ext_find_tool() {
   _left_home="${LIBSCRIPT_HOME:-${HOME:-/root}/.libscript}"
   for _left_cand in \
     "${_left_home}/bin/${_left_bin}" \
+    "${_left_home}/linux-pkg/bin/${_left_bin}" \
     "${_left_home}/xar/default/bin/${_left_bin}" \
     "${_left_home}/xar/latest/bin/${_left_bin}" \
     "${_left_home}/bomutils/default/bin/${_left_bin}" \
@@ -89,6 +90,9 @@ _libscript_ext_detect_format() {
       *.pkg|*.mpkg) printf '%s\n' 'pkg'; return 0 ;;
       *.dmg) printf '%s\n' 'dmg'; return 0 ;;
       *.msi) printf '%s\n' 'msi'; return 0 ;;
+      *.deb|*.udeb) printf '%s\n' 'deb'; return 0 ;;
+      *.rpm) printf '%s\n' 'rpm'; return 0 ;;
+      *.apk) printf '%s\n' 'apk'; return 0 ;;
     esac
   done
 
@@ -97,6 +101,8 @@ _libscript_ext_detect_format() {
     case "$_ledf_head" in
       78617221) printf '%s\n' 'pkg'; return 0 ;;
       d0cf11e0) printf '%s\n' 'msi'; return 0 ;;
+      213c6172) printf '%s\n' 'deb'; return 0 ;;
+      edabeedb) printf '%s\n' 'rpm'; return 0 ;;
       504b0304) printf '%s\n' 'zip'; return 0 ;;
       1f8b*) printf '%s\n' 'tar.gz'; return 0 ;;
       fd377a58) printf '%s\n' 'tar.xz'; return 0 ;;
@@ -129,6 +135,7 @@ _libscript_ext_link_app_bins() {
     "${_lelab_dest}"/usr/local/bin \
     "${_lelab_dest}"/usr/bin \
     "${_lelab_dest}"/opt/*/bin \
+    "${_lelab_dest}"/opt/*/*/bin \
     "${_lelab_dest}"/Library/*/*/bin; do
     [ -d "$_lelab_macdir" ] || continue
     for _lelab_exe in "$_lelab_macdir"/*; do
@@ -432,6 +439,174 @@ libscript_extract_msi() {
   return 1
 }
 
+# ## libscript_extract_deb
+# Extracts a Debian binary package (.deb) into dest_dir without root privileges.
+libscript_extract_deb() {
+  _ledeb_arc=$(_libscript_ext_abs_path "$1")
+  _ledeb_dest="$2"
+  mkdir -p "$_ledeb_dest"
+
+  if command -v dpkg-deb >/dev/null 2>&1; then
+    if dpkg-deb -x "$_ledeb_arc" "$_ledeb_dest" >/dev/null 2>&1; then
+      _libscript_ext_link_app_bins "$_ledeb_dest"
+      return 0
+    fi
+  fi
+
+  _ledeb_work="${TMPDIR:-/tmp}/ls_ext_deb_$$"
+  rm -rf "$_ledeb_work"
+  mkdir -p "$_ledeb_work"
+
+  _ledeb_pack=$(_libscript_ext_find_tool ls-deb-pack || _libscript_ext_find_tool ls-deb-pack.exe || true)
+  if [ -n "$_ledeb_pack" ]; then
+    if "$_ledeb_pack" --extract "$_ledeb_arc" "$_ledeb_work" >/dev/null 2>&1; then
+      set +f
+      for _ledeb_dt in "${_ledeb_work}"/data.tar.*; do
+        if [ -f "$_ledeb_dt" ]; then
+          set -f
+          libscript_extract_archive "$_ledeb_dt" "$_ledeb_dest"
+          rm -rf "$_ledeb_work"
+          _libscript_ext_link_app_bins "$_ledeb_dest"
+          return 0
+        fi
+      done
+      set -f
+    fi
+  fi
+
+  if command -v ar >/dev/null 2>&1; then
+    if (cd "$_ledeb_work" && ar x "$_ledeb_arc" >/dev/null 2>&1); then
+      set +f
+      for _ledeb_dt in "${_ledeb_work}"/data.tar.*; do
+        if [ -f "$_ledeb_dt" ]; then
+          set -f
+          libscript_extract_archive "$_ledeb_dt" "$_ledeb_dest"
+          rm -rf "$_ledeb_work"
+          _libscript_ext_link_app_bins "$_ledeb_dest"
+          return 0
+        fi
+      done
+      set -f
+    fi
+  fi
+
+  _ledeb_bsdtar=$(_libscript_ext_find_tool bsdtar || true)
+  if [ -n "$_ledeb_bsdtar" ]; then
+    if "$_ledeb_bsdtar" -xf "$_ledeb_arc" -C "$_ledeb_work" 2>/dev/null; then
+      set +f
+      for _ledeb_dt in "${_ledeb_work}"/data.tar.*; do
+        if [ -f "$_ledeb_dt" ]; then
+          set -f
+          libscript_extract_archive "$_ledeb_dt" "$_ledeb_dest"
+          rm -rf "$_ledeb_work"
+          _libscript_ext_link_app_bins "$_ledeb_dest"
+          return 0
+        fi
+      done
+      set -f
+    fi
+  fi
+
+  rm -rf "$_ledeb_work"
+  printf '[ERROR] Unable to extract .deb package %s (requires dpkg-deb, ls-deb-pack, ar, or bsdtar)\n' "$_ledeb_arc" >&2
+  return 1
+}
+
+# ## libscript_extract_rpm
+# Extracts a Red Hat / Rocky / Fedora RPM v4 package (.rpm) into dest_dir without root privileges.
+libscript_extract_rpm() {
+  _lerpm_arc=$(_libscript_ext_abs_path "$1")
+  _lerpm_dest="$2"
+  mkdir -p "$_lerpm_dest"
+
+  if command -v rpm2cpio >/dev/null 2>&1 && command -v cpio >/dev/null 2>&1; then
+    if rpm2cpio "$_lerpm_arc" 2>/dev/null | (cd "$_lerpm_dest" && cpio -idmu 2>/dev/null); then
+      _libscript_ext_link_app_bins "$_lerpm_dest"
+      return 0
+    fi
+  fi
+
+  _lerpm_pack=$(_libscript_ext_find_tool ls-rpm-pack || _libscript_ext_find_tool ls-rpm-pack.exe || true)
+  if [ -n "$_lerpm_pack" ]; then
+    _lerpm_work="${TMPDIR:-/tmp}/ls_ext_rpm_$$"
+    rm -rf "$_lerpm_work"
+    mkdir -p "$_lerpm_work"
+    if "$_lerpm_pack" --extract-payload "$_lerpm_arc" "${_lerpm_work}/payload.cpio.gz" >/dev/null 2>&1; then
+      if gzip -dc "${_lerpm_work}/payload.cpio.gz" > "${_lerpm_work}/payload.cpio" 2>/dev/null; then
+        if "$_lerpm_pack" --unpack-cpio "${_lerpm_work}/payload.cpio" "$_lerpm_dest" >/dev/null 2>&1; then
+          rm -rf "$_lerpm_work"
+          _libscript_ext_link_app_bins "$_lerpm_dest"
+          return 0
+        fi
+      fi
+      if _libscript_ext_unpack_cpio_payload "${_lerpm_work}/payload.cpio.gz" "$_lerpm_dest"; then
+        rm -rf "$_lerpm_work"
+        _libscript_ext_link_app_bins "$_lerpm_dest"
+        return 0
+      fi
+    fi
+    rm -rf "$_lerpm_work"
+  fi
+
+  _lerpm_bsdtar=$(_libscript_ext_find_tool bsdtar || true)
+  if [ -n "$_lerpm_bsdtar" ]; then
+    if "$_lerpm_bsdtar" -xf "$_lerpm_arc" -C "$_lerpm_dest" 2>/dev/null; then
+      _libscript_ext_link_app_bins "$_lerpm_dest"
+      return 0
+    fi
+  fi
+
+  _lerpm_7z=$(_libscript_ext_find_tool 7z || _libscript_ext_find_tool 7za || true)
+  if [ -n "$_lerpm_7z" ]; then
+    _lerpm_work="${TMPDIR:-/tmp}/ls_ext_rpm7z_$$"
+    mkdir -p "$_lerpm_work"
+    if "$_lerpm_7z" x -y -o"$_lerpm_work" "$_lerpm_arc" >/dev/null 2>&1; then
+      set +f
+      for _lerpm_cpio in "${_lerpm_work}"/*.cpio*; do
+        if [ -f "$_lerpm_cpio" ]; then
+          _libscript_ext_unpack_cpio_payload "$_lerpm_cpio" "$_lerpm_dest" || true
+        fi
+      done
+      set -f
+      rm -rf "$_lerpm_work"
+      _libscript_ext_link_app_bins "$_lerpm_dest"
+      return 0
+    fi
+    rm -rf "$_lerpm_work"
+  fi
+
+  printf '[ERROR] Unable to extract .rpm package %s (requires rpm2cpio+cpio, ls-rpm-pack, bsdtar, or 7z)\n' "$_lerpm_arc" >&2
+  return 1
+}
+
+# ## libscript_extract_apk
+# Extracts an Alpine Linux APKv2 multi-stream package (.apk) into dest_dir without root privileges.
+libscript_extract_apk() {
+  _leapk_arc=$(_libscript_ext_abs_path "$1")
+  _leapk_dest="$2"
+  mkdir -p "$_leapk_dest"
+
+  _leapk_pack=$(_libscript_ext_find_tool ls-apk-pack || _libscript_ext_find_tool ls-apk-pack.exe || true)
+  if [ -n "$_leapk_pack" ]; then
+    if "$_leapk_pack" --extract "$_leapk_arc" "$_leapk_dest" >/dev/null 2>&1; then
+      _libscript_ext_link_app_bins "$_leapk_dest"
+      return 0
+    fi
+  fi
+
+  if tar -xzf "$_leapk_arc" -C "$_leapk_dest" 2>/dev/null; then
+    rm -f "${_leapk_dest}/.PKGINFO" "${_leapk_dest}/.pre-install" "${_leapk_dest}/.post-install" "${_leapk_dest}/.pre-deinstall" "${_leapk_dest}/.post-deinstall"
+    set +f
+    rm -f "${_leapk_dest}"/.SIGN.RSA.* 2>/dev/null || true
+    set -f
+    _libscript_ext_link_app_bins "$_leapk_dest"
+    return 0
+  fi
+
+  printf '[ERROR] Unable to extract .apk package %s (requires ls-apk-pack or tar)\n' "$_leapk_arc" >&2
+  return 1
+}
+
 # ## _libscript_ext_tar_with_strip
 # Extracts a tar archive with optional --strip-components fallback for portable POSIX/BSD/GNU tar implementations.
 _libscript_ext_tar_with_strip() {
@@ -500,6 +675,9 @@ libscript_extract_archive() {
     pkg) libscript_extract_pkg "$_lea_arc" "$_lea_dest" ;;
     dmg) libscript_extract_dmg "$_lea_arc" "$_lea_dest" ;;
     msi) libscript_extract_msi "$_lea_arc" "$_lea_dest" ;;
+    deb) libscript_extract_deb "$_lea_arc" "$_lea_dest" ;;
+    rpm) libscript_extract_rpm "$_lea_arc" "$_lea_dest" ;;
+    apk) libscript_extract_apk "$_lea_arc" "$_lea_dest" ;;
     *)
       if tar -xf "$_lea_arc" -C "$_lea_dest" 2>/dev/null; then
         return 0
