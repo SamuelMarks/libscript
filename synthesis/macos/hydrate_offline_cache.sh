@@ -62,6 +62,14 @@ HYDRATE_WHEELS=0
 HYDRATE_CODEBASE=0
 TARGET_COMPONENT=''
 
+for _chk_a in "$@"; do
+  case "$_chk_a" in
+    --variant=distro*|--prefer-distro|--include-oci|--oci)
+      exec "${LIBSCRIPT_ROOT_DIR}/synthesis/common/hydrate_distro_cache.sh" --platform macos "$@"
+      ;;
+  esac
+done
+
 while [ $# -gt 0 ]; do
   case "$1" in
     --manifest) MANIFEST_PATH="$2"; shift 2 ;;

@@ -1,6 +1,7 @@
 #!/bin/sh
 # ## Overview
-# Foundational environment initialization module for LibScript components. Resolves the component package name, active version, and idempotently prepends the component's binary directory to PATH.
+# Foundational environment initialization module for LibScript components. Resolves component package name,
+# active version, and idempotently prepends isolated `libscript` or `distro` FHS / keg-only binary paths to `PATH`.
 # ## Usage
 # . "${LIBSCRIPT_ROOT_DIR}/engine/common/env_base.sh"
 set -feu
@@ -59,6 +60,166 @@ libscript_path_prepend() {
   export PATH
 }
 
+# ## _eb_pkg_config_prepend
+# Idempotently prepends a pkgconfig directory ($1) to PKG_CONFIG_PATH when present.
+_eb_pkg_config_prepend() {
+  _epc_d="$1"
+  [ -d "$_epc_d" ] || return 0
+  case ":${PKG_CONFIG_PATH:-}:" in
+    *":${_epc_d}:"*) ;;
+    *) PKG_CONFIG_PATH="${_epc_d}${PKG_CONFIG_PATH:+:${PKG_CONFIG_PATH}}"; export PKG_CONFIG_PATH ;;
+  esac
+}
+
+# ## _eb_discover_distro_paths
+# Discovers and prepends keg-only and non-default FHS binary/pkgconfig paths for distro-variant component ($1, $2).
+_eb_discover_distro_paths() {
+  _edp_pkg="$1"
+  _edp_ver="${2:-latest}"
+  _edp_maj=$(printf '%s' "$_edp_ver" | sed -e 's/^v//' -e 's/\..*$//')
+  case "$_edp_maj" in ''|latest|lts|stable|default|system|distro) _edp_maj='' ;; esac
+  _edp_mm=$(printf '%s' "$_edp_ver" | sed -e 's/^v//' | awk -F. '{if (NF>=2) print $1"."$2; else print $1}')
+  case "$_edp_mm" in ''|latest|lts|stable|default|system|distro) _edp_mm='' ;; esac
+
+  _edp_os="${LIBSCRIPT_TARGET_OS:-${UNAME_LOWER:-}}"
+  case "$_edp_os" in
+    macos|darwin*)
+      for _hb_base in '/opt/homebrew' '/usr/local'; do
+        [ -d "${_hb_base}/opt" ] || continue
+        case "$_edp_pkg" in
+          nodejs|node)
+            if [ -n "$_edp_maj" ] && [ -d "${_hb_base}/opt/node@${_edp_maj}/bin" ]; then
+              libscript_path_prepend "${_hb_base}/opt/node@${_edp_maj}/bin"
+            elif [ -d "${_hb_base}/opt/node/bin" ]; then
+              libscript_path_prepend "${_hb_base}/opt/node/bin"
+            fi
+            ;;
+          postgres|postgresql)
+            if [ -n "$_edp_maj" ] && [ -d "${_hb_base}/opt/postgresql@${_edp_maj}/bin" ]; then
+              libscript_path_prepend "${_hb_base}/opt/postgresql@${_edp_maj}/bin"
+              _eb_pkg_config_prepend "${_hb_base}/opt/postgresql@${_edp_maj}/lib/pkgconfig"
+            else
+              for _pg_try in 17 16 15; do
+                if [ -d "${_hb_base}/opt/postgresql@${_pg_try}/bin" ]; then
+                  libscript_path_prepend "${_hb_base}/opt/postgresql@${_pg_try}/bin"
+                  _eb_pkg_config_prepend "${_hb_base}/opt/postgresql@${_pg_try}/lib/pkgconfig"
+                  break
+                fi
+              done
+            fi
+            ;;
+          python|python3)
+            if [ -n "$_edp_mm" ] && [ -d "${_hb_base}/opt/python@${_edp_mm}/libexec/bin" ]; then
+              libscript_path_prepend "${_hb_base}/opt/python@${_edp_mm}/bin" "${_hb_base}/opt/python@${_edp_mm}/libexec/bin"
+            elif [ -n "$_edp_mm" ] && [ -d "${_hb_base}/opt/python@${_edp_mm}/bin" ]; then
+              libscript_path_prepend "${_hb_base}/opt/python@${_edp_mm}/bin"
+            fi
+            ;;
+          mysql)
+            for _my_keg in "mysql@${_edp_mm}" "mysql@8.4" "mysql@8.0" "mysql"; do
+              if [ -d "${_hb_base}/opt/${_my_keg}/bin" ]; then
+                libscript_path_prepend "${_hb_base}/opt/${_my_keg}/bin"
+                break
+              fi
+            done
+            ;;
+          mariadb)
+            for _md_keg in "mariadb@${_edp_mm}" "mariadb@11.4" "mariadb"; do
+              if [ -d "${_hb_base}/opt/${_md_keg}/bin" ]; then
+                libscript_path_prepend "${_hb_base}/opt/${_md_keg}/bin"
+                break
+              fi
+            done
+            ;;
+          *)
+            if [ -n "$_edp_maj" ] && [ -d "${_hb_base}/opt/${_edp_pkg}@${_edp_maj}/bin" ]; then
+              libscript_path_prepend "${_hb_base}/opt/${_edp_pkg}@${_edp_maj}/bin"
+            elif [ -d "${_hb_base}/opt/${_edp_pkg}/bin" ]; then
+              libscript_path_prepend "${_hb_base}/opt/${_edp_pkg}/bin"
+            fi
+            ;;
+        esac
+      done
+      if [ -d '/opt/local/bin' ]; then
+        if [ "$_edp_pkg" = 'postgres' ] || [ "$_edp_pkg" = 'postgresql' ]; then
+          for _mp_pg in "${_edp_maj}" 17 16 15; do
+            [ -n "$_mp_pg" ] && [ -d "/opt/local/lib/postgresql${_mp_pg}/bin" ] && { libscript_path_prepend "/opt/local/lib/postgresql${_mp_pg}/bin"; break; }
+          done
+        fi
+        libscript_path_prepend '/opt/local/sbin' '/opt/local/bin'
+      fi
+      ;;
+    omnios|sunos|illumos)
+      if [ -d '/opt/ooce/sbin' ] || [ "${LIBSCRIPT_DRY_RUN_PKG_MGR:-0}" = '1' ]; then libscript_path_prepend '/opt/ooce/sbin'; fi
+      if [ -d '/opt/ooce/bin' ] || [ "${LIBSCRIPT_DRY_RUN_PKG_MGR:-0}" = '1' ]; then libscript_path_prepend '/opt/ooce/bin'; fi
+      case "$_edp_pkg" in
+        nodejs|node)
+          for _onv in "${_edp_maj}" 22 20 18; do
+            if [ -n "$_onv" ] && { [ -d "/opt/ooce/node-${_onv}/bin" ] || [ "${LIBSCRIPT_DRY_RUN_PKG_MGR:-0}" = '1' ]; }; then
+              libscript_path_prepend "/opt/ooce/node-${_onv}/bin"
+              break
+            fi
+          done
+          ;;
+        postgres|postgresql)
+          for _opv in "${_edp_maj}" 17 16 15; do
+            if [ -n "$_opv" ] && { [ -d "/opt/ooce/pgsql-${_opv}/bin" ] || [ "${LIBSCRIPT_DRY_RUN_PKG_MGR:-0}" = '1' ]; }; then
+              libscript_path_prepend "/opt/ooce/pgsql-${_opv}/bin"
+              _eb_pkg_config_prepend "/opt/ooce/pgsql-${_opv}/lib/amd64/pkgconfig"
+              break
+            fi
+          done
+          ;;
+        mariadb)
+          for _omv in 114 1011 106; do
+            if [ -d "/opt/ooce/mariadb-${_omv}/bin" ]; then
+              libscript_path_prepend "/opt/ooce/mariadb-${_omv}/bin"
+              break
+            fi
+          done
+          ;;
+      esac
+      ;;
+    freebsd)
+      if [ -d '/usr/local/sbin' ]; then libscript_path_prepend '/usr/local/sbin'; fi
+      if [ -d '/usr/local/bin' ]; then libscript_path_prepend '/usr/local/bin'; fi
+      ;;
+    windows|mingw*|msys*|cygwin*)
+      for _win_root in "${PROGRAMFILES:-/c/Program Files}" '/c/Program Files'; do
+        case "$_edp_pkg" in
+          nodejs|node)
+            if [ -d "${_win_root}/nodejs" ]; then libscript_path_prepend "${_win_root}/nodejs"; fi ;;
+          postgres|postgresql)
+            for _wpv in "${_edp_maj}" 17 16 15; do
+              if [ -n "$_wpv" ] && [ -d "${_win_root}/PostgreSQL/${_wpv}/bin" ]; then
+                libscript_path_prepend "${_win_root}/PostgreSQL/${_wpv}/bin"
+                break
+              fi
+            done
+            ;;
+          go|golang)
+            if [ -d "${_win_root}/Go/bin" ]; then libscript_path_prepend "${_win_root}/Go/bin"; fi ;;
+        esac
+      done
+      ;;
+    *)
+      if [ "$_edp_pkg" = 'postgres' ] || [ "$_edp_pkg" = 'postgresql' ]; then
+        for _lpv in "${_edp_maj}" 17 16 15; do
+          [ -z "$_lpv" ] && continue
+          if [ -d "/usr/lib/postgresql/${_lpv}/bin" ]; then
+            libscript_path_prepend "/usr/lib/postgresql/${_lpv}/bin"
+            break
+          elif [ -d "/usr/pgsql-${_lpv}/bin" ]; then
+            libscript_path_prepend "/usr/pgsql-${_lpv}/bin"
+            break
+          fi
+        done
+      fi
+      ;;
+  esac
+  return 0
+}
+
 if [ -z "${LIBSCRIPT_HOME:-}" ]; then
   if [ -n "${REMOTE_HOME:-}" ] && [ -d "${REMOTE_HOME}" ]; then
     LIBSCRIPT_HOME="${REMOTE_HOME}/.libscript"
@@ -110,41 +271,65 @@ if [ -n "$_eb_pkg" ] && [ "$_eb_pkg" != "_common" ] && [ "$_eb_pkg" != "_noop" ]
   else
     export "${_eb_pkg_up}_VERSION=${_eb_ver}"
   fi
+
+  # Determine whether distro variant is explicitly active or recorded in install_receipt.json
+  _eb_prefer_distro=0
+  _eb_var_env=$(printenv "${_eb_pkg_up}_VARIANT" 2>/dev/null || true)
+  case "${_eb_var_env:-${LIBSCRIPT_CLI_VARIANT:-${LIBSCRIPT_VARIANT:-}}}" in
+    distro) _eb_prefer_distro=1 ;;
+  esac
+  _eb_rcpt="${LIBSCRIPT_DATA_DIR:-${_eb_home}/data}/receipts/${_eb_pkg}/install_receipt.json"
+  if [ "$_eb_prefer_distro" -eq 0 ] && [ -f "$_eb_rcpt" ]; then
+    if grep -q '"variant"[[:space:]]*:[[:space:]]*"distro"' "$_eb_rcpt" 2>/dev/null; then
+      _eb_prefer_distro=1
+    fi
+  fi
+
+  if [ "$_eb_prefer_distro" -eq 1 ]; then
+    _eb_discover_distro_paths "$_eb_pkg" "$_eb_ver"
+  fi
+
   _eb_d83_pkg="$_eb_pkg"
   if type libscript_dos83_comp >/dev/null 2>&1; then
     _eb_d83_pkg=$(libscript_dos83_comp "$_eb_pkg")
   elif [ -f "${LIBSCRIPT_ROOT_DIR}/engine/common/dos_83.sh" ] && { [ "${IS_MSDOS:-0}" = '1' ] || [ "${LIBSCRIPT_DOS_83:-0}" = '1' ]; }; then
     _eb_d83_pkg=$("${LIBSCRIPT_ROOT_DIR}/engine/common/dos_83.sh" comp "$_eb_pkg" 2>/dev/null || printf '%s' "$_eb_pkg")
   fi
-  if [ -d "${_eb_home}/${_eb_d83_pkg}/${_eb_ver}/bin" ]; then
-    libscript_path_prepend "${_eb_home}/${_eb_d83_pkg}/${_eb_ver}/bin"
-  elif [ -f "${_eb_home}/${_eb_d83_pkg}/ACTIVE.VER" ]; then
-    _eb_act_v=$(head -n 1 "${_eb_home}/${_eb_d83_pkg}/ACTIVE.VER" | tr -d '\r\n')
-    if [ -n "$_eb_act_v" ] && [ -d "${_eb_home}/${_eb_d83_pkg}/${_eb_act_v}/bin" ]; then
-      libscript_path_prepend "${_eb_home}/${_eb_d83_pkg}/${_eb_act_v}/bin"
-    fi
-  elif [ -d "${_eb_home}/${_eb_pkg}/${_eb_ver}/bin" ]; then
-    libscript_path_prepend "${_eb_home}/${_eb_pkg}/${_eb_ver}/bin"
-  elif [ -d "${_eb_home}/${_eb_pkg}/v${_eb_ver}/bin" ]; then
-    libscript_path_prepend "${_eb_home}/${_eb_pkg}/v${_eb_ver}/bin"
-  elif [ -d "${_eb_home}/${_eb_d83_pkg}/default/bin" ]; then
-    libscript_path_prepend "${_eb_home}/${_eb_d83_pkg}/default/bin"
-  elif [ -d "${_eb_home}/${_eb_pkg}/default/bin" ]; then
-    libscript_path_prepend "${_eb_home}/${_eb_pkg}/default/bin"
-  elif [ -d "${_eb_home}/${_eb_pkg}/latest/bin" ]; then
-    libscript_path_prepend "${_eb_home}/${_eb_pkg}/latest/bin"
-  elif [ -d "${_eb_home}/${_eb_pkg}" ]; then
-    _eb_fallback_bin=""
-    set +f
-    for _eb_sub in "${_eb_home}/${_eb_pkg}/"*/bin; do
-      if [ -d "$_eb_sub" ]; then
-        _eb_fallback_bin="$_eb_sub"
+  _eb_found_local=0
+  if [ "$_eb_prefer_distro" -eq 0 ]; then
+    if [ -d "${_eb_home}/${_eb_d83_pkg}/${_eb_ver}/bin" ]; then
+      libscript_path_prepend "${_eb_home}/${_eb_d83_pkg}/${_eb_ver}/bin"; _eb_found_local=1
+    elif [ -f "${_eb_home}/${_eb_d83_pkg}/ACTIVE.VER" ]; then
+      _eb_act_v=$(head -n 1 "${_eb_home}/${_eb_d83_pkg}/ACTIVE.VER" | tr -d '\r\n')
+      if [ -n "$_eb_act_v" ] && [ -d "${_eb_home}/${_eb_d83_pkg}/${_eb_act_v}/bin" ]; then
+        libscript_path_prepend "${_eb_home}/${_eb_d83_pkg}/${_eb_act_v}/bin"; _eb_found_local=1
       fi
-    done
-    set -f
-    if [ -n "$_eb_fallback_bin" ]; then
-      libscript_path_prepend "$_eb_fallback_bin"
+    elif [ -d "${_eb_home}/${_eb_pkg}/${_eb_ver}/bin" ]; then
+      libscript_path_prepend "${_eb_home}/${_eb_pkg}/${_eb_ver}/bin"; _eb_found_local=1
+    elif [ -d "${_eb_home}/${_eb_pkg}/v${_eb_ver}/bin" ]; then
+      libscript_path_prepend "${_eb_home}/${_eb_pkg}/v${_eb_ver}/bin"; _eb_found_local=1
+    elif [ -d "${_eb_home}/${_eb_d83_pkg}/default/bin" ]; then
+      libscript_path_prepend "${_eb_home}/${_eb_d83_pkg}/default/bin"; _eb_found_local=1
+    elif [ -d "${_eb_home}/${_eb_pkg}/default/bin" ]; then
+      libscript_path_prepend "${_eb_home}/${_eb_pkg}/default/bin"; _eb_found_local=1
+    elif [ -d "${_eb_home}/${_eb_pkg}/latest/bin" ]; then
+      libscript_path_prepend "${_eb_home}/${_eb_pkg}/latest/bin"; _eb_found_local=1
+    elif [ -d "${_eb_home}/${_eb_pkg}" ]; then
+      _eb_fallback_bin=""
+      set +f
+      for _eb_sub in "${_eb_home}/${_eb_pkg}/"*/bin; do
+        if [ -d "$_eb_sub" ]; then
+          _eb_fallback_bin="$_eb_sub"
+        fi
+      done
+      set -f
+      if [ -n "$_eb_fallback_bin" ]; then
+        libscript_path_prepend "$_eb_fallback_bin"; _eb_found_local=1
+      fi
     fi
+  fi
+  if [ "$_eb_found_local" -eq 0 ] && [ "$_eb_prefer_distro" -eq 0 ]; then
+    _eb_discover_distro_paths "$_eb_pkg" "$_eb_ver"
   fi
 fi
 

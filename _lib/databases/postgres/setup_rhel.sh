@@ -42,7 +42,7 @@ export SCRIPT_NAME
 # shellcheck disable=SC1090,SC1091
 . "${SCRIPT_NAME}"
 
-if [ -n "${POSTGRES_VERSION:-}" ] && [ "${POSTGRES_VERSION}" != "latest" ]; then
+if [ -n "${POSTGRES_VERSION:-}" ] && [ "${POSTGRES_VERSION}" != "latest" ] && { [ "${EFFECTIVE_VARIANT:-${POSTGRES_VARIANT:-${LIBSCRIPT_VARIANT:-}}}" = 'vendor-repo' ] || [ "${LIBSCRIPT_ALLOW_VENDOR_REPOS:-0}" = '1' ]; }; then
   # shellcheck disable=SC1090,SC1091
   REDHAT_SUPPORT_PRODUCT_VERSION="$(. /etc/os-release; printf '%s' "${REDHAT_SUPPORT_PRODUCT_VERSION:-9}")"
   VER="${REDHAT_SUPPORT_PRODUCT_VERSION%%.*}"
@@ -56,12 +56,15 @@ if [ -n "${POSTGRES_VERSION:-}" ] && [ "${POSTGRES_VERSION}" != "latest" ]; then
   else
     libscript_depends postgresql-server postgresql-contrib
     SERVICE_NAME="${LIBSCRIPT_SERVICE_NAME:-postgresql}"
-    priv /usr/bin/postgresql-setup --initdb 2>/dev/null || true
+    [ -f '/var/lib/pgsql/data/PG_VERSION' ] || priv /usr/bin/postgresql-setup --initdb 2>/dev/null || true
   fi
 else
+  if [ -n "${POSTGRES_VERSION:-}" ] && [ "${POSTGRES_VERSION}" != 'latest' ]; then
+    priv dnf module enable -y "postgresql:${POSTGRES_VERSION%%.*}" >/dev/null 2>&1 || true
+  fi
   libscript_depends postgresql-server postgresql-contrib
   SERVICE_NAME="${LIBSCRIPT_SERVICE_NAME:-postgresql}"
-  priv /usr/bin/postgresql-setup --initdb 2>/dev/null || true
+  [ -f '/var/lib/pgsql/data/PG_VERSION' ] || priv /usr/bin/postgresql-setup --initdb 2>/dev/null || true
 fi
 
 libscript_service enable "${SERVICE_NAME}" 2>/dev/null || true

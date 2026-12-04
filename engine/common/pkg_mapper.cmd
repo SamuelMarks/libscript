@@ -69,6 +69,11 @@ endlocal & (
 set "PKG=%~1"
 set "MAPPED_PKG="
 if "%PKG%"=="" exit /b 1
+if /i "!PKG!"=="postgresql" set "PKG=postgres"
+if /i "!PKG!"=="node" set "PKG=nodejs"
+if /i "!PKG!"=="python3" set "PKG=python"
+if /i "!PKG!"=="golang" set "PKG=go"
+if /i "!PKG!"=="openjdk" set "PKG=java"
 if "!PKG_MGR!"=="" (
     if "%IS_REACTOS%"=="1" (
         set "PKG_MGR=rapps"
@@ -83,10 +88,18 @@ if not exist "!_TSV!" (
     exit /b 0
 )
 
+set "_OS_SEL="
+if /i "!PKG_MGR!"=="pkg" (
+    if /i "!TARGET_OS!"=="sunos" set "_OS_SEL=pkg:sunos"
+    if /i "!TARGET_OS!"=="omnios" set "_OS_SEL=pkg:sunos"
+)
+
+set "_EXACT_OS="
 set "_EXACT_PM="
 set "_FALLBACK="
 for /f "usebackq tokens=1,2,3 delims=	" %%A in ("!_TSV!") do (
     if "%%A"=="!PKG!" (
+        if not "!_OS_SEL!"=="" if "%%B"=="!_OS_SEL!" set "_EXACT_OS=%%C"
         if "%%B"=="!PKG_MGR!" set "_EXACT_PM=%%C"
         if "%%B"=="*" set "_FALLBACK=%%C"
     )
@@ -95,6 +108,7 @@ for /f "usebackq tokens=1,2,3 delims=	" %%A in ("!_TSV!") do (
 set "_RES=!PKG!"
 if not "!_FALLBACK!"=="" set "_RES=!_FALLBACK!"
 if not "!_EXACT_PM!"=="" set "_RES=!_EXACT_PM!"
+if not "!_EXACT_OS!"=="" set "_RES=!_EXACT_OS!"
 
 if "!_RES!"=="__UNSUPPORTED__" (
     set "MAPPED_PKG="

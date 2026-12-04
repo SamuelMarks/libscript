@@ -41,9 +41,10 @@ export OUT_DIR=''
 _default_out_set='0'
 if [ -n "${pkg_type:-}" ]; then
   case "${pkg_type}" in
-    msi|exe|pkg|dmg|deb|rpm|apk|innosetup|nsis)
+    msi|exe|pkg|dmg|deb|rpm|apk|txz|p5p|ips|innosetup|nsis)
       _fmt="${pkg_type}"
       if [ "$_fmt" = 'innosetup' ] || [ "$_fmt" = 'nsis' ]; then _fmt='exe'; fi
+      if [ "$_fmt" = 'ips' ]; then _fmt='p5p'; fi
       export OUT_FILE="${LIBSCRIPT_ROOT_DIR}/build/packages/${_fmt}/LibScriptInstaller"
       _default_out_set='1'
       mkdir -p "${LIBSCRIPT_ROOT_DIR}/build/packages/${_fmt}" 2>/dev/null || true
@@ -98,6 +99,9 @@ export APP_PAYLOAD_DIR=''
 export USE_REMOTE_LINUX='0'
 export FORCE_CROSS="${LIBSCRIPT_FORCE_CROSS_LINUX_PKG:-0}"
 export PURGE_ON_UNINSTALL='0'
+export EMIT_JAILFILE='0'
+export JAILFILE_OUT=''
+export JAIL_FORMAT='ocijail'
 
 _out_explicit='0'
 pos_args=''
@@ -169,13 +173,101 @@ while [ $# -gt 0 ]; do
     --offline) export OFFLINE='1'; export VARIANT='offline'; export ONLINE_REMOTE_PKGS='0'; export ONLINE_REMOTE_REPO='0'; shift ;;
     --online) export OFFLINE='0'; export VARIANT='online'; shift ;;
     --variant)
-      export VARIANT="$2"
-      if [ "$VARIANT" = 'offline' ]; then export OFFLINE='1'; export ONLINE_REMOTE_PKGS='0'; export ONLINE_REMOTE_REPO='0'; else export OFFLINE='0'; fi
+      _cia_v="$2"
+      case "$_cia_v" in
+        offline)
+          export VARIANT='offline'; export OFFLINE='1'; export ONLINE_REMOTE_PKGS='0'; export ONLINE_REMOTE_REPO='0'
+          ;;
+        online)
+          export VARIANT='online'; export OFFLINE='0'
+          ;;
+        *)
+          export LIBSCRIPT_CLI_VARIANT="$_cia_v"
+          export LIBSCRIPT_VARIANT="$_cia_v"
+          ;;
+      esac
       shift 2
       ;;
     --variant=*)
-      export VARIANT="${1#*=}"
-      if [ "$VARIANT" = 'offline' ]; then export OFFLINE='1'; export ONLINE_REMOTE_PKGS='0'; export ONLINE_REMOTE_REPO='0'; else export OFFLINE='0'; fi
+      _cia_v="${1#*=}"
+      case "$_cia_v" in
+        offline)
+          export VARIANT='offline'; export OFFLINE='1'; export ONLINE_REMOTE_PKGS='0'; export ONLINE_REMOTE_REPO='0'
+          ;;
+        online)
+          export VARIANT='online'; export OFFLINE='0'
+          ;;
+        *)
+          export LIBSCRIPT_CLI_VARIANT="$_cia_v"
+          export LIBSCRIPT_VARIANT="$_cia_v"
+          ;;
+      esac
+      shift
+      ;;
+    --prefer-distro|--choose-official)
+      export LIBSCRIPT_CLI_VARIANT='distro'
+      export LIBSCRIPT_VARIANT='distro'
+      shift
+      ;;
+    --prefer-libscript)
+      export LIBSCRIPT_CLI_VARIANT='libscript'
+      export LIBSCRIPT_VARIANT='libscript'
+      shift
+      ;;
+    --distro-components)
+      export LIBSCRIPT_DISTRO_COMPONENTS="${LIBSCRIPT_DISTRO_COMPONENTS:+${LIBSCRIPT_DISTRO_COMPONENTS},}$2"
+      shift 2
+      ;;
+    --distro-components=*)
+      export LIBSCRIPT_DISTRO_COMPONENTS="${LIBSCRIPT_DISTRO_COMPONENTS:+${LIBSCRIPT_DISTRO_COMPONENTS},}${1#*=}"
+      shift
+      ;;
+    --libscript-components)
+      export LIBSCRIPT_LIBSCRIPT_COMPONENTS="${LIBSCRIPT_LIBSCRIPT_COMPONENTS:+${LIBSCRIPT_LIBSCRIPT_COMPONENTS},}$2"
+      shift 2
+      ;;
+    --libscript-components=*)
+      export LIBSCRIPT_LIBSCRIPT_COMPONENTS="${LIBSCRIPT_LIBSCRIPT_COMPONENTS:+${LIBSCRIPT_LIBSCRIPT_COMPONENTS},}${1#*=}"
+      shift
+      ;;
+    --version-policy)
+      export LIBSCRIPT_CLI_VERSION_POLICY="$2"
+      export LIBSCRIPT_VERSION_POLICY="$2"
+      shift 2
+      ;;
+    --version-policy=*)
+      export LIBSCRIPT_CLI_VERSION_POLICY="${1#*=}"
+      export LIBSCRIPT_VERSION_POLICY="${1#*=}"
+      shift
+      ;;
+    --strict-variant|--no-variant-fallback)
+      export LIBSCRIPT_STRICT_VARIANT='1'
+      export LIBSCRIPT_CLI_VARIANT_FALLBACK='error'
+      export LIBSCRIPT_VARIANT_FALLBACK='error'
+      shift
+      ;;
+    --target-distro)
+      export LIBSCRIPT_TARGET_DISTRO="$2"
+      shift 2
+      ;;
+    --target-distro=*)
+      export LIBSCRIPT_TARGET_DISTRO="${1#*=}"
+      shift
+      ;;
+    --pkg-mgr)
+      export LIBSCRIPT_PKG_MGR="$2"
+      shift 2
+      ;;
+    --pkg-mgr=*)
+      export LIBSCRIPT_PKG_MGR="${1#*=}"
+      shift
+      ;;
+    --docker-runtime-reuse)
+      export DOCKER_RUNTIME_REUSE="$2"
+      shift 2
+      ;;
+    --docker-runtime-reuse=*)
+      export DOCKER_RUNTIME_REUSE="${1#*=}"
       shift
       ;;
     --online-remote-pkgs) export ONLINE_REMOTE_PKGS='1'; export OFFLINE='0'; export VARIANT='online'; shift ;;
@@ -192,14 +284,32 @@ while [ $# -gt 0 ]; do
     --apk-key-name=*) export APK_KEY_NAME="${1#*=}"; shift ;;
     --with-repo) export WITH_REPO='1'; shift ;;
     --emit-script) export EMIT_SCRIPT='1'; shift ;;
-    --multi-package) export MULTI_PACKAGE='1'; shift ;;
-    --monolithic) export MULTI_PACKAGE='0'; shift ;;
+    --multi-package|--multi-dockerfile|--compose) export MULTI_PACKAGE='1'; export DOCKER_TOPOLOGY='compose'; shift ;;
+    --monolithic|--mega-dockerfile|--single-dockerfile) export MULTI_PACKAGE='0'; export DOCKER_TOPOLOGY='monolithic'; shift ;;
+    --topology) export DOCKER_TOPOLOGY="$2"; shift 2 ;;
+    --topology=*) export DOCKER_TOPOLOGY="${1#*=}"; shift ;;
+    --image-strategy) export DOCKER_IMAGE_STRATEGY="$2"; shift 2 ;;
+    --image-strategy=*) export DOCKER_IMAGE_STRATEGY="${1#*=}"; shift ;;
+    --reuse-official-images) export DOCKER_IMAGE_STRATEGY='official-backing'; shift ;;
+    --no-official-images|--all-custom) export DOCKER_IMAGE_STRATEGY='all-custom'; shift ;;
+    --official-components) export DOCKER_OFFICIAL_COMPONENTS="$2"; shift 2 ;;
+    --official-components=*) export DOCKER_OFFICIAL_COMPONENTS="${1#*=}"; shift ;;
+    --custom-components) export DOCKER_CUSTOM_COMPONENTS="$2"; shift 2 ;;
+    --custom-components=*) export DOCKER_CUSTOM_COMPONENTS="${1#*=}"; shift ;;
+    --add-checksum) export DOCKER_ADD_CHECKSUM='1'; shift ;;
+    --no-add-checksum) export DOCKER_ADD_CHECKSUM='0'; shift ;;
     --app-payload-dir) export APP_PAYLOAD_DIR="$2"; shift 2 ;;
     --app-payload-dir=*) export APP_PAYLOAD_DIR="${1#*=}"; shift ;;
     --use-remote-linux) export USE_REMOTE_LINUX='1'; shift ;;
     --force-cross) export FORCE_CROSS='1'; shift ;;
     --fast-smoke) export LIBSCRIPT_FAST_SMOKE_PAYLOAD='1'; shift ;;
     --purge-on-uninstall) export PURGE_ON_UNINSTALL='1'; shift ;;
+    --jailfile|--with-jailfile) export EMIT_JAILFILE='1'; shift ;;
+    --jailfile=*|--with-jailfile=*) export EMIT_JAILFILE='1'; export JAILFILE_OUT="${1#*=}"; shift ;;
+    --jail-format) export EMIT_JAILFILE='1'; export JAIL_FORMAT="$2"; shift 2 ;;
+    --jail-format=*) export EMIT_JAILFILE='1'; export JAIL_FORMAT="${1#*=}"; shift ;;
+    --ocijail) export EMIT_JAILFILE='1'; export JAIL_FORMAT='ocijail'; shift ;;
+    --bastillefile) export EMIT_JAILFILE='1'; export JAIL_FORMAT='bastille'; shift ;;
     -*)
       printf 'Error: Unknown option %s\n' "$1" >&2
       exit 1

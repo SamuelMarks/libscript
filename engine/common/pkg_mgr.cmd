@@ -166,7 +166,7 @@ if /i "!PKG_MGR!"=="libscript" (
     exit /b 1
 )
 if /i "!PKG_MGR!"=="winget" (
-    winget list --exact --id "!_chk_pkg!" >nul 2>&1
+    winget list --exact --id "!_chk_pkg!" --accept-source-agreements >nul 2>&1
     exit /b !errorlevel!
 )
 if /i "!PKG_MGR!"=="choco" (
@@ -235,15 +235,19 @@ if "!errorlevel!" equ "0" (
 )
 set "_inst_rc=1"
 if /i "!PKG_MGR!"=="winget" (
-    winget install --exact --id "!MAPPED_PKG!" --accept-package-agreements --accept-source-agreements --silent
+    winget install --exact --id "!MAPPED_PKG!" --accept-package-agreements --accept-source-agreements --disable-interactivity --silent
     set "_inst_rc=!errorlevel!"
+    if "!_inst_rc!"=="-1978335189" (
+        call "!LOG_CMD!" :log_info "[REUSE] WinGet package '!MAPPED_PKG!' is already installed."
+        set "_inst_rc=0"
+    )
     if "!_inst_rc!" neq "0" (
         where choco >nul 2>&1
         if "!errorlevel!" equ "0" (
             set "PKG_MGR=choco"
             call "%MAPPER_CMD%" :map_package "!_generic_pkg!"
             if "!MAPPED_PKG!"=="" set "MAPPED_PKG=!_generic_pkg!"
-            choco install -y "!MAPPED_PKG!"
+            choco install --yes --no-progress "!MAPPED_PKG!"
             set "_inst_rc=!errorlevel!"
             set "PKG_MGR=winget"
         )
@@ -266,7 +270,7 @@ if /i "!PKG_MGR!"=="winget" (
         )
     )
 ) else if /i "!PKG_MGR!"=="choco" (
-    choco install -y "!MAPPED_PKG!"
+    choco install --yes --no-progress "!MAPPED_PKG!"
     set "_inst_rc=!errorlevel!"
 ) else if /i "!PKG_MGR!"=="scoop" (
     scoop install "!MAPPED_PKG!"
@@ -1124,13 +1128,91 @@ if /i "!PKG_MGR!"=="rapps" (
     if exist "!_ros_sd!\libscript\stamps\rapps_!_un_pkg!.stamp" del /f /q "!_ros_sd!\libscript\stamps\rapps_!_un_pkg!.stamp" >nul 2>&1
 )
 if /i "!PKG_MGR!"=="winget" (
-    where winget >nul 2>&1 && winget uninstall --id "!_un_pkg!" --silent --accept-source-agreements >nul 2>&1
+    where winget >nul 2>&1 && winget uninstall --exact --id "!_un_pkg!" --silent --accept-source-agreements --disable-interactivity >nul 2>&1
 )
 if /i "!PKG_MGR!"=="choco" (
-    where choco >nul 2>&1 && choco uninstall "!_un_pkg!" -y >nul 2>&1
+    where choco >nul 2>&1 && choco uninstall "!_un_pkg!" --yes --no-progress >nul 2>&1
 )
 if /i "!PKG_MGR!"=="scoop" (
     where scoop >nul 2>&1 && scoop uninstall "!_un_pkg!" >nul 2>&1
+)
+exit /b 0
+
+:: ## libscript_are_distro_pkgs_installed
+:: Checks whether all space-separated Windows package IDs (%2) are already installed via (%1).
+:libscript_are_distro_pkgs_installed
+set "_ADP_PM=%~1"
+set "_ADP_PKGS=%~2"
+if "!_ADP_PKGS!"=="" exit /b 1
+if "%LIBSCRIPT_DRY_RUN_PKG_MGR%"=="1" (
+    if "%LIBSCRIPT_MOCK_PREEXISTING_INSTALLED%"=="1" exit /b 0
+    exit /b 1
+)
+if "!_ADP_PM!"=="" set "_ADP_PM=winget"
+set "PKG_MGR=!_ADP_PM!"
+for %%I in (!_ADP_PKGS!) do (
+    call :is_installed "%%~I"
+    if errorlevel 1 exit /b 1
+)
+exit /b 0
+
+:: ## libscript_install_distro_pkgs
+:: Idempotently installs concrete Windows package IDs (%2) via package manager (%1: winget, choco, scoop).
+:libscript_install_distro_pkgs
+set "_IDP_PM=%~1"
+set "_IDP_PKGS=%~2"
+if "!_IDP_PKGS!"=="" exit /b 1
+if "!_IDP_PM!"=="" set "_IDP_PM=winget"
+set "PKG_MGR=!_IDP_PM!"
+if "%LIBSCRIPT_DRY_RUN_PKG_MGR%"=="1" (
+    echo [INFO] [DRY-RUN] ^(!_IDP_PM!^) install !_IDP_PKGS!
+    exit /b 0
+)
+for %%I in (!_IDP_PKGS!) do (
+    call :is_installed "%%~I"
+    if not errorlevel 1 (
+        call "!LOG_CMD!" :log_info "[REUSE] Native !_IDP_PM! package '%%~I' is already installed."
+    ) else if /i "!_IDP_PM!"=="winget" (
+        set "_WG_CACHE=!LIBSCRIPT_WINGET_CACHE!"
+        if "!_WG_CACHE!"=="" if defined LIBSCRIPT_CACHE_DIR set "_WG_CACHE=!LIBSCRIPT_CACHE_DIR!\winget"
+        if "!_WG_CACHE!"=="" set "_WG_CACHE=!LIBSCRIPT_ROOT_DIR!\cache\winget"
+        if "%LIBSCRIPT_FORCE_OFFLINE%"=="1" (
+            if exist "!_WG_CACHE!\%%~I.yaml" (
+                winget install --manifest "!_WG_CACHE!\%%~I.yaml" --accept-package-agreements --accept-source-agreements --disable-interactivity --silent
+            ) else (
+                echo [ERROR] Offline WinGet cache missing for %%~I in !_WG_CACHE! 1>&2
+                exit /b 1
+            )
+        ) else (
+            winget install --exact --id "%%~I" --accept-package-agreements --accept-source-agreements --disable-interactivity --silent
+            set "_WG_RC=!errorlevel!"
+            if "!_WG_RC!"=="-1978335189" set "_WG_RC=0"
+            if "!_WG_RC!" neq "0" exit /b !_WG_RC!
+        )
+    ) else if /i "!_IDP_PM!"=="choco" (
+        choco install --yes --no-progress "%%~I"
+        if errorlevel 1 exit /b 1
+    ) else if /i "!_IDP_PM!"=="scoop" (
+        scoop install "%%~I"
+        if errorlevel 1 exit /b 1
+    )
+)
+exit /b 0
+
+:: ## libscript_uninstall_distro_pkgs
+:: Removes concrete Windows package IDs (%2) via package manager (%1).
+:libscript_uninstall_distro_pkgs
+set "_UDP_PM=%~1"
+set "_UDP_PKGS=%~2"
+if "!_UDP_PKGS!"=="" exit /b 0
+if "!_UDP_PM!"=="" set "_UDP_PM=winget"
+set "PKG_MGR=!_UDP_PM!"
+if "%LIBSCRIPT_DRY_RUN_PKG_MGR%"=="1" (
+    echo [INFO] [DRY-RUN] ^(!_UDP_PM!^) uninstall !_UDP_PKGS!
+    exit /b 0
+)
+for %%I in (!_UDP_PKGS!) do (
+    call :libscript_uninstall_pkg "%%~I"
 )
 exit /b 0
 

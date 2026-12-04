@@ -22,5 +22,7 @@ component are merged into its configuration contract.
 - **`tfrc.schema.json`**: Zero-cost TPU Research Cloud (`$0.00` billing guardrail) policy variables.
 - **`tpu.schema.json`**: Cloud TPU accelerator topology, slice count, worker lockstep, and XLA
   flags.
+- **`variant_selection.schema.json`**: Per-component `<COMP>_VARIANT` and `<COMP>_VERSION_POLICY`
+  override contract merged dynamically across all components by `engine/common/component_core`.
 - **`baseline-disposition.json`**: Disposition ledger mapping every former monolithic base variable
   to either `engine/schemas/base_vars.schema.json` or its scoped `schemas/vars/*.schema.json` pack.

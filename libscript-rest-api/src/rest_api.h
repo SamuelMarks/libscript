@@ -47,6 +47,36 @@ int rest_is_valid_kernel_target(const char *kernel);
 int rest_is_valid_artifact_format(const char *fmt);
 
 /**
+ * @brief Optional variant selection and version-satisfaction parameters for synthesis and package-as endpoints.
+ */
+typedef struct {
+    /** Variant policy identifier (libscript, distro, distro-backing, distro-runtimes, vendor-repo, from-source). */
+    const char *variant;
+    /** Distro version satisfaction policy (exact, major, distro-default). */
+    const char *version_policy;
+    /** Non-zero when --strict-variant (exit 65 on mismatch) is requested. */
+    int strict_variant;
+    /** Comma-separated component list forced to distro variant. */
+    const char *distro_components;
+    /** Comma-separated component list forced to libscript variant. */
+    const char *libscript_components;
+} rest_variant_opts_t;
+
+/**
+ * @brief Validates a variant policy token against the OpenAPI 3.2.0 taxonomy enum.
+ * @param variant Candidate variant identifier.
+ * @return 1 if valid, 0 otherwise.
+ */
+int rest_is_valid_variant(const char *variant);
+
+/**
+ * @brief Validates a distro version-satisfaction policy token against the OpenAPI 3.2.0 enum.
+ * @param policy Candidate version policy identifier.
+ * @return 1 if valid, 0 otherwise.
+ */
+int rest_is_valid_version_policy(const char *policy);
+
+/**
  * @brief Validates a package-as driver target against the OpenAPI 3.2.0 enum.
  * @param target Candidate package-as target identifier.
  * @return 1 if valid, 0 otherwise.
@@ -122,6 +152,24 @@ int rest_dispatch_artifact(const char *root_dir, const char *kernel, const char 
                            char *json_out, size_t json_cap);
 
 /**
+ * @brief Dispatches an /api/v1/artifacts/generate or /v1/synthesis job with variant policy options.
+ * @param root_dir Resolved LibScript root directory.
+ * @param kernel Target kernel enum value.
+ * @param fmt Target artifact format enum value.
+ * @param components_csv Comma-separated component list.
+ * @param board Optional RTOS board identifier (may be NULL).
+ * @param vopts Optional variant policy options (may be NULL).
+ * @param wait_sync If non-zero, waits synchronously when LIBSCRIPT_REST_EXEC_LIVE is set.
+ * @param json_out Output buffer receiving RFC 8259 JSON response.
+ * @param json_cap Capacity of json_out.
+ * @return 0 on accepted/succeeded, non-zero on validation or execution error.
+ */
+int rest_dispatch_artifact_ex(const char *root_dir, const char *kernel, const char *fmt,
+                              const char *components_csv, const char *board,
+                              const rest_variant_opts_t *vopts, int wait_sync,
+                              char *json_out, size_t json_cap);
+
+/**
  * @brief Dispatches a /v1/package-as profile-driven synthesis job.
  * @param root_dir Resolved LibScript root directory.
  * @param target Canonical package-as target (e.g. linux-distro, freebsd-distro, unikernel-distro).
@@ -136,6 +184,36 @@ int rest_dispatch_artifact(const char *root_dir, const char *kernel, const char 
 int rest_dispatch_package_as(const char *root_dir, const char *target, const char *profile,
                              const char *fmt, const char *output_path, int wait_sync,
                              char *json_out, size_t json_cap);
+
+/**
+ * @brief Dispatches a /v1/package-as synthesis job with optional variant policy overrides.
+ * @param root_dir Resolved LibScript root directory.
+ * @param target Canonical package-as target.
+ * @param profile Optional profile preset or relative JSON path (may be NULL).
+ * @param fmt Optional output format override (may be NULL).
+ * @param output_path Optional relative output path (may be NULL).
+ * @param vopts Optional variant policy overrides (may be NULL).
+ * @param wait_sync If non-zero, waits synchronously when LIBSCRIPT_REST_EXEC_LIVE is set.
+ * @param json_out Output buffer receiving RFC 8259 JSON response.
+ * @param json_cap Capacity of json_out.
+ * @return 0 on accepted/succeeded, non-zero on validation or execution error.
+ */
+int rest_dispatch_package_as_ex(const char *root_dir, const char *target, const char *profile,
+                                const char *fmt, const char *output_path,
+                                const rest_variant_opts_t *vopts, int wait_sync,
+                                char *json_out, size_t json_cap);
+
+/**
+ * @brief Inspects the Tier 0 official_variants.json catalog and resolution plan for GET /v1/variants.
+ * @param root_dir Resolved LibScript root directory.
+ * @param comp_filter Optional component segment filter (may be NULL).
+ * @param os_filter Optional target OS platform filter (may be NULL).
+ * @param json_out Output buffer receiving RFC 8259 JSON response.
+ * @param json_cap Capacity of json_out.
+ * @return 0 on success, non-zero on invalid filter or missing component.
+ */
+int rest_inspect_variants(const char *root_dir, const char *comp_filter, const char *os_filter,
+                          char *json_out, size_t json_cap);
 
 /**
  * @brief Serializes the catalog of supported /v1/package-as targets as RFC 8259 JSON.
@@ -197,5 +275,14 @@ int rest_query_job(const char *job_id, char *json_out, size_t json_cap);
  * @return 0 if found, -1 otherwise.
  */
 int rest_json_get_string(const char *body, const char *key, char *out, size_t out_cap);
+
+/**
+ * @brief Extracts a boolean or "0"/"1" flag from a flat JSON request body.
+ * @param body Raw JSON body text.
+ * @param key Field name to extract.
+ * @param out Destination integer receiving 1 or 0.
+ * @return 0 if found, -1 otherwise.
+ */
+int rest_json_get_bool(const char *body, const char *key, int *out);
 
 #endif /* LIBSCRIPT_REST_API_H */

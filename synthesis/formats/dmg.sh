@@ -175,6 +175,8 @@ elif [ "${ONLINE_REMOTE_PKGS:-0}" = '1' ]; then
 else
   set -- "$@" --online
 fi
+[ -n "${LIBSCRIPT_CLI_VARIANT:-${LIBSCRIPT_VARIANT:-}}" ] && set -- "$@" --variant "${LIBSCRIPT_CLI_VARIANT:-${LIBSCRIPT_VARIANT}}"
+[ -n "${LIBSCRIPT_PKG_MGR:-}" ] && set -- "$@" --pkg-mgr "${LIBSCRIPT_PKG_MGR}"
 [ -n "${DMG_VOLNAME:-}" ] && set -- "$@" --dmg-volname "$DMG_VOLNAME"
 [ -n "${SIGN_IDENTITY:-}" ] && set -- "$@" --sign-identity "$SIGN_IDENTITY"
 [ -n "${APP_SIGN_IDENTITY:-}" ] && set -- "$@" --app-sign-identity "$APP_SIGN_IDENTITY"

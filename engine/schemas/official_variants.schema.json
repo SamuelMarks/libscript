@@ -1,0 +1,465 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "/engine/schemas/official_variants.schema.json",
+  "title": "LibScript Official Variant & Upstream Reuse Catalog Schema",
+  "description": "Canonical Tier 0 (T0) schema defining upstream Docker Hub official images and distribution-package-manager-maintained variants across macOS, Windows, Alpine Linux, Debian Linux, Ubuntu Linux, Rocky Linux, OmniOS, and FreeBSD.",
+  "type": "object",
+  "required": ["schema_version", "os_base_images", "components"],
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "JSON Schema URI validating this official variants catalog."
+    },
+    "schema_version": {
+      "type": "string",
+      "description": "Semantic version string of the official variants catalog specification."
+    },
+    "os_base_images": {
+      "type": "object",
+      "description": "Map of shorthand OS base family aliases (debian, ubuntu, alpine, rocky, windows) to canonical official OCI base image tags and libc metadata.",
+      "additionalProperties": {
+        "$ref": "#/$defs/os_base_image_entry"
+      }
+    },
+    "components": {
+      "type": "object",
+      "description": "Map of canonical LibScript component identifiers to their official Docker Hub and per-platform OS package manager specifications.",
+      "additionalProperties": {
+        "$ref": "#/$defs/component_variant_entry"
+      }
+    }
+  },
+  "$defs": {
+    "os_base_image_entry": {
+      "type": "object",
+      "description": "Canonical container base image descriptor for an operating system family.",
+      "required": ["default_image", "libc_family", "pkg_mgr"],
+      "properties": {
+        "default_image": {
+          "type": "string",
+          "description": "Default OCI image:tag selected for this OS base family."
+        },
+        "aliases": {
+          "type": "array",
+          "description": "Alternative CLI or manifest tokens resolving to this OS base family.",
+          "items": {
+            "type": "string",
+            "description": "Shorthand base image alias string."
+          }
+        },
+        "releases": {
+          "type": "object",
+          "description": "Named release codename or major-version map to concrete OCI image tags.",
+          "additionalProperties": {
+            "type": "string",
+            "description": "Concrete OCI image:tag for the named OS release."
+          }
+        },
+        "libc_family": {
+          "type": "string",
+          "enum": ["glibc", "musl", "win32", "bsdlibc"],
+          "description": "Primary C standard library ABI family provided by this base image."
+        },
+        "pkg_mgr": {
+          "type": "string",
+          "description": "In-container native OS package manager identifier."
+        }
+      }
+    },
+    "component_variant_entry": {
+      "type": "object",
+      "description": "Complete official variant descriptor for a single LibScript component across containers and native OS package managers.",
+      "required": [
+        "component",
+        "category",
+        "capabilities",
+        "binary_names",
+        "version_probe_args",
+        "platforms"
+      ],
+      "properties": {
+        "component": {
+          "type": "string",
+          "description": "Canonical LibScript component short identifier."
+        },
+        "aliases": {
+          "type": "array",
+          "description": "Optional alias identifiers resolving to this canonical component.",
+          "items": {
+            "type": "string",
+            "description": "Alternative component identifier."
+          }
+        },
+        "category": {
+          "type": "string",
+          "description": "Component taxonomy category (languages, databases, caches, message-brokers, web-servers, storage, security, toolchains, utilities)."
+        },
+        "capabilities": {
+          "type": "array",
+          "description": "Declared LibScript capability traits for this component.",
+          "items": {
+            "type": "string",
+            "description": "Capability trait name such as userland-package or service-daemon."
+          }
+        },
+        "binary_names": {
+          "type": "array",
+          "description": "Primary executable names probed on PATH or inside FHS binary directories.",
+          "items": {
+            "type": "string",
+            "description": "Executable binary filename without platform extension."
+          }
+        },
+        "version_probe_args": {
+          "type": "array",
+          "description": "Command-line arguments passed to the primary binary to query its installed semantic version.",
+          "items": {
+            "type": "string",
+            "description": "CLI flag such as --version or -V."
+          }
+        },
+        "musl_prebuilt_available": {
+          "type": "boolean",
+          "description": "Whether LibScript ships standalone musl-compatible prebuilt tarballs or whether Alpine hosts should prefer apk or source builds."
+        },
+        "docker_hub": {
+          "$ref": "#/$defs/docker_hub_entry",
+          "description": "Official Docker Hub or upstream OCI container image specification for this component."
+        },
+        "platforms": {
+          "$ref": "#/$defs/platforms_map",
+          "description": "Per-platform native OS package manager descriptors across all primary target operating systems."
+        }
+      }
+    },
+    "docker_hub_entry": {
+      "type": "object",
+      "description": "Official Docker Hub or upstream OCI container image specification for base-stage, multi-stage, and Compose service reuse.",
+      "required": ["image_repo", "official_library", "role", "default_tag", "tag_template"],
+      "properties": {
+        "image_repo": {
+          "type": "string",
+          "description": "Upstream OCI repository reference on Docker Hub or vendor registry (e.g. node, python, postgres, oven/bun)."
+        },
+        "official_library": {
+          "type": "boolean",
+          "description": "True when maintained under the Docker Hub Official Images library namespace."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["base_runtime", "backing_service", "proxy_service", "toolchain"],
+          "description": "Container architectural role governing FROM base selection, multi-stage COPY reuse, and Compose backing service emission."
+        },
+        "default_tag": {
+          "type": "string",
+          "description": "Default upstream tag selected when version is latest, lts, or unspecified."
+        },
+        "tag_template": {
+          "type": "string",
+          "description": "Default tag template interpolating {VERSION} or {MAJOR}."
+        },
+        "alpine_variant": {
+          "type": "boolean",
+          "description": "Whether the default tag uses an Alpine Linux musl base image."
+        },
+        "tag_templates": {
+          "type": "object",
+          "description": "Per-distro-family OCI tag templates keyed by debian, bookworm, trixie, ubuntu, noble, alpine, rocky, and ubi.",
+          "properties": {
+            "debian": {
+              "type": "string",
+              "description": "Default Debian slim OCI tag template interpolating {VERSION}."
+            },
+            "bookworm": {
+              "type": "string",
+              "description": "Debian 12 Bookworm OCI tag template interpolating {VERSION}."
+            },
+            "trixie": {
+              "type": "string",
+              "description": "Debian 13 Trixie OCI tag template interpolating {VERSION}."
+            },
+            "ubuntu": {
+              "type": "string",
+              "description": "Ubuntu LTS OCI tag template interpolating {VERSION}."
+            },
+            "noble": {
+              "type": "string",
+              "description": "Ubuntu 24.04 Noble OCI tag template interpolating {VERSION}."
+            },
+            "alpine": {
+              "type": "string",
+              "description": "Alpine Linux musl OCI tag template interpolating {VERSION}."
+            },
+            "rocky": {
+              "type": "string",
+              "description": "Rocky Linux or Red Hat UBI compatible OCI tag template interpolating {VERSION}."
+            },
+            "ubi": {
+              "type": "string",
+              "description": "Red Hat Universal Base Image OCI tag template interpolating {VERSION}."
+            }
+          }
+        },
+        "multi_stage_copy_paths": {
+          "type": "array",
+          "description": "Filesystem prefixes inside the official runtime image safe to copy via COPY --from=<image> when libc ABI matches.",
+          "items": {
+            "type": "string",
+            "description": "Absolute container directory or binary path to copy across stages."
+          }
+        },
+        "default_port": {
+          "type": "integer",
+          "description": "Default TCP port exposed by service or runtime containers (0 for non-network CLI toolchains)."
+        },
+        "data_volume_target": {
+          "type": "string",
+          "description": "In-container persistent state mount path for stateful services."
+        },
+        "host_env_var": {
+          "type": "string",
+          "description": "Environment variable name injected into dependent services with this service's hostname."
+        },
+        "port_env_var": {
+          "type": "string",
+          "description": "Environment variable name injected into dependent services with this service's TCP port."
+        },
+        "env_mappings": {
+          "type": "object",
+          "description": "Default environment key-value map configured on the container when instantiated.",
+          "additionalProperties": {
+            "type": "string",
+            "description": "Default environment variable value or Compose interpolation expression."
+          }
+        },
+        "command": {
+          "type": "array",
+          "description": "Optional command argument array overriding default container daemon flags.",
+          "items": {
+            "type": "string",
+            "description": "Single command-line argument passed to the container entrypoint."
+          }
+        },
+        "healthcheck_online": {
+          "type": "string",
+          "description": "Docker Compose JSON array string testing readiness in online mode."
+        },
+        "healthcheck_offline": {
+          "type": "string",
+          "description": "Docker Compose JSON array string testing readiness in air-gapped offline mode."
+        }
+      }
+    },
+    "platforms_map": {
+      "type": "object",
+      "description": "Per-platform native OS package manager descriptors across all primary target operating systems.",
+      "required": ["macos", "windows", "alpine", "debian", "ubuntu", "rocky", "omnios", "freebsd"],
+      "properties": {
+        "macos": {
+          "$ref": "#/$defs/platform_descriptor",
+          "description": "macOS package manager descriptor (Homebrew brew primary, MacPorts port alternative)."
+        },
+        "windows": {
+          "$ref": "#/$defs/platform_descriptor",
+          "description": "Windows package manager descriptor (WinGet winget primary, Chocolatey choco and Scoop scoop alternatives)."
+        },
+        "alpine": {
+          "$ref": "#/$defs/platform_descriptor",
+          "description": "Alpine Linux apk package manager descriptor (musl native main/community)."
+        },
+        "debian": {
+          "$ref": "#/$defs/platform_descriptor",
+          "description": "Debian Linux apt-get/dpkg descriptor (packages.debian.org Bookworm/Trixie)."
+        },
+        "ubuntu": {
+          "$ref": "#/$defs/platform_descriptor",
+          "description": "Ubuntu Linux apt-get/dpkg descriptor (packages.ubuntu.com Jammy/Noble main/universe)."
+        },
+        "rocky": {
+          "$ref": "#/$defs/platform_descriptor",
+          "description": "Rocky Linux and RHEL/AlmaLinux dnf/rpm descriptor (BaseOS/AppStream/CRB/EPEL and modularity streams)."
+        },
+        "omnios": {
+          "$ref": "#/$defs/platform_descriptor",
+          "description": "OmniOS illumos IPS pkg(1) descriptor (core and extra.omnios ooce/* FMRIs, plus optional pkgin)."
+        },
+        "freebsd": {
+          "$ref": "#/$defs/platform_descriptor",
+          "description": "FreeBSD pkg(8) descriptor (pkg.freebsd.org quarterly and latest branches)."
+        }
+      }
+    },
+    "platform_descriptor": {
+      "type": "object",
+      "description": "OS-specific official package manager mapping, repository channel, FHS layout, and native service unit descriptor.",
+      "required": ["pkg_mgr", "default_packages", "channel", "paths"],
+      "properties": {
+        "pkg_mgr": {
+          "type": "string",
+          "enum": [
+            "brew",
+            "port",
+            "winget",
+            "choco",
+            "scoop",
+            "apk",
+            "apt-get",
+            "dnf",
+            "pkg-ips",
+            "pkgin",
+            "pkg-freebsd"
+          ],
+          "description": "Canonical primary package manager identifier for this target OS."
+        },
+        "supported": {
+          "type": "boolean",
+          "description": "Whether an official non-third-party distro package exists for this component on this platform."
+        },
+        "default_packages": {
+          "type": "array",
+          "description": "Unversioned default native package names installed when version is latest or distro-default.",
+          "items": {
+            "type": "string",
+            "description": "Native OS package identifier, formula, WinGet ID, or IPS FMRI."
+          }
+        },
+        "deb_depends_expr": {
+          "type": "string",
+          "description": "Optional rich Debian DEBIAN/control Depends clause with version bounds or package alternatives (e.g. valkey-server | redis-server)."
+        },
+        "freebsd_origins": {
+          "type": "object",
+          "description": "Optional FreeBSD ports origin map keyed by binary package name for +MANIFEST deps generation.",
+          "additionalProperties": {
+            "type": "string",
+            "description": "FreeBSD ports tree category/port origin string (e.g. www/node22)."
+          }
+        },
+        "versioned_packages": {
+          "type": "object",
+          "description": "Major or minor version package template map (using 'template' with {MAJOR}/{MAJOR_NODOT} or explicit major keys like '16', '22', '3.12').",
+          "additionalProperties": {
+            "type": "string",
+            "description": "Space-separated native package list or template for the requested version series."
+          }
+        },
+        "dnf_module_stream": {
+          "type": "string",
+          "description": "Optional DNF modularity stream template enabled on Rocky/RHEL 9 (e.g. nodejs:{MAJOR} or postgresql:{MAJOR})."
+        },
+        "ips_mediator": {
+          "type": "string",
+          "description": "Optional illumos IPS mediator name aligned via pkg set-mediator -V <ver> <mediator>."
+        },
+        "channel": {
+          "type": "string",
+          "description": "Official distribution repository, publisher, or bucket channel required for installation."
+        },
+        "requires_epel": {
+          "type": "boolean",
+          "description": "True when the Rocky/EL package resides in Fedora EPEL rather than BaseOS/AppStream/CRB."
+        },
+        "requires_extra_publisher": {
+          "type": "boolean",
+          "description": "True when the OmniOS IPS FMRI resides in the official extra.omnios publisher."
+        },
+        "paths": {
+          "$ref": "#/$defs/fhs_paths",
+          "description": "Filesystem Hierarchy Standard or native OS paths for this platform's distro variant."
+        },
+        "service": {
+          "$ref": "#/$defs/service_descriptor",
+          "description": "Native OS init/service unit descriptor for this platform's distro variant."
+        },
+        "alt_pkg_mgrs": {
+          "type": "object",
+          "description": "Alternative native or community package manager descriptors on the same OS (e.g. port on macOS, choco/scoop on Windows, pkgin on OmniOS).",
+          "additionalProperties": {
+            "$ref": "#/$defs/alt_pkg_mgr_descriptor"
+          }
+        }
+      }
+    },
+    "alt_pkg_mgr_descriptor": {
+      "type": "object",
+      "description": "Alternative package manager mapping on a multi-manager OS.",
+      "required": ["default_packages", "channel"],
+      "properties": {
+        "supported": {
+          "type": "boolean",
+          "description": "Whether this alternative package manager ships an official package for the component."
+        },
+        "default_packages": {
+          "type": "array",
+          "description": "Default package names for this alternative package manager.",
+          "items": {
+            "type": "string",
+            "description": "Package identifier in the alternative package manager."
+          }
+        },
+        "versioned_packages": {
+          "type": "object",
+          "description": "Versioned package template or major-version map for this alternative package manager.",
+          "additionalProperties": {
+            "type": "string",
+            "description": "Space-separated package names or version template."
+          }
+        },
+        "channel": {
+          "type": "string",
+          "description": "Repository, ports tree, or bucket channel for this alternative package manager."
+        },
+        "paths": {
+          "$ref": "#/$defs/fhs_paths",
+          "description": "Filesystem paths for this alternative package manager's installation."
+        },
+        "service": {
+          "$ref": "#/$defs/service_descriptor",
+          "description": "Service unit descriptor for this alternative package manager."
+        }
+      }
+    },
+    "fhs_paths": {
+      "type": "object",
+      "description": "Filesystem Hierarchy Standard (FHS) or native OS installation paths for the distro-maintained variant.",
+      "required": ["bin_dir", "conf_dir", "data_dir", "log_dir"],
+      "properties": {
+        "bin_dir": {
+          "type": "string",
+          "description": "Directory containing component executables (may include {MAJOR} or {VERSION} tokens)."
+        },
+        "conf_dir": {
+          "type": "string",
+          "description": "Directory containing native configuration files."
+        },
+        "data_dir": {
+          "type": "string",
+          "description": "Directory storing persistent database, cache, or runtime state."
+        },
+        "log_dir": {
+          "type": "string",
+          "description": "Directory storing native daemon or service log files."
+        }
+      }
+    },
+    "service_descriptor": {
+      "type": "object",
+      "description": "Native OS init/service daemon identifier and bootstrap metadata.",
+      "required": ["unit"],
+      "properties": {
+        "unit": {
+          "type": "string",
+          "description": "Native service unit name (systemd unit, OpenRC init script, launchd label, Windows SCM service name, OmniOS SMF FMRI, or FreeBSD rc.d script)."
+        },
+        "rcvar": {
+          "type": "string",
+          "description": "Optional BSD rc.conf / rc.conf.d enable variable name (e.g. postgresql_enable)."
+        },
+        "initdb_cmd": {
+          "type": "string",
+          "description": "Optional idempotent cluster initialization command required before first service start."
+        }
+      }
+    }
+  }
+}

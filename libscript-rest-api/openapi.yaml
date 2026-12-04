@@ -1005,7 +1005,9 @@ paths:
                     kernel format.
                   enum:
                     - docker
+                    - dockerfile
                     - docker_compose
+                    - docker-compose
                     - deb
                     - rpm
                     - apk
@@ -1839,6 +1841,37 @@ paths:
                 board:
                   type: string
                   description: Optional RTOS microcontroller board identifier
+                variant:
+                  type: string
+                  description:
+                    Variant policy selecting libscript isolated build vs distro-maintained OS
+                    packages or official Docker Hub images
+                  enum:
+                    - libscript
+                    - distro
+                    - distro-backing
+                    - distro-runtimes
+                    - vendor-repo
+                    - from-source
+                version_policy:
+                  type: string
+                  description:
+                    Version-satisfaction policy enforced when evaluating distro candidate versions
+                  enum:
+                    - exact
+                    - major
+                    - distro-default
+                strict_variant:
+                  type: boolean
+                  description:
+                    When true, aborts with exit code 65 instead of falling back to libscript on
+                    distro mismatch
+                distro_components:
+                  type: string
+                  description: Comma-separated component list forced to use the distro variant
+                libscript_components:
+                  type: string
+                  description: Comma-separated component list forced to use the libscript variant
       responses:
         "202":
           description: Synthesis job dispatched
@@ -1846,6 +1879,66 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/JobReference"
+
+  /v1/variants:
+    get:
+      tags:
+        - Catalog
+      summary: Inspect official variant catalog, supported platforms, and component variant plan
+      operationId: inspectVariants
+      parameters:
+        - name: component
+          in: query
+          description: Optional component identifier to inspect (e.g. nodejs, postgres, python)
+          schema:
+            type: string
+            description: Canonical component identifier
+        - name: os
+          in: query
+          description:
+            Optional target OS platform key (macos, windows, alpine, debian, ubuntu, rocky, omnios,
+            freebsd)
+          schema:
+            type: string
+            description: Target operating system key
+      responses:
+        "200":
+          description: Variant taxonomy and resolution metadata
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VariantPlanCatalog"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+
+  /api/v1/variants:
+    get:
+      tags:
+        - Catalog
+      summary: Inspect official variant catalog and resolution plan (versioned /api/v1 alias)
+      operationId: inspectApiV1Variants
+      parameters:
+        - name: component
+          in: query
+          description: Optional component identifier to inspect
+          schema:
+            type: string
+            description: Canonical component identifier
+        - name: os
+          in: query
+          description: Optional target OS platform key
+          schema:
+            type: string
+            description: Target operating system key
+      responses:
+        "200":
+          description: Variant taxonomy and resolution metadata
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VariantPlanCatalog"
+        "400":
+          $ref: "#/components/responses/BadRequest"
 
   /v1/package-as:
     get:
@@ -2543,12 +2636,18 @@ components:
             - uki
             - direct-kernel
             - docker
+            - dockerfile
+            - docker_compose
+            - docker-compose
             - msi
             - deb
             - rpm
             - apk
             - pkg
             - dmg
+            - txz
+            - p5p
+            - ips
         profile:
           type: string
           description: Profile preset name or relative JSON path under synthesis/profiles/
@@ -2560,11 +2659,40 @@ components:
           description: Optional relative output artifact path
         variant:
           type: string
-          description: Connectivity mode for native OS installers (msi, pkg, dmg)
+          description:
+            Variant policy selecting libscript vs distro-maintained packages/official images (or
+            installer connectivity mode)
           enum:
+            - libscript
+            - distro
+            - distro-backing
+            - distro-runtimes
+            - vendor-repo
+            - from-source
             - online
             - online-remote-pkgs
             - offline
+        version_policy:
+          type: string
+          description:
+            Distro candidate version satisfaction policy (exact, major, or distro-default)
+          enum:
+            - exact
+            - major
+            - distro-default
+        strict_variant:
+          type: boolean
+          description:
+            When true, aborts with exit code 65 instead of falling back to libscript on distro
+            version mismatch
+        distro_components:
+          type: string
+          description:
+            Comma-separated component identifiers forced to use the distro-maintained variant
+        libscript_components:
+          type: string
+          description:
+            Comma-separated component identifiers forced to use the isolated libscript variant
         dmg_layout:
           type: string
           description: macOS .dmg Finder volume layout mode when target is dmg
@@ -2575,6 +2703,21 @@ components:
           type: string
           description:
             HTTPS base URL hosting component sub-packages when variant is online-remote-pkgs
+        topology:
+          type: string
+          description:
+            Container topology when target is docker ('monolithic' single mega-Dockerfile or
+            'compose' multi-Dockerfile coordinated by docker-compose.yml)
+          enum:
+            - monolithic
+            - compose
+        image_strategy:
+          type: string
+          description: Upstream OCI image reuse policy when generating docker-compose.yml stacks
+          enum:
+            - official-backing
+            - all-custom
+            - official-all
 
     PackageAsTargetCatalog:
       type: object
@@ -2592,3 +2735,54 @@ components:
           items:
             type: string
             description: Supported package-as target identifier
+
+    VariantPlanCatalog:
+      type: object
+      description:
+        Variant taxonomy, target platform registry, and optional per-component resolution metadata
+      required:
+        - endpoint
+        - catalog_loaded
+        - default_variant
+        - supported_variants
+        - version_policies
+      properties:
+        endpoint:
+          type: string
+          description: Canonical API endpoint path (/v1/variants)
+        catalog_loaded:
+          type: boolean
+          description: True when engine/catalog/official_variants.json was loaded from disk
+        component:
+          type: string
+          description: Inspected canonical component identifier when filtered via ?component=
+        target_os:
+          type: string
+          description: Inspected target OS platform key when filtered via ?os=
+        default_variant:
+          type: string
+          description: Built-in non-breaking default variant policy
+        docker_image_repo:
+          type: string
+          description: Official Docker Hub repository reference for the inspected component
+        docker_default_tag:
+          type: string
+          description: Default official OCI image tag for the inspected component
+        supported_variants:
+          type: array
+          description: Supported variant taxonomy identifiers
+          items:
+            type: string
+            description: Variant taxonomy identifier
+        version_policies:
+          type: array
+          description: Supported distro version-satisfaction policy identifiers
+          items:
+            type: string
+            description: Version policy identifier
+        platforms:
+          type: array
+          description: Supported primary target OS platforms in official_variants.json
+          items:
+            type: string
+            description: Target OS platform key

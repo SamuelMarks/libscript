@@ -117,13 +117,36 @@ while [ $# -gt 0 ]; do
       exit 0
       ;;
     --variant)
-      VARIANT="$2"
+      case "$2" in
+        online|offline) VARIANT="$2" ;;
+        *) export LIBSCRIPT_CLI_VARIANT="$2"; export LIBSCRIPT_VARIANT="$2" ;;
+      esac
       shift 2
       ;;
     --variant=*)
-      VARIANT="${1#*=}"
+      _mv="${1#*=}"
+      case "$_mv" in
+        online|offline) VARIANT="$_mv" ;;
+        *) export LIBSCRIPT_CLI_VARIANT="$_mv"; export LIBSCRIPT_VARIANT="$_mv" ;;
+      esac
       shift
       ;;
+    --prefer-distro|--choose-official)
+      export LIBSCRIPT_CLI_VARIANT='distro'; export LIBSCRIPT_VARIANT='distro'; shift ;;
+    --prefer-libscript)
+      export LIBSCRIPT_CLI_VARIANT='libscript'; export LIBSCRIPT_VARIANT='libscript'; shift ;;
+    --distro-components)
+      export LIBSCRIPT_DISTRO_COMPONENTS="$2"; shift 2 ;;
+    --distro-components=*)
+      export LIBSCRIPT_DISTRO_COMPONENTS="${1#*=}"; shift ;;
+    --libscript-components)
+      export LIBSCRIPT_LIBSCRIPT_COMPONENTS="$2"; shift 2 ;;
+    --libscript-components=*)
+      export LIBSCRIPT_LIBSCRIPT_COMPONENTS="${1#*=}"; shift ;;
+    --pkg-mgr)
+      export LIBSCRIPT_PKG_MGR="$2"; shift 2 ;;
+    --pkg-mgr=*)
+      export LIBSCRIPT_PKG_MGR="${1#*=}"; shift ;;
     --offline)
       VARIANT='offline'
       shift
@@ -308,6 +331,9 @@ if [ "$VARIANT" = "offline" ]; then
   esac
   : "${OUT_FILE:=${LIBSCRIPT_ROOT_DIR}/build/packages/msi/${APP_IDENTIFIER}-${_clean_branch}-${TARGET_ARCH}-${VARIANT}}"
   mkdir -p "${OUT_FILE%/*}" 2>/dev/null || true
+  if [ -f "$PACKAGING_JSON" ]; then
+    "${LIBSCRIPT_ROOT_DIR}/synthesis/msi/emit_winget_dsc.sh" --out "$OUT_FILE" --app-name "$APP_NAME" --app-version "$APP_VERSION" --manifest "$PACKAGING_JSON" >/dev/null 2>&1 || true
+  fi
   WELCOME_DESC=""
   if [ -f "$PACKAGING_JSON" ] && command -v jq >/dev/null 2>&1; then
     WELCOME_DESC=$(jq -r '.wizard_copy.welcome_description_offline // empty' "$PACKAGING_JSON")
@@ -322,6 +348,9 @@ else
   esac
   : "${OUT_FILE:=${LIBSCRIPT_ROOT_DIR}/build/packages/msi/${APP_IDENTIFIER}-${_clean_branch}-${TARGET_ARCH}-${VARIANT}}"
   mkdir -p "${OUT_FILE%/*}" 2>/dev/null || true
+  if [ -f "$PACKAGING_JSON" ]; then
+    "${LIBSCRIPT_ROOT_DIR}/synthesis/msi/emit_winget_dsc.sh" --out "$OUT_FILE" --app-name "$APP_NAME" --app-version "$APP_VERSION" --manifest "$PACKAGING_JSON" >/dev/null 2>&1 || true
+  fi
   WELCOME_DESC=""
   if [ -f "$PACKAGING_JSON" ] && command -v jq >/dev/null 2>&1; then
     WELCOME_DESC=$(jq -r '.wizard_copy.welcome_description_online // empty' "$PACKAGING_JSON")

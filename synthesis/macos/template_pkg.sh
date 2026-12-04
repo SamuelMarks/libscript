@@ -33,6 +33,8 @@ OUT_XML=''
 CHOICES_XML=''
 STAGE_DIR=''
 VARIANT='online'
+VARIANT_POLICY="${LIBSCRIPT_CLI_VARIANT:-${LIBSCRIPT_VARIANT:-}}"
+MACOS_PKG_MGR="${LIBSCRIPT_PKG_MGR:-brew}"
 ONLINE_REMOTE_PKGS=0
 PKG_BASE_URL=''
 BUNDLE_ID_OVR=''
@@ -43,8 +45,18 @@ USER_MODE=0
 # ## show_help
 # Displays CLI options for declarative macOS Distribution.xml & ChoiceChangesXML generation.
 show_help() {
-  printf 'Usage: %s <TARGET_DIR_OR_JSON> --out-xml <Distribution.xml> [--choices-xml <choices.xml>] [OPTIONS]\n' "$(basename "$THIS_FILE")"
+  printf 'Usage: %s <TARGET_DIR_OR_JSON> --out-xml <Distribution.xml> [--choices-xml <choices.xml>] [--variant <online|offline|libscript|distro|distro-backing|distro-runtimes>] [--pkg-mgr <brew|port>] [OPTIONS]\n' "$(basename "$THIS_FILE")"
   exit 0
+}
+
+# ## _tpl_handle_variant_arg
+# Separates delivery mode (online/offline) from variant provenance policy (libscript/distro/distro-backing).
+_tpl_handle_variant_arg() {
+  case "${1:-}" in
+    online) VARIANT='online' ;;
+    offline) VARIANT='offline'; ONLINE_REMOTE_PKGS=0 ;;
+    *) VARIANT_POLICY="$1"; export LIBSCRIPT_CLI_VARIANT="$1"; export LIBSCRIPT_VARIANT="$1" ;;
+  esac
 }
 
 while [ $# -gt 0 ]; do
@@ -56,8 +68,19 @@ while [ $# -gt 0 ]; do
     --choices-xml=*) CHOICES_XML="${1#*=}"; shift ;;
     --stage-dir) STAGE_DIR="$2"; shift 2 ;;
     --stage-dir=*) STAGE_DIR="${1#*=}"; shift ;;
-    --variant) VARIANT="$2"; shift 2 ;;
-    --variant=*) VARIANT="${1#*=}"; shift ;;
+    --variant) _tpl_handle_variant_arg "$2"; shift 2 ;;
+    --variant=*) _tpl_handle_variant_arg "${1#*=}"; shift ;;
+    --prefer-distro|--choose-official) VARIANT_POLICY='distro'; export LIBSCRIPT_CLI_VARIANT='distro'; export LIBSCRIPT_VARIANT='distro'; shift ;;
+    --prefer-libscript) VARIANT_POLICY='libscript'; export LIBSCRIPT_CLI_VARIANT='libscript'; export LIBSCRIPT_VARIANT='libscript'; shift ;;
+    --distro-components) export LIBSCRIPT_DISTRO_COMPONENTS="${LIBSCRIPT_DISTRO_COMPONENTS:+${LIBSCRIPT_DISTRO_COMPONENTS},}$2"; shift 2 ;;
+    --distro-components=*) export LIBSCRIPT_DISTRO_COMPONENTS="${LIBSCRIPT_DISTRO_COMPONENTS:+${LIBSCRIPT_DISTRO_COMPONENTS},}${1#*=}"; shift ;;
+    --libscript-components) export LIBSCRIPT_LIBSCRIPT_COMPONENTS="${LIBSCRIPT_LIBSCRIPT_COMPONENTS:+${LIBSCRIPT_LIBSCRIPT_COMPONENTS},}$2"; shift 2 ;;
+    --libscript-components=*) export LIBSCRIPT_LIBSCRIPT_COMPONENTS="${LIBSCRIPT_LIBSCRIPT_COMPONENTS:+${LIBSCRIPT_LIBSCRIPT_COMPONENTS},}${1#*=}"; shift ;;
+    --pkg-mgr) MACOS_PKG_MGR="$2"; shift 2 ;;
+    --pkg-mgr=*) MACOS_PKG_MGR="${1#*=}"; shift ;;
+    --version-policy) export LIBSCRIPT_CLI_VERSION_POLICY="$2"; export LIBSCRIPT_VERSION_POLICY="$2"; shift 2 ;;
+    --version-policy=*) export LIBSCRIPT_CLI_VERSION_POLICY="${1#*=}"; export LIBSCRIPT_VERSION_POLICY="${1#*=}"; shift ;;
+    --strict-variant|--no-variant-fallback) export LIBSCRIPT_STRICT_VARIANT='1'; export LIBSCRIPT_CLI_VARIANT_FALLBACK='error'; shift ;;
     --online) VARIANT='online'; shift ;;
     --offline) VARIANT='offline'; ONLINE_REMOTE_PKGS=0; shift ;;
     --online-remote-pkgs) ONLINE_REMOTE_PKGS=1; VARIANT='online'; shift ;;
@@ -119,10 +142,30 @@ normalize_macos_dir() {
     -e 's|//\{1,\}|/|g'
 }
 
-APP_ID=$(jq -r '.name // "libscript-app"' "$PKG_JSON")
-APP_TITLE="${APP_NAME_OVR:-$(jq -r '.title // .name // "LibScript Deployment"' "$PKG_JSON")}"
+APP_ID=$(jq -r '.name // .app_id // "libscript-app"' "$PKG_JSON")
+APP_TITLE="${APP_NAME_OVR:-$(jq -r '.title // .app_title // .name // .app_id // "LibScript Deployment"' "$PKG_JSON")}"
 APP_VERSION="${APP_VER_OVR:-$(jq -r '.version // "1.0.0"' "$PKG_JSON")}"
 TOPOLOGY=$(jq -r '.topology // "standalone"' "$PKG_JSON")
+if [ -z "$VARIANT_POLICY" ]; then
+  VARIANT_POLICY=$(jq -r '.variant_policy.per_platform.macos // .variant_policy.default_variant // "libscript"' "$PKG_JSON" 2>/dev/null || printf 'libscript')
+fi
+case "$MACOS_PKG_MGR" in
+  homebrew|brew) MACOS_PKG_MGR='brew' ;;
+  macports|port) MACOS_PKG_MGR='port' ;;
+  *) MACOS_PKG_MGR='brew' ;;
+esac
+
+_tpl_self_this="${THIS_FILE}"
+_tpl_self_dir="${SCRIPT_DIR}"
+if [ -f "${LIBSCRIPT_ROOT_DIR}/engine/common/variant_resolver.sh" ]; then
+  SCRIPT_NAME="${LIBSCRIPT_ROOT_DIR}/engine/common/variant_resolver.sh"
+  export SCRIPT_NAME
+  # shellcheck disable=SC1090,SC1091
+  . "${SCRIPT_NAME}"
+  unset SCRIPT_NAME || true
+fi
+THIS_FILE="${_tpl_self_this}"
+SCRIPT_DIR="${_tpl_self_dir}"
 PROD_CLEAN=$(printf '%s' "$APP_TITLE" | tr -cd 'A-Za-z0-9_-')
 [ -z "$PROD_CLEAN" ] && PROD_CLEAN='LibScriptApp'
 
@@ -168,7 +211,88 @@ MACOS_APP_DIR='${MACOS_APP_DIR}'
 MACOS_DATA_DIR='${MACOS_DATA_DIR}'
 MACOS_LOGS_DIR='${MACOS_LOGS_DIR}'
 MACOS_BACKUPS_DIR='${MACOS_BACKUPS_DIR}'
+VARIANT_POLICY='${VARIANT_POLICY}'
+MACOS_PKG_MGR='${MACOS_PKG_MGR}'
 EOF_DIRS
+
+# Partition chained/feature components into distro vs libscript variants for macOS
+DISTRO_COMPS=''
+LIBSCRIPT_COMPS=''
+BREW_FORMULAS=''
+PORT_PACKAGES=''
+_raw_pairs=$(jq -r '
+  if ((.chained_packages // []) | length) > 0 then
+    .chained_packages[] | "\(.id // (.component | split("/") | last)):\(.version // "latest")"
+  elif ((.deps // {}) | length) > 0 then
+    .deps | to_entries[] | "\(.key):\(if (.value | type) == "object" then (.value.version // "latest") else (.value // "latest") end)"
+  else
+    empty
+  end
+' "$PKG_JSON" 2>/dev/null || true)
+
+for _pair in $_raw_pairs; do
+  _pc="${_pair%%:*}"
+  _pv="${_pair#*:}"
+  [ -z "$_pc" ] && continue
+  _eff_v='libscript'
+  if type libscript_resolve_variant >/dev/null 2>&1; then
+    LIBSCRIPT_MANIFEST_FILE="$PKG_JSON" LIBSCRIPT_TARGET_OS='macos' LIBSCRIPT_PKG_MGR="$MACOS_PKG_MGR" \
+      LIBSCRIPT_CLI_VARIANT="$VARIANT_POLICY" LIBSCRIPT_VARIANT="$VARIANT_POLICY" \
+      libscript_resolve_variant "$_pc" "$_pv" 'package' >/dev/null
+    _eff_v="${LIBSCRIPT_WINNING_VARIANT:-libscript}"
+  fi
+  if [ "$_eff_v" = 'distro' ]; then
+    DISTRO_COMPS="${DISTRO_COMPS:+${DISTRO_COMPS} }${_pc}"
+    _bf=$(libscript_resolve_distro_pkg_spec "$_pc" "$_pv" 'macos' 'brew' 2>/dev/null || printf '%s' "$_pc")
+    _mp=$(libscript_resolve_distro_pkg_spec "$_pc" "$_pv" 'macos' 'port' 2>/dev/null || printf '%s' "$_pc")
+    for _f_tok in $_bf; do
+      case " ${BREW_FORMULAS} " in *" ${_f_tok} "*) ;; *) BREW_FORMULAS="${BREW_FORMULAS:+${BREW_FORMULAS} }${_f_tok}" ;; esac
+    done
+    for _p_tok in $_mp; do
+      case " ${PORT_PACKAGES} " in *" ${_p_tok} "*) ;; *) PORT_PACKAGES="${PORT_PACKAGES:+${PORT_PACKAGES} }${_p_tok}" ;; esac
+    done
+  else
+    LIBSCRIPT_COMPS="${LIBSCRIPT_COMPS:+${LIBSCRIPT_COMPS} }${_pc}"
+  fi
+done
+
+if [ -n "$DISTRO_COMPS" ] || [ "$VARIANT_POLICY" = 'distro' ] || [ "$VARIANT_POLICY" = 'distro-backing' ] || [ "$VARIANT_POLICY" = 'distro-runtimes' ]; then
+  {
+    printf '# Deterministic companion Brewfile synthesized by LibScript\n'
+    printf '# stack: %s (%s) | variant_policy: %s | pkg_mgr: %s\n' "$APP_ID" "$APP_VERSION" "$VARIANT_POLICY" "$MACOS_PKG_MGR"
+    for _bf_item in $BREW_FORMULAS; do
+      printf 'brew "%s"\n' "$_bf_item"
+    done
+  } > "${STAGE_DIR}/Brewfile"
+  if [ "$MACOS_PKG_MGR" = 'port' ]; then
+    {
+      printf '# Deterministic MacPorts companion list synthesized by LibScript\n'
+      for _mp_item in $PORT_PACKAGES; do
+        printf '%s\n' "$_mp_item"
+      done
+    } > "${STAGE_DIR}/MacPortsfile"
+  fi
+  # shellcheck disable=SC2016
+  jq -n \
+    --arg app "$APP_ID" \
+    --arg ver "$APP_VERSION" \
+    --arg pol "$VARIANT_POLICY" \
+    --arg pm "$MACOS_PKG_MGR" \
+    --arg dc "$DISTRO_COMPS" \
+    --arg lc "$LIBSCRIPT_COMPS" \
+    --arg bf "$BREW_FORMULAS" \
+    --arg mp "$PORT_PACKAGES" \
+    '{
+      app_id: $app,
+      version: $ver,
+      variant_policy: $pol,
+      pkg_mgr: $pm,
+      distro_components: (if $dc == "" then [] else ($dc | split(" ")) end),
+      libscript_components: (if $lc == "" then [] else ($lc | split(" ")) end),
+      brew_formulas: (if $bf == "" then [] else ($bf | split(" ")) end),
+      macports_ports: (if $mp == "" then [] else ($mp | split(" ")) end)
+    }' > "${STAGE_DIR}/distro_variant_manifest.json"
+fi
 
 if [ -z "$CHOICES_XML" ]; then
   _out_base="${OUT_XML%.xml}"
@@ -312,6 +436,23 @@ EOF_CF
     add_choice_change "choice_feat_${_fid}" "$_fsel_int"
     _fi=$((_fi + 1))
   done
+
+  if [ -n "$DISTRO_COMPS" ]; then
+    for _dc in $DISTRO_COMPS; do
+      _dc_safe=$(printf '%s' "$_dc" | tr -c 'a-zA-Z0-9_-' '_')
+      _dc_spec=$(libscript_resolve_distro_pkg_spec "$_dc" 'latest' 'macos' "$MACOS_PKG_MGR" 2>/dev/null || printf '%s' "$_dc")
+      _dc_first="${_dc_spec%% *}"
+      _dc_xml_title=$(xml_esc "Reuse or Provision Official ${_dc} (${MACOS_PKG_MGR}: ${_dc_spec})")
+      _dc_xml_desc=$(xml_esc "Reuses existing Homebrew/MacPorts ${_dc_first} installation if detected on host without staging duplicate /opt/libscript/${_dc} binaries.")
+      printf '    <line choice="choice_distro_%s"/>\n' "$_dc_safe" >> "$TMP_OUTLINE"
+      cat << EOF_CD >> "$TMP_CHOICES"
+  <choice id="choice_distro_${_dc_safe}" visible="true" enabled="true" selected="!ls_has_distro_pkg('${_dc_first}')" title="${_dc_xml_title}" description="${_dc_xml_desc}">
+    <pkg-ref id="${BUNDLE_ID}.engine"/>
+  </choice>
+EOF_CD
+      add_choice_change "choice_distro_${_dc_safe}" 1
+    done
+  fi
 fi
 
 MIN_FREE_MB=512
@@ -353,6 +494,17 @@ function ls_volume_check() {
 }
 function ls_has_receipt(pkgId) {
   return (my.target && my.target.receiptForIdentifier(pkgId) != null);
+}
+function ls_has_distro_pkg(pkgName) {
+  if (typeof system === 'undefined' || !system.files) {
+    return false;
+  }
+  return (
+    system.files.fileExistsAtPath('/opt/homebrew/opt/' + pkgName) ||
+    system.files.fileExistsAtPath('/usr/local/opt/' + pkgName) ||
+    system.files.fileExistsAtPath('/opt/homebrew/Cellar/' + pkgName) ||
+    system.files.fileExistsAtPath('/opt/local/var/macports/software/' + pkgName)
+  );
 }
 var LS_TOPOLOGY = '${TOPOLOGY}';
 function ls_should_install_local_db() {

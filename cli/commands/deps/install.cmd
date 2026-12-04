@@ -53,7 +53,7 @@ goto :find_root
 set "json_file=libscript.json"
 set "force_reinstall=0"
 set "force_rebuild=0"
-for %%A in (%2 %3 %4 %5 %6) do (
+for %%A in (%2 %3 %4 %5 %6 %7 %8 %9) do (
     set "_ia=%%~A"
     if /i "!_ia!"=="--force-reinstall" (
         set "force_reinstall=1"
@@ -61,6 +61,33 @@ for %%A in (%2 %3 %4 %5 %6) do (
     ) else if /i "!_ia!"=="--force-rebuild" (
         set "force_rebuild=1"
         set "FORCE_REBUILD=1"
+    ) else if /i "!_ia!"=="--prefer-distro" (
+        set "LIBSCRIPT_CLI_VARIANT=distro"
+        set "LIBSCRIPT_VARIANT=distro"
+    ) else if /i "!_ia!"=="--choose-official" (
+        set "LIBSCRIPT_CLI_VARIANT=distro"
+        set "LIBSCRIPT_VARIANT=distro"
+    ) else if /i "!_ia!"=="--prefer-libscript" (
+        set "LIBSCRIPT_CLI_VARIANT=libscript"
+        set "LIBSCRIPT_VARIANT=libscript"
+    ) else if /i "!_ia!"=="--strict-variant" (
+        set "LIBSCRIPT_STRICT_VARIANT=1"
+        set "LIBSCRIPT_CLI_VARIANT_FALLBACK=error"
+        set "LIBSCRIPT_VARIANT_FALLBACK=error"
+    ) else if /i "!_ia!"=="--no-variant-fallback" (
+        set "LIBSCRIPT_STRICT_VARIANT=1"
+        set "LIBSCRIPT_CLI_VARIANT_FALLBACK=error"
+        set "LIBSCRIPT_VARIANT_FALLBACK=error"
+    ) else if /i "!_ia:~0,10!"=="--variant=" (
+        set "LIBSCRIPT_CLI_VARIANT=!_ia:~10!"
+        set "LIBSCRIPT_VARIANT=!_ia:~10!"
+    ) else if /i "!_ia:~0,20!"=="--distro-components=" (
+        set "LIBSCRIPT_DISTRO_COMPONENTS=!_ia:~20!"
+    ) else if /i "!_ia:~0,23!"=="--libscript-components=" (
+        set "LIBSCRIPT_LIBSCRIPT_COMPONENTS=!_ia:~23!"
+    ) else if /i "!_ia:~0,17!"=="--version-policy=" (
+        set "LIBSCRIPT_CLI_VERSION_POLICY=!_ia:~17!"
+        set "LIBSCRIPT_VERSION_POLICY=!_ia:~17!"
     ) else if not "!_ia!"=="" (
         if not "!_ia:~0,1!"=="-" set "json_file=!_ia!"
     )
@@ -69,6 +96,7 @@ if not exist "!json_file!" (
     echo Error: !json_file! not found. 1>&2
     exit /b 1
 )
+set "LIBSCRIPT_MANIFEST_FILE=!json_file!"
 jq --version >nul 2>&1
 if errorlevel 1 (
     echo Error: jq is required to parse !json_file!. 1>&2

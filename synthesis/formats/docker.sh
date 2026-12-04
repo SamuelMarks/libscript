@@ -1,13 +1,10 @@
 #!/bin/sh
 # ## Overview
-# Dual-modality container export driver for Docker and Docker Compose.
-# Generates online layer-cached or completely air-gapped offline Dockerfile
-# and multi-service docker-compose.yml configurations.
+# Dual-modality container export driver routing monolithic mega-Dockerfile and Compose topologies.
 # ## Usage
-# Run `docker.sh [--compose] [--offline|--online] [args...]`
+# ./synthesis/formats/docker.sh [--monolithic | --compose] [--online | --offline] [OPTIONS] [args...]
 
 set -feu
-
 if [ "${SCRIPT_NAME-}" ]; then
   THIS_FILE="${SCRIPT_NAME}"
 elif [ "${BASH_SOURCE-}" ]; then
@@ -22,7 +19,7 @@ fi
 case "${STACK+x}" in
   *':'"${THIS_FILE}"':'*)
     if [ "${LIBSCRIPT_DEBUG:-0}" = '1' ]; then printf '[STOP]     processing "%s"\n' "${THIS_FILE}" >&2; fi
-    if (return 0 2>/dev/null); then return; else exit 0; fi ;;
+    if (return 0 2>/dev/null); then return 0; else exit 0; fi ;;
   *) if [ "${LIBSCRIPT_DEBUG:-0}" = '1' ]; then printf '[CONTINUE] processing "%s"\n' "${THIS_FILE}" >&2; fi ;;
 esac
 export STACK="${STACK:-}${THIS_FILE}"':'
@@ -30,76 +27,69 @@ SCRIPT_DIR=$(cd -- "$(dirname -- "${THIS_FILE}")" && pwd)
 : "${LIBSCRIPT_ROOT_DIR:=$(d="$SCRIPT_DIR"; while [ ! -f "$d/libscript.sh" ]; do n="${d%/*}"; [ -z "$n" ] && n="/"; [ "$d" = "$n" ] && break; d="$n"; done; printf '%s\n' "$d")}"
 export LIBSCRIPT_ROOT_DIR
 
-IS_COMPOSE=0
-for arg in "$@"; do
-  if [ "$arg" = "--compose" ]; then
-    IS_COMPOSE=1
-    break
+# ## show_docker_driver_help
+# Prints usage instructions and topology options for the docker format driver.
+show_docker_driver_help() {
+  cat << 'EOF_HELP'
+Usage: libscript.sh package-as docker [OPTIONS] [<workload_or_json> | <component> [version] [url] ...]
+
+Topology Selection:
+  --monolithic, --mega-dockerfile, --single-dockerfile, --topology=monolithic
+      Option (a): Synthesize everything into one self-contained mega-Dockerfile (default)
+  --compose, --multi-dockerfile, --multi-package, --topology=compose
+      Option (b): Synthesize multiple small Dockerfile.<service> files coordinated by docker-compose.yml
+
+Caching, Image Reuse & Output Options:
+  --online                          Emit ADD download-caching layers prior to COPY (default)
+  --offline, -o                     Emit air-gapped offline configuration with zero remote fetches
+  --add-checksum                    Emit BuildKit # syntax=docker/dockerfile:1 and ADD --checksum=sha256:<hex>
+  --image-strategy <strategy>       official-backing (default in Compose) | all-custom | official-all
+  --reuse-official-images           Reuse official upstream images (e.g. postgres, redis, mysql) in Compose
+  --no-official-images, --all-custom Build custom LibScript Dockerfiles for every service in Compose
+  --official-components <csv>       Force specified components to reuse official upstream OCI images
+  --custom-components <csv>         Force specified components to build custom LibScript Dockerfiles
+  --base, --base-image <img>        Base OCI image for custom Dockerfiles (default: debian:bookworm-slim)
+  --out, --output <file>            Output Dockerfile or docker-compose.yml file path
+  --out-dir <dir>                   Output directory for generated Dockerfiles, Compose file, and .dockerignore
+  --help, -h                        Show this help text
+EOF_HELP
+}
+
+case "${1:-}" in
+  --help|-h|'/?'|'-?')
+    show_docker_driver_help
+    if (return 0 2>/dev/null); then return 0; else exit 0; fi
+    ;;
+esac
+
+_dd_topo=''
+_dd_prev=''
+for _dd_arg in "$@"; do
+  if [ "$_dd_prev" = '--topology' ]; then
+    _dd_topo="$_dd_arg"
+    _dd_prev=''
+    continue
   fi
-done
-
-if [ "$IS_COMPOSE" -eq 1 ]; then
-  exec "${LIBSCRIPT_ROOT_DIR}/synthesis/formats/docker_compose.sh" "$@"
-fi
-
-base_image='debian:bookworm-slim'
-is_offline=0
-[ "${LIBSCRIPT_OFFLINE:-0}" = '1' ] && is_offline=1
-
-while [ $# -gt 0 ]; do
-  case "$1" in
-    --help|-h|'/?'|'-?')
-      printf 'Usage: %s [--compose] [--offline|--online] [--base <image>] [<component> [version] ...]\n' "${THIS_FILE}"
-      exit 0
-      ;;
-    --offline|-o) is_offline=1; shift ;;
-    --online) is_offline=0; shift ;;
-    --base|--base-image)
-      base_image="${2:-debian:bookworm-slim}"
-      [ "$base_image" = 'debian' ] && base_image='debian:bookworm-slim'
-      [ "$base_image" = 'alpine' ] && base_image='alpine:latest'
-      shift 2
-      ;;
-    *) break ;;
+  case "$_dd_arg" in
+    --topology) _dd_prev='--topology' ;;
+    --topology=*) _dd_topo="${_dd_arg#*=}" ;;
+    --compose|--multi-dockerfile|--multi-package) _dd_topo='compose' ;;
+    --monolithic|--mega-dockerfile|--single-dockerfile) _dd_topo='monolithic' ;;
   esac
 done
 
-printf 'FROM %s\n' "$base_image"
-printf '%s\n' 'ARG TARGETOS=linux'
-printf '%s\n' 'ARG TARGETARCH=amd64'
-printf '%s\n' 'ENV LC_ALL=C.UTF-8 LANG=C.UTF-8'
-printf '%s\n' 'ENV LIBSCRIPT_ROOT_DIR="/opt/libscript"'
-printf '%s\n' 'ENV LIBSCRIPT_BUILD_DIR="/opt/libscript_build"'
-printf '%s\n' 'ENV LIBSCRIPT_DATA_DIR="/opt/libscript_data"'
-printf '%s\n' 'ENV LIBSCRIPT_CACHE_DIR="/opt/libscript_cache"'
-if [ "$is_offline" -eq 1 ]; then
-  printf '%s\n' 'ENV LIBSCRIPT_OFFLINE="1"'
+if [ -z "$_dd_topo" ] && [ $# -eq 1 ] && command -v jq >/dev/null 2>&1; then
+  _dd_cand="$1"
+  [ -d "$_dd_cand" ] && [ -f "${_dd_cand%/}/packaging.json" ] && _dd_cand="${_dd_cand%/}/packaging.json"
+  if [ -f "$_dd_cand" ]; then
+    _dd_pref=$(jq -r '.docker.default_topology // ""' "$_dd_cand" 2>/dev/null || printf '')
+    [ -n "$_dd_pref" ] && _dd_topo="$_dd_pref"
+  fi
 fi
-printf '%s\n' 'COPY . /opt/libscript'
-printf '%s\n' 'WORKDIR /opt/libscript'
 
-if [ $# -gt 0 ]; then
-  while [ $# -gt 0 ]; do
-    pkg="$1"
-    ver="${2:-latest}"
-    pkg_up=$(printf '%s' "$pkg" | tr '[:lower:]-' '[:upper:]_')
-    printf 'ENV %s_VERSION="%s"\n' "$pkg_up" "$ver"
-    if [ "$is_offline" -eq 1 ]; then
-      printf 'RUN ./libscript.sh install %s "%s" --offline\n' "$pkg" "$ver"
-    else
-      printf 'RUN ./libscript.sh install %s "%s"\n' "$pkg" "$ver"
-    fi
-    if [ $# -ge 2 ]; then shift 2; else shift; fi
-  done
-elif [ -f 'libscript.json' ] && command -v jq >/dev/null 2>&1; then
-  "${LIBSCRIPT_ROOT_DIR}/engine/solver/resolve_stack.sh" 'libscript.json' 2>/dev/null \
-    | jq -r '.selected[]? | "\(.name) \(.version // "latest")"' 2>/dev/null \
-    | while read -r pkg ver; do
-        [ -n "$pkg" ] || continue
-        if [ "$is_offline" -eq 1 ]; then
-          printf 'RUN ./libscript.sh install %s "%s" --offline\n' "$pkg" "$ver"
-        else
-          printf 'RUN ./libscript.sh install %s "%s"\n' "$pkg" "$ver"
-        fi
-      done
+if [ "$_dd_topo" = 'compose' ]; then
+  STACK='' "${LIBSCRIPT_ROOT_DIR}/synthesis/docker/build_compose.sh" "$@"
+else
+  STACK='' "${LIBSCRIPT_ROOT_DIR}/synthesis/docker/build_dockerfile.sh" "$@"
 fi
+if (return 0 2>/dev/null); then return 0; else exit 0; fi

@@ -60,6 +60,15 @@ set "OVERRIDE_HEAP="
 set "OVERRIDE_MCUBOOT=0"
 set "_ORIG_ARGS=%*"
 
+if /i "%~1"=="config" shift
+if /i "%~1"=="variant" (
+    call "!LIBSCRIPT_ROOT_DIR!\cli\commands\config\variant.cmd" %1 %2 %3 %4 %5 %6 %7 %8 %9
+    exit /b !ERRORLEVEL!
+)
+if /i "%~1"=="variants" (
+    call "!LIBSCRIPT_ROOT_DIR!\cli\commands\config\variant.cmd" %1 %2 %3 %4 %5 %6 %7 %8 %9
+    exit /b !ERRORLEVEL!
+)
 if /i "%~1"=="os" shift
 goto :parse_cfg_args
 

@@ -330,4 +330,10 @@ EOF2
       else
         printf '%s\n' "Filename: \"cmd.exe\"; Parameters: \"{code:GetGenerateParams}\"; Flags: runhidden; Check: IsGenerate"
       fi
+      case "${LIBSCRIPT_CLI_VARIANT:-${LIBSCRIPT_VARIANT:-}}" in
+        distro*)
+          # shellcheck disable=SC2086
+          sh "${LIBSCRIPT_ROOT_DIR}/synthesis/msi/emit_winget_dsc.sh" --app-name "$APP_NAME" --app-version "$APP_VERSION" --out-prefix "$OUT_FILE" $deps_list >/dev/null
+          ;;
+      esac
       exit 0

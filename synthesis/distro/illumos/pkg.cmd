@@ -64,11 +64,16 @@ if "%~1"=="-h" (
 set "REPO_ROOT=!LIBSCRIPT_ROOT_DIR!"
 
 set "SYSROOT=%~1"
+if "%SYSROOT%"=="" if defined LIBSCRIPT_TARGET_SYSROOT set "SYSROOT=%LIBSCRIPT_TARGET_SYSROOT%"
 if "%SYSROOT%"=="" set "SYSROOT=%REPO_ROOT%\build\illumos-sysroot"
 set "PROVIDER=%~2"
 if "%PROVIDER%"=="" set "PROVIDER=ips"
+set "OMNIOS_REL=%LIBSCRIPT_OMNIOS_RELEASE%"
+if "%OMNIOS_REL%"=="" set "OMNIOS_REL=r151052"
 set "PUB_URL=%~3"
-if "%PUB_URL%"=="" set "PUB_URL=https://pkg.omnios.org/r151048/core"
+if "%PUB_URL%"=="" set "PUB_URL=https://pkg.omnios.org/%OMNIOS_REL%/core"
+set "EXTRA_URL=%LIBSCRIPT_OMNIOS_EXTRA_URL%"
+if "%EXTRA_URL%"=="" set "EXTRA_URL=https://pkg.omnios.org/%OMNIOS_REL%/extra/"
 
 set "STAMP_DIR=%SYSROOT%\.libscript_stamps"
 set "STAMP_FILE=%STAMP_DIR%\pkg.stamp"
@@ -93,6 +98,16 @@ if "%PROVIDER%"=="ips" (
         echo sticky = true
         echo enabled = true
     ) > "%SYSROOT%\etc\pkg\publishers.conf"
+    if not "%LIBSCRIPT_OMNIOS_EXTRA_PUBLISHER%"=="0" (
+        (
+            echo.
+            echo [publisher_extra]
+            echo prefix = extra.omnios
+            echo uri = !EXTRA_URL!
+            echo sticky = false
+            echo enabled = true
+        ) >> "%SYSROOT%\etc\pkg\publishers.conf"
+    )
 ) else if "%PROVIDER%"=="pkgin" (
     if not exist "%SYSROOT%\opt\local\etc\pkgin" mkdir "%SYSROOT%\opt\local\etc\pkgin"
     echo.%PUB_URL%> "%SYSROOT%\opt\local\etc\pkgin/repositories.conf"

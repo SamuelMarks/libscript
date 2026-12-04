@@ -362,5 +362,11 @@ EOF2
         printf '%s\n' "  end_$pkg:"
       done
       printf '%s\n' 'SectionEnd'
+      case "${LIBSCRIPT_CLI_VARIANT:-${LIBSCRIPT_VARIANT:-}}" in
+        distro*)
+          # shellcheck disable=SC2086
+          sh "${LIBSCRIPT_ROOT_DIR}/synthesis/msi/emit_winget_dsc.sh" --app-name "$APP_NAME" --app-version "$APP_VERSION" --out-prefix "$OUT_FILE" $deps_list >/dev/null
+          ;;
+      esac
 
       exit 0

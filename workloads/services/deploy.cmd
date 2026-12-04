@@ -153,6 +153,67 @@ if /i "!_A!"=="--install-hook" (
     shift
     goto :parse_args
 )
+if /i "!_A:~0,10!"=="--variant=" (
+    set "LIBSCRIPT_CLI_VARIANT=!_A:~10!"
+    set "LIBSCRIPT_VARIANT=!_A:~10!"
+    shift
+    goto :parse_args
+)
+if /i "!_A!"=="--variant" (
+    set "LIBSCRIPT_CLI_VARIANT=%~2"
+    set "LIBSCRIPT_VARIANT=%~2"
+    shift
+    shift
+    goto :parse_args
+)
+if /i "!_A!"=="--prefer-distro" (
+    set "LIBSCRIPT_CLI_VARIANT=distro"
+    set "LIBSCRIPT_VARIANT=distro"
+    shift
+    goto :parse_args
+)
+if /i "!_A!"=="--choose-official" (
+    set "LIBSCRIPT_CLI_VARIANT=distro"
+    set "LIBSCRIPT_VARIANT=distro"
+    shift
+    goto :parse_args
+)
+if /i "!_A!"=="--prefer-libscript" (
+    set "LIBSCRIPT_CLI_VARIANT=libscript"
+    set "LIBSCRIPT_VARIANT=libscript"
+    shift
+    goto :parse_args
+)
+if /i "!_A:~0,20!"=="--distro-components=" (
+    set "LIBSCRIPT_DISTRO_COMPONENTS=!_A:~20!"
+    shift
+    goto :parse_args
+)
+if /i "!_A:~0,23!"=="--libscript-components=" (
+    set "LIBSCRIPT_LIBSCRIPT_COMPONENTS=!_A:~23!"
+    shift
+    goto :parse_args
+)
+if /i "!_A:~0,17!"=="--version-policy=" (
+    set "LIBSCRIPT_CLI_VERSION_POLICY=!_A:~17!"
+    set "LIBSCRIPT_VERSION_POLICY=!_A:~17!"
+    shift
+    goto :parse_args
+)
+if /i "!_A!"=="--strict-variant" (
+    set "LIBSCRIPT_STRICT_VARIANT=1"
+    set "LIBSCRIPT_CLI_VARIANT_FALLBACK=error"
+    set "LIBSCRIPT_VARIANT_FALLBACK=error"
+    shift
+    goto :parse_args
+)
+if /i "!_A!"=="--no-variant-fallback" (
+    set "LIBSCRIPT_STRICT_VARIANT=1"
+    set "LIBSCRIPT_CLI_VARIANT_FALLBACK=error"
+    set "LIBSCRIPT_VARIANT_FALLBACK=error"
+    shift
+    goto :parse_args
+)
 if "!REPO_SOURCE!"=="." (
     set "REPO_SOURCE=%~1"
 )

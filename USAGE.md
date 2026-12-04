@@ -65,7 +65,10 @@ _lib\databases\postgres\cli.cmd start
 ### Installation Method Resolution Chain & Generic 3-Mode Build Substrate
 
 When requesting a component, LibScript supports three universal installation and source-compilation
-modes in addition to version manager fallbacks:
+modes in addition to version manager fallbacks (see
+[CHOOSE_OFFICIAL_GUIDE.md](CHOOSE_OFFICIAL_GUIDE.md) and [TODO_PLAN.md](TODO_PLAN.md) for full
+`--variant=libscript|distro|distro-backing|distro-runtimes|vendor-repo|from-source` precedence,
+`config variant explain`, and 7-OS FHS/service behavior):
 
 1. **`libscript_native`** (Default: isolated binary download or compilation into
    `${LIBSCRIPT_HOME}`)

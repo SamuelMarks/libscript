@@ -109,7 +109,7 @@ report_sh_violation() {
       ;;
     RAW_PACKAGE_MANAGER)
       case "$file" in
-        *engine/common/pkg_mgr.sh|*engine/common/service.sh|*_lib/package-managers/*|*synthesis/distro/linux/*|*synthesis/linux/*|*tests/*|*devtools/ci/*|*devtools/audit/*|*docker*) ;;
+        *engine/common/pkg_mgr.sh|*engine/common/service.sh|*engine/common/variant_resolver.sh|*_lib/package-managers/*|*synthesis/distro/linux/*|*synthesis/linux/*|*tests/*|*devtools/ci/*|*devtools/audit/*|*docker*) ;;
         *) log_failure "$file" "$v_rule" "$v_msg" ;;
       esac
       ;;
@@ -239,13 +239,13 @@ report_cmd_violation() {
       ;;
     RAW_NETWORK_FETCH)
       case "$file" in
-        *engine/common/pkg_mgr.cmd|*engine/common/daemonize.cmd|*_lib/utilities/curl/test.cmd|*_lib/utilities/wget/test.cmd|*_lib/utilities/aria2/test.cmd|*devtools/*|*tests/*|synthesis/formats/docker_compose.cmd) ;;
+        *engine/common/pkg_mgr.cmd|*engine/common/daemonize.cmd|*_lib/utilities/curl/test.cmd|*_lib/utilities/wget/test.cmd|*_lib/utilities/aria2/test.cmd|*devtools/*|*tests/*|*synthesis/docker/*|*synthesis/formats/docker*) ;;
         *) log_failure "$file" "$v_rule" "$v_msg" ;;
       esac
       ;;
     RAW_PACKAGE_MANAGER)
       case "$file" in
-        *engine/common/pkg_mgr.cmd|*_lib/package-managers/*|*synthesis/linux/*|*devtools/*|*tests/*) ;;
+        *engine/common/pkg_mgr.cmd|*engine/common/variant_resolver.cmd|*_lib/package-managers/*|*synthesis/linux/*|*devtools/*|*tests/*) ;;
         *) log_failure "$file" "$v_rule" "$v_msg" ;;
       esac
       ;;

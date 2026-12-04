@@ -344,6 +344,108 @@ if "!arg:~0,15!"=="--service-name=" (
     shift
     goto :parse_loop
 )
+if "!arg:~0,10!"=="--variant=" (
+    set "_vr_val=!arg:~10!"
+    set "LIBSCRIPT_CLI_VARIANT=!_vr_val!"
+    set "LIBSCRIPT_VARIANT=!_vr_val!"
+    if not "!pkg_up!"=="" (
+        set "LIBSCRIPT_CLI_COMPONENT_VARIANT_!pkg_up!=!_vr_val!"
+        set "!pkg_up!_VARIANT=!_vr_val!"
+    )
+    shift
+    goto :parse_loop
+)
+if /i "!arg!"=="--variant" (
+    set "_vr_val=%~2"
+    set "LIBSCRIPT_CLI_VARIANT=!_vr_val!"
+    set "LIBSCRIPT_VARIANT=!_vr_val!"
+    if not "!pkg_up!"=="" (
+        set "LIBSCRIPT_CLI_COMPONENT_VARIANT_!pkg_up!=!_vr_val!"
+        set "!pkg_up!_VARIANT=!_vr_val!"
+    )
+    shift & shift
+    goto :parse_loop
+)
+if /i "!arg!"=="--prefer-distro" (
+    set "LIBSCRIPT_CLI_VARIANT=distro"
+    set "LIBSCRIPT_VARIANT=distro"
+    if not "!pkg_up!"=="" (
+        set "LIBSCRIPT_CLI_COMPONENT_VARIANT_!pkg_up!=distro"
+        set "!pkg_up!_VARIANT=distro"
+    )
+    shift
+    goto :parse_loop
+)
+if /i "!arg!"=="--choose-official" (
+    set "LIBSCRIPT_CLI_VARIANT=distro"
+    set "LIBSCRIPT_VARIANT=distro"
+    if not "!pkg_up!"=="" (
+        set "LIBSCRIPT_CLI_COMPONENT_VARIANT_!pkg_up!=distro"
+        set "!pkg_up!_VARIANT=distro"
+    )
+    shift
+    goto :parse_loop
+)
+if /i "!arg!"=="--prefer-libscript" (
+    set "LIBSCRIPT_CLI_VARIANT=libscript"
+    set "LIBSCRIPT_VARIANT=libscript"
+    if not "!pkg_up!"=="" (
+        set "LIBSCRIPT_CLI_COMPONENT_VARIANT_!pkg_up!=libscript"
+        set "!pkg_up!_VARIANT=libscript"
+    )
+    shift
+    goto :parse_loop
+)
+if "!arg:~0,20!"=="--distro-components=" (
+    set "LIBSCRIPT_DISTRO_COMPONENTS=!arg:~20!"
+    shift
+    goto :parse_loop
+)
+if /i "!arg!"=="--distro-components" (
+    set "LIBSCRIPT_DISTRO_COMPONENTS=%~2"
+    shift & shift
+    goto :parse_loop
+)
+if "!arg:~0,23!"=="--libscript-components=" (
+    set "LIBSCRIPT_LIBSCRIPT_COMPONENTS=!arg:~23!"
+    shift
+    goto :parse_loop
+)
+if /i "!arg!"=="--libscript-components" (
+    set "LIBSCRIPT_LIBSCRIPT_COMPONENTS=%~2"
+    shift & shift
+    goto :parse_loop
+)
+if "!arg:~0,17!"=="--version-policy=" (
+    set "_vp_val=!arg:~17!"
+    set "LIBSCRIPT_CLI_VERSION_POLICY=!_vp_val!"
+    set "LIBSCRIPT_VERSION_POLICY=!_vp_val!"
+    if not "!pkg_up!"=="" set "!pkg_up!_VERSION_POLICY=!_vp_val!"
+    shift
+    goto :parse_loop
+)
+if /i "!arg!"=="--version-policy" (
+    set "_vp_val=%~2"
+    set "LIBSCRIPT_CLI_VERSION_POLICY=!_vp_val!"
+    set "LIBSCRIPT_VERSION_POLICY=!_vp_val!"
+    if not "!pkg_up!"=="" set "!pkg_up!_VERSION_POLICY=!_vp_val!"
+    shift & shift
+    goto :parse_loop
+)
+if /i "!arg!"=="--strict-variant" (
+    set "LIBSCRIPT_STRICT_VARIANT=1"
+    set "LIBSCRIPT_CLI_VARIANT_FALLBACK=error"
+    set "LIBSCRIPT_VARIANT_FALLBACK=error"
+    shift
+    goto :parse_loop
+)
+if /i "!arg!"=="--no-variant-fallback" (
+    set "LIBSCRIPT_STRICT_VARIANT=1"
+    set "LIBSCRIPT_CLI_VARIANT_FALLBACK=error"
+    set "LIBSCRIPT_VARIANT_FALLBACK=error"
+    shift
+    goto :parse_loop
+)
 
 if "!arg:~0,2!"=="--" (
     set "key_val=!arg:~2!"

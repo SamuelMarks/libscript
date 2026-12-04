@@ -1,9 +1,10 @@
 @echo off
 :: # env_base.cmd
 :: ## Overview
-:: Foundational environment initialization module for LibScript components on Windows. Resolves the component package name, active version, and idempotently prepends the component's binary directory to PATH across endlocal scope.
+:: Foundational environment initialization module for LibScript components on Windows. Resolves the component
+:: package name, active version, and idempotently prepends isolated `libscript` or `winget`/`choco`/`scoop` FHS binary directories to `PATH`.
 :: ## Usage
-:: call "%LIBSCRIPT_ROOT_DIR%\engine\common\env_base.cmd" [dir]
+:: call "%LIBSCRIPT_ROOT_DIR%\engine\common\env_base.cmd" [dir] [version] [extra_path]
 
 setlocal EnableDelayedExpansion
 set "CALLER_FILE=!THIS_FILE!"
@@ -52,7 +53,6 @@ goto :find_root
 :: ## root_found
 :: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
-
 if "%LIBSCRIPT_HOME%"=="" (
     if "%IS_MSDOS%"=="1" (
         set "LIBSCRIPT_HOME=C:\LIBSCRIP"
@@ -78,30 +78,51 @@ if "!_EB_PKG!"=="" if not "!CALLER_FILE!"=="" (
     for %%N in ("!_EB_DIR!") do set "_EB_PKG=%%~nxN"
 )
 set "_EB_VER=%~2"
-if "!_EB_VER!"=="" if not "!_EB_PKG!"=="" (
+set "_EB_PKG_UP="
+if not "!_EB_PKG!"=="" (
     set "_EB_PKG_UP=!_EB_PKG:-=_!"
     for %%U in (A B C D E F G H I J K L M N O P Q R S T U V W X Y Z) do set "_EB_PKG_UP=!_EB_PKG_UP:%%U=%%U!"
     if /i "!_EB_PKG_UP!"=="7ZIP" set "_EB_PKG_UP=SEVENZIP"
-    for %%V in ("!_EB_PKG_UP!_VERSION") do set "_EB_VER=!%%~V!"
+    if "!_EB_VER!"=="" (
+        for %%V in ("!_EB_PKG_UP!_VERSION") do set "_EB_VER=!%%~V!"
+    )
 )
 if "!_EB_VER!"=="" set "_EB_VER=%LIBSCRIPT_VERSION%"
 if "!_EB_VER!"=="" set "_EB_VER=latest"
+
 set "_NEW_PATH=!PATH!"
 if not "!_EB_PKG!"=="" if /i not "!_EB_PKG!"=="_common" if /i not "!_EB_PKG!"=="_noop" (
-    set "_EB_ADDED=0"
-    set "DOS83_COMP=!_EB_PKG!"
-    if exist "!LIBSCRIPT_ROOT_DIR!\engine\common\dos_83.cmd" (
-        call "!LIBSCRIPT_ROOT_DIR!\engine\common\dos_83.cmd" :libscript_dos83_comp "!_EB_PKG!" >nul 2>&1
+    set "_EB_PREFER_DISTRO=0"
+    if /i "%LIBSCRIPT_CLI_VARIANT%"=="distro" set "_EB_PREFER_DISTRO=1"
+    if /i "%LIBSCRIPT_VARIANT%"=="distro" set "_EB_PREFER_DISTRO=1"
+    for %%V in ("!_EB_PKG_UP!_VARIANT") do if /i "!%%~V!"=="distro" set "_EB_PREFER_DISTRO=1"
+    set "_EB_RCPT=!LIBSCRIPT_DATA_DIR!"
+    if "!_EB_RCPT!"=="" set "_EB_RCPT=!LIBSCRIPT_HOME!\data"
+    if exist "!_EB_RCPT!\receipts\!_EB_PKG!\install_receipt.json" (
+        findstr /I /C:"\"variant\": \"distro\"" "!_EB_RCPT!\receipts\!_EB_PKG!\install_receipt.json" >nul 2>&1
+        if not errorlevel 1 set "_EB_PREFER_DISTRO=1"
     )
-    set "_EB_ACT_VER="
-    if exist "!LIBSCRIPT_HOME!\!DOS83_COMP!\ACTIVE.VER" set /p _EB_ACT_VER=<"!LIBSCRIPT_HOME!\!DOS83_COMP!\ACTIVE.VER"
-    for %%C in ("!LIBSCRIPT_HOME!\!DOS83_COMP!\!_EB_VER!\bin" "!LIBSCRIPT_HOME!\!DOS83_COMP!\!_EB_ACT_VER!\bin" "!LIBSCRIPT_HOME!\!DOS83_COMP!\default\bin" "!LIBSCRIPT_HOME!\!_EB_PKG!\!_EB_VER!\bin" "!LIBSCRIPT_HOME!\!_EB_PKG!\v!_EB_VER!\bin" "!LIBSCRIPT_HOME!\!_EB_PKG!\default\bin" "!LIBSCRIPT_HOME!\!_EB_PKG!\latest\bin") do (
-        set "_CAND=%%~C"
-        if exist "!_CAND!" (
-            if "!_EB_ADDED!"=="0" (
-                echo ";!_NEW_PATH!;" | findstr /I /C:";!_CAND!;" >nul 2>&1
-                if errorlevel 1 set "_NEW_PATH=!_CAND!;!_NEW_PATH!"
-                set "_EB_ADDED=1"
+
+    set "_EB_ADDED=0"
+    if "!_EB_PREFER_DISTRO!"=="1" (
+        call :discover_win_distro_paths "!_EB_PKG!" "!_EB_VER!"
+        set "_EB_ADDED=1"
+    )
+
+    if "!_EB_ADDED!"=="0" (
+        set "DOS83_COMP=!_EB_PKG!"
+        if exist "!LIBSCRIPT_ROOT_DIR!\engine\common\dos_83.cmd" (
+            call "!LIBSCRIPT_ROOT_DIR!\engine\common\dos_83.cmd" :libscript_dos83_comp "!_EB_PKG!" >nul 2>&1
+        )
+        set "_EB_ACT_VER="
+        if exist "!LIBSCRIPT_HOME!\!DOS83_COMP!\ACTIVE.VER" set /p _EB_ACT_VER=<"!LIBSCRIPT_HOME!\!DOS83_COMP!\ACTIVE.VER"
+        for %%C in ("!LIBSCRIPT_HOME!\!DOS83_COMP!\!_EB_VER!\bin" "!LIBSCRIPT_HOME!\!DOS83_COMP!\!_EB_ACT_VER!\bin" "!LIBSCRIPT_HOME!\!DOS83_COMP!\default\bin" "!LIBSCRIPT_HOME!\!_EB_PKG!\!_EB_VER!\bin" "!LIBSCRIPT_HOME!\!_EB_PKG!\v!_EB_VER!\bin" "!LIBSCRIPT_HOME!\!_EB_PKG!\default\bin" "!LIBSCRIPT_HOME!\!_EB_PKG!\latest\bin") do (
+            set "_CAND=%%~C"
+            if exist "!_CAND!" (
+                if "!_EB_ADDED!"=="0" (
+                    call :prepend_path "!_CAND!"
+                    set "_EB_ADDED=1"
+                )
             )
         )
     )
@@ -111,70 +132,100 @@ if not "!_EB_PKG!"=="" if /i not "!_EB_PKG!"=="_common" if /i not "!_EB_PKG!"=="
             if exist "%%~fS\bin" set "_EB_FALLBACK=%%~fS\bin"
         )
         if not "!_EB_FALLBACK!"=="" (
-            echo ";!_NEW_PATH!;" | findstr /I /C:";!_EB_FALLBACK!;" >nul 2>&1
-            if errorlevel 1 set "_NEW_PATH=!_EB_FALLBACK!;!_NEW_PATH!"
+            call :prepend_path "!_EB_FALLBACK!"
             set "_EB_ADDED=1"
         )
     )
     if "!_EB_ADDED!"=="0" (
-        for %%W in (
-            "%ProgramFiles%\!_EB_PKG!\bin"
-            "%ProgramFiles%\!_EB_PKG!"
-            "%ProgramFiles(x86)%\!_EB_PKG!\bin"
-            "%ProgramFiles(x86)%\!_EB_PKG!"
-            "%LOCALAPPDATA%\Programs\!_EB_PKG!\bin"
-            "%LOCALAPPDATA%\Programs\!_EB_PKG!"
-            "%ProgramFiles%\LLVM\bin"
-            "%ProgramFiles%\Go\bin"
-            "%ProgramFiles%\dotnet"
-            "%ProgramFiles%\Amazon\AWSCLIV2"
-            "%ProgramFiles%\Microsoft SDKs\Azure\CLI2\wbin"
-            "%ProgramFiles(x86)%\Microsoft SDKs\Azure\CLI2\wbin"
-            "%LOCALAPPDATA%\Google\Cloud SDK\google-cloud-sdk\bin"
-            "%ProgramFiles(x86)%\Google\Cloud SDK\google-cloud-sdk\bin"
-            "%ProgramFiles%\Google\Cloud SDK\google-cloud-sdk\bin"
-            "%USERPROFILE%\.libscript\nodejs\latest"
-            "%USERPROFILE%\.libscript\nodejs\default"
-            "C:\msys64\clangarm64\bin"
-            "C:\msys64\ucrt64\bin"
-            "C:\msys64\mingw64\bin"
-            "C:\msys64\usr\bin"
-            "C:\ProgramData\chocolatey\lib\elixir\tools\bin"
-            "%ProgramData%\chocolatey\bin"
-            "%USERPROFILE%\scoop\shims"
-        ) do (
-            set "_WCAND=%%~W"
-            if exist "!_WCAND!" (
-                echo ";!_NEW_PATH!;" | findstr /I /C:";!_WCAND!;" >nul 2>&1
-                if errorlevel 1 set "_NEW_PATH=!_WCAND!;!_NEW_PATH!"
-            )
-        )
-        for /d %%P in ("C:\Python*" "%ProgramFiles%\Python*" "%LOCALAPPDATA%\Programs\Python\Python*") do (
-            if exist "%%~fP\Scripts" (
-                echo ";!_NEW_PATH!;" | findstr /I /C:";%%~fP\Scripts;" >nul 2>&1
-                if errorlevel 1 set "_NEW_PATH=%%~fP\Scripts;!_NEW_PATH!"
-            )
-            if exist "%%~fP\python.exe" (
-                echo ";!_NEW_PATH!;" | findstr /I /C:";%%~fP;" >nul 2>&1
-                if errorlevel 1 set "_NEW_PATH=%%~fP;!_NEW_PATH!"
-            )
-        )
-        for /d %%T in ("C:\tools\*") do (
-            if exist "%%~fT\bin" (
-                echo ";!_NEW_PATH!;" | findstr /I /C:";%%~fT\bin;" >nul 2>&1
-                if errorlevel 1 set "_NEW_PATH=%%~fT\bin;!_NEW_PATH!"
-            ) else if exist "%%~fT" (
-                echo ";!_NEW_PATH!;" | findstr /I /C:";%%~fT;" >nul 2>&1
-                if errorlevel 1 set "_NEW_PATH=%%~fT;!_NEW_PATH!"
-            )
-        )
+        call :discover_win_distro_paths "!_EB_PKG!" "!_EB_VER!"
     )
 )
 if not "%~3"=="" (
-    set "_EXTRA=%~3"
-    echo ";!_NEW_PATH!;" | findstr /I /C:";!_EXTRA!;" >nul 2>&1
-    if errorlevel 1 set "_NEW_PATH=!_EXTRA!;!_NEW_PATH!"
+    call :prepend_path "%~3"
 )
 
 endlocal & set "LIBSCRIPT_ROOT_DIR=%LIBSCRIPT_ROOT_DIR%" & set "LIBSCRIPT_HOME=%LIBSCRIPT_HOME%" & set "PATH=%_NEW_PATH%"
+exit /b 0
+
+:: ## prepend_path
+:: Prepends directory (%1) to _NEW_PATH if it exists and is not already present.
+:prepend_path
+set "_PP_D=%~1"
+if "!_PP_D!"=="" exit /b 0
+if not exist "!_PP_D!" exit /b 0
+echo ";!_NEW_PATH!;" | findstr /I /C:";!_PP_D!;" >nul 2>&1
+if errorlevel 1 set "_NEW_PATH=!_PP_D!;!_NEW_PATH!"
+exit /b 0
+
+:: ## discover_win_distro_paths
+:: Probes WinGet, Chocolatey, Scoop, Program Files, and LocalAppData paths for component (%1, %2).
+:discover_win_distro_paths
+set "_DW_PKG=%~1"
+set "_DW_VER=%~2"
+for /f "tokens=1 delims=." %%M in ("!_DW_VER:v=!") do set "_DW_MAJ=%%M"
+if /i "!_DW_PKG!"=="nodejs" (
+    call :prepend_path "%ProgramFiles%\nodejs"
+    call :prepend_path "%USERPROFILE%\scoop\apps\nodejs-lts\current\bin"
+    call :prepend_path "%USERPROFILE%\scoop\apps\nodejs\current\bin"
+)
+if /i "!_DW_PKG!"=="postgres" (
+    if exist "%ProgramFiles%\PostgreSQL\!_DW_MAJ!\bin" call :prepend_path "%ProgramFiles%\PostgreSQL\!_DW_MAJ!\bin"
+    for /d %%G in ("%ProgramFiles%\PostgreSQL\*") do (
+        if exist "%%~fG\bin" call :prepend_path "%%~fG\bin"
+    )
+    call :prepend_path "%USERPROFILE%\scoop\apps\postgresql\current\bin"
+)
+if /i "!_DW_PKG!"=="mysql" (
+    for /d %%G in ("%ProgramFiles%\MySQL\MySQL Server *") do (
+        if exist "%%~fG\bin" call :prepend_path "%%~fG\bin"
+    )
+    call :prepend_path "%USERPROFILE%\scoop\apps\mysql\current\bin"
+)
+if /i "!_DW_PKG!"=="mariadb" (
+    for /d %%G in ("%ProgramFiles%\MariaDB *") do (
+        if exist "%%~fG\bin" call :prepend_path "%%~fG\bin"
+    )
+    call :prepend_path "%USERPROFILE%\scoop\apps\mariadb\current\bin"
+)
+if /i "!_DW_PKG!"=="redis" (
+    call :prepend_path "%ProgramFiles%\Redis"
+    call :prepend_path "%ProgramFiles%\Memurai"
+    call :prepend_path "%USERPROFILE%\scoop\apps\redis\current"
+)
+if /i "!_DW_PKG!"=="rabbitmq" (
+    for /d %%G in ("%ProgramFiles%\RabbitMQ Server\rabbitmq_server-*") do (
+        if exist "%%~fG\sbin" call :prepend_path "%%~fG\sbin"
+    )
+)
+if /i "!_DW_PKG!"=="rust" (
+    call :prepend_path "%USERPROFILE%\.cargo\bin"
+)
+for %%W in (
+    "%ProgramFiles%\!_DW_PKG!\bin"
+    "%ProgramFiles%\!_DW_PKG!"
+    "%ProgramFiles(x86)%\!_DW_PKG!\bin"
+    "%ProgramFiles(x86)%\!_DW_PKG!"
+    "%LOCALAPPDATA%\Programs\!_DW_PKG!\bin"
+    "%LOCALAPPDATA%\Programs\!_DW_PKG!"
+    "%USERPROFILE%\scoop\apps\!_DW_PKG!\current\bin"
+    "%USERPROFILE%\scoop\apps\!_DW_PKG!\current"
+    "%ProgramFiles%\LLVM\bin"
+    "%ProgramFiles%\Go\bin"
+    "%ProgramFiles%\dotnet"
+    "%ProgramData%\chocolatey\bin"
+    "%USERPROFILE%\scoop\shims"
+) do (
+    call :prepend_path "%%~W"
+)
+for /d %%P in ("C:\Python*" "%ProgramFiles%\Python*" "%LOCALAPPDATA%\Programs\Python\Python*") do (
+    if exist "%%~fP\Scripts" call :prepend_path "%%~fP\Scripts"
+    if exist "%%~fP\python.exe" call :prepend_path "%%~fP"
+)
+for /d %%T in ("C:\tools\*") do (
+    if exist "%%~fT\bin" (
+        call :prepend_path "%%~fT\bin"
+    ) else (
+        call :prepend_path "%%~fT"
+    )
+)
 exit /b 0

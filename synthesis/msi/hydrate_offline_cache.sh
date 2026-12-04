@@ -62,6 +62,14 @@ HYDRATE_CODEBASE=0
 TARGET_COMPONENT=""
 TARGET_PLATFORM=""
 
+for _chk_a in "$@"; do
+  case "$_chk_a" in
+    --variant=distro*|--prefer-distro|--include-oci|--oci)
+      exec "${LIBSCRIPT_ROOT_DIR}/synthesis/common/hydrate_distro_cache.sh" --platform windows "$@"
+      ;;
+  esac
+done
+
 # Option Parsing Loop
 while [ $# -gt 0 ]; do
   case "$1" in

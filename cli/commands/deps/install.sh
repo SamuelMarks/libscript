@@ -32,10 +32,32 @@ if [ "$CMD" = "install-deps" ]; then
   json_file='libscript.json'
   force_reinstall=0
   force_rebuild=0
+  _id_prev=''
   for _id_arg in "$@"; do
+    if [ -n "$_id_prev" ]; then
+      case "$_id_prev" in
+        --variant) export LIBSCRIPT_CLI_VARIANT="$_id_arg"; export LIBSCRIPT_VARIANT="$_id_arg" ;;
+        --distro-components) export LIBSCRIPT_DISTRO_COMPONENTS="${LIBSCRIPT_DISTRO_COMPONENTS:+${LIBSCRIPT_DISTRO_COMPONENTS},}${_id_arg}" ;;
+        --libscript-components) export LIBSCRIPT_LIBSCRIPT_COMPONENTS="${LIBSCRIPT_LIBSCRIPT_COMPONENTS:+${LIBSCRIPT_LIBSCRIPT_COMPONENTS},}${_id_arg}" ;;
+        --version-policy) export LIBSCRIPT_CLI_VERSION_POLICY="$_id_arg"; export LIBSCRIPT_VERSION_POLICY="$_id_arg" ;;
+      esac
+      _id_prev=''
+      continue
+    fi
     case "$_id_arg" in
       --force-reinstall) force_reinstall=1 ;;
       --force-rebuild) force_rebuild=1 ;;
+      --variant=*) export LIBSCRIPT_CLI_VARIANT="${_id_arg#*=}"; export LIBSCRIPT_VARIANT="${_id_arg#*=}" ;;
+      --variant) _id_prev='--variant' ;;
+      --prefer-distro|--choose-official) export LIBSCRIPT_CLI_VARIANT='distro'; export LIBSCRIPT_VARIANT='distro' ;;
+      --prefer-libscript) export LIBSCRIPT_CLI_VARIANT='libscript'; export LIBSCRIPT_VARIANT='libscript' ;;
+      --distro-components=*) export LIBSCRIPT_DISTRO_COMPONENTS="${LIBSCRIPT_DISTRO_COMPONENTS:+${LIBSCRIPT_DISTRO_COMPONENTS},}${_id_arg#*=}" ;;
+      --distro-components) _id_prev='--distro-components' ;;
+      --libscript-components=*) export LIBSCRIPT_LIBSCRIPT_COMPONENTS="${LIBSCRIPT_LIBSCRIPT_COMPONENTS:+${LIBSCRIPT_LIBSCRIPT_COMPONENTS},}${_id_arg#*=}" ;;
+      --libscript-components) _id_prev='--libscript-components' ;;
+      --version-policy=*) export LIBSCRIPT_CLI_VERSION_POLICY="${_id_arg#*=}"; export LIBSCRIPT_VERSION_POLICY="${_id_arg#*=}" ;;
+      --version-policy) _id_prev='--version-policy' ;;
+      --strict-variant|--no-variant-fallback) export LIBSCRIPT_STRICT_VARIANT=1; export LIBSCRIPT_CLI_VARIANT_FALLBACK='error'; export LIBSCRIPT_VARIANT_FALLBACK='error' ;;
       -*) ;;
       *) json_file="$_id_arg" ;;
     esac
@@ -46,6 +68,7 @@ if [ "$CMD" = "install-deps" ]; then
     printf '%s\n' "Error: $json_file not found." >&2
     exit 1
   fi
+  export LIBSCRIPT_MANIFEST_FILE="$json_file"
   if ! command -v jq >/dev/null 2>&1; then
     if [ -f "${LIBSCRIPT_ROOT_DIR:-.}/_lib/utilities/jq/setup.sh" ]; then
       "${LIBSCRIPT_ROOT_DIR:-.}/_lib/utilities/jq/setup.sh"

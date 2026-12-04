@@ -64,6 +64,7 @@ set "APP_VER_OVR="
 set "ARCH_OVR=x86_64"
 set "WITH_REPO=0"
 set "MULTI_PKG=1"
+set "VR_CMD=!LIBSCRIPT_ROOT_DIR!\engine\common\variant_resolver.cmd"
 goto :parse_args
 
 :: ## parse_args
@@ -83,6 +84,23 @@ if /i "!_A!"=="--out-dir" ( set "OUT_DIR=%~2" & shift & shift & goto :parse_args
 if /i "!_A:~0,10!"=="--out-dir=" ( set "OUT_DIR=!_A:~10!" & shift & goto :parse_args )
 if /i "!_A!"=="--online" ( set "VARIANT=online" & shift & goto :parse_args )
 if /i "!_A!"=="--offline" ( set "VARIANT=offline" & set "ONLINE_REMOTE_REPO=0" & shift & goto :parse_args )
+if /i "!_A!"=="--variant" (
+    if /i "%~2"=="online" ( set "VARIANT=online" ) else if /i "%~2"=="offline" ( set "VARIANT=offline" & set "ONLINE_REMOTE_REPO=0" ) else ( set "LIBSCRIPT_CLI_VARIANT=%~2" & set "LIBSCRIPT_VARIANT=%~2" )
+    shift & shift & goto :parse_args
+)
+if /i "!_A:~0,10!"=="--variant=" (
+    set "_VV=!_A:~10!"
+    if /i "!_VV!"=="online" ( set "VARIANT=online" ) else if /i "!_VV!"=="offline" ( set "VARIANT=offline" & set "ONLINE_REMOTE_REPO=0" ) else ( set "LIBSCRIPT_CLI_VARIANT=!_VV!" & set "LIBSCRIPT_VARIANT=!_VV!" )
+    shift & goto :parse_args
+)
+if /i "!_A!"=="--prefer-distro" ( set "LIBSCRIPT_CLI_VARIANT=distro" & set "LIBSCRIPT_VARIANT=distro" & shift & goto :parse_args )
+if /i "!_A!"=="--prefer-libscript" ( set "LIBSCRIPT_CLI_VARIANT=libscript" & set "LIBSCRIPT_VARIANT=libscript" & shift & goto :parse_args )
+if /i "!_A!"=="--distro-components" ( set "LIBSCRIPT_DISTRO_COMPONENTS=%~2" & shift & shift & goto :parse_args )
+if /i "!_A:~0,20!"=="--distro-components=" ( set "LIBSCRIPT_DISTRO_COMPONENTS=!_A:~20!" & shift & goto :parse_args )
+if /i "!_A!"=="--libscript-components" ( set "LIBSCRIPT_LIBSCRIPT_COMPONENTS=%~2" & shift & shift & goto :parse_args )
+if /i "!_A:~0,23!"=="--libscript-components=" ( set "LIBSCRIPT_LIBSCRIPT_COMPONENTS=!_A:~23!" & shift & goto :parse_args )
+if /i "!_A!"=="--target-distro" ( set "LIBSCRIPT_TARGET_DISTRO=%~2" & shift & shift & goto :parse_args )
+if /i "!_A:~0,16!"=="--target-distro=" ( set "LIBSCRIPT_TARGET_DISTRO=!_A:~16!" & shift & goto :parse_args )
 if /i "!_A!"=="--online-remote-repo" ( set "ONLINE_REMOTE_REPO=1" & set "VARIANT=online" & shift & goto :parse_args )
 if /i "!_A!"=="--repo-base-url" ( set "REPO_BASE_URL=%~2" & shift & shift & goto :parse_args )
 if /i "!_A!"=="--cache-dir" ( set "CACHE_DIR=%~2" & shift & shift & goto :parse_args )
@@ -156,10 +174,15 @@ copy /Y "!PKG_JSON!" "!STAGE_ROOT!\opt\libscript\!APP_ID!\packaging.json" >nul
 copy /Y "!WORK_DIR!\branding\copyright" "!STAGE_ROOT!\usr\share\doc\!APP_ID!\copyright" >nul
 copy /Y "!WORK_DIR!\branding\LICENSE.txt" "!STAGE_ROOT!\usr\share\licenses\!APP_ID!\LICENSE" >nul
 
+set "_BSC_PLAT=debian"
+set "_BSC_PM=apt-get"
+if /i "!FMT!"=="apk" ( set "_BSC_PLAT=alpine" & set "_BSC_PM=apk" )
+if /i "!FMT!"=="rpm" ( set "_BSC_PLAT=rocky" & set "_BSC_PM=dnf" )
+if /i "!FMT!"=="deb" if /i "!LIBSCRIPT_TARGET_DISTRO!"=="ubuntu" set "_BSC_PLAT=ubuntu"
+
 set "META_DEPS="
-for /f "usebackq delims=" %%C in (`jq -r ".chained_packages[]? | (.id // (.component | split(\"/\") | last))" "!PKG_JSON!" 2^>nul`) do (
-    call "!SCRIPT_DIR!\build_component_linux_pkg.cmd" --component "%%C" --version "1.0.0" --format "!FMT!" --variant "!VARIANT!" --out-dir "!OUT_DIR!" >nul
-    if "!META_DEPS!"=="" ( set "META_DEPS=libscript-%%C" ) else ( set "META_DEPS=!META_DEPS!, libscript-%%C" )
+for /f "usebackq tokens=1,2 delims=:" %%C in (`jq -r ".chained_packages[]? | \"\(.id // (.component | split(\"/\") | last)):\(.version // \"latest\")\"" "!PKG_JSON!" 2^>nul`) do (
+    call :process_chained_comp "%%C" "%%D"
 )
 
 if /i "!VARIANT!"=="offline" (
@@ -196,4 +219,30 @@ if "!WITH_REPO!"=="1" (
 
 rmdir /s /q "!WORK_DIR!" 2>nul
 echo [PASS] Successfully built Linux .!FMT! ^(!VARIANT!^): !OUT_PKG!
+exit /b 0
+
+:: ## process_chained_comp
+:: Resolves distro vs libscript variant for component (%1, %2) and appends native or libscript-<comp> dependencies.
+:process_chained_comp
+set "_PCC_C=%~1"
+set "_PCC_V=%~2"
+set "_SV_OS=!LIBSCRIPT_TARGET_OS!"
+set "_SV_DS=!LIBSCRIPT_TARGET_DISTRO!"
+set "LIBSCRIPT_TARGET_OS=!_BSC_PLAT!"
+set "LIBSCRIPT_TARGET_DISTRO=!_BSC_PLAT!"
+call "!VR_CMD!" :libscript_resolve_variant "!_PCC_C!" "!_PCC_V!" "package"
+if /i "!LIBSCRIPT_WINNING_VARIANT!"=="distro" (
+    call "!VR_CMD!" :libscript_resolve_distro_pkg_spec "!_PCC_C!" "!_PCC_V!" "!_BSC_PLAT!" "!_BSC_PM!"
+    if "!RESOLVED_DISTRO_PKGS!"=="" set "RESOLVED_DISTRO_PKGS=!_PCC_C!"
+    for %%N in (!RESOLVED_DISTRO_PKGS!) do (
+        if "!META_DEPS!"=="" ( set "META_DEPS=%%N" ) else ( set "META_DEPS=!META_DEPS!, %%N" )
+    )
+    set "LIBSCRIPT_TARGET_OS=!_SV_OS!"
+    set "LIBSCRIPT_TARGET_DISTRO=!_SV_DS!"
+    exit /b 0
+)
+set "LIBSCRIPT_TARGET_OS=!_SV_OS!"
+set "LIBSCRIPT_TARGET_DISTRO=!_SV_DS!"
+call "!SCRIPT_DIR!\build_component_linux_pkg.cmd" --component "!_PCC_C!" --version "1.0.0" --format "!FMT!" --variant "!VARIANT!" --out-dir "!OUT_DIR!" >nul
+if "!META_DEPS!"=="" ( set "META_DEPS=libscript-!_PCC_C!" ) else ( set "META_DEPS=!META_DEPS!, libscript-!_PCC_C!" )
 exit /b 0

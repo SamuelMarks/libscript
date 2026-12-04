@@ -1,0 +1,153 @@
+{
+  "$schema": "./artifact_catalog.schema.json",
+  "schema_version": "1.0.0",
+  "components": {
+    "python": {
+      "default_version": "3.12.3",
+      "version_map": {
+        "latest": "3.12.3",
+        "3": "3.12.3",
+        "3.12": "3.12.3",
+        "3.11": "3.11.9"
+      },
+      "url_x64": "https://www.python.org/ftp/python/{VERSION}/Python-{VERSION}.tgz",
+      "filename_x64": "Python-{VERSION}.tgz",
+      "url_arm64": "https://www.python.org/ftp/python/{VERSION}/Python-{VERSION}.tgz",
+      "filename_arm64": "Python-{VERSION}.tgz",
+      "checksums": {
+        "Python-3.12.3.tgz": "a6b9459f45a6ebbbc1af44f5762623fa355a0c87208ed417628b379d762dddb0",
+        "Python-3.11.9.tgz": "e7de3240a8bc2b1e1ba5c81bf943f06861ff494b69fda990ce2722a504c6153d"
+      }
+    },
+    "nodejs": {
+      "default_version": "20.10.0",
+      "version_map": {
+        "latest": "20.10.0",
+        "lts": "20.10.0",
+        "20": "20.10.0",
+        "22": "22.11.0"
+      },
+      "url_x64": "https://nodejs.org/dist/v{VERSION}/node-v{VERSION}-linux-x64.tar.gz",
+      "filename_x64": "node-v{VERSION}-linux-x64.tar.gz",
+      "url_arm64": "https://nodejs.org/dist/v{VERSION}/node-v{VERSION}-linux-arm64.tar.gz",
+      "filename_arm64": "node-v{VERSION}-linux-arm64.tar.gz",
+      "checksums": {
+        "node-v20.10.0-linux-x64.tar.gz": "d3f0908a9d9190a8525c5b9a716ed91bb57e908555841b0c47f75b2a001ff91b"
+      }
+    },
+    "go": {
+      "default_version": "1.22.5",
+      "version_map": {
+        "latest": "1.22.5",
+        "1.22": "1.22.5"
+      },
+      "url_x64": "https://go.dev/dl/go{VERSION}.linux-amd64.tar.gz",
+      "filename_x64": "go{VERSION}.linux-amd64.tar.gz",
+      "url_arm64": "https://go.dev/dl/go{VERSION}.linux-arm64.tar.gz",
+      "filename_arm64": "go{VERSION}.linux-arm64.tar.gz",
+      "checksums": {}
+    },
+    "ruby": {
+      "default_version": "3.3.0",
+      "version_map": {
+        "latest": "3.3.0",
+        "3.3": "3.3.0",
+        "3.2": "3.2.3"
+      },
+      "url_x64": "https://cache.ruby-lang.org/pub/ruby/3.3/ruby-{VERSION}.tar.gz",
+      "filename_x64": "ruby-{VERSION}.tar.gz",
+      "checksums": {
+        "ruby-3.3.0.tar.gz": "96518814d9832bece92a85415a819d4893b307db5921ae1f0f751a9a89a56b7d",
+        "ruby-3.2.3.tar.gz": "af7f1757d9ddb630345988139211f1fd570ff5ba830def1cc7c468ae9b65c9ba"
+      }
+    },
+    "redis": {
+      "default_version": "7.2.5",
+      "version_map": {
+        "latest": "7.2.5",
+        "7": "7.2.5",
+        "7.2": "7.2.5"
+      },
+      "url_x64": "https://download.redis.io/releases/redis-{VERSION}.tar.gz",
+      "filename_x64": "redis-{VERSION}.tar.gz",
+      "checksums": {}
+    },
+    "postgres": {
+      "default_version": "16.4",
+      "version_map": {
+        "latest": "16.4",
+        "16": "16.4",
+        "15": "15.8"
+      },
+      "url_x64": "https://ftp.postgresql.org/pub/source/v{VERSION}/postgresql-{VERSION}.tar.gz",
+      "filename_x64": "postgresql-{VERSION}.tar.gz",
+      "checksums": {}
+    },
+    "mysql": {
+      "default_version": "8.0.40",
+      "version_map": {
+        "latest": "8.0.40",
+        "8.0": "8.0.40"
+      },
+      "url_x64": "https://cdn.mysql.com/archives/mysql-8.0/mysql-{VERSION}-linux-glibc2.28-x86_64.tar.xz",
+      "filename_x64": "mysql-{VERSION}-linux-glibc2.28-x86_64.tar.xz",
+      "checksums": {}
+    },
+    "mongodb": {
+      "default_version": "7.0.14",
+      "version_map": {
+        "latest": "7.0.14",
+        "7.0": "7.0.14"
+      },
+      "url_x64": "https://fastdl.mongodb.org/linux/mongodb-linux-x86_64-debian12-{VERSION}.tgz",
+      "filename_x64": "mongodb-linux-x86_64-debian12-{VERSION}.tgz",
+      "checksums": {}
+    },
+    "nginx": {
+      "default_version": "1.26.2",
+      "version_map": {
+        "latest": "1.26.2",
+        "1.26": "1.26.2"
+      },
+      "url_x64": "https://nginx.org/download/nginx-{VERSION}.tar.gz",
+      "filename_x64": "nginx-{VERSION}.tar.gz",
+      "checksums": {}
+    },
+    "caddy": {
+      "default_version": "2.8.4",
+      "version_map": {
+        "latest": "2.8.4",
+        "2.8": "2.8.4"
+      },
+      "url_x64": "https://github.com/caddyserver/caddy/releases/download/v{VERSION}/caddy_{VERSION}_linux_amd64.tar.gz",
+      "filename_x64": "caddy_{VERSION}_linux_amd64.tar.gz",
+      "url_arm64": "https://github.com/caddyserver/caddy/releases/download/v{VERSION}/caddy_{VERSION}_linux_arm64.tar.gz",
+      "filename_arm64": "caddy_{VERSION}_linux_arm64.tar.gz",
+      "checksums": {}
+    },
+    "meilisearch": {
+      "default_version": "1.9.0",
+      "version_map": {
+        "latest": "1.9.0",
+        "1.9": "1.9.0"
+      },
+      "url_x64": "https://github.com/meilisearch/meilisearch/releases/download/v{VERSION}/meilisearch-linux-amd64",
+      "filename_x64": "meilisearch-linux-amd64",
+      "url_arm64": "https://github.com/meilisearch/meilisearch/releases/download/v{VERSION}/meilisearch-linux-aarch64",
+      "filename_arm64": "meilisearch-linux-aarch64",
+      "checksums": {}
+    },
+    "gitea": {
+      "default_version": "1.22.3",
+      "version_map": {
+        "latest": "1.22.3",
+        "1.22": "1.22.3"
+      },
+      "url_x64": "https://dl.gitea.com/gitea/{VERSION}/gitea-{VERSION}-linux-amd64",
+      "filename_x64": "gitea-{VERSION}-linux-amd64",
+      "url_arm64": "https://dl.gitea.com/gitea/{VERSION}/gitea-{VERSION}-linux-arm64",
+      "filename_arm64": "gitea-{VERSION}-linux-arm64",
+      "checksums": {}
+    }
+  }
+}

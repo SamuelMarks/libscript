@@ -1,12 +1,15 @@
 @echo off
 :: # detect_runtimes.cmd
+::
 :: ## Overview
-:: Windows Batch companion for macOS runtime detection, reporting JSON or tabular status across local/cross-OS LibScript prefixes.
+:: Windows Batch companion for macOS runtime detection, reporting JSON or tabular status and provenance source across local/cross-OS prefixes.
+::
 :: ## Usage
 :: call synthesis\macos\detect_runtimes.cmd [--json] [--runtime <name>]
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
+
 if defined STACK (
     echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
     if not errorlevel 1 (
@@ -69,7 +72,7 @@ goto :parse_args
 :: ## show_help
 :: Displays command-line usage instructions.
 :show_help
-echo Usage: %~nx0 [--json] [--runtime ^<python^|nodejs^|mysql^|postgres^|redis^|mongodb^|caddy^>]
+echo Usage: %~nx0 [--json] [--runtime ^<python^|nodejs^|go^|rust^|mysql^|mariadb^|postgres^|redis^|valkey^|mongodb^|meilisearch^|rabbitmq^|memcached^|nginx^|caddy^|httpd^>]
 exit /b 0
 
 :: ## run_probe
@@ -78,16 +81,25 @@ exit /b 0
 if "!JSON_MODE!"=="1" echo [
 call :probe_item "python" "python.exe" ","
 call :probe_item "nodejs" "node.exe" ","
+call :probe_item "go" "go.exe" ","
+call :probe_item "rust" "rustc.exe" ","
 call :probe_item "mysql" "mysqld.exe" ","
+call :probe_item "mariadb" "mariadbd.exe" ","
 call :probe_item "postgres" "postgres.exe" ","
 call :probe_item "redis" "redis-server.exe" ","
+call :probe_item "valkey" "valkey-server.exe" ","
 call :probe_item "mongodb" "mongod.exe" ","
-call :probe_item "caddy" "caddy.exe" ""
+call :probe_item "meilisearch" "meilisearch.exe" ","
+call :probe_item "rabbitmq" "rabbitmq-server.bat" ","
+call :probe_item "memcached" "memcached.exe" ","
+call :probe_item "nginx" "nginx.exe" ","
+call :probe_item "caddy" "caddy.exe" ","
+call :probe_item "httpd" "httpd.exe" ""
 if "!JSON_MODE!"=="1" echo ]
 exit /b 0
 
 :: ## probe_item
-:: Checks PATH for binary %2 belonging to runtime %1.
+:: Checks PATH for binary %2 belonging to runtime %1 and emits provenance source.
 :probe_item
 set "_R=%~1"
 set "_B=%~2"
@@ -96,11 +108,18 @@ if not "!FILTER_RT!"=="" if /i not "!FILTER_RT!"=="!_R!" exit /b 0
 set "_P="
 for /f "delims=" %%X in ('where !_B! 2^>nul') do if "!_P!"=="" set "_P=%%X"
 set "_ST=missing"
-if not "!_P!"=="" set "_ST=found"
+set "_SRC=none"
+if not "!_P!"=="" (
+    set "_ST=found"
+    set "_SRC=system"
+    echo "!_P!" | findstr /I /C:".libscript" >nul 2>&1
+    if not errorlevel 1 set "_SRC=libscript"
+)
+if not "!FILTER_RT!"=="" set "_SEP="
 if "!JSON_MODE!"=="1" (
     set "_PJ=!_P:\=\\!"
-    echo   {"runtime":"!_R!","status":"!_ST!","path":"!_PJ!"}!_SEP!
+    echo   {"runtime":"!_R!","status":"!_ST!","source":"!_SRC!","path":"!_PJ!"}!_SEP!
     exit /b 0
 )
-echo(!_R!	!_ST!	!_P!
+echo(!_R!	!_ST!	!_P!	!_SRC!
 exit /b 0

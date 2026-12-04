@@ -51,6 +51,10 @@ set "TARGET_SPEC="
 set "OUT_DMG="
 set "OUT_DIR=!LIBSCRIPT_ROOT_DIR!\dist\dmg"
 set "VARIANT=online"
+set "VARIANT_POLICY=libscript"
+if not "%LIBSCRIPT_VARIANT%"=="" set "VARIANT_POLICY=%LIBSCRIPT_VARIANT%"
+set "MACOS_PKG_MGR=brew"
+if not "%LIBSCRIPT_PKG_MGR%"=="" set "MACOS_PKG_MGR=%LIBSCRIPT_PKG_MGR%"
 set "ONLINE_REMOTE_PKGS=0"
 set "PKG_BASE_URL="
 set "CACHE_DIR=!LIBSCRIPT_ROOT_DIR!\cache\macos-arm64"
@@ -82,8 +86,20 @@ if /i "!_A!"=="--out-dir" ( set "OUT_DIR=%~2" & shift & shift & goto :parse_args
 if /i "!_A:~0,10!"=="--out-dir=" ( set "OUT_DIR=!_A:~10!" & shift & goto :parse_args )
 if /i "!_A!"=="--online" ( set "VARIANT=online" & shift & goto :parse_args )
 if /i "!_A!"=="--offline" ( set "VARIANT=offline" & set "ONLINE_REMOTE_PKGS=0" & shift & goto :parse_args )
-if /i "!_A!"=="--variant" ( set "VARIANT=%~2" & shift & shift & goto :parse_args )
-if /i "!_A:~0,10!"=="--variant=" ( set "VARIANT=!_A:~10!" & shift & goto :parse_args )
+if /i "!_A!"=="--variant" (
+    if /i "%~2"=="online" ( set "VARIANT=online" ) else if /i "%~2"=="offline" ( set "VARIANT=offline" & set "ONLINE_REMOTE_PKGS=0" ) else ( set "VARIANT_POLICY=%~2" )
+    shift & shift & goto :parse_args
+)
+if /i "!_A:~0,10!"=="--variant=" (
+    set "_VV=!_A:~10!"
+    if /i "!_VV!"=="online" ( set "VARIANT=online" ) else if /i "!_VV!"=="offline" ( set "VARIANT=offline" & set "ONLINE_REMOTE_PKGS=0" ) else ( set "VARIANT_POLICY=!_VV!" )
+    shift & goto :parse_args
+)
+if /i "!_A!"=="--prefer-distro" ( set "VARIANT_POLICY=distro" & shift & goto :parse_args )
+if /i "!_A!"=="--choose-official" ( set "VARIANT_POLICY=distro" & shift & goto :parse_args )
+if /i "!_A!"=="--prefer-libscript" ( set "VARIANT_POLICY=libscript" & shift & goto :parse_args )
+if /i "!_A!"=="--pkg-mgr" ( set "MACOS_PKG_MGR=%~2" & shift & shift & goto :parse_args )
+if /i "!_A:~0,10!"=="--pkg-mgr=" ( set "MACOS_PKG_MGR=!_A:~10!" & shift & goto :parse_args )
 if /i "!_A!"=="--online-remote-pkgs" ( set "ONLINE_REMOTE_PKGS=1" & set "VARIANT=online" & shift & goto :parse_args )
 if /i "!_A!"=="--pkg-base-url" ( set "PKG_BASE_URL=%~2" & shift & shift & goto :parse_args )
 if /i "!_A:~0,15!"=="--pkg-base-url=" ( set "PKG_BASE_URL=!_A:~15!" & shift & goto :parse_args )
@@ -131,7 +147,7 @@ mkdir "!WORK_DIR!\vol_stage\.background" 2>nul
 mkdir "!WORK_DIR!\vol_stage\Licenses" 2>nul
 
 set "_JQ_D=!WORK_DIR!\d.jq"
->"!_JQ_D!" echo [ ^(.name // "libscript-app"^), ^(.title // .name // "LibScript Deployment"^), ^(.version // "1.0.0"^) ] ^| .[]
+>"!_JQ_D!" echo [ ^(.name // .app_id // "libscript-app"^), ^(.title // .app_title // .name // .app_id // "LibScript Deployment"^), ^(.version // "1.0.0"^) ] ^| .[]
 "!JQ_BIN!" -r -f "!_JQ_D!" "!PKG_JSON!" > "!WORK_DIR!\d.txt"
 set "_N=0"
 for /f "usebackq delims=" %%V in ("!WORK_DIR!\d.txt") do (
@@ -178,12 +194,18 @@ if /i "!DMG_LAYOUT!"=="pkg-suite" (
     if "!_HAS_PB!"=="1" (
         copy /y "!PREBUILT_PKG!" "!WORK_DIR!\vol_stage\Install !APP_TITLE!.pkg" >nul
     ) else (
-        set "_PB_ARGS=--variant=!VARIANT!"
+        set "_PB_ARGS=--variant=!VARIANT! --pkg-mgr=!MACOS_PKG_MGR!"
+        if /i not "!VARIANT_POLICY!"=="libscript" set "_PB_ARGS=!_PB_ARGS! --variant=!VARIANT_POLICY!"
         if "!ONLINE_REMOTE_PKGS!"=="1" set "_PB_ARGS=!_PB_ARGS! --online-remote-pkgs"
         if not "!PKG_BASE_URL!"=="" set "_PB_ARGS=!_PB_ARGS! --pkg-base-url=!PKG_BASE_URL!"
         if not "!CACHE_DIR!"=="" set "_PB_ARGS=!_PB_ARGS! --cache-dir=!CACHE_DIR!"
         if not "!SOURCE_DIR!"=="" set "_PB_ARGS=!_PB_ARGS! --source-dir=!SOURCE_DIR!"
         call "!SCRIPT_DIR!\build_pkg.cmd" "!PKG_JSON!" "--out=!WORK_DIR!\vol_stage\Install !APP_TITLE!.pkg" !_PB_ARGS!
+        if exist "!WORK_DIR!\vol_stage\Install !APP_TITLE!.Brewfile" (
+            copy /y "!WORK_DIR!\vol_stage\Install !APP_TITLE!.Brewfile" "!WORK_DIR!\vol_stage\Brewfile" >nul
+            for %%D in ("!OUT_DMG!") do copy /y "!WORK_DIR!\vol_stage\Install !APP_TITLE!.Brewfile" "%%~dpnD.Brewfile" >nul
+            del /f /q "!WORK_DIR!\vol_stage\Install !APP_TITLE!.Brewfile" >nul 2>&1
+        )
     )
 )
 

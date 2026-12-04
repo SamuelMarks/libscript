@@ -8,6 +8,7 @@
 # Processed automatically during build or runtime via Vagrant (`LIBSCRIPT_TEST_TARGET=package-as vagrant up`).
 
 test_target = ENV['LIBSCRIPT_TEST_TARGET'] || 'package-as'
+variant_arg = ENV['LIBSCRIPT_VARIANT'] ? "--variant=#{ENV['LIBSCRIPT_VARIANT']}" : ''
 vm_name = ENV['VM_NAME'] || "windows-server-2025-test-#{test_target.gsub(/[^a-zA-Z0-9_-]/, '-')}"
 box_name = ENV['VAGRANT_BOX'] || 'bento/windows-2025'
 
@@ -39,7 +40,11 @@ Vagrant.configure("2") do |config|
         & "cmd.exe" "/c" "C:\\libscript\\tests\\test_package_as_kernels.cmd"
         exit $LASTEXITCODE
       }
-      & "cmd.exe" "/c" "C:\\libscript\\libscript.cmd install #{test_target}"
+      if ("#{test_target}" -eq "official-variants" -or "#{test_target}" -eq "distro-variants") {
+        & "cmd.exe" "/c" "C:\\libscript\\vagrant\\_common\\verify_official_variants.cmd"
+        exit $LASTEXITCODE
+      }
+      & "cmd.exe" "/c" "C:\\libscript\\libscript.cmd install #{test_target} #{variant_arg}"
       if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       & "cmd.exe" "/c" "C:\\libscript\\libscript.cmd test #{test_target}"
       exit $LASTEXITCODE

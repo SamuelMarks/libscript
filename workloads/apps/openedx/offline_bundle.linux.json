@@ -8,26 +8,32 @@
     "linux-x64": {
       "runtimes": {
         "python": {
-          "filename": "python-3.11.10-linux-x86_64.tar.gz",
-          "url": "https://github.com/indygreg/python-build-standalone/releases/download/20241016/cpython-3.11.10+20241016-x86_64-unknown-linux-gnu-install_only.tar.gz",
-          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-          "type": "tar.gz"
+          "filename": "Python-3.11.9.tgz",
+          "url": "https://www.python.org/ftp/python/3.11.9/Python-3.11.9.tgz",
+          "sha256": "e7de3240a8bc2b1e1ba5c81bf943f06861ff494b69fda990ce2722a504c6153d",
+          "type": "tgz"
         },
         "nodejs": {
-          "filename": "node-v20.18.0-linux-x64.tar.xz",
-          "url": "https://nodejs.org/dist/v20.18.0/node-v20.18.0-linux-x64.tar.xz",
-          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-          "type": "tar.xz"
+          "filename": "node-v20.10.0-linux-x64.tar.gz",
+          "url": "https://nodejs.org/dist/v20.10.0/node-v20.10.0-linux-x64.tar.gz",
+          "sha256": "d3f0908a9d9190a8525c5b9a716ed91bb57e908555841b0c47f75b2a001ff91b",
+          "type": "tar.gz"
         }
       }
     },
     "linux-arm64": {
       "runtimes": {
         "python": {
-          "filename": "python-3.11.10-linux-aarch64.tar.gz",
-          "url": "https://github.com/indygreg/python-build-standalone/releases/download/20241016/cpython-3.11.10+20241016-aarch64-unknown-linux-gnu-install_only.tar.gz",
+          "filename": "Python-3.11.9.tgz",
+          "url": "https://www.python.org/ftp/python/3.11.9/Python-3.11.9.tgz",
+          "sha256": "e7de3240a8bc2b1e1ba5c81bf943f06861ff494b69fda990ce2722a504c6153d",
+          "type": "tgz"
+        },
+        "nodejs": {
+          "filename": "node-v20.18.0-linux-arm64.tar.xz",
+          "url": "https://nodejs.org/dist/v20.18.0/node-v20.18.0-linux-arm64.tar.xz",
           "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-          "type": "tar.gz"
+          "type": "tar.xz"
         }
       }
     }
@@ -35,19 +41,19 @@
   "runtimes": {
     "python": {
       "name": "python",
-      "version": "3.11.10",
-      "filename": "python-3.11.10-linux-x86_64.tar.gz",
-      "url": "https://github.com/indygreg/python-build-standalone/releases/download/20241016/cpython-3.11.10+20241016-x86_64-unknown-linux-gnu-install_only.tar.gz",
-      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      "type": "tar.gz"
+      "version": "3.11.9",
+      "filename": "Python-3.11.9.tgz",
+      "url": "https://www.python.org/ftp/python/3.11.9/Python-3.11.9.tgz",
+      "sha256": "e7de3240a8bc2b1e1ba5c81bf943f06861ff494b69fda990ce2722a504c6153d",
+      "type": "tgz"
     },
     "nodejs": {
       "name": "nodejs",
-      "version": "20.18.0",
-      "filename": "node-v20.18.0-linux-x64.tar.xz",
-      "url": "https://nodejs.org/dist/v20.18.0/node-v20.18.0-linux-x64.tar.xz",
-      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      "type": "tar.xz"
+      "version": "20.10.0",
+      "filename": "node-v20.10.0-linux-x64.tar.gz",
+      "url": "https://nodejs.org/dist/v20.10.0/node-v20.10.0-linux-x64.tar.gz",
+      "sha256": "d3f0908a9d9190a8525c5b9a716ed91bb57e908555841b0c47f75b2a001ff91b",
+      "type": "tar.gz"
     }
   },
   "databases": {
@@ -55,7 +61,7 @@
       "name": "mysql",
       "version": "8.0.40",
       "filename": "mysql-8.0.40-linux-glibc2.28-x86_64.tar.xz",
-      "url": "https://dev.mysql.com/get/Downloads/MySQL-8.0/mysql-8.0.40-linux-glibc2.28-x86_64.tar.xz",
+      "url": "https://cdn.mysql.com/archives/mysql-8.0/mysql-8.0.40-linux-glibc2.28-x86_64.tar.xz",
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "port": 3306,
       "type": "tar.xz"
@@ -63,7 +69,7 @@
     "redis": {
       "name": "redis",
       "version": "7.2.5",
-      "filename": "redis-7.2.5-linux-x86_64.tar.gz",
+      "filename": "redis-7.2.5.tar.gz",
       "url": "https://download.redis.io/releases/redis-7.2.5.tar.gz",
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "port": 6379,
@@ -77,6 +83,25 @@
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "port": 27017,
       "type": "tgz"
+    },
+    "meilisearch": {
+      "name": "meilisearch",
+      "version": "1.9.0",
+      "filename": "meilisearch-linux-amd64",
+      "url": "https://github.com/meilisearch/meilisearch/releases/download/v1.9.0/meilisearch-linux-amd64",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "port": 7700,
+      "type": "binary"
+    }
+  },
+  "webservers": {
+    "caddy": {
+      "name": "caddy",
+      "version": "2.8.4",
+      "filename": "caddy_2.8.4_linux_amd64.tar.gz",
+      "url": "https://github.com/caddyserver/caddy/releases/download/v2.8.4/caddy_2.8.4_linux_amd64.tar.gz",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "port": 80
     }
   },
   "wheels": {
@@ -86,8 +111,15 @@
         "name": "gunicorn",
         "version": "23.0.0",
         "filename": "gunicorn-23.0.0-py3-none-any.whl",
-        "url": "https://files.pythonhosted.org/packages/py3/g/gunicorn/gunicorn-23.0.0-py3-none-any.whl",
-        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        "url": "https://files.pythonhosted.org/packages/cb/7d/6dac2a6e1eba33ee43f318edbed4ff29151a49b5d37f080aad1e6469bca4/gunicorn-23.0.0-py3-none-any.whl",
+        "sha256": "ec400d38950de4dfd418cff8328b2c8faed0edb0d517d3394e457c317908ca4d"
+      },
+      {
+        "name": "django",
+        "version": "4.2.16",
+        "filename": "Django-4.2.16-py3-none-any.whl",
+        "url": "https://files.pythonhosted.org/packages/94/2c/6b6c7e493d5ea789416918658ebfa16be7a64c77610307497ed09a93c8c4/Django-4.2.16-py3-none-any.whl",
+        "sha256": "1ddc333a16fc139fd253035a1606bb24261951bbc3a6ca256717fa06cc41a898"
       }
     ]
   },
@@ -96,16 +128,19 @@
     "release_tag": "release/verawood.1",
     "archive_filename": "edx-platform-verawood.1.tar.gz",
     "archive_url": "https://github.com/openedx/edx-platform/archive/refs/tags/open-release/verawood.1.tar.gz",
-    "archive_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "archive_sha256": "830914c1dba85c24f67934d27f0b03bf2ec75afa8b6ddf7d9fd9b57bb46d7c3f",
     "extract_target": "/opt/libscript/openedx/edx-platform"
   },
   "checksums": {
-    "python-3.11.10-linux-x86_64.tar.gz": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "node-v20.18.0-linux-x64.tar.xz": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "Python-3.11.9.tgz": "e7de3240a8bc2b1e1ba5c81bf943f06861ff494b69fda990ce2722a504c6153d",
+    "node-v20.10.0-linux-x64.tar.gz": "d3f0908a9d9190a8525c5b9a716ed91bb57e908555841b0c47f75b2a001ff91b",
     "mysql-8.0.40-linux-glibc2.28-x86_64.tar.xz": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "redis-7.2.5-linux-x86_64.tar.gz": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "redis-7.2.5.tar.gz": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "mongodb-linux-x86_64-debian12-7.0.14.tgz": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "gunicorn-23.0.0-py3-none-any.whl": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "edx-platform-verawood.1.tar.gz": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    "meilisearch-linux-amd64": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "caddy_2.8.4_linux_amd64.tar.gz": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "gunicorn-23.0.0-py3-none-any.whl": "ec400d38950de4dfd418cff8328b2c8faed0edb0d517d3394e457c317908ca4d",
+    "Django-4.2.16-py3-none-any.whl": "1ddc333a16fc139fd253035a1606bb24261951bbc3a6ca256717fa06cc41a898",
+    "edx-platform-verawood.1.tar.gz": "830914c1dba85c24f67934d27f0b03bf2ec75afa8b6ddf7d9fd9b57bb46d7c3f"
   }
 }

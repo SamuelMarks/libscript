@@ -1,7 +1,10 @@
 # WiX Windows Installer (.msi) Architecture & Packaging Guide
 
 This guide documents the Windows Installer (.msi) package generation infrastructure in LibScript,
-authored via the WiX (Windows Installer XML) toolset and portable cross-compilers (`wixl`).
+authored via the WiX (Windows Installer XML) toolset and portable cross-compilers (`wixl`). For
+`--variant=distro` WinGet (`winget` / `.configuration.dsc.yaml`), Chocolatey (`choco`), and Scoop
+(`scoop`) reuse, see [CHOOSE_OFFICIAL_GUIDE.md](CHOOSE_OFFICIAL_GUIDE.md) and
+[TODO_PLAN.md](TODO_PLAN.md).
 
 ## Overview
 

@@ -70,7 +70,11 @@ if defined pkg_type (
     if /i "%pkg_type%"=="deb" ( set "OUT_FILE=!LIBSCRIPT_ROOT_DIR!\build\packages\deb\LibScriptInstaller" & set "_DEFAULT_OUT_SET=1" )
     if /i "%pkg_type%"=="rpm" ( set "OUT_FILE=!LIBSCRIPT_ROOT_DIR!\build\packages\rpm\LibScriptInstaller" & set "_DEFAULT_OUT_SET=1" )
     if /i "%pkg_type%"=="apk" ( set "OUT_FILE=!LIBSCRIPT_ROOT_DIR!\build\packages\apk\LibScriptInstaller" & set "_DEFAULT_OUT_SET=1" )
+    if /i "%pkg_type%"=="txz" ( set "OUT_FILE=!LIBSCRIPT_ROOT_DIR!\build\packages\txz\LibScriptInstaller" & set "_DEFAULT_OUT_SET=1" )
+    if /i "%pkg_type%"=="p5p" ( set "OUT_FILE=!LIBSCRIPT_ROOT_DIR!\build\packages\p5p\LibScriptInstaller" & set "_DEFAULT_OUT_SET=1" )
+    if /i "%pkg_type%"=="ips" ( set "OUT_FILE=!LIBSCRIPT_ROOT_DIR!\build\packages\p5p\LibScriptInstaller" & set "_DEFAULT_OUT_SET=1" )
     if not exist "!LIBSCRIPT_ROOT_DIR!\build\packages\%pkg_type%" mkdir "!LIBSCRIPT_ROOT_DIR!\build\packages\%pkg_type%" 2>nul
+    if /i "%pkg_type%"=="ips" if not exist "!LIBSCRIPT_ROOT_DIR!\build\packages\p5p" mkdir "!LIBSCRIPT_ROOT_DIR!\build\packages\p5p" 2>nul
     if /i "%pkg_type%"=="innosetup" if not exist "!LIBSCRIPT_ROOT_DIR!\build\packages\exe" mkdir "!LIBSCRIPT_ROOT_DIR!\build\packages\exe" 2>nul
     if /i "%pkg_type%"=="nsis" if not exist "!LIBSCRIPT_ROOT_DIR!\build\packages\exe" mkdir "!LIBSCRIPT_ROOT_DIR!\build\packages\exe" 2>nul
 )
@@ -122,6 +126,9 @@ set "USE_REMOTE_LINUX=0"
 set "FORCE_CROSS=0"
 if "%LIBSCRIPT_FORCE_CROSS_LINUX_PKG%"=="1" set "FORCE_CROSS=1"
 set "PURGE_ON_UNINSTALL=0"
+set "EMIT_JAILFILE=0"
+set "JAILFILE_OUT="
+set "JAIL_FORMAT=ocijail"
 set "_OUT_EXPLICIT=0"
 set "pos_args="
 goto :args_loop
@@ -207,17 +214,46 @@ if /i "!_A:~0,14!"=="--finish-body=" ( set "FINISH_TEXT=!_A:~14!" & shift & goto
 if /i "!_A!"=="--offline" ( set "OFFLINE=1" & set "VARIANT=offline" & set "ONLINE_REMOTE_PKGS=0" & set "ONLINE_REMOTE_REPO=0" & shift & goto :args_loop )
 if /i "!_A!"=="--online" ( set "OFFLINE=0" & set "VARIANT=online" & shift & goto :args_loop )
 if /i "!_A!"=="--variant" (
-    set "VARIANT=%~2"
-    if /i "!VARIANT!"=="offline" ( set "OFFLINE=1" & set "ONLINE_REMOTE_PKGS=0" & set "ONLINE_REMOTE_REPO=0" ) else ( set "OFFLINE=0" )
+    set "_CIA_V=%~2"
+    if /i "!_CIA_V!"=="offline" (
+        set "VARIANT=offline" & set "OFFLINE=1" & set "ONLINE_REMOTE_PKGS=0" & set "ONLINE_REMOTE_REPO=0"
+    ) else if /i "!_CIA_V!"=="online" (
+        set "VARIANT=online" & set "OFFLINE=0"
+    ) else (
+        set "LIBSCRIPT_CLI_VARIANT=!_CIA_V!" & set "LIBSCRIPT_VARIANT=!_CIA_V!"
+    )
     shift & shift
     goto :args_loop
 )
 if /i "!_A:~0,10!"=="--variant=" (
-    set "VARIANT=!_A:~10!"
-    if /i "!VARIANT!"=="offline" ( set "OFFLINE=1" & set "ONLINE_REMOTE_PKGS=0" & set "ONLINE_REMOTE_REPO=0" ) else ( set "OFFLINE=0" )
+    set "_CIA_V=!_A:~10!"
+    if /i "!_CIA_V!"=="offline" (
+        set "VARIANT=offline" & set "OFFLINE=1" & set "ONLINE_REMOTE_PKGS=0" & set "ONLINE_REMOTE_REPO=0"
+    ) else if /i "!_CIA_V!"=="online" (
+        set "VARIANT=online" & set "OFFLINE=0"
+    ) else (
+        set "LIBSCRIPT_CLI_VARIANT=!_CIA_V!" & set "LIBSCRIPT_VARIANT=!_CIA_V!"
+    )
     shift
     goto :args_loop
 )
+if /i "!_A!"=="--prefer-distro" ( set "LIBSCRIPT_CLI_VARIANT=distro" & set "LIBSCRIPT_VARIANT=distro" & shift & goto :args_loop )
+if /i "!_A!"=="--choose-official" ( set "LIBSCRIPT_CLI_VARIANT=distro" & set "LIBSCRIPT_VARIANT=distro" & shift & goto :args_loop )
+if /i "!_A!"=="--prefer-libscript" ( set "LIBSCRIPT_CLI_VARIANT=libscript" & set "LIBSCRIPT_VARIANT=libscript" & shift & goto :args_loop )
+if /i "!_A!"=="--distro-components" ( set "LIBSCRIPT_DISTRO_COMPONENTS=%~2" & shift & shift & goto :args_loop )
+if /i "!_A:~0,20!"=="--distro-components=" ( set "LIBSCRIPT_DISTRO_COMPONENTS=!_A:~20!" & shift & goto :args_loop )
+if /i "!_A!"=="--libscript-components" ( set "LIBSCRIPT_LIBSCRIPT_COMPONENTS=%~2" & shift & shift & goto :args_loop )
+if /i "!_A:~0,23!"=="--libscript-components=" ( set "LIBSCRIPT_LIBSCRIPT_COMPONENTS=!_A:~23!" & shift & goto :args_loop )
+if /i "!_A!"=="--version-policy" ( set "LIBSCRIPT_CLI_VERSION_POLICY=%~2" & set "LIBSCRIPT_VERSION_POLICY=%~2" & shift & shift & goto :args_loop )
+if /i "!_A:~0,17!"=="--version-policy=" ( set "LIBSCRIPT_CLI_VERSION_POLICY=!_A:~17!" & set "LIBSCRIPT_VERSION_POLICY=!_A:~17!" & shift & goto :args_loop )
+if /i "!_A!"=="--strict-variant" ( set "LIBSCRIPT_STRICT_VARIANT=1" & set "LIBSCRIPT_CLI_VARIANT_FALLBACK=error" & set "LIBSCRIPT_VARIANT_FALLBACK=error" & shift & goto :args_loop )
+if /i "!_A!"=="--no-variant-fallback" ( set "LIBSCRIPT_STRICT_VARIANT=1" & set "LIBSCRIPT_CLI_VARIANT_FALLBACK=error" & set "LIBSCRIPT_VARIANT_FALLBACK=error" & shift & goto :args_loop )
+if /i "!_A!"=="--target-distro" ( set "LIBSCRIPT_TARGET_DISTRO=%~2" & shift & shift & goto :args_loop )
+if /i "!_A:~0,16!"=="--target-distro=" ( set "LIBSCRIPT_TARGET_DISTRO=!_A:~16!" & shift & goto :args_loop )
+if /i "!_A!"=="--pkg-mgr" ( set "LIBSCRIPT_PKG_MGR=%~2" & shift & shift & goto :args_loop )
+if /i "!_A:~0,10!"=="--pkg-mgr=" ( set "LIBSCRIPT_PKG_MGR=!_A:~10!" & shift & goto :args_loop )
+if /i "!_A!"=="--docker-runtime-reuse" ( set "DOCKER_RUNTIME_REUSE=%~2" & shift & shift & goto :args_loop )
+if /i "!_A:~0,23!"=="--docker-runtime-reuse=" ( set "DOCKER_RUNTIME_REUSE=!_A:~23!" & shift & goto :args_loop )
 if /i "!_A!"=="--online-remote-pkgs" ( set "ONLINE_REMOTE_PKGS=1" & set "OFFLINE=0" & set "VARIANT=online" & shift & goto :args_loop )
 if /i "!_A!"=="--pkg-base-url" ( set "PKG_BASE_URL=%~2" & shift & shift & goto :args_loop )
 if /i "!_A:~0,15!"=="--pkg-base-url=" ( set "PKG_BASE_URL=!_A:~15!" & shift & goto :args_loop )
@@ -232,14 +268,39 @@ if /i "!_A!"=="--apk-key-name" ( set "APK_KEY_NAME=%~2" & shift & shift & goto :
 if /i "!_A:~0,15!"=="--apk-key-name=" ( set "APK_KEY_NAME=!_A:~15!" & shift & goto :args_loop )
 if /i "!_A!"=="--with-repo" ( set "WITH_REPO=1" & shift & goto :args_loop )
 if /i "!_A!"=="--emit-script" ( set "EMIT_SCRIPT=1" & shift & goto :args_loop )
-if /i "!_A!"=="--multi-package" ( set "MULTI_PACKAGE=1" & shift & goto :args_loop )
-if /i "!_A!"=="--monolithic" ( set "MULTI_PACKAGE=0" & shift & goto :args_loop )
+if /i "!_A!"=="--multi-package" ( set "MULTI_PACKAGE=1" & set "DOCKER_TOPOLOGY=compose" & shift & goto :args_loop )
+if /i "!_A!"=="--multi-dockerfile" ( set "MULTI_PACKAGE=1" & set "DOCKER_TOPOLOGY=compose" & shift & goto :args_loop )
+if /i "!_A!"=="--compose" ( set "MULTI_PACKAGE=1" & set "DOCKER_TOPOLOGY=compose" & shift & goto :args_loop )
+if /i "!_A!"=="--monolithic" ( set "MULTI_PACKAGE=0" & set "DOCKER_TOPOLOGY=monolithic" & shift & goto :args_loop )
+if /i "!_A!"=="--mega-dockerfile" ( set "MULTI_PACKAGE=0" & set "DOCKER_TOPOLOGY=monolithic" & shift & goto :args_loop )
+if /i "!_A!"=="--single-dockerfile" ( set "MULTI_PACKAGE=0" & set "DOCKER_TOPOLOGY=monolithic" & shift & goto :args_loop )
+if /i "!_A!"=="--topology" ( set "DOCKER_TOPOLOGY=%~2" & shift & shift & goto :args_loop )
+if /i "!_A:~0,11!"=="--topology=" ( set "DOCKER_TOPOLOGY=!_A:~11!" & shift & goto :args_loop )
+if /i "!_A!"=="--image-strategy" ( set "DOCKER_IMAGE_STRATEGY=%~2" & shift & shift & goto :args_loop )
+if /i "!_A:~0,17!"=="--image-strategy=" ( set "DOCKER_IMAGE_STRATEGY=!_A:~17!" & shift & goto :args_loop )
+if /i "!_A!"=="--reuse-official-images" ( set "DOCKER_IMAGE_STRATEGY=official-backing" & shift & goto :args_loop )
+if /i "!_A!"=="--no-official-images" ( set "DOCKER_IMAGE_STRATEGY=all-custom" & shift & goto :args_loop )
+if /i "!_A!"=="--all-custom" ( set "DOCKER_IMAGE_STRATEGY=all-custom" & shift & goto :args_loop )
+if /i "!_A!"=="--official-components" ( set "DOCKER_OFFICIAL_COMPONENTS=%~2" & shift & shift & goto :args_loop )
+if /i "!_A:~0,22!"=="--official-components=" ( set "DOCKER_OFFICIAL_COMPONENTS=!_A:~22!" & shift & goto :args_loop )
+if /i "!_A!"=="--custom-components" ( set "DOCKER_CUSTOM_COMPONENTS=%~2" & shift & shift & goto :args_loop )
+if /i "!_A:~0,20!"=="--custom-components=" ( set "DOCKER_CUSTOM_COMPONENTS=!_A:~20!" & shift & goto :args_loop )
+if /i "!_A!"=="--add-checksum" ( set "DOCKER_ADD_CHECKSUM=1" & shift & goto :args_loop )
+if /i "!_A!"=="--no-add-checksum" ( set "DOCKER_ADD_CHECKSUM=0" & shift & goto :args_loop )
 if /i "!_A!"=="--app-payload-dir" ( set "APP_PAYLOAD_DIR=%~2" & shift & shift & goto :args_loop )
 if /i "!_A:~0,18!"=="--app-payload-dir=" ( set "APP_PAYLOAD_DIR=!_A:~18!" & shift & goto :args_loop )
 if /i "!_A!"=="--use-remote-linux" ( set "USE_REMOTE_LINUX=1" & shift & goto :args_loop )
 if /i "!_A!"=="--force-cross" ( set "FORCE_CROSS=1" & shift & goto :args_loop )
 if /i "!_A!"=="--fast-smoke" ( set "LIBSCRIPT_FAST_SMOKE_PAYLOAD=1" & shift & goto :args_loop )
 if /i "!_A!"=="--purge-on-uninstall" ( set "PURGE_ON_UNINSTALL=1" & shift & goto :args_loop )
+if /i "!_A!"=="--jailfile" ( set "EMIT_JAILFILE=1" & shift & goto :args_loop )
+if /i "!_A!"=="--with-jailfile" ( set "EMIT_JAILFILE=1" & shift & goto :args_loop )
+if /i "!_A:~0,11!"=="--jailfile=" ( set "EMIT_JAILFILE=1" & set "JAILFILE_OUT=!_A:~11!" & shift & goto :args_loop )
+if /i "!_A:~0,16!"=="--with-jailfile=" ( set "EMIT_JAILFILE=1" & set "JAILFILE_OUT=!_A:~16!" & shift & goto :args_loop )
+if /i "!_A!"=="--jail-format" ( set "EMIT_JAILFILE=1" & set "JAIL_FORMAT=%~2" & shift & shift & goto :args_loop )
+if /i "!_A:~0,14!"=="--jail-format=" ( set "EMIT_JAILFILE=1" & set "JAIL_FORMAT=!_A:~14!" & shift & goto :args_loop )
+if /i "!_A!"=="--ocijail" ( set "EMIT_JAILFILE=1" & set "JAIL_FORMAT=ocijail" & shift & goto :args_loop )
+if /i "!_A!"=="--bastillefile" ( set "EMIT_JAILFILE=1" & set "JAIL_FORMAT=bastille" & shift & goto :args_loop )
 if "!_A:~0,1!"=="-" (
     echo Error: Unknown option !_A! 1>&2
     exit /b 1
@@ -334,6 +395,21 @@ endlocal & (
     set "USE_REMOTE_LINUX=%USE_REMOTE_LINUX%"
     set "FORCE_CROSS=%FORCE_CROSS%"
     set "PURGE_ON_UNINSTALL=%PURGE_ON_UNINSTALL%"
+    set "EMIT_JAILFILE=%EMIT_JAILFILE%"
+    set "JAILFILE_OUT=%JAILFILE_OUT%"
+    set "JAIL_FORMAT=%JAIL_FORMAT%"
+    set "LIBSCRIPT_CLI_VARIANT=%LIBSCRIPT_CLI_VARIANT%"
+    set "LIBSCRIPT_VARIANT=%LIBSCRIPT_VARIANT%"
+    set "LIBSCRIPT_DISTRO_COMPONENTS=%LIBSCRIPT_DISTRO_COMPONENTS%"
+    set "LIBSCRIPT_LIBSCRIPT_COMPONENTS=%LIBSCRIPT_LIBSCRIPT_COMPONENTS%"
+    set "LIBSCRIPT_CLI_VERSION_POLICY=%LIBSCRIPT_CLI_VERSION_POLICY%"
+    set "LIBSCRIPT_VERSION_POLICY=%LIBSCRIPT_VERSION_POLICY%"
+    set "LIBSCRIPT_STRICT_VARIANT=%LIBSCRIPT_STRICT_VARIANT%"
+    set "LIBSCRIPT_CLI_VARIANT_FALLBACK=%LIBSCRIPT_CLI_VARIANT_FALLBACK%"
+    set "LIBSCRIPT_VARIANT_FALLBACK=%LIBSCRIPT_VARIANT_FALLBACK%"
+    set "LIBSCRIPT_TARGET_DISTRO=%LIBSCRIPT_TARGET_DISTRO%"
+    set "LIBSCRIPT_PKG_MGR=%LIBSCRIPT_PKG_MGR%"
+    set "DOCKER_RUNTIME_REUSE=%DOCKER_RUNTIME_REUSE%"
     set "pos_args=%pos_args%"
 )
 exit /b 0

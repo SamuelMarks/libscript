@@ -668,7 +668,7 @@ function Audit-File {
                 }
             }
         } elseif ($ext -eq "cmd" -or $ext -eq "bat") {
-            if ($normPath -notmatch '(engine/common/(pkg_mgr|daemonize)|_lib/utilities/(curl|wget|aria2)/test|synthesis/formats/docker_compose)\.cmd$') {
+            if ($normPath -notmatch '(engine/common/(pkg_mgr|daemonize)|_lib/utilities/(curl|wget|aria2)/test|synthesis/formats/docker.*|synthesis/docker/.*)\.cmd$') {
                 $rawFetchCmd = Select-String -Path $FilePath -Pattern '(Invoke-WebRequest|Invoke-RestMethod|[\s"]iwr\s|[\s"]irm\s|certutil\s+-urlcache|curl(\.exe)?\s+(--(silent|location|fail|output)|-[a-zA-Z0-9]*[sSfLOo]))' -Context 1,0 | Where-Object { $_.Line -notmatch '^\s*(::|rem\s|echo\s)' -and $_.Line -notmatch '(127\.0\.0\.1|localhost|--cacert|libscript-allow-raw-(fetch|curl))' -and (($_.Context.PreContext -join '') -notmatch 'libscript-allow-raw-(fetch|curl)') }
                 if ($rawFetchCmd) {
                     Log-Violation -File $FilePath -Rule "RAW_NETWORK_FETCH" -Details "Raw network call in batch script (delegate to pkg_mgr.cmd)."

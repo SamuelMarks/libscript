@@ -1,7 +1,8 @@
 @echo off
 :: # LibScript Common Setup Entrypoint (Windows Batch)
 :: ## Overview
-:: Standardized entrypoint for component installation on Windows. Resolves root, checks privileges, and delegates to setup scripts.
+:: Standardized entrypoint for component installation on Windows, integrating deterministic
+:: `libscript` vs `distro` (`winget`/`choco`/`scoop`) variant resolution (`variant_resolver.cmd`) and receipt tracking.
 :: ## Usage
 :: Your component's `setup.cmd` should call this.
 
@@ -17,7 +18,6 @@ if defined STACK (
     )
 )
 set "STACK=%STACK%:!THIS_FILE!:"
-
 
 set "SCRIPT_DIR=%~dp0"
 if "%SCRIPT_DIR:~-1%"=="\" set "SCRIPT_DIR=%SCRIPT_DIR:~0,-1%"
@@ -50,9 +50,9 @@ goto :find_root
 :: ## root_found
 :: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
-
-:: Source logging
 set "LOG_CMD=!LIBSCRIPT_ROOT_DIR!\engine\common\log.cmd"
+set "VR_CMD=!LIBSCRIPT_ROOT_DIR!\engine\common\variant_resolver.cmd"
+set "PM_CMD=!LIBSCRIPT_ROOT_DIR!\engine\common\pkg_mgr.cmd"
 
 if not "%~1"=="" (
     set "_SB_SUB=%~1"
@@ -62,7 +62,6 @@ if not "%~1"=="" (
     )
 )
 
-:: Resolve target component directory
 set "TARGET_DIR="
 if not "%CALLER_FILE%"=="" (
     for %%I in ("%CALLER_FILE%") do set "TARGET_DIR=%%~dpI"
@@ -71,7 +70,6 @@ if "%TARGET_DIR:~-1%"=="\" set "TARGET_DIR=%TARGET_DIR:~0,-1%"
 if "%TARGET_DIR%"=="" set "TARGET_DIR=%CD%"
 if /i "%TARGET_DIR%"=="!LIBSCRIPT_ROOT_DIR!\engine\common" set "TARGET_DIR=%CD%"
 
-:: Relocate target paths cleanly when staging into LIBSCRIPT_TARGET_SYSROOT
 if defined LIBSCRIPT_TARGET_SYSROOT (
     if not "!LIBSCRIPT_TARGET_SYSROOT!"=="/" if not "!LIBSCRIPT_TARGET_SYSROOT!"=="\" (
         if /i "%LIBSCRIPT_TARGET_OS%"=="reactos" (
@@ -93,7 +91,99 @@ if defined LIBSCRIPT_TARGET_SYSROOT (
     )
 )
 
-:: Privilege Check (only when explicitly requested or using system package manager)
+set "_SB_COMP=%PACKAGE_NAME%"
+if "!_SB_COMP!"=="" (
+    for %%I in ("%TARGET_DIR%") do set "_SB_COMP=%%~nxI"
+)
+set "_SB_VER=%VERSION%"
+if "!_SB_VER!"=="" set "_SB_VER=latest"
+set "_SB_ACT=%ACTION%"
+if "!_SB_ACT!"=="" set "_SB_ACT=install"
+
+:: Resolve effective variant via variant_resolver.cmd
+set "EFFECTIVE_VARIANT=libscript"
+set "EFFECTIVE_PKG_MGR=libscript"
+set "EFFECTIVE_DISTRO_PKGS="
+if exist "!VR_CMD!" (
+    call "!VR_CMD!" :libscript_resolve_variant "!_SB_COMP!" "!_SB_VER!" "!_SB_ACT!"
+    set "EFFECTIVE_VARIANT=!LIBSCRIPT_WINNING_VARIANT!"
+    if /i "!LIBSCRIPT_WINNING_POLICY!"=="vendor-repo" set "EFFECTIVE_VARIANT=vendor-repo"
+    if /i "!LIBSCRIPT_WINNING_POLICY!"=="from-source" set "EFFECTIVE_VARIANT=from-source"
+)
+
+if /i "!EFFECTIVE_VARIANT!"=="distro" (
+    set "_SB_PLAT=!LIBSCRIPT_TARGET_OS!"
+    if "!_SB_PLAT!"=="" set "_SB_PLAT=windows"
+    set "EFFECTIVE_PKG_MGR=!LIBSCRIPT_PKG_MGR!"
+    if "!EFFECTIVE_PKG_MGR!"=="" set "EFFECTIVE_PKG_MGR=winget"
+    call "!VR_CMD!" :libscript_resolve_distro_pkg_spec "!_SB_COMP!" "!_SB_VER!" "!_SB_PLAT!" "!EFFECTIVE_PKG_MGR!"
+    set "EFFECTIVE_DISTRO_PKGS=!RESOLVED_DISTRO_PKGS!"
+    if "!EFFECTIVE_DISTRO_PKGS!"=="" (
+        call "!VR_CMD!" :libscript_check_version_policy "!_SB_COMP!" "!_SB_VER!" "__UNSUPPORTED__"
+        if "!errorlevel!"=="65" exit /b 65
+        set "EFFECTIVE_VARIANT=libscript"
+        set "EFFECTIVE_PKG_MGR=libscript"
+    ) else (
+        call "!VR_CMD!" :libscript_probe_distro_candidate_version "!_SB_COMP!" "!EFFECTIVE_PKG_MGR!" "!EFFECTIVE_DISTRO_PKGS!" >nul 2>&1
+        if not "!PROBED_CANDIDATE_VERSION!"=="" (
+            call "!VR_CMD!" :libscript_check_version_policy "!_SB_COMP!" "!_SB_VER!" "!PROBED_CANDIDATE_VERSION!"
+            if "!errorlevel!"=="65" exit /b 65
+            if "!errorlevel!"=="2" (
+                set "EFFECTIVE_VARIANT=libscript"
+                set "EFFECTIVE_PKG_MGR=libscript"
+                set "EFFECTIVE_DISTRO_PKGS="
+            )
+        )
+    )
+)
+
+if /i "!EFFECTIVE_VARIANT!"=="distro" (
+    call "!VR_CMD!" :libscript_resolve_distro_paths "!_SB_COMP!" "!_SB_PLAT!" "!EFFECTIVE_PKG_MGR!" "!_SB_VER!" >nul 2>&1
+    if /i "!_SB_ACT!"=="install" goto :sb_distro_install
+    if /i "!_SB_ACT!"=="setup" goto :sb_distro_install
+    if /i "!_SB_ACT!"=="use" (
+        call "!VR_CMD!" :libscript_distro_use "!_SB_COMP!" "!_SB_VER!"
+        exit /b !errorlevel!
+    )
+    if /i "!_SB_ACT!"=="ls" (
+        echo distro ^(!EFFECTIVE_PKG_MGR!: !EFFECTIVE_DISTRO_PKGS!^)
+        exit /b 0
+    )
+    if /i "!_SB_ACT!"=="start" goto :sb_distro_svc
+    if /i "!_SB_ACT!"=="stop" goto :sb_distro_svc
+    if /i "!_SB_ACT!"=="restart" goto :sb_distro_svc
+    if /i "!_SB_ACT!"=="status" goto :sb_distro_svc
+    if /i "!_SB_ACT!"=="health" goto :sb_distro_svc
+    if /i "!_SB_ACT!"=="logs" goto :sb_distro_svc
+    exit /b 0
+)
+goto :sb_native_flow
+
+:: ## sb_distro_install
+:: Installs Windows/distro native packages idempotently and records install_receipt.json.
+:sb_distro_install
+set "_SB_PRE=false"
+call "!PM_CMD!" :libscript_are_distro_pkgs_installed "!EFFECTIVE_PKG_MGR!" "!EFFECTIVE_DISTRO_PKGS!" >nul 2>&1
+if not errorlevel 1 set "_SB_PRE=true"
+call "!PM_CMD!" :libscript_install_distro_pkgs "!EFFECTIVE_PKG_MGR!" "!EFFECTIVE_DISTRO_PKGS!"
+if errorlevel 1 exit /b !errorlevel!
+call "!VR_CMD!" :libscript_write_install_receipt "!_SB_COMP!" "distro" "!_SB_VER!" "!EFFECTIVE_PKG_MGR!" "!EFFECTIVE_DISTRO_PKGS!" "!DISTRO_SERVICE_UNIT!" "!_SB_PRE!"
+call "!VR_CMD!" :libscript_distro_use "!_SB_COMP!" "!_SB_VER!" >nul 2>&1
+exit /b 0
+
+:: ## sb_distro_svc
+:: Routes service actions for distro-installed Windows components to service.cmd.
+:sb_distro_svc
+set "_SB_UNIT=!LIBSCRIPT_SERVICE_NAME!"
+if "!_SB_UNIT!"=="" set "_SB_UNIT=!DISTRO_SERVICE_UNIT!"
+if "!_SB_UNIT!"=="" set "_SB_UNIT=!_SB_COMP!"
+set "STACK="
+call "!LIBSCRIPT_ROOT_DIR!\engine\common\service.cmd" "!_SB_ACT!" "!_SB_UNIT!"
+exit /b !errorlevel!
+
+:: ## sb_native_flow
+:: Continues standard native Windows component setup delegation.
+:sb_native_flow
 set "_SB_NEED_ADMIN=0"
 if "%LIBSCRIPT_REQUIRE_ADMIN%"=="1" set "_SB_NEED_ADMIN=1"
 if /I "%LIBSCRIPT_DEFAULT_INSTALL_METHOD%"=="system" set "_SB_NEED_ADMIN=1"
@@ -112,7 +202,6 @@ if "!_SB_NEED_ADMIN!"=="1" (
     )
 )
 
-:: Delegate to specific setup script
 set "SETUP_ERR=1"
 set "STACK="
 if exist "%TARGET_DIR%\setup_windows.cmd" (
@@ -136,70 +225,60 @@ if exist "%TARGET_DIR%\setup_windows.cmd" (
     exit /b 1
 )
 
-if "!SETUP_ERR!" equ "0" exit /b 0
+if "!SETUP_ERR!" equ "0" (
+    if /i "!_SB_ACT!"=="install" (
+        if exist "!VR_CMD!" call "!VR_CMD!" :libscript_write_install_receipt "!_SB_COMP!" "!EFFECTIVE_VARIANT!" "!_SB_VER!" "libscript" "" "libscript_!_SB_COMP!" "false" >nul 2>&1
+    )
+    exit /b 0
+)
 
 if not "%ACTION%"=="" (
     if /i not "%ACTION%"=="install" exit /b !SETUP_ERR!
 )
 
-:: Resolve package name for fallback
-if "%PACKAGE_NAME%"=="" (
-    for %%I in ("%TARGET_DIR%") do set "PACKAGE_NAME=%%~nxI"
-)
-
+if "%PACKAGE_NAME%"=="" set "PACKAGE_NAME=!_SB_COMP!"
 if "%LIBSCRIPT_FORCE_SYSTEM_PKG_MGR%"=="1" exit /b !SETUP_ERR!
 if defined _LS_ACTIVE_COMP_DEPS (
     echo "!_LS_ACTIVE_COMP_DEPS!" | findstr /I /C:":!PACKAGE_NAME!:" >nul 2>&1
     if not errorlevel 1 exit /b !SETUP_ERR!
 )
 
-:: Fallback to Windows Package Managers via pkg_mgr.cmd
 call "!LOG_CMD!" :log_info "Native setup failed. Attempting package manager fallback for !PACKAGE_NAME!..."
 set "_SB_SAVED_FORCE_SYS=%LIBSCRIPT_FORCE_SYSTEM_PKG_MGR%"
 set "LIBSCRIPT_FORCE_SYSTEM_PKG_MGR=1"
 set "STACK="
-call "!LIBSCRIPT_ROOT_DIR!\engine\common\pkg_mgr.cmd" :libscript_depends "!PACKAGE_NAME!"
+call "!PM_CMD!" :libscript_depends "!PACKAGE_NAME!"
 set "_SB_FB_ERR=!errorlevel!"
 set "LIBSCRIPT_FORCE_SYSTEM_PKG_MGR=!_SB_SAVED_FORCE_SYS!"
 if "!_SB_FB_ERR!" equ "0" exit /b 0
 
 exit /b !SETUP_ERR!
 
-
 :: ## libscript_install_binary
 :: Installs a downloaded binary into the component version directory and updates aliases.
 :libscript_install_binary
 set "src_path=%~1"
 set "bin_name=%~2"
-
 if "%PREFIX%"=="" (
     set "dest_dir=%USERPROFILE%\.local\bin"
 ) else (
     set "dest_dir=%PREFIX%"
 )
-
 if not exist "%dest_dir%" mkdir "%dest_dir%"
-
-:: Try SystemRoot if requested and admin
 copy /y "%src_path%" "%SystemRoot%\" >nul 2>&1
 if not errorlevel 1 (
     call "!LOG_CMD!" :log_info "%bin_name% installed to %SystemRoot%"
     exit /b 0
 )
-
-:: Fallback to user bin
 copy /y "%src_path%" "%dest_dir%\%bin_name%" >nul 2>&1
 if not errorlevel 1 (
     call "!LOG_CMD!" :log_info "%bin_name% installed to %dest_dir%"
-    
-    REM Check if dest_dir is in PATH
     echo.%PATH% | findstr /i /c:"%dest_dir%" >nul
     if errorlevel 1 (
         call "!LOG_CMD!" :log_warn "%dest_dir% is not in your PATH."
     )
     exit /b 0
 )
-
 call "!LOG_CMD!" :log_error "Failed to install %bin_name% to %dest_dir%"
 exit /b 1
 

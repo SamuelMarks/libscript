@@ -32,7 +32,9 @@ REPO_ROOT="${LIBSCRIPT_ROOT_DIR}"
 
 SYSROOT="${1:-${LIBSCRIPT_TARGET_SYSROOT:-${REPO_ROOT}/build/illumos-sysroot}}"
 PROVIDER="${2:-ips}"
-PUB_URL="${3:-https://pkg.omnios.org/r151048/core}"
+OMNIOS_REL="${LIBSCRIPT_OMNIOS_RELEASE:-r151052}"
+PUB_URL="${3:-https://pkg.omnios.org/${OMNIOS_REL}/core}"
+EXTRA_URL="${LIBSCRIPT_OMNIOS_EXTRA_URL:-https://pkg.omnios.org/${OMNIOS_REL}/extra/}"
 
 STAMP_DIR="${SYSROOT}/.libscript_stamps"
 STAMP_FILE="${STAMP_DIR}/pkg.stamp"
@@ -57,10 +59,23 @@ uri = ${PUB_URL}
 sticky = true
 enabled = true
 EOF
+    if [ "${LIBSCRIPT_OMNIOS_EXTRA_PUBLISHER:-1}" != '0' ]; then
+      cat << EOF >> "${SYSROOT}/etc/pkg/publishers.conf"
+
+[publisher_extra]
+prefix = extra.omnios
+uri = ${EXTRA_URL}
+sticky = false
+enabled = true
+EOF
+    fi
     cat << EOF > "${SYSROOT}/etc/pkg/setup_publisher.sh"
 #!/bin/sh
-# Helper to apply publisher via pkg(1) inside guest
+# Helper to apply official omnios core and extra.omnios publishers via pkg(1) inside guest
 pkg set-publisher -g "${PUB_URL}" -s omnios 2>/dev/null || true
+if [ "\${LIBSCRIPT_OMNIOS_EXTRA_PUBLISHER:-1}" != '0' ] && ! pkg publisher extra.omnios >/dev/null 2>&1; then
+  pkg set-publisher -g "${EXTRA_URL}" extra.omnios 2>/dev/null || true
+fi
 pkg refresh --full 2>/dev/null || true
 EOF
     chmod +x "${SYSROOT}/etc/pkg/setup_publisher.sh" 2>/dev/null || true

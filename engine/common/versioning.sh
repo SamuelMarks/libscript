@@ -499,8 +499,25 @@ libscript_handle_generic_action() {
       exit 0
       ;;
     use)
-      if [ "$_hga_method" = "system" ]; then
-        printf '%s\n' 'System packages do not support use here.'
+      if ! type libscript_resolve_variant >/dev/null 2>&1 && [ -f "${LIBSCRIPT_ROOT_DIR}/engine/common/variant_resolver.sh" ]; then
+        SCRIPT_NAME="${LIBSCRIPT_ROOT_DIR}/engine/common/variant_resolver.sh"
+        export SCRIPT_NAME
+        # shellcheck disable=SC1090,SC1091
+        . "${SCRIPT_NAME}"
+        unset SCRIPT_NAME || true
+      fi
+      _hga_rcpt_v=''
+      if type libscript_read_receipt_field >/dev/null 2>&1; then
+        _hga_rcpt_v=$(libscript_read_receipt_field "$_hga_comp" 'variant' 2>/dev/null || true)
+      fi
+      if [ "${EFFECTIVE_VARIANT:-}" = 'distro' ] || [ "$_hga_rcpt_v" = 'distro' ] || [ "${LIBSCRIPT_CLI_VARIANT:-}" = 'distro' ]; then
+        libscript_distro_use "$_hga_comp" "$_hga_ver"
+      elif [ "$_hga_method" = "system" ]; then
+        if type libscript_distro_use >/dev/null 2>&1; then
+          libscript_distro_use "$_hga_comp" "$_hga_ver"
+        else
+          printf '%s\n' 'System packages do not support use here.'
+        fi
       else
         if type resolve_exact_version >/dev/null 2>&1; then
           resolve_exact_version
@@ -537,12 +554,28 @@ libscript_handle_generic_action() {
       exit 0
       ;;
     start|stop|restart|status|health|logs|up|down)
+      if ! type libscript_read_receipt_field >/dev/null 2>&1 && [ -f "${LIBSCRIPT_ROOT_DIR}/engine/common/variant_resolver.sh" ]; then
+        SCRIPT_NAME="${LIBSCRIPT_ROOT_DIR}/engine/common/variant_resolver.sh"
+        export SCRIPT_NAME
+        # shellcheck disable=SC1090,SC1091
+        . "${SCRIPT_NAME}"
+        unset SCRIPT_NAME || true
+      fi
       if [ "$_hga_method" = "libscript_native" ] || [ "$_hga_method" = "system" ]; then
         SCRIPT_NAME="${LIBSCRIPT_ROOT_DIR}/engine/common/service.sh"
         export SCRIPT_NAME
         # shellcheck disable=SC1090,SC1091
         . "${SCRIPT_NAME}"
         _hga_svc="${LIBSCRIPT_SERVICE_NAME:-}"
+        if [ -z "$_hga_svc" ] && type libscript_read_receipt_field >/dev/null 2>&1; then
+          if [ "$(libscript_read_receipt_field "$_hga_comp" 'variant' 2>/dev/null || true)" = 'distro' ] || [ "${LIBSCRIPT_CLI_VARIANT:-}" = 'distro' ]; then
+            _hga_svc=$(libscript_read_receipt_field "$_hga_comp" 'service_unit' 2>/dev/null || true)
+            if [ -z "$_hga_svc" ] && type libscript_resolve_distro_paths >/dev/null 2>&1; then
+              libscript_resolve_distro_paths "$_hga_comp" '' '' "$_hga_ver" 2>/dev/null || true
+              _hga_svc="${DISTRO_SERVICE_UNIT:-}"
+            fi
+          fi
+        fi
         if [ -z "$_hga_svc" ]; then
           if [ "$_hga_comp" = "postgres" ] && { [ -f "/lib/systemd/system/postgresql.service" ] || [ -f "/etc/init.d/postgresql" ]; }; then
             _hga_svc='postgresql'

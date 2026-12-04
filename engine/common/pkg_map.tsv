@@ -1,5 +1,7 @@
 # LibScript Cross-Platform Package Mapping Table (pkg_map.tsv)
 # Columns: generic_pkg<TAB>selector<TAB>native_pkgs_or___UNSUPPORTED__
+7z	libscript	7zip
+7za	libscript	7zip
 7zip	apt-get	p7zip-full
 7zip	dnf	p7zip p7zip-plugins
 7zip	yum	p7zip p7zip-plugins
@@ -7,6 +9,8 @@
 7zip	pacman	p7zip
 7zip	pkg	7-zip
 7zip	pkg:sunos	compress/7zip
+7zip	rapps	7zip
+7zip	libscript	7zip
 alsa-lib	apt-get	libasound2
 alsa-ucm-conf	dnf	alsa-ucm
 alsa-ucm-conf	yum	alsa-ucm
@@ -21,24 +25,26 @@ apache	dnf	httpd
 apache	yum	httpd
 apache	pacman	httpd
 apache	pkg	apache24
+apache	pkg:sunos	ooce/server/apache-24
 apache	brew	httpd
 apache	winget	Apache.HTTPD
 apache	choco	apache-httpd
-apache	pkg:sunos	ooce/server/apache-24
 apache	*	apache2
 apache2	dnf	httpd
 apache2	yum	httpd
 apache2	pacman	httpd
 apache2	pkg	apache24
+apache2	pkg:sunos	ooce/server/apache-24
 apache2	brew	httpd
 apache2	winget	Apache.HTTPD
 apache2	choco	apache-httpd
-apache2	pkg:sunos	ooce/server/apache-24
 arm-none-eabi-gcc	apk	gcc-arm-none-eabi
 arm-none-eabi-gcc	apt-get	gcc-arm-none-eabi
 arm-none-eabi-gcc	dnf	arm-none-eabi-gcc-cs arm-none-eabi-newlib
 arm-none-eabi-gcc	winget	Arm.GnuArmEmbeddedToolchain
 arm-none-eabi-gcc	choco	gcc-arm-embedded
+asm-conv	libscript	win-cmd-asm
+awk	libscript	gawk
 aws	apk	aws-cli
 aws	pkg	py312-awscli
 aws	*	awscli
@@ -65,19 +71,28 @@ binutils	winget	MSYS2.MSYS2
 binutils	choco	mingw
 bison	winget	WinFlexBison.win_flex_bison
 bison	choco	winflexbison3
+bmake	libscript	freebsd-usr-bin
 bootstrap	apk	gcc musl-dev
 bootstrap	apt-get	gcc build-essential
 bootstrap	*	gcc
+bsdtar	libscript	freebsd-usr-bin
+bsdunzip	libscript	freebsd-usr-bin
 build-essential	apk	build-base
 build-essential	dnf	@development-tools
 build-essential	yum	@development-tools
 build-essential	zypper	-t pattern devel_basis
 build-essential	pacman	base-devel
 bun	apk	bun
+bun	apt-get	__UNSUPPORTED__
+bun	dnf	__UNSUPPORTED__
 bun	pacman	bun-bin
+bun	pkg	__UNSUPPORTED__
+bun	pkg:sunos	__UNSUPPORTED__
 bun	brew	oven-sh/bun/bun
+bun	port	__UNSUPPORTED__
 bun	winget	Oven-sh.Bun
 bun	choco	bun
+bun	scoop	__UNSUPPORTED__
 bun	*	__UNSUPPORTED__
 bun-pm	*	bun
 bundler	apk	ruby-bundler
@@ -92,40 +107,59 @@ busybox	zypper	busybox
 busybox	pacman	busybox
 busybox	pkg	shells/busybox
 busybox	brew	busybox
+busybox	libscript	busybox
 busybox	*	__UNSUPPORTED__
+busybox-windows	libscript	busybox
 c	apk	gcc musl-dev
 c	apt-get	build-essential
+c	pkg:sunos	developer/gcc14
 c	winget	MSYS2.MSYS2
 c	choco	mingw
 c	emerge	sys-devel/gcc
 c	eopkg	c-compiler
-c	pkg:sunos	developer/gcc14
 c	*	gcc
 c_compiler	apk	gcc musl-dev
 c_compiler	apt-get	build-essential
+c_compiler	pkg:sunos	developer/gcc14
 c_compiler	winget	MSYS2.MSYS2
 c_compiler	choco	mingw
 c_compiler	emerge	sys-devel/gcc
 c_compiler	eopkg	c-compiler
-c_compiler	pkg:sunos	developer/gcc14
 c_compiler	*	gcc
 cabal	apt-get	cabal-install
 cabal	dnf	cabal-install
 cabal	yum	cabal-install
 cabal	pkg	hs-cabal-install
-caddy	apt-get	debian-keyring debian-archive-keyring apt-transport-https caddy
-caddy	winget	caddy.caddy
+caddy	apk	caddy caddy-openrc
+caddy	apt-get	caddy
+caddy	dnf	caddy
+caddy	pkg	caddy
+caddy	pkg:sunos	__UNSUPPORTED__
+caddy	brew	caddy
+caddy	port	caddy
+caddy	winget	CaddyServer.Caddy
+caddy	choco	caddy
+caddy	scoop	caddy
 cargo	pkg	rust
 cargo	pkg:sunos	ooce/developer/rust
+cassandra	apk	__UNSUPPORTED__
+cassandra	apt-get	__UNSUPPORTED__
+cassandra	dnf	__UNSUPPORTED__
 cassandra	pkg	cassandra4
+cassandra	pkg:sunos	__UNSUPPORTED__
+cassandra	brew	cassandra
+cassandra	port	__UNSUPPORTED__
+cassandra	winget	__UNSUPPORTED__
+cassandra	choco	cassandra
+cassandra	scoop	cassandra
 cassandra	emerge	dev-db/cassandra
 cc	apk	gcc musl-dev
 cc	apt-get	build-essential
+cc	pkg:sunos	developer/gcc14
 cc	winget	MSYS2.MSYS2
 cc	choco	mingw
 cc	emerge	sys-devel/gcc
 cc	eopkg	c-compiler
-cc	pkg:sunos	developer/gcc14
 cc	*	gcc
 ccache	winget	Ccache.Ccache
 ceph	apt-get	ceph-common
@@ -134,9 +168,9 @@ ceph	yum	ceph-common
 ceph	pkg	ceph18
 certbot	zypper	python3-certbot
 certbot	pkg	py311-certbot
+certbot	pkg:sunos	web/certbot
 certbot	winget	EFF.Certbot
 certbot	emerge	app-crypt/certbot
-certbot	pkg:sunos	web/certbot
 cgit	emerge	www-apps/cgit
 chrony	apk	chrony
 chrony	apt-get	chrony
@@ -153,17 +187,53 @@ clang	brew	llvm
 clang	winget	LLVM.LLVM
 clang	choco	llvm
 clang	scoop	llvm
+clickhouse	apk	__UNSUPPORTED__
 clickhouse	apt-get	clickhouse-server clickhouse-client
-clickhouse	dnf	clickhouse-server clickhouse-client
+clickhouse	dnf	__UNSUPPORTED__
 clickhouse	yum	clickhouse-server clickhouse-client
+clickhouse	pkg	clickhouse
+clickhouse	pkg:sunos	__UNSUPPORTED__
+clickhouse	brew	clickhouse
+clickhouse	port	__UNSUPPORTED__
+clickhouse	winget	__UNSUPPORTED__
+clickhouse	choco	clickhouse
+clickhouse	scoop	clickhouse
 clojure	brew	clojure/tools/clojure
+cmake	apk	cmake
+cmake	apt-get	cmake
+cmake	dnf	cmake
+cmake	pkg	cmake-core
+cmake	pkg:sunos	ooce/developer/cmake
+cmake	brew	cmake
+cmake	port	cmake
+cmake	winget	Kitware.CMake
+cmake	choco	cmake
+cmake	scoop	cmake
+cmake	rapps	cmake
+cmp	libscript	freebsd-usr-bin
+cockroachdb	apk	__UNSUPPORTED__
+cockroachdb	apt-get	__UNSUPPORTED__
+cockroachdb	dnf	__UNSUPPORTED__
 cockroachdb	pkg	cockroach
+cockroachdb	pkg:sunos	__UNSUPPORTED__
 cockroachdb	brew	cockroachdb/tap/cockroach
+cockroachdb	port	__UNSUPPORTED__
+cockroachdb	winget	__UNSUPPORTED__
+cockroachdb	choco	cockroachdb
+cockroachdb	scoop	cockroachdb
 composer	pkg	php84-composer
 consul	winget	HashiCorp.Consul
 coredns	winget	CoreDNS.CoreDNS
+couchdb	apk	__UNSUPPORTED__
+couchdb	apt-get	__UNSUPPORTED__
+couchdb	dnf	__UNSUPPORTED__
 couchdb	pkg	couchdb3
-couchdb	winget	Apache.CouchDB
+couchdb	pkg:sunos	__UNSUPPORTED__
+couchdb	brew	couchdb
+couchdb	port	__UNSUPPORTED__
+couchdb	winget	__UNSUPPORTED__
+couchdb	choco	couchdb
+couchdb	scoop	couchdb
 couchdb	emerge	dev-db/couchdb
 cpanm	apk	perl-App-cpanminus
 cpanm	dnf	perl-App-cpanminus
@@ -177,12 +247,12 @@ cpp	yum	gcc-c++
 cpp	zypper	gcc-c++
 cpp	pacman	gcc
 cpp	pkg	gcc
+cpp	pkg:sunos	developer/gcc14
 cpp	brew	gcc
 cpp	winget	MSYS2.MSYS2
 cpp	choco	mingw
 cpp	emerge	sys-devel/gcc
 cpp	eopkg	c-compiler
-cpp	pkg:sunos	developer/gcc14
 cpp	*	g++
 cpp_compiler	apk	g++ musl-dev
 cpp_compiler	apt-get	build-essential
@@ -191,12 +261,12 @@ cpp_compiler	yum	gcc-c++
 cpp_compiler	zypper	gcc-c++
 cpp_compiler	pacman	gcc
 cpp_compiler	pkg	gcc
+cpp_compiler	pkg:sunos	developer/gcc14
 cpp_compiler	brew	gcc
 cpp_compiler	winget	MSYS2.MSYS2
 cpp_compiler	choco	mingw
 cpp_compiler	emerge	sys-devel/gcc
 cpp_compiler	eopkg	c-compiler
-cpp_compiler	pkg:sunos	developer/gcc14
 cpp_compiler	*	g++
 crowdsec	winget	CrowdSecurity.CrowdSec
 csharp	apk	dotnet8-sdk
@@ -210,10 +280,24 @@ csharp	brew	dotnet
 csharp	winget	Microsoft.DotNet.SDK.8
 csharp	choco	dotnet-8.0-sdk
 csharp	*	__UNSUPPORTED__
+curl	apk	curl
+curl	apt-get	curl ca-certificates
+curl	dnf	curl
+curl	pkg	curl
+curl	pkg:sunos	web/curl
+curl	brew	curl
+curl	port	curl
 curl	winget	cURL.cURL
+curl	choco	curl
+curl	scoop	curl
+curl	rapps	curl
+curl	libscript	curl
+cut	libscript	freebsd-usr-bin
 dart	brew	dart-sdk
 dart	winget	Google.DartSDK
 dart	choco	dart-sdk
+dash	libscript	dash
+dash-windows	libscript	dash
 dbus	dnf	dbus-daemon
 dbus	yum	dbus-daemon
 default-libmysqlclient-dev	apk	mariadb-connector-c-dev mariadb-client
@@ -223,21 +307,28 @@ default-libmysqlclient-dev	yum	mariadb-connector-c-devel mysql
 default-libmysqlclient-dev	zypper	libmysqlclient-devel mysql-client
 default-libmysqlclient-dev	pacman	mariadb-libs mariadb-clients
 default-libmysqlclient-dev	pkg	databases/mysql84-client
-default-libmysqlclient-dev	winget	Oracle.MySQL
 default-libmysqlclient-dev	pkg:sunos	database/mysql-80/client
+default-libmysqlclient-dev	winget	Oracle.MySQL
 default-libmysqlclient-dev	*	mysql-client
 deno	apk	deno
+deno	apt-get	__UNSUPPORTED__
+deno	dnf	__UNSUPPORTED__
 deno	pacman	deno
 deno	pkg	deno
+deno	pkg:sunos	__UNSUPPORTED__
 deno	brew	deno
+deno	port	deno
 deno	winget	DenoLand.Deno
 deno	choco	deno
+deno	scoop	deno
 deno	*	__UNSUPPORTED__
 deno-pm	*	deno
 dhcpcd	apt-get	dhcpcd-base
+diff	libscript	freebsd-usr-bin
 dinit	apt-get	sysvinit-utils
 dinit	dnf	procps-ng
 dinit	yum	procps-ng
+djgpp	libscript	djgpp
 doas	apt-get	opendoas
 doas	dnf	opendoas
 doas	yum	opendoas
@@ -246,6 +337,17 @@ docker	apt-get	docker.io docker-compose
 docker	dnf	podman-docker
 docker	yum	podman-docker
 docker	winget	Docker.DockerCli
+dos-pktdrv	libscript	dos-pktdrv
+dotnet	apk	dotnet8-sdk
+dotnet	apt-get	dotnet-sdk-8.0
+dotnet	dnf	dotnet-sdk-8.0
+dotnet	pkg	dotnet
+dotnet	pkg:sunos	__UNSUPPORTED__
+dotnet	brew	dotnet
+dotnet	port	dotnet-sdk-8
+dotnet	winget	Microsoft.DotNet.SDK.8
+dotnet	choco	dotnet-8.0-sdk
+dotnet	scoop	dotnet-sdk
 dragonfly	brew	dragonflydb/tap/dragonfly
 dtc	apt-get	device-tree-compiler
 duckdb	apk	libstdc++
@@ -263,10 +365,27 @@ elfutils-libelf-devel	brew	libelf
 elfutils-libelf-devel	*	libelf-dev
 elixir	pkg	elixir erlang
 elixir	pkg:sunos	ooce/runtime/elixir
+envoy	apk	__UNSUPPORTED__
+envoy	apt-get	__UNSUPPORTED__
+envoy	dnf	__UNSUPPORTED__
+envoy	pkg	envoy
+envoy	pkg:sunos	__UNSUPPORTED__
+envoy	brew	envoy
+envoy	port	__UNSUPPORTED__
+envoy	winget	__UNSUPPORTED__
+envoy	choco	__UNSUPPORTED__
+envoy	scoop	__UNSUPPORTED__
 erlang	winget	Erlang.ErlangOTP
+etcd	apk	etcd etcd-ctl
 etcd	apt-get	etcd-server etcd-client
+etcd	dnf	__UNSUPPORTED__
 etcd	pkg	coreos-etcd35
-etcd	winget	etcd.etcd
+etcd	pkg:sunos	__UNSUPPORTED__
+etcd	brew	etcd
+etcd	port	etcd
+etcd	winget	CoreOS.etcd
+etcd	choco	etcd
+etcd	scoop	etcd
 etcd	emerge	dev-db/etcd
 eudev	apt-get	udev
 eudev	dnf	systemd-udev
@@ -278,8 +397,8 @@ exim	yum	exim
 exim	zypper	exim
 exim	pacman	exim
 exim	pkg	mail/exim
-exim	brew	exim
 exim	pkg:sunos	service/network/smtp/sendmail
+exim	brew	exim
 exim	*	__UNSUPPORTED__
 exim4	apk	exim
 exim4	apt-get	exim4-daemon-light
@@ -288,8 +407,8 @@ exim4	yum	exim
 exim4	zypper	exim
 exim4	pacman	exim
 exim4	pkg	mail/exim
-exim4	brew	exim
 exim4	pkg:sunos	service/network/smtp/sendmail
+exim4	brew	exim
 exim4	*	__UNSUPPORTED__
 fail2ban	pkg	py311-fail2ban
 fail2ban	emerge	net-analyzer/fail2ban
@@ -303,12 +422,15 @@ fd	emerge	sys-apps/fd
 ferretdb	winget	FerretDB.FerretDB
 ffmpeg	winget	Gyan.FFmpeg
 ffmpeg	emerge	media-video/ffmpeg
+file	libscript	toybox
+find	libscript	freebsd-usr-bin
 firebird	apt-get	firebird3.0-server firebird3.0-utils
 firebird	dnf	firebird firebird-utils
 firebird	yum	firebird firebird-utils
 firebird	pkg	firebird40-server firebird40-client
 firebird	winget	FirebirdProject.Firebird
 firebird	emerge	dev-db/firebird
+firefox	rapps	firefox
 flex	winget	WinFlexBison.win_flex_bison
 flex	choco	winflexbison3
 fluentbit	*	fluent-bit
@@ -322,19 +444,24 @@ fortran	winget	BrechtSanders.WinLibs.POSIX.UCRT
 fortran	choco	mingw
 fortran	scoop	gcc
 fortran	*	gfortran
+freebsd-usr-bin	libscript	freebsd-usr-bin
+freebsd-usr-bin-windows	libscript	freebsd-usr-bin
+freedos	libscript	freedos
 frr	pkg	frr10
 fzf	winget	junegunn.fzf
 fzf	emerge	app-shells/fzf
 g++	apk	g++ musl-dev
 g++	apt-get	build-essential
 g++	pkg	gcc
+g++	pkg:sunos	developer/gcc14
 g++	brew	gcc
 g++	winget	MSYS2.MSYS2
-g++	pkg:sunos	developer/gcc14
+gawk	libscript	gawk
+gawk-windows	libscript	gawk
 gcc	apk	gcc musl-dev
 gcc	apt-get	build-essential
-gcc	winget	MSYS2.MSYS2
 gcc	pkg:sunos	developer/gcc14
+gcc	winget	MSYS2.MSYS2
 gdm	apt-get	gdm3
 gem	apk	ruby
 gem	apt-get	ruby
@@ -351,15 +478,15 @@ geos	dnf	geos-devel
 geos	yum	geos-devel
 geos	zypper	geos-devel
 geos	pkg	graphics/geos
-geos	winget	OSGeo.GEOS
 geos	pkg:sunos	library/geos
+geos	winget	OSGeo.GEOS
 gettext	apk	gettext gettext-dev
 gettext	dnf	gettext gettext-devel
 gettext	yum	gettext gettext-devel
 gettext	zypper	gettext-tools gettext-runtime
 gettext	pkg	devel/gettext
-gettext	winget	GNU.Gettext
 gettext	pkg:sunos	text/gnu-gettext
+gettext	winget	GNU.Gettext
 gfortran	dnf	gcc-gfortran
 gfortran	yum	gcc-gfortran
 gfortran	pacman	gcc-fortran
@@ -372,7 +499,18 @@ ghc	winget	Haskell.GHCup
 ghcup	pkg	hs-ghcup
 ghcup	brew	ghcup
 ghcup	*	__UNSUPPORTED__
+git	apk	git
+git	apt-get	git
+git	dnf	git
+git	pkg	git
+git	pkg:sunos	developer/versioning/git
+git	brew	git
+git	port	git
 git	winget	Git.Git
+git	choco	git
+git	scoop	git
+git	rapps	git
+git	libscript	git
 gleam	winget	Gleam.Gleam
 glibc	apk	gcompat
 glibc	apt-get	libc6 libc-bin
@@ -385,11 +523,17 @@ gnome	dnf	gnome-shell
 gnome	yum	gnome-shell
 gnome	pkg	gnome-shell
 gnome	*	__UNSUPPORTED__
-go	apt-get	golang
+go	apk	go
+go	apt-get	golang-go
 go	dnf	golang
 go	yum	golang
+go	pkg	go123
+go	pkg:sunos	ooce/developer/go-123
+go	brew	go
+go	port	go
 go	winget	GoLang.Go
 go	choco	golang
+go	scoop	go
 go	emerge	dev-lang/go
 go-pm	brew	go-pm
 go-pm	*	__UNSUPPORTED__
@@ -403,17 +547,18 @@ graphviz	dnf	graphviz graphviz-devel
 graphviz	yum	graphviz graphviz-devel
 graphviz	zypper	graphviz graphviz-devel
 graphviz	pkg	graphics/graphviz
-graphviz	winget	Graphviz.Graphviz
 graphviz	pkg:sunos	image/graphviz
+graphviz	winget	Graphviz.Graphviz
 graphviz-dev	apk	graphviz graphviz-dev
 graphviz-dev	apt-get	graphviz graphviz-dev
 graphviz-dev	dnf	graphviz graphviz-devel
 graphviz-dev	yum	graphviz graphviz-devel
 graphviz-dev	zypper	graphviz graphviz-devel
 graphviz-dev	pkg	graphics/graphviz
-graphviz-dev	winget	Graphviz.Graphviz
 graphviz-dev	pkg:sunos	image/graphviz
+graphviz-dev	winget	Graphviz.Graphviz
 graphviz-dev	*	graphviz
+grep	libscript	freebsd-usr-bin
 grub	apt-get	grub2-common
 grub	dnf	grub2-tools
 grub	yum	grub2-tools
@@ -430,28 +575,42 @@ guix	apk	guix
 guix	apt-get	guix
 guix	*	__UNSUPPORTED__
 gunicorn	pkg	py312-gunicorn
+haproxy	apk	haproxy haproxy-openrc
+haproxy	apt-get	haproxy
+haproxy	dnf	haproxy
+haproxy	pkg	haproxy
+haproxy	pkg:sunos	ooce/server/haproxy
+haproxy	brew	haproxy
+haproxy	port	haproxy
+haproxy	winget	__UNSUPPORTED__
+haproxy	choco	__UNSUPPORTED__
+haproxy	scoop	__UNSUPPORTED__
 haproxy	emerge	net-proxy/haproxy
-haproxy	pkg:sunos	ooce/network/haproxy
 haskell	winget	Haskell.GHCup
 haskell	*	ghc
 hatch	pkg	py312-hatch
 hatch	brew	hatch
 hatch	*	__UNSUPPORTED__
 hazelcast	brew	hazelcast/hz/hazelcast
+head	libscript	freebsd-usr-bin
 helm	apk	helm
 helm	pkg	helm
 helm	brew	helm
 helm	*	__UNSUPPORTED__
-htop	emerge	sys-process/htop
 htop	pkg:sunos	ooce/system/htop
+htop	emerge	sys-process/htop
+httpd	apk	apache2 apache2-openrc
+httpd	apt-get	apache2
 httpd	dnf	httpd
 httpd	yum	httpd
 httpd	pacman	httpd
 httpd	pkg	apache24
-httpd	brew	httpd
-httpd	winget	Apache.HTTPD
-httpd	choco	apache-httpd
 httpd	pkg:sunos	ooce/server/apache-24
+httpd	brew	httpd
+httpd	port	apache2
+httpd	winget	ApacheLounge.httpd
+httpd	choco	apache-httpd
+httpd	scoop	apache
 httpd	*	apache2
 i3	apt-get	i3-wm
 i3	pacman	i3-wm
@@ -461,7 +620,16 @@ imagemagick	zypper	ImageMagick
 imagemagick	pkg	ImageMagick7
 imagemagick	winget	ImageMagick.ImageMagick
 imagemagick	emerge	media-gfx/imagemagick
-influxdb	winget	InfluxData.InfluxDB
+influxdb	apk	__UNSUPPORTED__
+influxdb	apt-get	__UNSUPPORTED__
+influxdb	dnf	__UNSUPPORTED__
+influxdb	pkg	influxd
+influxdb	pkg:sunos	__UNSUPPORTED__
+influxdb	brew	influxdb
+influxdb	port	__UNSUPPORTED__
+influxdb	winget	__UNSUPPORTED__
+influxdb	choco	influxdb
+influxdb	scoop	influxdb
 influxdb	emerge	dev-db/influxdb
 intel-media-driver	apt-get	intel-media-va-driver
 jack	apt-get	jackd2
@@ -469,23 +637,35 @@ jack	dnf	jack-audio-connection-kit
 jack	yum	jack-audio-connection-kit
 jack	winget	JACKAudio.JACK2
 jack	*	jack2
-java	apk	openjdk17
-java	apt-get	openjdk-17-jdk
-java	dnf	java-17-openjdk-devel
+java	apk	openjdk21-jdk
+java	apt-get	default-jdk-headless
+java	dnf	java-21-openjdk-devel
 java	yum	java-17-openjdk-devel
 java	zypper	java-17-openjdk
 java	pacman	jre-openjdk
-java	pkg	openjdk17
-java	brew	openjdk
-java	winget	Microsoft.OpenJDK.17
-java	choco	openjdk
+java	pkg	openjdk21
+java	pkg:sunos	ooce/developer/openjdk21
+java	brew	openjdk@21
+java	port	openjdk21
+java	winget	EclipseAdoptium.Temurin.21.JDK
+java	choco	temurin21
+java	scoop	temurin21-jdk
 java	emerge	virtual/jdk
-java	pkg:sunos	ooce/runtime/java-17
 jboss	*	wildfly
 jetty	apt-get	jetty9
 jetty	pkg	jetty10
-jq	winget	jqlang.jq
+jq	apk	jq
+jq	apt-get	jq
+jq	dnf	jq
+jq	pkg	jq
 jq	pkg:sunos	ooce/util/jq
+jq	brew	jq
+jq	port	jq
+jq	winget	jqlang.jq
+jq	choco	jq
+jq	scoop	jq
+jq	libscript	jq
+jq-windows	libscript	jq
 julia	brew	julia
 julia	*	__UNSUPPORTED__
 kde-plasma-6	apt-get	plasma-desktop-data
@@ -497,6 +677,7 @@ krew	*	__UNSUPPORTED__
 kubeadm	dnf	kubernetes-kubeadm
 kubeadm	yum	kubernetes-kubeadm
 kubeadm	winget	Kubernetes.kubeadm
+kvikdos	libscript	kvikdos
 libdrm	apt-get	libdrm2
 libelf-dev	apk	elfutils-dev
 libelf-dev	dnf	elfutils-libelf-devel
@@ -510,8 +691,8 @@ libgeos	dnf	geos-devel
 libgeos	yum	geos-devel
 libgeos	zypper	geos-devel
 libgeos	pkg	graphics/geos
-libgeos	winget	OSGeo.GEOS
 libgeos	pkg:sunos	library/geos
+libgeos	winget	OSGeo.GEOS
 libgeos	*	geos
 libgeos-dev	apk	geos-dev
 libgeos-dev	apt-get	libgeos-dev
@@ -519,8 +700,8 @@ libgeos-dev	dnf	geos-devel
 libgeos-dev	yum	geos-devel
 libgeos-dev	zypper	geos-devel
 libgeos-dev	pkg	graphics/geos
-libgeos-dev	winget	OSGeo.GEOS
 libgeos-dev	pkg:sunos	library/geos
+libgeos-dev	winget	OSGeo.GEOS
 libgeos-dev	*	geos
 libicu	apk	icu-dev
 libicu	apt-get	libicu-dev
@@ -535,16 +716,17 @@ libmysqlclient-dev	yum	mariadb-connector-c-devel mysql
 libmysqlclient-dev	zypper	libmysqlclient-devel mysql-client
 libmysqlclient-dev	pacman	mariadb-libs mariadb-clients
 libmysqlclient-dev	pkg	databases/mysql84-client
-libmysqlclient-dev	winget	Oracle.MySQL
 libmysqlclient-dev	pkg:sunos	database/mysql-80/client
+libmysqlclient-dev	winget	Oracle.MySQL
 libmysqlclient-dev	*	mysql-client
 libpq-dev	dnf	libpq-devel
 libpq-dev	yum	libpq-devel
 libpq-dev	zypper	postgresql-devel
 libpq-dev	pacman	postgresql-libs
 libpq-dev	pkg	postgresql17-client
-libpq-dev	brew	libpq
 libpq-dev	pkg:sunos	database/postgres-16/library
+libpq-dev	brew	libpq
+libreoffice	rapps	libreoffice
 libseat	apt-get	libseat1
 libseat	pkg	seatd
 libsqlite3-dev	apk	sqlite-dev
@@ -553,8 +735,8 @@ libsqlite3-dev	yum	sqlite-devel
 libsqlite3-dev	zypper	sqlite3-devel
 libsqlite3-dev	pacman	sqlite
 libsqlite3-dev	pkg	databases/sqlite3
-libsqlite3-dev	brew	sqlite
 libsqlite3-dev	pkg:sunos	database/sqlite-3
+libsqlite3-dev	brew	sqlite
 libtool	apt-get	libtool-bin
 libva	apt-get	libva2
 libvdpau	apt-get	libvdpau1
@@ -572,8 +754,8 @@ libxmlsec1	yum	xmlsec1-devel xmlsec1-openssl-devel libxml2-devel
 libxmlsec1	zypper	xmlsec1-devel xmlsec1-openssl-devel libxml2-devel
 libxmlsec1	pacman	xmlsec libxml2
 libxmlsec1	pkg	security/xmlsec1 textproc/libxml2
-libxmlsec1	brew	libxmlsec1 libxml2
 libxmlsec1	pkg:sunos	library/security/xmlsec
+libxmlsec1	brew	libxmlsec1 libxml2
 libxmlsec1	*	__UNSUPPORTED__
 libxmlsec1-dev	apk	xmlsec-dev libxml2-dev
 libxmlsec1-dev	apt-get	libxmlsec1-dev libxmlsec1-openssl libxml2-dev
@@ -582,8 +764,8 @@ libxmlsec1-dev	yum	xmlsec1-devel xmlsec1-openssl-devel libxml2-devel
 libxmlsec1-dev	zypper	xmlsec1-devel xmlsec1-openssl-devel libxml2-devel
 libxmlsec1-dev	pacman	xmlsec libxml2
 libxmlsec1-dev	pkg	security/xmlsec1 textproc/libxml2
-libxmlsec1-dev	brew	libxmlsec1 libxml2
 libxmlsec1-dev	pkg:sunos	library/security/xmlsec
+libxmlsec1-dev	brew	libxmlsec1 libxml2
 libxmlsec1-dev	*	__UNSUPPORTED__
 libxslt-dev	apt-get	libxslt1-dev
 libxslt-dev	dnf	libxslt-devel
@@ -613,17 +795,21 @@ luarocks	*	__UNSUPPORTED__
 lxqt	pkg	lxqt
 lxqt	*	lxqt-session
 make	pkg	gmake
-make	winget	GnuWin32.Make
 make	pkg:sunos	developer/build/gnu-make
-mariadb	apk	mariadb mariadb-client
-mariadb	apt-get	mariadb-server
-mariadb	dnf	mariadb-server
+make	winget	GnuWin32.Make
+mariadb	apk	mariadb mariadb-client mariadb-openrc
+mariadb	apt-get	mariadb-server mariadb-client
+mariadb	dnf	mariadb-server mariadb
 mariadb	yum	mariadb-server
 mariadb	zypper	mariadb-server
 mariadb	pacman	mariadb-server
 mariadb	pkg	mariadb114-server mariadb114-client
-mariadb	winget	MariaDB.MariaDB
 mariadb	pkg:sunos	ooce/database/mariadb-114 ooce/library/mariadb-114
+mariadb	brew	mariadb
+mariadb	port	mariadb-10.11-server mariadb-10.11
+mariadb	winget	MariaDB.Server
+mariadb	choco	mariadb
+mariadb	scoop	mariadb
 mate	apk	mate-session-manager
 mate	apt-get	mate-desktop-environment-core
 mate	dnf	mate-session-manager
@@ -631,15 +817,53 @@ mate	yum	mate-session-manager
 mate	pacman	mate-session-manager
 mate	pkg	mate-session-manager
 maven-wrapper	*	maven
+meilisearch	apk	meilisearch
+meilisearch	apt-get	__UNSUPPORTED__
+meilisearch	dnf	__UNSUPPORTED__
+meilisearch	pkg	meilisearch
+meilisearch	pkg:sunos	__UNSUPPORTED__
+meilisearch	brew	meilisearch
+meilisearch	port	meilisearch
+meilisearch	winget	Meilisearch.Meilisearch
+meilisearch	choco	meilisearch
+meilisearch	scoop	meilisearch
+memcached	apk	memcached memcached-openrc
+memcached	apt-get	memcached
+memcached	dnf	memcached
+memcached	pkg	memcached
+memcached	pkg:sunos	ooce/database/memcached
+memcached	brew	memcached
+memcached	port	memcached
 memcached	winget	__UNSUPPORTED__
+memcached	choco	memcached
+memcached	scoop	memcached
 memcached	emerge	net-misc/memcached
 mesa	apt-get	libgl1-mesa-dri libglx-mesa0 libgbm1
 mesa	dnf	mesa-libGL mesa-libgbm mesa-dri-drivers
 mesa	yum	mesa-libGL mesa-libgbm mesa-dri-drivers
 mesa	pkg	mesa-libs mesa-dri
 meson	winget	mesonbuild.meson
+mingw	rapps	rosbe
+minio	apk	minio
+minio	apt-get	__UNSUPPORTED__
+minio	dnf	__UNSUPPORTED__
+minio	pkg	minio
+minio	pkg:sunos	ooce/storage/minio
+minio	brew	minio/stable/minio
+minio	port	minio
+minio	winget	MinIO.MinIO
+minio	choco	minio-server
+minio	scoop	minio
+mongodb	apk	__UNSUPPORTED__
 mongodb	apt-get	__UNSUPPORTED__
-mongodb	brew	mongodb/brew/mongodb-community
+mongodb	dnf	__UNSUPPORTED__
+mongodb	pkg	mongodb70
+mongodb	pkg:sunos	__UNSUPPORTED__
+mongodb	brew	__UNSUPPORTED__
+mongodb	port	mongodb
+mongodb	winget	MongoDB.Server
+mongodb	choco	mongodb
+mongodb	scoop	mongodb
 msbuild	apt-get	mono-devel
 msbuild	dnf	mono-devel
 msbuild	yum	mono-devel
@@ -647,6 +871,7 @@ msbuild	pacman	mono-msbuild
 msbuild	brew	mono
 msbuild	winget	Microsoft.BuildTools
 msbuild	choco	visualstudio2022buildtools
+msdos	libscript	msdos
 mssql	brew	sqlcmd
 mssql	winget	Microsoft.Sqlcmd
 mssql	choco	sqlserver-cmdlineutils
@@ -660,15 +885,18 @@ musl	zypper	musl-gcc musl-devel
 musl	pacman	musl
 musl	pkg	musl
 musl	brew	FiloSottile/musl-cross/musl-cross
-mysql	apk	mysql mysql-client
-mysql	apt-get	default-mysql-server
+mysql	apk	mariadb mariadb-client mariadb-openrc
+mysql	apt-get	default-mysql-server default-mysql-client
+mysql	dnf	mysql-server mysql
 mysql	zypper	mysql-community-server
 mysql	pacman	mariadb
-mysql	pkg	databases/mysql84-server
+mysql	pkg	mysql84-server mysql84-client
+mysql	pkg:sunos	ooce/database/mariadb-114
 mysql	brew	mysql
+mysql	port	mysql8-server mysql8
 mysql	winget	Oracle.MySQL
 mysql	choco	mysql
-mysql	pkg:sunos	database/mysql-80
+mysql	scoop	mysql
 mysql	*	mysql-server
 mysql-client	apk	mariadb-connector-c-dev mariadb-client
 mysql-client	apt-get	default-libmysqlclient-dev default-mysql-client
@@ -677,17 +905,17 @@ mysql-client	yum	mariadb-connector-c-devel mysql
 mysql-client	zypper	libmysqlclient-devel mysql-client
 mysql-client	pacman	mariadb-libs mariadb-clients
 mysql-client	pkg	databases/mysql84-client
-mysql-client	winget	Oracle.MySQL
 mysql-client	pkg:sunos	database/mysql-80/client
+mysql-client	winget	Oracle.MySQL
 mysql-server	apk	mysql mysql-client
 mysql-server	apt-get	default-mysql-server
 mysql-server	zypper	mysql-community-server
 mysql-server	pacman	mariadb
 mysql-server	pkg	databases/mysql84-server
+mysql-server	pkg:sunos	database/mysql-80
 mysql-server	brew	mysql
 mysql-server	winget	Oracle.MySQL
 mysql-server	choco	mysql
-mysql-server	pkg:sunos	database/mysql-80
 mysqlclient	apk	mariadb-connector-c-dev mariadb-client
 mysqlclient	apt-get	default-libmysqlclient-dev default-mysql-client
 mysqlclient	dnf	mariadb-connector-c-devel mysql
@@ -695,32 +923,65 @@ mysqlclient	yum	mariadb-connector-c-devel mysql
 mysqlclient	zypper	libmysqlclient-devel mysql-client
 mysqlclient	pacman	mariadb-libs mariadb-clients
 mysqlclient	pkg	databases/mysql84-client
-mysqlclient	winget	Oracle.MySQL
 mysqlclient	pkg:sunos	database/mysql-80/client
+mysqlclient	winget	Oracle.MySQL
 mysqlclient	*	mysql-client
 nasm	winget	NASM.NASM
-nats	winget	NATS.nats-server
+nats	apk	nats
+nats	apt-get	nats-server
+nats	dnf	__UNSUPPORTED__
+nats	pkg	nats-server
+nats	pkg:sunos	__UNSUPPORTED__
+nats	brew	nats
+nats	port	__UNSUPPORTED__
+nats	winget	__UNSUPPORTED__
+nats	choco	nats
+nats	scoop	nats
 nats	*	nats-server
 neo4j	winget	Neo4j.Neo4j
 neo4j	choco	neo4j-community
 networkmanager	apt-get	network-manager
 networkmanager	dnf	NetworkManager
 networkmanager	yum	NetworkManager
+nginx	apk	nginx nginx-openrc
+nginx	apt-get	nginx
+nginx	dnf	nginx
+nginx	pkg	nginx
+nginx	pkg:sunos	ooce/server/nginx
+nginx	brew	nginx
+nginx	port	nginx
 nginx	winget	Nginx.Nginx
+nginx	choco	nginx
+nginx	scoop	nginx
 nginx	emerge	www-servers/nginx
 nim	winget	NimLang.Nim
 nimble	apk	nimble
 nimble	*	nim
+ninja	apk	ninja-build samurai
 ninja	apt-get	ninja-build
 ninja	dnf	ninja-build
 ninja	yum	ninja-build
+ninja	pkg	ninja
+ninja	pkg:sunos	ooce/developer/ninja
+ninja	brew	ninja
+ninja	port	ninja
 ninja	winget	Ninja-build.Ninja
+ninja	choco	ninja
+ninja	scoop	ninja
+ninja	rapps	ninja
 nodejs	apk	nodejs npm
 nodejs	apt-get	nodejs npm
+nodejs	dnf	nodejs npm
 nodejs	pacman	nodejs npm
-nodejs	pkg	node npm
-nodejs	winget	OpenJS.NodeJS
+nodejs	pkg	node22 npm-node22
+nodejs	pkg:sunos	ooce/runtime/node-22
+nodejs	brew	node
+nodejs	port	nodejs22 npm10
+nodejs	winget	OpenJS.NodeJS.LTS
+nodejs	choco	nodejs-lts
+nodejs	scoop	nodejs-lts
 nodejs	emerge	net-libs/nodejs
+notepadpp	rapps	notepadpp
 ntp	apk	openntpd
 nuget	apk	dotnet9-sdk
 ocaml	winget	OCaml.opam
@@ -733,15 +994,33 @@ openbao	dnf	__UNSUPPORTED__
 openbao	yum	__UNSUPPORTED__
 openbao	zypper	__UNSUPPORTED__
 openbao	pacman	__UNSUPPORTED__
+openbao	pkg	openbao
+openbao	pkg:sunos	__UNSUPPORTED__
+openbao	brew	openbao
+openbao	port	__UNSUPPORTED__
+openbao	winget	__UNSUPPORTED__
+openbao	choco	__UNSUPPORTED__
+openbao	scoop	openbao
 openbox	dnf	xorg-x11-server-utils
 openbox	yum	xorg-x11-server-utils
 openocd	winget	xpack-dev-tools.openocd-xpack
 openresty	brew	openresty/brew/openresty
+opensearch	apk	__UNSUPPORTED__
+opensearch	apt-get	__UNSUPPORTED__
+opensearch	dnf	__UNSUPPORTED__
+opensearch	pkg	opensearch
+opensearch	pkg:sunos	__UNSUPPORTED__
+opensearch	brew	opensearch
+opensearch	port	__UNSUPPORTED__
+opensearch	winget	__UNSUPPORTED__
+opensearch	choco	opensearch
+opensearch	scoop	opensearch
 openssh	apt-get	openssh-client openssh-server
 openssh	dnf	openssh-clients openssh-server
 openssh	yum	openssh-clients openssh-server
 openssl	winget	ShiningLight.OpenSSL.Light
 openssl	emerge	dev-libs/openssl
+openssl	libscript	openssl
 otel-collector	scoop	otelcol
 otel-collector	*	opentelemetry-collector
 ovh	*	ovhcloud-cli
@@ -756,16 +1035,21 @@ pandoc	pkg	hs-pandoc
 pandoc	winget	JohnMacFarlane.Pandoc
 pandoc	emerge	app-text/pandoc
 passenger	pkg	rubygem-passenger
+patch	libscript	freebsd-usr-bin
 pdm	pkg	py312-pdm
 perl	pkg	perl5
 perl	winget	StrawberryPerl.StrawberryPerl
-php	apk	php84 php84-cli
-php	apt-get	php-cli
-php	dnf	php-cli
-php	pkg	php84
-php	winget	PHP.PHP
+php	apk	php83 php83-fpm
+php	apt-get	php-fpm php-cli
+php	dnf	php-fpm php-cli
+php	pkg	php83
+php	pkg:sunos	ooce/application/php-83
+php	brew	php
+php	port	php83 php83-fpm
+php	winget	PHP.PHP.8.3
+php	choco	php
+php	scoop	php
 php	emerge	dev-lang/php
-php	pkg:sunos	ooce/runtime/php-82
 php-fpm	apk	php83-fpm
 php-fpm	pkg	php84
 php-fpm	brew	php
@@ -800,27 +1084,33 @@ porg	apt-get	make
 porg	dnf	make
 porg	yum	make
 port	*	macports
-postgres	apk	postgresql16 postgresql16-contrib postgresql16-openrc
-postgres	apt-get	postgresql postgresql-contrib
+postgres	apk	postgresql16 postgresql16-contrib postgresql16-client postgresql16-openrc
+postgres	apt-get	postgresql postgresql-contrib postgresql-client
 postgres	dnf	postgresql-server postgresql-contrib
 postgres	yum	postgresql-server postgresql-contrib
 postgres	zypper	postgresql-server
-postgres	pkg	postgresql14-server postgresql14-client
-postgres	brew	postgresql@14
-postgres	winget	PostgreSQL.PostgreSQL
+postgres	pkg	postgresql16-server postgresql16-client postgresql16-contrib
+postgres	pkg:sunos	ooce/database/postgresql-16 ooce/library/postgresql-16
+postgres	brew	postgresql@16
+postgres	port	postgresql16-server postgresql16
+postgres	winget	PostgreSQL.PostgreSQL.16
+postgres	choco	postgresql16
+postgres	scoop	postgresql
 postgres	emerge	dev-db/postgresql
-postgres	pkg:sunos	ooce/database/postgresql-17 ooce/library/postgresql-17
 postgres	*	postgresql
-postgresql	apk	postgresql16 postgresql16-contrib postgresql16-openrc
-postgresql	apt-get	postgresql postgresql-contrib
+postgresql	apk	postgresql16 postgresql16-contrib postgresql16-client postgresql16-openrc
+postgresql	apt-get	postgresql postgresql-contrib postgresql-client
 postgresql	dnf	postgresql-server postgresql-contrib
 postgresql	yum	postgresql-server postgresql-contrib
 postgresql	zypper	postgresql-server
-postgresql	pkg	postgresql14-server postgresql14-client
-postgresql	brew	postgresql@14
-postgresql	winget	PostgreSQL.PostgreSQL
+postgresql	pkg	postgresql16-server postgresql16-client postgresql16-contrib
+postgresql	pkg:sunos	ooce/database/postgresql-16 ooce/library/postgresql-16
+postgresql	brew	postgresql@16
+postgresql	port	postgresql16-server postgresql16
+postgresql	winget	PostgreSQL.PostgreSQL.16
+postgresql	choco	postgresql16
+postgresql	scoop	postgresql
 postgresql	emerge	dev-db/postgresql
-postgresql	pkg:sunos	ooce/database/postgresql-17 ooce/library/postgresql-17
 powershell	pacman	powershell-bin
 powershell	winget	Microsoft.PowerShell
 powershell	choco	powershell-core
@@ -839,16 +1129,21 @@ protobuf	choco	protoc
 pulsar	brew	apache-pulsar
 pulumi	winget	Pulumi.Pulumi
 puma	pkg	rubygem-puma
-python	apk	python3 py3-pip
-python	apt-get	python3 python3-pip python3-venv python3-dev python-is-python3
-python	dnf	python3 python3-pip
+python	apk	python3 py3-pip python3-dev
+python	apt-get	python3 python3-venv python3-pip python3-dev python-is-python3
+python	dnf	python3.12 python3.12-pip python3.12-devel
 python	yum	python3 python3-pip
 python	zypper	python3 python3-pip
 python	pacman	python python-pip
-python	pkg	python3 py312-sqlite3
-python	winget	Python.Python.3.11
+python	pkg	python312 py312-pip py312-sqlite3
+python	pkg:sunos	runtime/python-312
+python	brew	python@3.12
+python	port	python312 py312-pip
+python	winget	Python.Python.3.12
+python	choco	python312
+python	scoop	python
 python	emerge	dev-lang/python
-python	pkg:sunos	runtime/python-313
+python	rapps	python
 python	*	python3
 python3	apk	python3 py3-pip
 python3	apt-get	python3 python3-pip python3-venv python3-dev python-is-python3
@@ -857,9 +1152,9 @@ python3	yum	python3 python3-pip
 python3	zypper	python3 python3-pip
 python3	pacman	python python-pip
 python3	pkg	python3 py312-sqlite3
+python3	pkg:sunos	runtime/python-313
 python3	winget	Python.Python.3.11
 python3	emerge	dev-lang/python
-python3	pkg:sunos	runtime/python-313
 python3-venv	apk	python3
 python3-venv	dnf	python3
 python3-venv	yum	python3
@@ -892,9 +1187,16 @@ r-base	pacman	r
 r-base	pkg	math/R
 r-base	brew	r
 r-base	*	R
+rabbitmq	apk	rabbitmq-server rabbitmq-server-openrc
+rabbitmq	apt-get	rabbitmq-server
+rabbitmq	dnf	rabbitmq-server
 rabbitmq	pkg	rabbitmq
+rabbitmq	pkg:sunos	__UNSUPPORTED__
 rabbitmq	brew	rabbitmq
+rabbitmq	port	rabbitmq-server
 rabbitmq	winget	RabbitMQ.RabbitMQ
+rabbitmq	choco	rabbitmq
+rabbitmq	scoop	rabbitmq
 rabbitmq	emerge	net-misc/rabbitmq-server
 rabbitmq	*	rabbitmq-server
 rabbitmq-server	brew	rabbitmq
@@ -907,9 +1209,19 @@ rdfind	yum	rdfind
 rdfind	zypper	rdfind
 rdfind	pacman	rdfind
 rdfind	pkg	sysutils/rdfind
-rdfind	brew	rdfind
 rdfind	pkg:sunos	__UNSUPPORTED__
+rdfind	brew	rdfind
 rdfind	*	__UNSUPPORTED__
+redis	apk	redis redis-openrc
+redis	apt-get	redis-server redis-tools
+redis	dnf	redis
+redis	pkg	redis
+redis	pkg:sunos	ooce/database/redis
+redis	brew	redis
+redis	port	redis
+redis	winget	Redis.Redis
+redis	choco	redis-64
+redis	scoop	redis
 redpanda	brew	redpanda-data/tap/redpanda
 redpanda	scoop	rpk
 rethinkdb	emerge	dev-db/rethinkdb
@@ -925,8 +1237,16 @@ rocksdb	dnf	rocksdb rocksdb-devel
 rocksdb	yum	rocksdb rocksdb-devel
 rocksdb	emerge	dev-libs/rocksdb
 rsync	emerge	net-misc/rsync
-ruby	apt-get	ruby-full
-ruby	winget	RubyInstallerTeam.Ruby
+ruby	apk	ruby ruby-bundler
+ruby	apt-get	ruby-full ruby-bundler
+ruby	dnf	ruby rubygem-bundler
+ruby	pkg	ruby rubygem-bundler
+ruby	pkg:sunos	ooce/runtime/ruby-33
+ruby	brew	ruby
+ruby	port	ruby33 rb33-bundler
+ruby	winget	RubyInstallerTeam.Ruby.3.3
+ruby	choco	ruby
+ruby	scoop	ruby
 ruby	emerge	dev-lang/ruby
 runit	dnf	procps-ng
 runit	yum	procps-ng
@@ -935,9 +1255,14 @@ rust	apt-get	rustc cargo
 rust	dnf	rust cargo
 rust	yum	rust cargo
 rust	zypper	rust cargo
-rust	winget	Rustlang.Rustup
-rust	emerge	dev-lang/rust
+rust	pkg	rust
 rust	pkg:sunos	ooce/developer/rust
+rust	brew	rust
+rust	port	rust cargo
+rust	winget	Rustlang.Rustup
+rust	choco	rust
+rust	scoop	rust
+rust	emerge	dev-lang/rust
 s6	dnf	procps-ng
 s6	yum	procps-ng
 scala	winget	VirtusLab.ScalaCli
@@ -951,7 +1276,10 @@ scheme	choco	chezscheme
 scheme	scoop	chezscheme
 scheme	*	guile
 scylladb	*	scylla
+sed	libscript	freebsd-usr-bin
+sh	libscript	dash
 sh	*	bash
+sha256sum	libscript	toybox
 shadow	apt-get	passwd
 shadow	dnf	shadow-utils
 shadow	yum	shadow-utils
@@ -959,19 +1287,26 @@ shellcheck	dnf	ShellCheck
 shellcheck	yum	ShellCheck
 shellcheck	zypper	ShellCheck
 shellcheck	pkg	hs-ShellCheck
+shellcheck	pkg:sunos	ooce/developer/shellcheck
 shellcheck	winget	koalaman.shellcheck
 shellcheck	emerge	dev-util/shellcheck
-shellcheck	pkg:sunos	ooce/developer/shellcheck
+shellcheck	libscript	shellcheck
 solr	pkg	apache-solr
-sqlite	apk	sqlite
-sqlite	dnf	sqlite
+sort	libscript	freebsd-usr-bin
+sqlite	apk	sqlite sqlite-dev
+sqlite	apt-get	sqlite3 libsqlite3-dev
+sqlite	dnf	sqlite sqlite-devel
 sqlite	yum	sqlite
+sqlite	pkg	sqlite3
+sqlite	pkg:sunos	database/sqlite-3
 sqlite	brew	sqlite
+sqlite	port	sqlite3
 sqlite	winget	SQLite.SQLite
 sqlite	choco	sqlite
 sqlite	scoop	sqlite
 sqlite	emerge	dev-db/sqlite
-sqlite	pkg:sunos	database/sqlite-3
+sqlite	rapps	sqlite
+sqlite	libscript	sqlite-tools
 sqlite	*	sqlite3
 sqlite-dev	apk	sqlite-dev
 sqlite-dev	dnf	sqlite-devel
@@ -979,8 +1314,8 @@ sqlite-dev	yum	sqlite-devel
 sqlite-dev	zypper	sqlite3-devel
 sqlite-dev	pacman	sqlite
 sqlite-dev	pkg	databases/sqlite3
-sqlite-dev	brew	sqlite
 sqlite-dev	pkg:sunos	database/sqlite-3
+sqlite-dev	brew	sqlite
 sqlite-dev	*	libsqlite3-dev
 sqlite-tools	apk	sqlite
 sqlite-tools	dnf	sqlite
@@ -991,20 +1326,23 @@ sqlite-tools	brew	sqlite
 sqlite-tools	winget	SQLite.SQLite
 sqlite-tools	choco	sqlite
 sqlite-tools	scoop	sqlite
+sqlite-tools	rapps	sqlite
 sqlite-tools	*	sqlite3
 sqlite3	apk	sqlite
 sqlite3	dnf	sqlite
 sqlite3	yum	sqlite
+sqlite3	pkg:sunos	database/sqlite-3
 sqlite3	brew	sqlite
 sqlite3	winget	SQLite.SQLite
 sqlite3	choco	sqlite
 sqlite3	scoop	sqlite
 sqlite3	emerge	dev-db/sqlite
-sqlite3	pkg:sunos	database/sqlite-3
+sqlite3	libscript	sqlite-tools
 stack	pkg	hs-stack
 step-ca	pkg	step-certificates
 step-ca	brew	step
 step-ca	winget	Smallstep.step-ca
+sumatrapdf	rapps	sumatrapdf
 supervisord	pkg	py311-supervisor
 supervisord	*	supervisor
 surrealdb	brew	surrealdb/tap/surreal
@@ -1037,11 +1375,13 @@ sysvinit	apk	openrc
 sysvinit	apt-get	sysvinit-utils
 sysvinit	dnf	procps-ng
 sysvinit	yum	procps-ng
+tail	libscript	freebsd-usr-bin
 tailscale	winget	Tailscale.Tailscale
 tar	apk	__NONE__
 tar	pkg	__NONE__
 tar	brew	gnu-tar
 tar	winget	GnuWin32.Tar
+tar	libscript	tar
 tcc	winget	Bellard.TCC
 tcc	emerge	dev-lang/tcc
 tcl	pkg	tcl86
@@ -1060,25 +1400,47 @@ tofu	*	opentofu
 tomcat	apt-get	tomcat10
 tomcat	pkg	tomcat101
 tomcat	winget	Apache.Tomcat.10
+toybox	libscript	toybox
+toybox-windows	libscript	toybox
+tr	libscript	freebsd-usr-bin
+traefik	apk	traefik
+traefik	apt-get	__UNSUPPORTED__
+traefik	dnf	__UNSUPPORTED__
+traefik	pkg	traefik
+traefik	pkg:sunos	__UNSUPPORTED__
+traefik	brew	traefik
+traefik	port	traefik
 traefik	winget	TraefikLabs.Traefik
+traefik	choco	traefik
+traefik	scoop	traefik
 tree	winget	GnuWin32.Tree
 tree	emerge	app-text/tree
 triton	*	tritonserver
 typesense	brew	typesense/tap/typesense-server
 typesense	*	typesense-server
 unicorn	pkg	rubygem-unicorn
+uniq	libscript	freebsd-usr-bin
 unzip	winget	Info-ZIP.UnZip
+unzip	libscript	unzip
 uvicorn	pkg	py312-uvicorn
 uwsgi	pkg	uwsgi-py312
 vagrant	winget	Hashicorp.Vagrant
 vala	apt-get	valac
 valac	apt-get	valac
 valac	*	vala
-valkey	winget	__UNSUPPORTED__
-valkey	choco	__UNSUPPORTED__
+valkey	apk	valkey valkey-openrc
+valkey	apt-get	valkey-server valkey-tools
+valkey	dnf	valkey valkey-compat-redis
+valkey	pkg	valkey
+valkey	pkg:sunos	ooce/database/valkey
+valkey	brew	valkey
+valkey	port	valkey
+valkey	winget	Memurai.MemuraiDeveloper
+valkey	choco	redis-64
+valkey	scoop	valkey
 varnish	pkg	varnish7
-varnish	emerge	www-servers/varnish
 varnish	pkg:sunos	ooce/server/varnish
+varnish	emerge	www-servers/varnish
 vault	winget	Hashicorp.Vault
 vcpkg-tool	*	vcpkg
 vector	brew	vectordotdev/brew/vector
@@ -1091,6 +1453,8 @@ virtualbox	apt-get	virtualbox-7.0
 virtualbox	dnf	VirtualBox-7.0
 virtualbox	yum	VirtualBox-7.0
 virtualbox	winget	Oracle.VirtualBox
+vlc	rapps	vlc
+vm8086	libscript	win-cmd-asm
 vulkan-loader	apt-get	libvulkan1
 wait4x	brew	wait4x
 wait4x	*	__UNSUPPORTED__
@@ -1102,10 +1466,16 @@ wayland	dnf	libwayland-client wayland-devel
 wayland	yum	libwayland-client wayland-devel
 wayland-protocols	dnf	wayland-protocols-devel
 wayland-protocols	yum	wayland-protocols-devel
+wc	libscript	freebsd-usr-bin
+wget	libscript	wget
 wimtools	dnf	wimlib-utils
 wimtools	yum	wimlib-utils
 wimtools	pacman	wimlib
 wimtools	brew	wimlib
+win-cmd-asm	libscript	win-cmd-asm
+win-cmd-rs	libscript	win-cmd-rs
+wincheck	libscript	win-cmd-rs
+wincmd	libscript	win-cmd-rs
 wireguard	winget	WireGuard.WireGuard
 wireguard	emerge	net-vpn/wireguard-tools
 wireguard	*	wireguard-tools
@@ -1113,6 +1483,7 @@ wlroots	apt-get	libwlroots-0.18
 wlroots	pkg	wlroots020
 wpa_supplicant	apt-get	wpasupplicant
 wsl	winget	Microsoft.WSL
+xargs	libscript	freebsd-usr-bin
 xfce4	apk	xfce4
 xfce4	pkg	xfce4-wm xfce4-panel xfce4-session
 xfce4	*	xfce4-session xfwm4 xfce4-panel
@@ -1124,8 +1495,8 @@ xmlsec	yum	xmlsec1-devel xmlsec1-openssl-devel libxml2-devel
 xmlsec	zypper	xmlsec1-devel xmlsec1-openssl-devel libxml2-devel
 xmlsec	pacman	xmlsec libxml2
 xmlsec	pkg	security/xmlsec1 textproc/libxml2
-xmlsec	brew	libxmlsec1 libxml2
 xmlsec	pkg:sunos	library/security/xmlsec
+xmlsec	brew	libxmlsec1 libxml2
 xmlsec	*	__UNSUPPORTED__
 xmlsec1	apk	xmlsec-dev libxml2-dev
 xmlsec1	apt-get	libxmlsec1-dev libxmlsec1-openssl libxml2-dev
@@ -1134,8 +1505,8 @@ xmlsec1	yum	xmlsec1-devel xmlsec1-openssl-devel libxml2-devel
 xmlsec1	zypper	xmlsec1-devel xmlsec1-openssl-devel libxml2-devel
 xmlsec1	pacman	xmlsec libxml2
 xmlsec1	pkg	security/xmlsec1 textproc/libxml2
-xmlsec1	brew	libxmlsec1 libxml2
 xmlsec1	pkg:sunos	library/security/xmlsec
+xmlsec1	brew	libxmlsec1 libxml2
 xmlsec1	*	__UNSUPPORTED__
 xorg-server	apt-get	xserver-xorg-core
 xorg-server	dnf	xorg-x11-server-Xorg
@@ -1143,6 +1514,7 @@ xorg-server	yum	xorg-x11-server-Xorg
 xwayland	dnf	xorg-x11-server-Xwayland
 xwayland	yum	xorg-x11-server-Xwayland
 xz	apt-get	xz-utils
+xz	libscript	xz
 yq	pkg	go-yq
 yq	winget	MikeFarah.yq
 yq	emerge	app-misc/yq-go
@@ -1157,77 +1529,6 @@ zfs	apt-get	zfsutils-linux
 zfs	brew	openzfs
 zip	winget	GnuWin32.Zip
 zip	emerge	app-arch/zip
-zstd	winget	Facebook.zstd
-7zip	rapps	7zip
-cmake	rapps	cmake
-curl	rapps	curl
-firefox	rapps	firefox
-git	rapps	git
-libreoffice	rapps	libreoffice
-mingw	rapps	rosbe
-ninja	rapps	ninja
-notepadpp	rapps	notepadpp
-python	rapps	python
-sqlite	rapps	sqlite
-sqlite-tools	rapps	sqlite
-sumatrapdf	rapps	sumatrapdf
-vlc	rapps	vlc
-7z	libscript	7zip
-7za	libscript	7zip
-7zip	libscript	7zip
-awk	libscript	gawk
-bmake	libscript	freebsd-usr-bin
-bsdtar	libscript	freebsd-usr-bin
-bsdunzip	libscript	freebsd-usr-bin
-busybox	libscript	busybox
-busybox-windows	libscript	busybox
-cmp	libscript	freebsd-usr-bin
-curl	libscript	curl
-cut	libscript	freebsd-usr-bin
-dash	libscript	dash
-dash-windows	libscript	dash
-diff	libscript	freebsd-usr-bin
-djgpp	libscript	djgpp
-dos-pktdrv	libscript	dos-pktdrv
-file	libscript	toybox
-find	libscript	freebsd-usr-bin
-freebsd-usr-bin	libscript	freebsd-usr-bin
-freebsd-usr-bin-windows	libscript	freebsd-usr-bin
-freedos	libscript	freedos
-gawk	libscript	gawk
-gawk-windows	libscript	gawk
-git	libscript	git
-grep	libscript	freebsd-usr-bin
-head	libscript	freebsd-usr-bin
-jq	libscript	jq
-jq-windows	libscript	jq
-kvikdos	libscript	kvikdos
-msdos	libscript	msdos
-openssl	libscript	openssl
-patch	libscript	freebsd-usr-bin
-sed	libscript	freebsd-usr-bin
-sh	libscript	dash
-sha256sum	libscript	toybox
-shellcheck	libscript	shellcheck
-sort	libscript	freebsd-usr-bin
-sqlite	libscript	sqlite-tools
-sqlite3	libscript	sqlite-tools
-tail	libscript	freebsd-usr-bin
-tar	libscript	tar
-toybox	libscript	toybox
-toybox-windows	libscript	toybox
-tr	libscript	freebsd-usr-bin
-uniq	libscript	freebsd-usr-bin
-unzip	libscript	unzip
-wc	libscript	freebsd-usr-bin
-wget	libscript	wget
-asm-conv	libscript	win-cmd-asm
-vm8086	libscript	win-cmd-asm
-win-cmd-asm	libscript	win-cmd-asm
-win-cmd-rs	libscript	win-cmd-rs
-wincheck	libscript	win-cmd-rs
-wincmd	libscript	win-cmd-rs
-xargs	libscript	freebsd-usr-bin
-xz	libscript	xz
 zip	libscript	zip
+zstd	winget	Facebook.zstd
 zstd	libscript	zstd

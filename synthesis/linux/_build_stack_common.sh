@@ -27,13 +27,15 @@ export STACK="${STACK:-}${THIS_FILE}"':'
 SCRIPT_DIR=$(cd -- "$(dirname -- "${THIS_FILE}")" && pwd)
 : "${LIBSCRIPT_ROOT_DIR:=$(d="$SCRIPT_DIR"; while [ ! -f "$d/libscript.sh" ]; do n="${d%/*}"; [ -z "$n" ] && n="/"; [ "$d" = "$n" ] && break; d="$n"; done; printf '%s\n' "$d")}"
 
-# Source os_info.sh safely for ARCH without invoking raw uname
+# Source os_info.sh and variant_resolver.sh safely without invoking raw uname
 _sv_this="$THIS_FILE"; _sv_dir="$SCRIPT_DIR"; _sv_st="$STACK"
-SCRIPT_NAME="${LIBSCRIPT_ROOT_DIR}/engine/common/os_info.sh"
-export SCRIPT_NAME
-# shellcheck disable=SC1090,SC1091
-. "$SCRIPT_NAME"
-unset SCRIPT_NAME || true
+for _bsc_lib in 'engine/common/os_info.sh' 'engine/common/variant_resolver.sh'; do
+  SCRIPT_NAME="${LIBSCRIPT_ROOT_DIR}/${_bsc_lib}"
+  export SCRIPT_NAME
+  # shellcheck disable=SC1090,SC1091
+  . "$SCRIPT_NAME"
+done
+unset SCRIPT_NAME _bsc_lib || true
 THIS_FILE="$_sv_this"; SCRIPT_DIR="$_sv_dir"; STACK="$_sv_st"
 export STACK
 
@@ -104,8 +106,34 @@ while [ $# -gt 0 ]; do
     --out-dir=*) OUT_DIR="${1#*=}"; shift ;;
     --online) VARIANT='online'; shift ;;
     --offline) VARIANT='offline'; ONLINE_REMOTE_REPO=0; shift ;;
-    --variant) VARIANT="$2"; [ "$VARIANT" = 'offline' ] && ONLINE_REMOTE_REPO=0; shift 2 ;;
-    --variant=*) VARIANT="${1#*=}"; [ "$VARIANT" = 'offline' ] && ONLINE_REMOTE_REPO=0; shift ;;
+    --variant)
+      case "$2" in
+        online|offline) VARIANT="$2"; [ "$VARIANT" = 'offline' ] && ONLINE_REMOTE_REPO=0 ;;
+        *) export LIBSCRIPT_CLI_VARIANT="$2"; export LIBSCRIPT_VARIANT="$2" ;;
+      esac
+      shift 2
+      ;;
+    --variant=*)
+      _vv="${1#*=}"
+      case "$_vv" in
+        online|offline) VARIANT="$_vv"; [ "$VARIANT" = 'offline' ] && ONLINE_REMOTE_REPO=0 ;;
+        *) export LIBSCRIPT_CLI_VARIANT="$_vv"; export LIBSCRIPT_VARIANT="$_vv" ;;
+      esac
+      shift
+      ;;
+    --prefer-distro|--choose-official) export LIBSCRIPT_CLI_VARIANT='distro'; export LIBSCRIPT_VARIANT='distro'; shift ;;
+    --prefer-libscript) export LIBSCRIPT_CLI_VARIANT='libscript'; export LIBSCRIPT_VARIANT='libscript'; shift ;;
+    --distro-components) export LIBSCRIPT_DISTRO_COMPONENTS="$2"; shift 2 ;;
+    --distro-components=*) export LIBSCRIPT_DISTRO_COMPONENTS="${1#*=}"; shift ;;
+    --libscript-components) export LIBSCRIPT_LIBSCRIPT_COMPONENTS="$2"; shift 2 ;;
+    --libscript-components=*) export LIBSCRIPT_LIBSCRIPT_COMPONENTS="${1#*=}"; shift ;;
+    --target-distro) export LIBSCRIPT_TARGET_DISTRO="$2"; shift 2 ;;
+    --target-distro=*) export LIBSCRIPT_TARGET_DISTRO="${1#*=}"; shift ;;
+    --pkg-mgr) export LIBSCRIPT_PKG_MGR="$2"; shift 2 ;;
+    --pkg-mgr=*) export LIBSCRIPT_PKG_MGR="${1#*=}"; shift ;;
+    --version-policy) export LIBSCRIPT_CLI_VERSION_POLICY="$2"; export LIBSCRIPT_VERSION_POLICY="$2"; shift 2 ;;
+    --version-policy=*) export LIBSCRIPT_CLI_VERSION_POLICY="${1#*=}"; export LIBSCRIPT_VERSION_POLICY="${1#*=}"; shift ;;
+    --strict-variant|--no-variant-fallback) export LIBSCRIPT_STRICT_VARIANT='1'; export LIBSCRIPT_CLI_VARIANT_FALLBACK='error'; shift ;;
     --online-remote-repo|--online-remote-pkgs) ONLINE_REMOTE_REPO=1; VARIANT='online'; shift ;;
     --repo-base-url|--pkg-base-url) REPO_BASE_URL="$2"; shift 2 ;;
     --repo-base-url=*|--pkg-base-url=*) REPO_BASE_URL="${1#*=}"; shift ;;
@@ -406,8 +434,12 @@ if [ "$FAST_SMOKE" = '1' ] && [ -z "$HARVEST_SRC" ]; then
 fi
 
 META_DEPS=''
+DISTRO_MANIFEST_JSON='[]'
+LIBSCRIPT_MANIFEST_JSON_ARR='[]'
+OPENRC_SERVICES_LIST=''
+
 # ## add_meta_dep
-# Appends a package dependency constraint to META_DEPS.
+# Appends a deduplicated package dependency constraint to META_DEPS.
 add_meta_dep() {
   _amd_pkg="$1"
   _amd_ver="${2:-}"
@@ -416,6 +448,9 @@ add_meta_dep() {
   else
     _entry="$_amd_pkg"
   fi
+  case ", ${META_DEPS}," in
+    *", ${_entry},"*) return 0 ;;
+  esac
   if [ -z "$META_DEPS" ]; then
     META_DEPS="$_entry"
   else
@@ -423,20 +458,35 @@ add_meta_dep() {
   fi
 }
 
-# 3. Build standalone reusable component packages (`libscript-<comp>`) + custom service packages when MULTI_PKG=1
+_bsc_plat='debian'
+_bsc_pm='apt-get'
+case "$FMT" in
+  apk) _bsc_plat='alpine'; _bsc_pm='apk' ;;
+  rpm) _bsc_plat='rocky'; _bsc_pm='dnf' ;;
+  deb)
+    case "${LIBSCRIPT_TARGET_DISTRO:-}" in
+      ubuntu*|noble*|jammy*) _bsc_plat='ubuntu' ;;
+      *) _bsc_plat='debian' ;;
+    esac
+    _bsc_pm='apt-get'
+    ;;
+esac
+
+# 3. Build standalone reusable component packages (`libscript-<comp>`) OR native OS Depends/Requires/depend when `--variant=distro` / `distro-backing`
 if [ "$MULTI_PKG" = '1' ] && [ "$ONLINE_REMOTE_REPO" -eq 0 ]; then
   _ci=0
   while [ "$_ci" -lt "$CHAINED_COUNT" ]; do
     _cid=$(jq -r ".chained_packages[$_ci].id // empty" "$PKG_JSON")
     _cpath=$(jq -r ".chained_packages[$_ci].component // empty" "$PKG_JSON")
-    _cver=$(jq -r ".chained_packages[$_ci].version // \"1.0.0\"" "$PKG_JSON")
+    _cver_raw=$(jq -r ".chained_packages[$_ci].version // \"latest\"" "$PKG_JSON")
     [ -z "$_cid" ] && _cid=$(basename -- "$_cpath")
     _cid_slug=$(printf '%s' "$_cid" | tr '[:upper:]_' '[:lower:]-' | sed 's/[^a-z0-9+.-]/-/g')
+    _cver="$_cver_raw"
     if [ "$_cver" = 'latest' ] || [ -z "$_cver" ]; then _cver='1.0.0'; fi
     _cver_clean=$(printf '%s' "$_cver" | sed 's/^v//; s/-/./g')
     case "$_cver_clean" in [0-9]*) ;; *) _cver_clean='1.0.0' ;; esac
 
-    # Check if component exists in _lib/ or linux_receipt_registry.json -> reusable libscript-<comp>, else custom project package!
+    # Check if component exists in _lib/ or linux_receipt_registry.json -> reusable component, else custom project package!
     _is_reusable=0
     if jq -e --arg c "$_cid_slug" '.components[$c]' "${SCRIPT_DIR}/linux_receipt_registry.json" >/dev/null 2>&1; then
       _is_reusable=1
@@ -445,11 +495,55 @@ if [ "$MULTI_PKG" = '1' ] && [ "$ONLINE_REMOTE_REPO" -eq 0 ]; then
     fi
 
     if [ "$_is_reusable" -eq 1 ]; then
-      set -- --component "$_cid_slug" --version "$_cver_clean" --format "$FMT" --variant "$VARIANT" --arch "$EFF_ARCH" --out-dir "$OUT_DIR"
-      [ -d "$CACHE_DIR" ] && set -- "$@" --offline-source "$CACHE_DIR"
-      [ "$FORCE_CROSS" = '1' ] && set -- "$@" --force-cross
-      "${SCRIPT_DIR}/build_component_linux_pkg.sh" "$@" >/dev/null
-      add_meta_dep "libscript-${_cid_slug}" "$_cver_clean"
+      _comp_canon=$(libscript_canonical_component "$_cid_slug")
+      _comp_var=$(LIBSCRIPT_TARGET_OS="$_bsc_plat" LIBSCRIPT_TARGET_DISTRO="$_bsc_plat" libscript_resolve_variant "$_comp_canon" "$_cver_raw" 'package')
+      if [ "$_comp_var" = 'distro' ]; then
+        _native_spec=$(LIBSCRIPT_TARGET_OS="$_bsc_plat" LIBSCRIPT_TARGET_DISTRO="$_bsc_plat" libscript_resolve_distro_pkg_spec "$_comp_canon" "$_cver_raw" "$_bsc_plat" "$_bsc_pm" 2>/dev/null || true)
+        [ -z "$_native_spec" ] && _native_spec="$_comp_canon"
+        if [ "$FMT" = 'deb' ] && [ "$_comp_canon" = 'valkey' ]; then
+          add_meta_dep 'valkey-server | redis-server'
+        elif [ "$FMT" = 'deb' ] && [ "$_comp_canon" = 'mysql' ]; then
+          add_meta_dep 'default-mysql-server | mariadb-server'
+        else
+          for _np in $_native_spec; do
+            if [ "$FMT" = 'deb' ] && [ "$_np" = 'postgresql' ]; then
+              add_meta_dep 'postgresql' '15'
+            else
+              add_meta_dep "$_np"
+            fi
+          done
+        fi
+        if [ "$FMT" = 'apk' ]; then
+          _orc_u=''
+          case "$_comp_canon" in
+            postgres) _orc_u='postgresql' ;;
+            mariadb|mysql) _orc_u='mariadb' ;;
+            redis) _orc_u='redis' ;;
+            valkey) _orc_u='valkey' ;;
+            nginx) _orc_u='nginx' ;;
+            caddy) _orc_u='caddy' ;;
+            httpd) _orc_u='apache2' ;;
+            rabbitmq) _orc_u='rabbitmq' ;;
+            memcached) _orc_u='memcached' ;;
+          esac
+          if [ -n "$_orc_u" ]; then
+            case " $OPENRC_SERVICES_LIST " in
+              *" $_orc_u "*) ;;
+              *) OPENRC_SERVICES_LIST="${OPENRC_SERVICES_LIST}${OPENRC_SERVICES_LIST:+ }${_orc_u}" ;;
+            esac
+          fi
+        fi
+        # shellcheck disable=SC2016
+        DISTRO_MANIFEST_JSON=$(printf '%s\n' "$DISTRO_MANIFEST_JSON" | jq --arg c "$_comp_canon" --arg p "$_native_spec" '. + [{component: $c, packages: ($p | split(" ") | map(select(length > 0)))}]')
+      else
+        set -- --component "$_cid_slug" --version "$_cver_clean" --format "$FMT" --variant "$VARIANT" --arch "$EFF_ARCH" --out-dir "$OUT_DIR"
+        [ -d "$CACHE_DIR" ] && set -- "$@" --offline-source "$CACHE_DIR"
+        [ "$FORCE_CROSS" = '1' ] && set -- "$@" --force-cross
+        "${SCRIPT_DIR}/build_component_linux_pkg.sh" "$@" >/dev/null
+        add_meta_dep "libscript-${_cid_slug}" "$_cver_clean"
+        # shellcheck disable=SC2016
+        LIBSCRIPT_MANIFEST_JSON_ARR=$(printf '%s\n' "$LIBSCRIPT_MANIFEST_JSON_ARR" | jq --arg c "$_comp_canon" --arg p "libscript-${_cid_slug}" '. + [{component: $c, package: $p}]')
+      fi
     else
       # Custom project service/workload component (e.g. my_server_api!)
       _cust_pkg="${APP_ID}-${_cid_slug}"
@@ -550,6 +644,39 @@ EOF_CORC
     _si=$((_si + 1))
   done
 fi
+
+# Inject Alpine OpenRC service activation via engine/common/service.sh into postinst when distro services are resolved
+if [ "$FMT" = 'apk' ] && [ -n "$OPENRC_SERVICES_LIST" ] && [ -f "${TPL_STAGE}/hooks/postinst" ]; then
+  _pi_tmp="${WORK_DIR}/postinst_openrc.tmp"
+  sed '/^[[:space:]]*exit 0[[:space:]]*$/d' "${TPL_STAGE}/hooks/postinst" > "$_pi_tmp"
+  for _orc_svc in $OPENRC_SERVICES_LIST; do
+    printf 'if [ -x "%s/engine/common/service.sh" ]; then "%s/engine/common/service.sh" enable %s >/dev/null 2>&1 || true; "%s/engine/common/service.sh" start %s >/dev/null 2>&1 || true; fi\n' \
+      "$ENGINE_DEST" "$ENGINE_DEST" "$_orc_svc" "$ENGINE_DEST" "$_orc_svc" >> "$_pi_tmp"
+  done
+  printf 'exit 0\n' >> "$_pi_tmp"
+  mv -f "$_pi_tmp" "${TPL_STAGE}/hooks/postinst"
+  chmod 0755 "${TPL_STAGE}/hooks/postinst"
+fi
+
+jq -n \
+  --arg format "$FMT" \
+  --arg platform "$_bsc_plat" \
+  --arg pkg_mgr "$_bsc_pm" \
+  --arg app_id "$APP_ID" \
+  --arg version "$CLEAN_VER" \
+  --arg depends "$META_DEPS" \
+  --argjson distro_packages "$DISTRO_MANIFEST_JSON" \
+  --argjson libscript_components "$LIBSCRIPT_MANIFEST_JSON_ARR" \
+  '{
+    format: $format,
+    platform: $platform,
+    pkg_mgr: $pkg_mgr,
+    app_id: $app_id,
+    version: $version,
+    depends: $depends,
+    distro_packages: $distro_packages,
+    libscript_components: $libscript_components
+  }' > "${OUT_DIR}/distro_variant_manifest.json"
 
 # 4. Build Online Remote-Repo (Mode B), 4-Way Air-Gapped Offline Split, or Online Self-Contained Engine (Mode A)
 BASE_URL_EFF="${REPO_BASE_URL:-$(jq -r '.online_remote_repo_base_url // "https://releases.libscript.org/linux"' "$PKG_JSON")}"

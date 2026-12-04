@@ -97,6 +97,14 @@ add_test(
     NAME dispatch_package_as_apk
     COMMAND $<TARGET_FILE:libscript-rest-api> --dispatch-package-as apk synthesis/linux/specs/my_server_api_stack.packaging.json apk
 )
+add_test(
+    NAME dispatch_package_as_docker
+    COMMAND $<TARGET_FILE:libscript-rest-api> --dispatch-package-as docker synthesis/linux/specs/my_server_api_stack.packaging.json docker
+)
+add_test(
+    NAME dispatch_package_as_docker_compose
+    COMMAND $<TARGET_FILE:libscript-rest-api> --dispatch-package-as docker_compose synthesis/linux/specs/my_server_api_stack.packaging.json docker_compose
+)
 
 add_executable(test_package_as_macos
     tests/test_package_as_macos.c
@@ -130,5 +138,41 @@ endif()
 add_test(
     NAME unit_package_as_linux_catalog
     COMMAND $<TARGET_FILE:test_package_as_linux>
+)
+
+add_executable(test_package_as_docker
+    tests/test_package_as_docker.c
+    src/rest_dispatch.c
+)
+if(MSVC)
+    target_compile_options(test_package_as_docker PRIVATE /W4 /WX)
+else()
+    target_compile_options(test_package_as_docker PRIVATE -Wall -Wextra -Wconversion -Wsign-conversion -Werror -pedantic)
+endif()
+if(WIN32)
+    target_link_libraries(test_package_as_docker PRIVATE bcrypt)
+endif()
+add_test(
+    NAME unit_package_as_docker_catalog
+    COMMAND $<TARGET_FILE:test_package_as_docker>
+)
+
+add_executable(test_variants_api
+    tests/test_variants_api.c
+    src/rest_dispatch.c
+)
+if(MSVC)
+    target_compile_options(test_variants_api PRIVATE /W4 /WX)
+else()
+    target_compile_options(test_variants_api PRIVATE -Wall -Wextra -Wconversion -Wsign-conversion -Werror -pedantic)
+endif()
+if(WIN32)
+    target_link_libraries(test_variants_api PRIVATE bcrypt)
+endif()
+target_compile_definitions(test_variants_api PRIVATE LIBSCRIPT_SOURCE_ROOT="${CMAKE_CURRENT_SOURCE_DIR}/..")
+add_test(
+    NAME unit_variants_api
+    COMMAND $<TARGET_FILE:test_variants_api>
+    WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/.."
 )
 

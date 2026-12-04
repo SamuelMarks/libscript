@@ -47,9 +47,21 @@ MANIFEST_FILE="$COMP_DIR/manifest.json"
 BASE_SCHEMA_FILE="$LIBSCRIPT_ROOT_DIR/engine/schemas/base_vars.schema.json"
 VARS_PACK_DIR="$LIBSCRIPT_ROOT_DIR/schemas/vars"
 
+# ## _component_core_prefix
+# Computes the uppercase schema variable prefix for COMP_DIR.
+_component_core_prefix() {
+  _ccp_raw=$(printf '%s' "$(basename "$COMP_DIR")" | tr '[:lower:]-' '[:upper:]_')
+  [ "$_ccp_raw" = '7ZIP' ] && _ccp_raw='SEVENZIP'
+  case "$_ccp_raw" in
+    [0-9]*) _ccp_raw="_${_ccp_raw}" ;;
+  esac
+  printf '%s\n' "$_ccp_raw"
+}
+
 # ## get_component_help_properties
-# Resolves component-specific and opted-in domain pack properties without merging global base_vars.schema.json.
+# Resolves component-specific and opted-in domain pack properties plus <COMP>_VARIANT and <COMP>_VERSION_POLICY.
 get_component_help_properties() {
+  _gch_up=$(_component_core_prefix)
   if [ -f "$SCHEMA_FILE" ]; then
     _pack_files=""
     _packs=$(jq -r '."x-libscript-var-packs"[]? // empty' "$SCHEMA_FILE" 2>/dev/null || true)
@@ -58,16 +70,31 @@ get_component_help_properties() {
         _pack_files="${_pack_files} ${VARS_PACK_DIR}/${_p}.schema.json"
       fi
     done
-    # shellcheck disable=SC2086
-    jq -s 'reduce .[] as $item ({}; . * ($item.properties // {}))' $_pack_files "$SCHEMA_FILE"
+    # shellcheck disable=SC2086,SC2016
+    jq -s --arg up "$_gch_up" '
+      (reduce .[] as $item ({}; . * ($item.properties // {}))) as $base
+      | ({
+          ($up + "_VARIANT"): {
+            "type": "string",
+            "enum": ["libscript", "distro", "distro-backing", "distro-runtimes", "vendor-repo", "from-source"],
+            "description": ("Variant selection override for " + $up + " (libscript isolated build vs official distro package).")
+          },
+          ($up + "_VERSION_POLICY"): {
+            "type": "string",
+            "enum": ["exact", "major", "distro-default"],
+            "description": ("Distro version satisfaction policy for " + $up + " (exact, major, or distro-default).")
+          }
+        }) * $base
+    ' $_pack_files "$SCHEMA_FILE"
   else
     printf '{}\n'
   fi
 }
 
 # ## get_merged_properties
-# Resolves merged schema properties across base_vars.schema.json, opted-in variable packs, and component vars.schema.json via file-based jq -s.
+# Resolves merged schema properties across base_vars.schema.json, opted-in variable packs, component vars.schema.json, and <COMP>_VARIANT.
 get_merged_properties() {
+  _gmp_up=$(_component_core_prefix)
   _merge_files=""
   [ -f "$BASE_SCHEMA_FILE" ] && _merge_files="$BASE_SCHEMA_FILE"
   if [ -f "$SCHEMA_FILE" ]; then
@@ -80,8 +107,22 @@ get_merged_properties() {
     _merge_files="${_merge_files} ${SCHEMA_FILE}"
   fi
   if [ -n "$_merge_files" ]; then
-    # shellcheck disable=SC2086
-    jq -s 'reduce .[] as $item ({}; . * ($item.properties // {}))' $_merge_files
+    # shellcheck disable=SC2086,SC2016
+    jq -s --arg up "$_gmp_up" '
+      (reduce .[] as $item ({}; . * ($item.properties // {}))) as $base
+      | ({
+          ($up + "_VARIANT"): {
+            "type": "string",
+            "enum": ["libscript", "distro", "distro-backing", "distro-runtimes", "vendor-repo", "from-source"],
+            "description": ("Variant selection override for " + $up + ".")
+          },
+          ($up + "_VERSION_POLICY"): {
+            "type": "string",
+            "enum": ["exact", "major", "distro-default"],
+            "description": ("Distro version satisfaction policy for " + $up + ".")
+          }
+        }) * $base
+    ' $_merge_files
   else
     log_info '{}'
   fi
@@ -428,6 +469,84 @@ while [ $# -gt 0 ]; do
       export LIBSCRIPT_SECRETS="${1#*=}"
       shift
       ;;
+    --variant=*)
+      _vr_v="${1#*=}"
+      export LIBSCRIPT_CLI_VARIANT="${_vr_v}"
+      export LIBSCRIPT_VARIANT="${_vr_v}"
+      if [ -n "${pkg_upper:-}" ]; then
+        export "LIBSCRIPT_CLI_COMPONENT_VARIANT_${pkg_upper}=${_vr_v}"
+        export "${pkg_upper}_VARIANT=${_vr_v}"
+      fi
+      shift
+      ;;
+    --variant)
+      shift
+      _vr_v="${1:-}"
+      export LIBSCRIPT_CLI_VARIANT="${_vr_v}"
+      export LIBSCRIPT_VARIANT="${_vr_v}"
+      if [ -n "${pkg_upper:-}" ]; then
+        export "LIBSCRIPT_CLI_COMPONENT_VARIANT_${pkg_upper}=${_vr_v}"
+        export "${pkg_upper}_VARIANT=${_vr_v}"
+      fi
+      shift
+      ;;
+    --prefer-distro|--choose-official)
+      export LIBSCRIPT_CLI_VARIANT='distro'
+      export LIBSCRIPT_VARIANT='distro'
+      if [ -n "${pkg_upper:-}" ]; then
+        export "LIBSCRIPT_CLI_COMPONENT_VARIANT_${pkg_upper}=distro"
+        export "${pkg_upper}_VARIANT=distro"
+      fi
+      shift
+      ;;
+    --prefer-libscript)
+      export LIBSCRIPT_CLI_VARIANT='libscript'
+      export LIBSCRIPT_VARIANT='libscript'
+      if [ -n "${pkg_upper:-}" ]; then
+        export "LIBSCRIPT_CLI_COMPONENT_VARIANT_${pkg_upper}=libscript"
+        export "${pkg_upper}_VARIANT=libscript"
+      fi
+      shift
+      ;;
+    --distro-components=*)
+      export LIBSCRIPT_DISTRO_COMPONENTS="${LIBSCRIPT_DISTRO_COMPONENTS:+${LIBSCRIPT_DISTRO_COMPONENTS},}${1#*=}"
+      shift
+      ;;
+    --distro-components)
+      shift
+      export LIBSCRIPT_DISTRO_COMPONENTS="${LIBSCRIPT_DISTRO_COMPONENTS:+${LIBSCRIPT_DISTRO_COMPONENTS},}${1:-}"
+      shift
+      ;;
+    --libscript-components=*)
+      export LIBSCRIPT_LIBSCRIPT_COMPONENTS="${LIBSCRIPT_LIBSCRIPT_COMPONENTS:+${LIBSCRIPT_LIBSCRIPT_COMPONENTS},}${1#*=}"
+      shift
+      ;;
+    --libscript-components)
+      shift
+      export LIBSCRIPT_LIBSCRIPT_COMPONENTS="${LIBSCRIPT_LIBSCRIPT_COMPONENTS:+${LIBSCRIPT_LIBSCRIPT_COMPONENTS},}${1:-}"
+      shift
+      ;;
+    --version-policy=*)
+      _vp_v="${1#*=}"
+      export LIBSCRIPT_CLI_VERSION_POLICY="${_vp_v}"
+      export LIBSCRIPT_VERSION_POLICY="${_vp_v}"
+      if [ -n "${pkg_upper:-}" ]; then export "${pkg_upper}_VERSION_POLICY=${_vp_v}"; fi
+      shift
+      ;;
+    --version-policy)
+      shift
+      _vp_v="${1:-}"
+      export LIBSCRIPT_CLI_VERSION_POLICY="${_vp_v}"
+      export LIBSCRIPT_VERSION_POLICY="${_vp_v}"
+      if [ -n "${pkg_upper:-}" ]; then export "${pkg_upper}_VERSION_POLICY=${_vp_v}"; fi
+      shift
+      ;;
+    --strict-variant|--no-variant-fallback)
+      export LIBSCRIPT_STRICT_VARIANT=1
+      export LIBSCRIPT_CLI_VARIANT_FALLBACK='error'
+      export LIBSCRIPT_VARIANT_FALLBACK='error'
+      shift
+      ;;
     --*)
       # Dynamic flag parsing from vars.schema.json
       key=$(printf '%s\n' "${1#--}" | cut -d= -f1)
@@ -597,6 +716,22 @@ elif [ "$ACTION" = "which" ]; then
         break
       fi
     done
+  fi
+  if [ ! -x "$BIN_PATH" ] && [ -f "${LIBSCRIPT_ROOT_DIR}/engine/common/variant_resolver.sh" ]; then
+    SCRIPT_NAME="${LIBSCRIPT_ROOT_DIR}/engine/common/variant_resolver.sh"
+    export SCRIPT_NAME
+    # shellcheck disable=SC1090,SC1091
+    . "${SCRIPT_NAME}"
+    unset SCRIPT_NAME || true
+    if [ "$(libscript_read_receipt_field "$PACKAGE_NAME" 'variant' 2>/dev/null || true)" = 'distro' ] || [ "${LIBSCRIPT_CLI_VARIANT:-}" = 'distro' ]; then
+      libscript_resolve_distro_paths "$PACKAGE_NAME" '' '' "$VERSION" 2>/dev/null || true
+      for _distro_bin in "$PACKAGE_NAME" 'node' 'python3' 'psql' 'postgres' 'redis-server' 'valkey-server' 'mysqld' 'mariadbd' 'nginx' 'caddy' 'httpd'; do
+        if [ -n "${DISTRO_BIN_DIR:-}" ] && [ -x "${DISTRO_BIN_DIR}/${_distro_bin}" ]; then
+          BIN_PATH="${DISTRO_BIN_DIR}/${_distro_bin}"
+          break
+        fi
+      done
+    fi
   fi
   if [ -x "$BIN_PATH" ]; then
     log_info "$BIN_PATH"

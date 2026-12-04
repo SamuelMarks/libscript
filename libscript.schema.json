@@ -53,13 +53,150 @@
         }
       }
     },
+    "variant_policy": {
+      "type": "object",
+      "description": "Declarative variant selection policy controlling libscript vs distro-maintained packages and official Docker Hub images across platforms.",
+      "properties": {
+        "default_variant": {
+          "type": "string",
+          "enum": [
+            "libscript",
+            "distro",
+            "distro-backing",
+            "distro-runtimes",
+            "vendor-repo",
+            "from-source"
+          ],
+          "description": "Default variant policy applied when no CLI or per-dependency override is set."
+        },
+        "version_policy": {
+          "type": "string",
+          "enum": ["exact", "major", "distro-default"],
+          "description": "Version-satisfaction policy enforced when evaluating distro candidate versions."
+        },
+        "fallback": {
+          "type": "string",
+          "enum": ["libscript", "error"],
+          "description": "Fallback behavior ('libscript' or strict 'error' exit 65) when a distro package cannot satisfy version_policy."
+        },
+        "distro_components": {
+          "type": "array",
+          "description": "Explicit component identifiers forced to use the distro-maintained variant.",
+          "items": {
+            "type": "string",
+            "description": "Canonical LibScript component identifier."
+          }
+        },
+        "libscript_components": {
+          "type": "array",
+          "description": "Explicit component identifiers forced to use the isolated libscript variant.",
+          "items": {
+            "type": "string",
+            "description": "Canonical LibScript component identifier."
+          }
+        },
+        "allow_vendor_repos": {
+          "type": "boolean",
+          "description": "Whether opt-in upstream vendor repositories (PGDG, NodeSource, Cloudsmith) are permitted."
+        },
+        "per_platform": {
+          "type": "object",
+          "description": "Per-OS or container platform default variant overrides.",
+          "properties": {
+            "macos": {
+              "type": "string",
+              "description": "Variant policy override on macOS (brew/port)."
+            },
+            "windows": {
+              "type": "string",
+              "description": "Variant policy override on Windows (winget/choco/scoop)."
+            },
+            "alpine": {
+              "type": "string",
+              "description": "Variant policy override on Alpine Linux (apk)."
+            },
+            "debian": {
+              "type": "string",
+              "description": "Variant policy override on Debian Linux (apt-get)."
+            },
+            "ubuntu": {
+              "type": "string",
+              "description": "Variant policy override on Ubuntu Linux (apt-get)."
+            },
+            "rocky": {
+              "type": "string",
+              "description": "Variant policy override on Rocky Linux / RHEL / AlmaLinux (dnf)."
+            },
+            "omnios": {
+              "type": "string",
+              "description": "Variant policy override on OmniOS illumos (IPS pkg)."
+            },
+            "freebsd": {
+              "type": "string",
+              "description": "Variant policy override on FreeBSD (pkg)."
+            },
+            "docker": {
+              "type": "string",
+              "description": "Variant policy override when synthesizing Dockerfiles and docker-compose.yml."
+            }
+          }
+        }
+      }
+    },
     "deps": {
       "type": "object",
       "description": "Map of required LibScript component names to version strings or configuration objects",
       "patternProperties": {
         "^[a-zA-Z0-9_-]+$": {
           "type": ["string", "object"],
-          "description": "Requested semantic version string or dependency override specification"
+          "description": "Requested semantic version string or dependency override specification",
+          "properties": {
+            "version": {
+              "type": "string",
+              "description": "Requested semantic version string or release alias for the component."
+            },
+            "url": {
+              "type": "string",
+              "description": "Optional explicit download URL override cached via ADD in Dockerfile builds."
+            },
+            "docker_image": {
+              "type": "string",
+              "description": "Optional upstream OCI image reference overriding the default official_images.json entry in Docker Compose."
+            },
+            "docker_base_image": {
+              "type": "string",
+              "description": "Optional official runtime OCI base image overriding FROM selection when folding this dependency into an application Dockerfile."
+            },
+            "variant": {
+              "type": "string",
+              "enum": [
+                "libscript",
+                "distro",
+                "distro-backing",
+                "distro-runtimes",
+                "vendor-repo",
+                "from-source"
+              ],
+              "description": "Per-dependency variant override selecting libscript isolated install vs distro-maintained package or official image."
+            },
+            "version_policy": {
+              "type": "string",
+              "enum": ["exact", "major", "distro-default"],
+              "description": "Per-dependency version satisfaction policy enforced when variant resolves to distro."
+            },
+            "distro_package_override": {
+              "type": "string",
+              "description": "Optional space-separated native OS package name override replacing the catalog default for this dependency."
+            },
+            "build_custom": {
+              "type": "boolean",
+              "description": "When true, forces a custom LibScript Dockerfile build instead of reusing an official upstream image."
+            },
+            "healthcheck": {
+              "type": ["string", "object"],
+              "description": "Optional custom container healthcheck command string or Compose test specification."
+            }
+          }
         }
       }
     },
@@ -572,6 +709,50 @@
     "tfrc": {
       "$ref": "./engine/schemas/tfrc-policy.schema.json",
       "description": "Optional inline or referenced TFRC zero-cost policy configuration."
+    },
+    "docker": {
+      "type": "object",
+      "description": "Optional Dockerfile and Docker Compose synthesis preferences for container topology, base image, ADD checksum pinning, and official upstream image reuse.",
+      "properties": {
+        "default_topology": {
+          "type": "string",
+          "enum": ["monolithic", "compose"],
+          "description": "Default container topology ('monolithic' mega-Dockerfile or 'compose' multi-Dockerfile + docker-compose.yml)."
+        },
+        "base_image": {
+          "type": "string",
+          "description": "Base container image for custom LibScript service Dockerfiles (e.g. debian:bookworm-slim)."
+        },
+        "image_strategy": {
+          "type": "string",
+          "enum": ["official-backing", "all-custom", "official-all"],
+          "description": "Policy controlling official upstream OCI image reuse versus custom LibScript Dockerfile builds."
+        },
+        "reuse_official_images": {
+          "type": "boolean",
+          "description": "Whether stateful backing services reuse official upstream Docker images by default."
+        },
+        "official_components": {
+          "type": "array",
+          "description": "Component identifiers explicitly pinned to official upstream OCI images.",
+          "items": {
+            "type": "string",
+            "description": "Canonical LibScript component identifier."
+          }
+        },
+        "custom_components": {
+          "type": "array",
+          "description": "Component identifiers explicitly built using custom LibScript Dockerfiles.",
+          "items": {
+            "type": "string",
+            "description": "Canonical LibScript component identifier."
+          }
+        },
+        "add_checksum": {
+          "type": "boolean",
+          "description": "Whether BuildKit ADD --checksum=sha256:<digest> directives are emitted when verified digests exist."
+        }
+      }
     }
   }
 }

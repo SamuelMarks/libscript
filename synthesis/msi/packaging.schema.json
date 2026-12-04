@@ -47,6 +47,96 @@
       "default": "standalone",
       "description": "Specifies whether package compiles as an independent installer, an orchestrator chaining embedded child MSIs, or a shared modular dependency"
     },
+    "variant_policy": {
+      "type": "object",
+      "description": "Declarative variant selection policy governing whether synthesized installers bundle custom libscript payloads or depend on official OS/Docker Hub packages.",
+      "properties": {
+        "default_variant": {
+          "type": "string",
+          "enum": [
+            "libscript",
+            "distro",
+            "distro-backing",
+            "distro-runtimes",
+            "vendor-repo",
+            "from-source"
+          ],
+          "description": "Default variant policy for components in this packaging specification."
+        },
+        "version_policy": {
+          "type": "string",
+          "enum": ["exact", "major", "distro-default"],
+          "description": "Version-satisfaction policy applied when resolving distro-maintained packages."
+        },
+        "fallback": {
+          "type": "string",
+          "enum": ["libscript", "error"],
+          "description": "Fallback behavior when a distro package is unavailable or fails version_policy."
+        },
+        "distro_components": {
+          "type": "array",
+          "description": "Components forced to resolve via native OS dependency headers or official OCI images.",
+          "items": {
+            "type": "string",
+            "description": "Canonical LibScript component identifier."
+          }
+        },
+        "libscript_components": {
+          "type": "array",
+          "description": "Components forced to bundle isolated LibScript component packages.",
+          "items": {
+            "type": "string",
+            "description": "Canonical LibScript component identifier."
+          }
+        },
+        "allow_vendor_repos": {
+          "type": "boolean",
+          "description": "Whether opt-in third-party vendor OS repositories are permitted."
+        },
+        "per_platform": {
+          "type": "object",
+          "description": "Per-platform default variant policy overrides across installers and containers.",
+          "properties": {
+            "macos": {
+              "type": "string",
+              "description": "Variant policy override for macOS .pkg/.dmg synthesis."
+            },
+            "windows": {
+              "type": "string",
+              "description": "Variant policy override for Windows .msi/.exe synthesis."
+            },
+            "alpine": {
+              "type": "string",
+              "description": "Variant policy override for Alpine .apk synthesis."
+            },
+            "debian": {
+              "type": "string",
+              "description": "Variant policy override for Debian .deb synthesis."
+            },
+            "ubuntu": {
+              "type": "string",
+              "description": "Variant policy override for Ubuntu .deb synthesis."
+            },
+            "rocky": {
+              "type": "string",
+              "description": "Variant policy override for Rocky/EL .rpm synthesis."
+            },
+            "omnios": {
+              "type": "string",
+              "description": "Variant policy override for OmniOS .p5p synthesis."
+            },
+            "freebsd": {
+              "type": "string",
+              "description": "Variant policy override for FreeBSD .pkg/.txz synthesis."
+            },
+            "docker": {
+              "type": "string",
+              "description": "Variant policy override for Dockerfile and docker-compose.yml synthesis."
+            }
+          }
+        }
+      }
+    },
     "database_contracts": {
       "type": "array",
       "description": "Declarative database requirements and multi-tenant isolation configuration",
@@ -156,6 +246,31 @@
           "component": {
             "type": "string",
             "description": "Sub-directory or component identifier matching repository catalog"
+          },
+          "version": {
+            "type": "string",
+            "description": "Optional requested semantic version string for the chained component."
+          },
+          "variant": {
+            "type": "string",
+            "enum": [
+              "libscript",
+              "distro",
+              "distro-backing",
+              "distro-runtimes",
+              "vendor-repo",
+              "from-source"
+            ],
+            "description": "Optional per-package variant override selecting distro dependency vs embedded libscript package."
+          },
+          "version_policy": {
+            "type": "string",
+            "enum": ["exact", "major", "distro-default"],
+            "description": "Optional version satisfaction policy for this chained package."
+          },
+          "distro_package_override": {
+            "type": "string",
+            "description": "Optional native OS package name override for this chained package."
           },
           "upgrade_code": {
             "type": "string",
@@ -1065,6 +1180,79 @@
           "description": "Actions to execute specifically during a product upgrade cycle",
           "items": {
             "$ref": "#/$defs/hook_action"
+          }
+        }
+      }
+    },
+    "docker": {
+      "type": "object",
+      "description": "Declarative Dockerfile and Docker Compose container synthesis configuration for monolithic mega-images and decomposed multi-container stacks",
+      "properties": {
+        "default_topology": {
+          "type": "string",
+          "enum": ["monolithic", "compose"],
+          "default": "monolithic",
+          "description": "Default container topology when synthesizing via package-as docker ('monolithic' single mega-Dockerfile or 'compose' multi-Dockerfile stack)"
+        },
+        "base_image": {
+          "type": "string",
+          "default": "debian:bookworm-slim",
+          "description": "Default base OCI image used for custom LibScript Dockerfile stages"
+        },
+        "image_strategy": {
+          "type": "string",
+          "enum": ["official-backing", "all-custom", "official-all"],
+          "default": "official-backing",
+          "description": "Strategy governing official upstream image reuse vs custom LibScript Dockerfile builds in docker-compose.yml"
+        },
+        "reuse_official_images": {
+          "type": "boolean",
+          "default": true,
+          "description": "Whether backing datastores and caches default to official upstream images in online Compose mode"
+        },
+        "official_components": {
+          "type": "array",
+          "description": "Explicit list of component identifiers forced to use official upstream OCI images",
+          "items": {
+            "type": "string",
+            "description": "Canonical LibScript component identifier"
+          }
+        },
+        "custom_components": {
+          "type": "array",
+          "description": "Explicit list of component identifiers forced to build via custom LibScript Dockerfiles",
+          "items": {
+            "type": "string",
+            "description": "Canonical LibScript component identifier"
+          }
+        },
+        "add_checksum": {
+          "type": "boolean",
+          "default": false,
+          "description": "Whether BuildKit ADD --checksum=sha256:<hex> pinning is emitted for verified non-placeholder artifact digests"
+        },
+        "expose_ports": {
+          "type": "array",
+          "description": "TCP ports exposed by the monolithic container image",
+          "items": {
+            "type": "integer",
+            "description": "Container TCP port number"
+          }
+        },
+        "volumes": {
+          "type": "array",
+          "description": "Persistent volume mount paths declared on the container image",
+          "items": {
+            "type": "string",
+            "description": "Absolute in-container mount path"
+          }
+        },
+        "mega_entrypoint_services": {
+          "type": "array",
+          "description": "Ordered daemon identifiers started by /usr/local/bin/libscript-mega-entrypoint.sh in monolithic mode",
+          "items": {
+            "type": "string",
+            "description": "Daemon or service role identifier"
           }
         }
       }

@@ -83,21 +83,25 @@ _pg_debian_cleanup() {
 }
 trap '_pg_debian_cleanup' EXIT HUP INT QUIT TERM
 if ! dpkg -s -- 'postgresql-'"${POSTGRES_VERSION}" >/dev/null 2>&1; then
-  libscript_depends 'postgresql-common'
-  if [ -x '/usr/share/postgresql-common/pgdg/apt.postgresql.org.sh' ]; then
-    yes '' | priv '/usr/share/postgresql-common/pgdg/apt.postgresql.org.sh'
+  if [ "${EFFECTIVE_VARIANT:-${POSTGRES_VARIANT:-}}" = 'vendor-repo' ] || [ "${LIBSCRIPT_ALLOW_VENDOR_REPOS:-0}" = '1' ]; then
+    libscript_depends 'postgresql-common'
+    if [ -x '/usr/share/postgresql-common/pgdg/apt.postgresql.org.sh' ]; then
+      yes '' | priv '/usr/share/postgresql-common/pgdg/apt.postgresql.org.sh'
+    else
+      libscript_depends 'ca-certificates' 'gnupg'
+      priv install -d '/usr/share/postgresql-common/pgdg'
+      POSTGRES_KEY=$(mktemp)
+      libscript_download 'https://www.postgresql.org/media/keys/ACCC4CF8.asc' "${POSTGRES_KEY}"
+      priv cp "${POSTGRES_KEY}" '/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc'
+      rm -f "${POSTGRES_KEY}"
+      # shellcheck disable=SC1090,SC1091
+      printf 'deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt %s-pgdg main\n' "$(. /etc/os-release && printf '%s' "${VERSION_CODENAME}")" | priv dd status='none' of='/etc/apt/sources.list.d/pgdg.list'
+      pkg_mgr update
+    fi
+    libscript_depends 'postgresql-server-dev-'"${POSTGRES_VERSION}" 'postgresql-'"${POSTGRES_VERSION}"
   else
-    libscript_depends 'ca-certificates' 'gnupg'
-    priv install -d '/usr/share/postgresql-common/pgdg'
-    POSTGRES_KEY=$(mktemp)
-    libscript_download 'https://www.postgresql.org/media/keys/ACCC4CF8.asc' "${POSTGRES_KEY}"
-    priv cp "${POSTGRES_KEY}" '/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc'
-    rm -f "${POSTGRES_KEY}"
-    # shellcheck disable=SC1090,SC1091
-    printf 'deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt %s-pgdg main\n' "$(. /etc/os-release && printf '%s' "${VERSION_CODENAME}")" | priv dd status='none' of='/etc/apt/sources.list.d/pgdg.list'
-    pkg_mgr update
+    libscript_depends 'postgresql' 'postgresql-contrib' 'postgresql-client'
   fi
-  libscript_depends 'postgresql-server-dev-'"${POSTGRES_VERSION}" 'postgresql-'"${POSTGRES_VERSION}"
   # non systemd for environments like docker
   if [ ! "$(ps -p 1 -o comm= 2>/dev/null || true)" = 'systemd' ]; then
     if [ "${RUNLEVEL-}" ]; then

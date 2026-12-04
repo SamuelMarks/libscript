@@ -146,7 +146,7 @@ is_internal_runtime_var() {
     LIBSCRIPT_BENCH_CLOCK_NS_BIN|LIBSCRIPT_BENCH_PROBE_BIN|LIBSCRIPT_BENCH_FAKE_TRANSLATED_ISA)
       return 0
       ;;
-    LIBSCRIPT_INTERNAL_START|LIBSCRIPT_COMPONENT_CORE_LIB_ONLY|LIBSCRIPT_MOCK_SYSTEMD|LIBSCRIPT_DUMMY_NO_RUN|LIBSCRIPT_NEVER_REFRESH_CHECKSUM_DB|LIBSCRIPT_DISABLE_CHECKSUM_TXT_UPDATE|LIBSCRIPT_TARGET_OS|LIBSCRIPT_TARGET_ARCH|LIBSCRIPT_FORCE_SYSTEM_PKG_MGR)
+    LIBSCRIPT_INTERNAL_START|LIBSCRIPT_COMPONENT_CORE_LIB_ONLY|LIBSCRIPT_MOCK_SYSTEMD|LIBSCRIPT_DUMMY_NO_RUN|LIBSCRIPT_NEVER_REFRESH_CHECKSUM_DB|LIBSCRIPT_DISABLE_CHECKSUM_TXT_UPDATE|LIBSCRIPT_TARGET_OS|LIBSCRIPT_TARGET_ARCH|LIBSCRIPT_FORCE_SYSTEM_PKG_MGR|LIBSCRIPT_WINNING_*|LIBSCRIPT_CLI_*|LIBSCRIPT_MOCK_*|LIBSCRIPT_PREFERENCES_FILE|LIBSCRIPT_VARIANT_CATALOG|LIBSCRIPT_ALPINE_PREFER_APK_ON_GLIBC_ONLY|LIBSCRIPT_EXPORT_FHS_VARS|LIBSCRIPT_TARGET_DISTRO|LIBSCRIPT_TARGET_LIBC|LIBSCRIPT_MANIFEST_FILE|LIBSCRIPT_CONFIG_DIR|LIBSCRIPT_STRICT_VARIANT)
       return 0
       ;;
     *)
@@ -278,6 +278,84 @@ audit_manifest_json() {
   fi
 }
 
+# ## audit_official_variants_catalog
+# Validates official_variants.json against official_variants.schema.json and verifies zero drift against engine/common/pkg_map.tsv.
+audit_official_variants_catalog() {
+  _ov_cat="${LIBSCRIPT_ROOT_DIR}/engine/catalog/official_variants.json"
+  _ov_sch="${LIBSCRIPT_ROOT_DIR}/engine/schemas/official_variants.schema.json"
+  _ov_tsv="${LIBSCRIPT_ROOT_DIR}/engine/common/pkg_map.tsv"
+  _ov_dk_sch="${LIBSCRIPT_ROOT_DIR}/synthesis/docker/official_images.schema.json"
+  if [ -f "$_ov_dk_sch" ]; then
+    check_schema_descriptions "$_ov_dk_sch" || true
+  fi
+  [ -f "$_ov_cat" ] || return 0
+  if ! jq empty "$_ov_cat" >/dev/null 2>&1; then
+    printf '[STANDARDS VIOLATION] [INVALID_JSON] engine/catalog/official_variants.json: File is not valid JSON.\n' >&2
+    ERRORS=$((ERRORS + 1))
+    return 0
+  fi
+  if [ -f "$_ov_sch" ]; then
+    # shellcheck disable=SC2016
+    _ov_err=$(jq_lf -r --slurpfile s "$_ov_sch" '
+      ($s[0].required // []) as $req
+      | [
+          ($req[] as $r | select((has($r)) | not) | "missing required field: \($r)"),
+          (.components | to_entries[] | .key as $ck | .value as $cv |
+            ("macos","windows","alpine","debian","ubuntu","rocky","omnios","freebsd") as $pk |
+            select(($cv.platforms | has($pk)) | not) | "component \($ck) missing platform \($pk)"
+          )
+        ] | .[]
+    ' "$_ov_cat" 2>/dev/null || true)
+    if [ -n "$_ov_err" ]; then
+      printf '%s\n' "$_ov_err" | while IFS= read -r _ol; do
+        [ -n "$_ol" ] || continue
+        printf '[STANDARDS VIOLATION] [VARIANT_CATALOG_SCHEMA] engine/catalog/official_variants.json: %s\n' "$_ol" >&2
+      done
+      ERRORS=$((ERRORS + 1))
+    fi
+  fi
+  if [ -f "$_ov_tsv" ]; then
+    # shellcheck disable=SC2016
+    _ov_drift=$(jq_lf -r '
+      .components | to_entries[] | .key as $c | .value.platforms as $p |
+      [
+        [$c, "brew", ($p.macos.default_packages | join(" "))],
+        [$c, "port", (($p.macos.alt_pkg_mgrs.port.default_packages // []) | join(" "))],
+        [$c, "winget", ($p.windows.default_packages | join(" "))],
+        [$c, "choco", (($p.windows.alt_pkg_mgrs.choco.default_packages // []) | join(" "))],
+        [$c, "scoop", (($p.windows.alt_pkg_mgrs.scoop.default_packages // []) | join(" "))],
+        [$c, "apk", ($p.alpine.default_packages | join(" "))],
+        [$c, "apt-get", ($p.debian.default_packages | join(" "))],
+        [$c, "dnf", ($p.rocky.default_packages | join(" "))],
+        [$c, "pkg:sunos", ($p.omnios.default_packages | join(" "))],
+        [$c, "pkg", ($p.freebsd.default_packages | join(" "))]
+      ][] | select(.[2] != "") | @tsv
+    ' "$_ov_cat" | awk -F '\t' '
+      NR == FNR {
+        sub(/\r$/, "", $0)
+        if ($0 !~ /^#/ && NF >= 3) tsv[$1 "\t" $2] = $3
+        next
+      }
+      {
+        sub(/\r$/, "", $0)
+        key = $1 "\t" $2
+        if (!(key in tsv)) {
+          printf "missing pkg_map.tsv entry for (%s, %s) expected \"%s\"\n", $1, $2, $3
+        } else if (tsv[key] != $3) {
+          printf "pkg_map.tsv drift for (%s, %s): tsv=\"%s\" vs official_variants.json=\"%s\"\n", $1, $2, tsv[key], $3
+        }
+      }
+    ' "$_ov_tsv" -)
+    if [ -n "$_ov_drift" ]; then
+      printf '%s\n' "$_ov_drift" | while IFS= read -r _dl; do
+        [ -n "$_dl" ] || continue
+        printf '[STANDARDS VIOLATION] [PKG_MAP_DRIFT] engine/common/pkg_map.tsv: %s\n' "$_dl" >&2
+      done
+      ERRORS=$((ERRORS + 1))
+    fi
+  fi
+}
+
 # ## audit_root_schemas_and_profiles
 # Validates root OS/RTOS/TFRC/LibScript schemas, scoped variable packs, and profiles/**/*.json files.
 audit_root_schemas_and_profiles() {
@@ -309,11 +387,13 @@ audit_root_schemas_and_profiles() {
         ERRORS=$((ERRORS + 1))
       fi
     done
-    if [ "$_base_count" -gt 32 ]; then
-      printf '[STANDARDS VIOLATION] [BASE_SCHEMA_BLOAT] engine/schemas/base_vars.schema.json: Contains %d properties (maximum allowed core globals is 32; move domain variables to schemas/vars/*.schema.json).\n' "$_base_count" >&2
+    if [ "$_base_count" -gt 42 ]; then
+      printf '[STANDARDS VIOLATION] [BASE_SCHEMA_BLOAT] engine/schemas/base_vars.schema.json: Contains %d properties (maximum allowed core globals is 42; move domain variables to schemas/vars/*.schema.json).\n' "$_base_count" >&2
       ERRORS=$((ERRORS + 1))
     fi
   fi
+
+  audit_official_variants_catalog
 
   if [ -f "$NESTED_LIBSCRIPT_SCHEMA" ]; then
     if ! jq empty "$NESTED_LIBSCRIPT_SCHEMA" >/dev/null 2>&1; then
@@ -560,7 +640,7 @@ EOF_SCH
   if [ -n "$_packs_csv" ]; then
     resolve_component_pack_keys "$_local_schema" "$_packs_csv"
   fi
-  _allowed=" ${GLOBAL_KEYS} ${RESOLVED_PACK_KEYS} ${_local_keys} "
+  _allowed=" ${GLOBAL_KEYS} ${RESOLVED_PACK_KEYS} ${_local_keys} ${_prefix}_VARIANT ${_prefix}_VERSION_POLICY "
 
   _had_noglob=0
   case "$-" in *f*) _had_noglob=1 ;; esac

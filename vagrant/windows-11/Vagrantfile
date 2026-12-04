@@ -9,6 +9,7 @@
 
 # Read environment variables for target package and repository root
 test_target = ENV['LIBSCRIPT_TEST_TARGET'] || 'sqlite'
+variant_arg = ENV['LIBSCRIPT_VARIANT'] ? "--variant=#{ENV['LIBSCRIPT_VARIANT']}" : ''
 repo_root = ENV['LIBSCRIPT_REPO_ROOT'] || "../.."
 
 # Ensure unique VM name for complete isolation
@@ -57,7 +58,11 @@ Vagrant.configure("2") do |config|
         & "cmd.exe" "/c" "C:\\libscript\\tests\\test_package_as_kernels.cmd"
         exit $LASTEXITCODE
       }
-      & "C:\\libscript\\libscript.cmd" install #{test_target}
+      if ("#{test_target}" -eq "official-variants" -or "#{test_target}" -eq "distro-variants") {
+        & "cmd.exe" "/c" "C:\\libscript\\vagrant\\_common\\verify_official_variants.cmd"
+        exit $LASTEXITCODE
+      }
+      & "C:\\libscript\\libscript.cmd" install #{test_target} #{variant_arg}
       $installExit = $LASTEXITCODE
 
       Write-Host "Running test for #{test_target}..."

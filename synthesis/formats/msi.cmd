@@ -2,8 +2,8 @@
 :: # msi.cmd
 ::
 :: ## Overview
-:: Implements packaging logic for the 'msi' format on Windows.
-:: 
+:: Implements packaging logic for the 'msi' format on Windows, including companion WinGet Configuration DSC manifests when `--variant=distro` is selected.
+::
 :: ## Usage
 :: Called by the packaging system to produce WiX (.wxs) installer scripts and compile MSIs.
 
@@ -49,8 +49,12 @@ goto :find_root
 :: ## root_found
 :: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
-
+set "pkg_type=msi"
 call "!SCRIPT_DIR!\_common_installer_args.cmd" %*
+
+if exist "!LIBSCRIPT_ROOT_DIR!\synthesis\msi\emit_winget_dsc.cmd" (
+    call "!LIBSCRIPT_ROOT_DIR!\synthesis\msi\emit_winget_dsc.cmd" --out "%OUT_FILE%" --app-name "%APP_NAME%" --app-version "%APP_VERSION%" !pos_args!
+)
 
 set "wxs_file=%OUT_FILE%.wxs"
 > "%wxs_file%" (
@@ -72,6 +76,11 @@ set "wxs_file=%OUT_FILE%.wxs"
 )
 
 echo Generated %wxs_file%
+if /I "%LIBSCRIPT_CLI_VARIANT:~0,6%"=="distro" (
+    call "!LIBSCRIPT_ROOT_DIR!\synthesis\msi\emit_winget_dsc.cmd" --app-name "!APP_NAME!" --app-version "!APP_VERSION!" --out-prefix "!OUT_FILE!" !pos_args!
+) else if defined LIBSCRIPT_DISTRO_COMPONENTS (
+    call "!LIBSCRIPT_ROOT_DIR!\synthesis\msi\emit_winget_dsc.cmd" --app-name "!APP_NAME!" --app-version "!APP_VERSION!" --out-prefix "!OUT_FILE!" !pos_args!
+)
 if exist "!LIBSCRIPT_ROOT_DIR!\_lib\package-managers\msi-rs\env.cmd" (
     call "!LIBSCRIPT_ROOT_DIR!\_lib\package-managers\msi-rs\env.cmd" >nul 2>&1
 )

@@ -48,8 +48,18 @@ fi
 
 printf '[PKG]      Configuring FreeBSD pkg repository (%s branch)...\n' "${BRANCH}"
 
-# Write FreeBSD.conf
-cat << EOF > "${SYSROOT}/usr/local/etc/pkg/repos/FreeBSD.conf"
+if [ "${LIBSCRIPT_OFFLINE:-0}" = '1' ] || [ "${LIBSCRIPT_FORCE_OFFLINE:-0}" = '1' ]; then
+  cat << 'EOF' > "${SYSROOT}/usr/local/etc/pkg/repos/FreeBSD.conf"
+FreeBSD: {
+  enabled: no
+}
+LibScriptOffline: {
+  url: "file:///var/cache/pkg",
+  enabled: yes
+}
+EOF
+else
+  cat << EOF > "${SYSROOT}/usr/local/etc/pkg/repos/FreeBSD.conf"
 FreeBSD: {
   url: "pkg+http://pkg.FreeBSD.org/\${ABI}/${BRANCH}",
   mirror_type: "srv",
@@ -58,8 +68,8 @@ FreeBSD: {
   enabled: yes
 }
 EOF
+fi
 
-# Write pkg.conf
 cat << 'EOF' > "${SYSROOT}/usr/local/etc/pkg.conf"
 PKG_DBDIR = "/var/db/pkg";
 PKG_CACHEDIR = "/var/cache/pkg";

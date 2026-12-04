@@ -53,7 +53,7 @@ show_help() {
   printf '%s\n' '  env <component> <version>   Print environment variables for a component'
   printf '%s\n' '  depends <package_name...>   Resolve and install component or OS dependencies (target-aware)'
   printf '%s\n' '  install-deps [file]         Install all dependencies defined in a JSON file (default: libscript.json)'
-  printf '%s\n' '  package-as <format> [args]  Package libscript usage (e.g., docker, docker_compose)'
+  printf '%s\n' '  package-as <format> [args]  Package stack (msi, deb, rpm, apk, pkg, dmg, docker [--monolithic|--compose], docker_compose)'
   printf '%s\n' '  scaffold [options]          Generate a new component-package-manager interactively or from JSON'
   printf '%s\n' '  install <package_name> <version> Install a specific version of a component'
   printf '%s\n' '  use <package_name> <version> Set the default version of a component'
@@ -90,6 +90,13 @@ show_help() {
   --listen-port=<port>        Global port to listen on"
   printf '%s\n' '  --listen-address=<addr>     Global address to listen on'
   printf '%s\n' '  --listen-socket=<socket>    Global unix socket to listen on'
+  printf '%s\n' '  --variant=<mode>            Global variant policy (libscript, distro, distro-backing, distro-runtimes, vendor-repo, from-source)'
+  printf '%s\n' '  --prefer-distro             Shorthand for --variant=distro (alias: --choose-official)'
+  printf '%s\n' '  --prefer-libscript          Shorthand for --variant=libscript'
+  printf '%s\n' '  --distro-components=<csv>   Comma-separated components forced to use distro variant'
+  printf '%s\n' '  --libscript-components=<csv> Comma-separated components forced to use libscript variant'
+  printf '%s\n' '  --version-policy=<pol>      Distro version satisfaction policy (exact, major, distro-default)'
+  printf '%s\n' '  --strict-variant            Abort with exit 65 instead of falling back to libscript (alias: --no-variant-fallback)'
   printf '%s\n' ""
   printf '%s\n' 'Examples:'
   printf '%s\n' "  ${LIBSCRIPT_ENTRY_FILE##*/} list"
@@ -136,12 +143,25 @@ get_desc() {
   fi
 }
 
-# Pre-scan arguments for global offline and cache flags
+# Pre-scan arguments for global offline, cache, and variant flags
 for _scan_arg in "$@"; do
   case "$_scan_arg" in
     --offline|-o) export LIBSCRIPT_OFFLINE=1 ;;
     --force-offline) export LIBSCRIPT_FORCE_OFFLINE=1; export LIBSCRIPT_OFFLINE=1 ;;
     --online) export LIBSCRIPT_OFFLINE=0 ;;
+    --prefer-distro|--choose-official) export LIBSCRIPT_CLI_VARIANT='distro'; export LIBSCRIPT_VARIANT='distro' ;;
+    --prefer-libscript) export LIBSCRIPT_CLI_VARIANT='libscript'; export LIBSCRIPT_VARIANT='libscript' ;;
+    --strict-variant|--no-variant-fallback) export LIBSCRIPT_STRICT_VARIANT=1; export LIBSCRIPT_CLI_VARIANT_FALLBACK='error'; export LIBSCRIPT_VARIANT_FALLBACK='error' ;;
+    --distro-components=*) export LIBSCRIPT_DISTRO_COMPONENTS="${LIBSCRIPT_DISTRO_COMPONENTS:+${LIBSCRIPT_DISTRO_COMPONENTS},}${_scan_arg#*=}" ;;
+    --libscript-components=*) export LIBSCRIPT_LIBSCRIPT_COMPONENTS="${LIBSCRIPT_LIBSCRIPT_COMPONENTS:+${LIBSCRIPT_LIBSCRIPT_COMPONENTS},}${_scan_arg#*=}" ;;
+    --version-policy=*) export LIBSCRIPT_CLI_VERSION_POLICY="${_scan_arg#*=}"; export LIBSCRIPT_VERSION_POLICY="${_scan_arg#*=}" ;;
+    --variant=*)
+      _sv_v="${_scan_arg#*=}"
+      case "$_sv_v" in
+        online|offline) ;;
+        *) export LIBSCRIPT_CLI_VARIANT="$_sv_v"; export LIBSCRIPT_VARIANT="$_sv_v" ;;
+      esac
+      ;;
   esac
 done
 
@@ -228,6 +248,62 @@ while [ $# -gt 0 ]; do
       export LIBSCRIPT_SECRETS="${1#*=}"
       shift
       ;;
+    --variant=*)
+      export LIBSCRIPT_CLI_VARIANT="${1#*=}"
+      export LIBSCRIPT_VARIANT="${1#*=}"
+      shift
+      ;;
+    --variant)
+      shift
+      export LIBSCRIPT_CLI_VARIANT="${1:-}"
+      export LIBSCRIPT_VARIANT="${1:-}"
+      shift
+      ;;
+    --prefer-distro|--choose-official)
+      export LIBSCRIPT_CLI_VARIANT='distro'
+      export LIBSCRIPT_VARIANT='distro'
+      shift
+      ;;
+    --prefer-libscript)
+      export LIBSCRIPT_CLI_VARIANT='libscript'
+      export LIBSCRIPT_VARIANT='libscript'
+      shift
+      ;;
+    --distro-components=*)
+      export LIBSCRIPT_DISTRO_COMPONENTS="${LIBSCRIPT_DISTRO_COMPONENTS:+${LIBSCRIPT_DISTRO_COMPONENTS},}${1#*=}"
+      shift
+      ;;
+    --distro-components)
+      shift
+      export LIBSCRIPT_DISTRO_COMPONENTS="${LIBSCRIPT_DISTRO_COMPONENTS:+${LIBSCRIPT_DISTRO_COMPONENTS},}${1:-}"
+      shift
+      ;;
+    --libscript-components=*)
+      export LIBSCRIPT_LIBSCRIPT_COMPONENTS="${LIBSCRIPT_LIBSCRIPT_COMPONENTS:+${LIBSCRIPT_LIBSCRIPT_COMPONENTS},}${1#*=}"
+      shift
+      ;;
+    --libscript-components)
+      shift
+      export LIBSCRIPT_LIBSCRIPT_COMPONENTS="${LIBSCRIPT_LIBSCRIPT_COMPONENTS:+${LIBSCRIPT_LIBSCRIPT_COMPONENTS},}${1:-}"
+      shift
+      ;;
+    --version-policy=*)
+      export LIBSCRIPT_CLI_VERSION_POLICY="${1#*=}"
+      export LIBSCRIPT_VERSION_POLICY="${1#*=}"
+      shift
+      ;;
+    --version-policy)
+      shift
+      export LIBSCRIPT_CLI_VERSION_POLICY="${1:-}"
+      export LIBSCRIPT_VERSION_POLICY="${1:-}"
+      shift
+      ;;
+    --strict-variant|--no-variant-fallback)
+      export LIBSCRIPT_STRICT_VARIANT=1
+      export LIBSCRIPT_CLI_VARIANT_FALLBACK='error'
+      export LIBSCRIPT_VARIANT_FALLBACK='error'
+      shift
+      ;;
     *)
       break
       ;;
@@ -311,7 +387,7 @@ case "$CMD" in
     exec "$LIBSCRIPT_ROOT_DIR/synthesis/cli.sh" "$CMD" "$@"
     ;;
   scaffold|new-component) exec "$LIBSCRIPT_ROOT_DIR/cli/commands/scaffold/scaffold.sh" "$@" ;;
-  config) libscript_source_cli_cmd "$LIBSCRIPT_ROOT_DIR/cli/commands/config/config.sh" "$@" ;;
+  config) libscript_source_cli_cmd "$LIBSCRIPT_ROOT_DIR/cli/commands/config/config.sh" "$@"; exit 0 ;;
   workload|payload) exec "$LIBSCRIPT_ROOT_DIR/workloads/engine.sh" "$@" ;;
   constellation) exec "$LIBSCRIPT_ROOT_DIR/workloads/constellations/engine.sh" "$@" ;;
   stack) exec "$LIBSCRIPT_ROOT_DIR/workloads/cli.sh" 'stack' "$@" ;;

@@ -39,12 +39,18 @@ TARGET_FILE=''
 EXPECTED_MODE=''
 EXPECTED_LAYOUT='auto'
 STRICT_OFFLINE_SIZE=0
+EXPECT_BREW_DEPS=''
+FORBID_LIBSCRIPT_COMPS=''
 
 while [ $# -gt 0 ]; do
   case "$1" in
     --help|-h|'/?'|'-?') show_help ;;
-    --mode) EXPECTED_MODE="$2"; shift 2 ;;
-    --mode=*) EXPECTED_MODE="${1#*=}"; shift ;;
+    --mode|--variant) EXPECTED_MODE="$2"; shift 2 ;;
+    --mode=*|--variant=*) EXPECTED_MODE="${1#*=}"; shift ;;
+    --expect-brew-deps|--expect-distro-deps) EXPECT_BREW_DEPS="$2"; shift 2 ;;
+    --expect-brew-deps=*|--expect-distro-deps=*) EXPECT_BREW_DEPS="${1#*=}"; shift ;;
+    --forbid-libscript-comps) FORBID_LIBSCRIPT_COMPS="$2"; shift 2 ;;
+    --forbid-libscript-comps=*) FORBID_LIBSCRIPT_COMPS="${1#*=}"; shift ;;
     --dmg-layout) EXPECTED_LAYOUT="$2"; shift 2 ;;
     --dmg-layout=*) EXPECTED_LAYOUT="${1#*=}"; shift ;;
     --strict-offline-size) STRICT_OFFLINE_SIZE=1; shift ;;
@@ -266,6 +272,40 @@ validate_pkg_file() {
     rm -rf "$_work"
     printf '[FAIL] Expanded .pkg contains neither Distribution nor PackageInfo: %s\n' "$_pkg" >&2
     return 1
+  fi
+
+  if [ "$EXPECTED_MODE" = 'distro' ] || [ -n "$EXPECT_BREW_DEPS" ]; then
+    _pkg_parent=$(dirname -- "$_pkg")
+    _bf_cand="${_pkg_parent}/Brewfile"
+    if [ ! -f "$_bf_cand" ] && [ -f "${_pkg%.pkg}.Brewfile" ]; then
+      _bf_cand="${_pkg%.pkg}.Brewfile"
+    fi
+    if [ ! -f "$_bf_cand" ] && [ -f "${_exp}/Resources/Brewfile" ]; then
+      _bf_cand="${_exp}/Resources/Brewfile"
+    fi
+    if [ -n "$EXPECT_BREW_DEPS" ] && [ ! -f "$_bf_cand" ]; then
+      printf '[FAIL] Distro-variant .pkg missing companion Brewfile alongside %s\n' "$_pkg" >&2
+      rm -rf "$_work"
+      return 1
+    fi
+    if [ -f "$_bf_cand" ]; then
+      for _bd in $(printf '%s' "$EXPECT_BREW_DEPS" | tr ',' ' '); do
+        [ -z "$_bd" ] && continue
+        if ! grep -q "\"${_bd}\"" "$_bf_cand"; then
+          printf '[FAIL] Brewfile (%s) missing expected formula "%s"\n' "$_bf_cand" "$_bd" >&2
+          rm -rf "$_work"
+          return 1
+        fi
+      done
+    fi
+    for _fc in $(printf '%s' "$FORBID_LIBSCRIPT_COMPS" | tr ',' ' '); do
+      [ -z "$_fc" ] && continue
+      if [ -d "${_exp}/${_fc}.pkg" ]; then
+        printf '[FAIL] Distro-variant .pkg contains unintended standalone subpackage %s.pkg\n' "$_fc" >&2
+        rm -rf "$_work"
+        return 1
+      fi
+    done
   fi
 
   rm -rf "$_work"

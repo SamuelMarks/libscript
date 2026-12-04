@@ -88,8 +88,9 @@ All packaging generators accept normalized command-line flags across POSIX `/bin
 ## Dual & Streaming Distribution Variants (`--online`, `--online-remote-pkgs`, `--offline`)
 
 LibScript supports building online, remote-streaming, and air-gapped offline variants from the same
-stack recipes (see [WINDOWS_MSI.md](WINDOWS_MSI.md), [MACOS_PKG_DMG.md](MACOS_PKG_DMG.md), and
-[LINUX_DEB_RPM_APK.md](LINUX_DEB_RPM_APK.md)):
+stack recipes (see [WINDOWS_MSI.md](WINDOWS_MSI.md), [MACOS_PKG_DMG.md](MACOS_PKG_DMG.md),
+[LINUX_DEB_RPM_APK.md](LINUX_DEB_RPM_APK.md), and
+[DOCKER_COMPOSE_GUIDE.md](DOCKER_COMPOSE_GUIDE.md)):
 
 1. **Online Variant (`--online`)**:
    - Lightweight installer (~4 MB).

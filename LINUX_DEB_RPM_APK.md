@@ -3,7 +3,9 @@
 This guide documents LibScript's native and cross-OS Debian (`.deb`), Red Hat / Rocky / Fedora
 (`.rpm`), and Alpine Linux (`.apk`) binary package, multi-package suite, repository index, and
 air-gapped deployment architecture — the 1:1 Linux counterpart to [WINDOWS_MSI.md](WINDOWS_MSI.md)
-and [MACOS_PKG_DMG.md](MACOS_PKG_DMG.md).
+and [MACOS_PKG_DMG.md](MACOS_PKG_DMG.md). For `--variant=distro` / `--variant=distro-backing` native
+`Depends:` / `Requires:` / `depend =` synthesis across Debian/Ubuntu, Rocky, and Alpine, see
+[CHOOSE_OFFICIAL_GUIDE.md](CHOOSE_OFFICIAL_GUIDE.md) and [TODO_PLAN.md](TODO_PLAN.md).
 
 ## Overview
 

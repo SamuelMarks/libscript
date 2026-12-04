@@ -32,6 +32,8 @@ TARGET_SPEC=''
 OUT_PKG=''
 OUT_DIR="${LIBSCRIPT_ROOT_DIR}/dist/pkg"
 VARIANT='online'
+VARIANT_POLICY="${LIBSCRIPT_CLI_VARIANT:-${LIBSCRIPT_VARIANT:-}}"
+MACOS_PKG_MGR="${LIBSCRIPT_PKG_MGR:-brew}"
 ONLINE_REMOTE_PKGS=0
 PKG_BASE_URL=''
 CACHE_DIR=''
@@ -75,6 +77,16 @@ EOF_HELP
   exit 0
 }
 
+# ## _pkg_handle_variant_arg
+# Separates delivery mode (online/offline) from variant provenance policy (libscript/distro/distro-backing).
+_pkg_handle_variant_arg() {
+  case "${1:-}" in
+    online) VARIANT='online' ;;
+    offline) VARIANT='offline'; ONLINE_REMOTE_PKGS=0 ;;
+    *) VARIANT_POLICY="$1"; export LIBSCRIPT_CLI_VARIANT="$1"; export LIBSCRIPT_VARIANT="$1" ;;
+  esac
+}
+
 while [ $# -gt 0 ]; do
   case "$1" in
     --help|-h) show_help ;;
@@ -84,8 +96,19 @@ while [ $# -gt 0 ]; do
     --out-dir=*) OUT_DIR="${1#*=}"; shift ;;
     --online) VARIANT='online'; shift ;;
     --offline) VARIANT='offline'; ONLINE_REMOTE_PKGS=0; shift ;;
-    --variant) VARIANT="$2"; [ "$VARIANT" = 'offline' ] && ONLINE_REMOTE_PKGS=0; shift 2 ;;
-    --variant=*) VARIANT="${1#*=}"; [ "$VARIANT" = 'offline' ] && ONLINE_REMOTE_PKGS=0; shift ;;
+    --variant) _pkg_handle_variant_arg "$2"; shift 2 ;;
+    --variant=*) _pkg_handle_variant_arg "${1#*=}"; shift ;;
+    --prefer-distro|--choose-official) VARIANT_POLICY='distro'; export LIBSCRIPT_CLI_VARIANT='distro'; export LIBSCRIPT_VARIANT='distro'; shift ;;
+    --prefer-libscript) VARIANT_POLICY='libscript'; export LIBSCRIPT_CLI_VARIANT='libscript'; export LIBSCRIPT_VARIANT='libscript'; shift ;;
+    --distro-components) export LIBSCRIPT_DISTRO_COMPONENTS="${LIBSCRIPT_DISTRO_COMPONENTS:+${LIBSCRIPT_DISTRO_COMPONENTS},}$2"; shift 2 ;;
+    --distro-components=*) export LIBSCRIPT_DISTRO_COMPONENTS="${LIBSCRIPT_DISTRO_COMPONENTS:+${LIBSCRIPT_DISTRO_COMPONENTS},}${1#*=}"; shift ;;
+    --libscript-components) export LIBSCRIPT_LIBSCRIPT_COMPONENTS="${LIBSCRIPT_LIBSCRIPT_COMPONENTS:+${LIBSCRIPT_LIBSCRIPT_COMPONENTS},}$2"; shift 2 ;;
+    --libscript-components=*) export LIBSCRIPT_LIBSCRIPT_COMPONENTS="${LIBSCRIPT_LIBSCRIPT_COMPONENTS:+${LIBSCRIPT_LIBSCRIPT_COMPONENTS},}${1#*=}"; shift ;;
+    --pkg-mgr) MACOS_PKG_MGR="$2"; export LIBSCRIPT_PKG_MGR="$2"; shift 2 ;;
+    --pkg-mgr=*) MACOS_PKG_MGR="${1#*=}"; export LIBSCRIPT_PKG_MGR="${1#*=}"; shift ;;
+    --version-policy) export LIBSCRIPT_CLI_VERSION_POLICY="$2"; export LIBSCRIPT_VERSION_POLICY="$2"; shift 2 ;;
+    --version-policy=*) export LIBSCRIPT_CLI_VERSION_POLICY="${1#*=}"; export LIBSCRIPT_VERSION_POLICY="${1#*=}"; shift ;;
+    --strict-variant|--no-variant-fallback) export LIBSCRIPT_STRICT_VARIANT='1'; export LIBSCRIPT_CLI_VARIANT_FALLBACK='error'; shift ;;
     --online-remote-pkgs) ONLINE_REMOTE_PKGS=1; VARIANT='online'; shift ;;
     --pkg-base-url) PKG_BASE_URL="$2"; shift 2 ;;
     --pkg-base-url=*) PKG_BASE_URL="${1#*=}"; shift ;;
@@ -136,9 +159,12 @@ if ! command -v jq >/dev/null 2>&1; then
   "${LIBSCRIPT_ROOT_DIR}/libscript.sh" install jq latest >/dev/null 2>&1 || true
 fi
 
-APP_ID=$(jq -r '.name // "libscript-app"' "$PKG_JSON")
-APP_TITLE="${APP_NAME_OVR:-$(jq -r '.title // .name // "LibScript Deployment"' "$PKG_JSON")}"
+APP_ID=$(jq -r '.name // .app_id // "libscript-app"' "$PKG_JSON")
+APP_TITLE="${APP_NAME_OVR:-$(jq -r '.title // .app_title // .name // .app_id // "LibScript Deployment"' "$PKG_JSON")}"
 APP_VERSION="${APP_VER_OVR:-$(jq -r '.version // "1.0.0"' "$PKG_JSON")}"
+if [ -z "$VARIANT_POLICY" ]; then
+  VARIANT_POLICY=$(jq -r '.variant_policy.per_platform.macos // .variant_policy.default_variant // "libscript"' "$PKG_JSON" 2>/dev/null || printf 'libscript')
+fi
 REQ_LICENSES=$(jq -r 'if .branding.require_all_accepted == false then "0" else "1" end' "$PKG_JSON")
 PRIMARY_PORT=$(jq -r '.services[0].port_binding // .wizard_copy.port_1_default // "8000"' "$PKG_JSON")
 CHAINED_CSV=$(jq -r '([.chained_packages[]? | (.id // (.component | split("/") | last))] | join(",")) // ""' "$PKG_JSON")
@@ -171,8 +197,12 @@ trap 'rm -rf "${WORK_DIR:?}"' EXIT INT TERM
 BRAND_DIR="${WORK_DIR}/branding"
 "${SCRIPT_DIR}/synthesize_branding.sh" "$PKG_JSON" --output-dir "$BRAND_DIR" >/dev/null
 
-# 2. Generate Distribution.xml, ChoiceChangesXML, and normalized directories.env
-set -- "$PKG_JSON" --out-xml "${WORK_DIR}/Distribution.xml" --choices-xml "$CHOICES_OUT" --stage-dir "$WORK_DIR" --variant "$VARIANT" --app-name "$APP_TITLE" --app-version "$APP_VERSION"
+# 2. Generate Distribution.xml, ChoiceChangesXML, Brewfile, and normalized directories.env
+set -- "$PKG_JSON" --out-xml "${WORK_DIR}/Distribution.xml" --choices-xml "$CHOICES_OUT" --stage-dir "$WORK_DIR" --variant "$VARIANT" --pkg-mgr "$MACOS_PKG_MGR" --app-name "$APP_TITLE" --app-version "$APP_VERSION"
+if [ -n "$VARIANT_POLICY" ] && [ "$VARIANT_POLICY" != 'libscript' ]; then
+  set -- "$@" --variant "$VARIANT_POLICY"
+  [ "$VARIANT" = 'offline' ] && set -- "$@" --offline
+fi
 [ "$ONLINE_REMOTE_PKGS" -eq 1 ] && set -- "$@" --online-remote-pkgs
 [ -n "$PKG_BASE_URL" ] && set -- "$@" --pkg-base-url "$PKG_BASE_URL"
 [ -n "$BUNDLE_ID_OVR" ] && set -- "$@" --bundle-id "$BUNDLE_ID_OVR"
@@ -385,7 +415,7 @@ ENG_ROOT="\${TARGET_VOL%/}/${REL_ENG}"
 CHAINED_PKGS='${CHAINED_CSV}'
 if [ -n "\$CHAINED_PKGS" ] && [ -x "\${ENG_ROOT}/synthesis/macos/pkg_chainer.sh" ]; then
   if [ "\$TARGET_VOL" = '/' ] && [ "\$(id -u 2>/dev/null || printf '1')" = '0' ]; then
-    "\${ENG_ROOT}/synthesis/macos/pkg_chainer.sh" --action install --app-id '${APP_ID}' --packages "\$CHAINED_PKGS" >> "\$INSTALL_LOG" 2>&1 || true
+    "\${ENG_ROOT}/synthesis/macos/pkg_chainer.sh" --action install --app-id '${APP_ID}' --packages "\$CHAINED_PKGS" --variant '${VARIANT_POLICY}' --pkg-mgr '${MACOS_PKG_MGR}' >> "\$INSTALL_LOG" 2>&1 || true
   fi
 fi
 
@@ -444,6 +474,15 @@ EOF_CLI
   chmod 0755 "${_eroot}/${REL_APP}/bin/${APP_ID}-cli"
   cp -f "${_eroot}/${REL_APP}/bin/${APP_ID}-cli" "${_eroot}/${REL_APP}/bin/${APP_ID}-cli.command"
   generate_uninstall_command "${_eroot}/${REL_APP}/Uninstall ${APP_TITLE}.command"
+  if [ -f "${WORK_DIR}/Brewfile" ]; then
+    cp -f "${WORK_DIR}/Brewfile" "${_eroot}/${REL_APP}/Brewfile"
+  fi
+  if [ -f "${WORK_DIR}/MacPortsfile" ]; then
+    cp -f "${WORK_DIR}/MacPortsfile" "${_eroot}/${REL_APP}/MacPortsfile"
+  fi
+  if [ -f "${WORK_DIR}/distro_variant_manifest.json" ]; then
+    cp -f "${WORK_DIR}/distro_variant_manifest.json" "${_eroot}/${REL_APP}/distro_variant_manifest.json"
+  fi
   if [ "$USER_MODE" -eq 0 ]; then
     mkdir -p "${_eroot}/etc/paths.d"
     printf '%s/bin\n' "$MACOS_APP_DIR" > "${_eroot}/etc/paths.d/libscript-${APP_ID}"
@@ -501,6 +540,15 @@ for _rf in installer_background.png installer_background_dark.png welcome.html l
   [ -f "${BRAND_DIR}/${_rf}" ] && cp -f "${BRAND_DIR}/${_rf}" "${RES_STAGE}/${_rf}"
   [ -f "${BRAND_DIR}/Resources/en.lproj/${_rf}" ] && cp -f "${BRAND_DIR}/Resources/en.lproj/${_rf}" "${RES_STAGE}/en.lproj/${_rf}"
 done
+if [ -f "${WORK_DIR}/Brewfile" ]; then
+  cp -f "${WORK_DIR}/Brewfile" "${RES_STAGE}/Brewfile"
+  cp -f "${WORK_DIR}/Brewfile" "${OUT_PKG%.pkg}.Brewfile"
+  cp -f "${WORK_DIR}/Brewfile" "$(dirname -- "$OUT_PKG")/Brewfile"
+fi
+if [ -f "${WORK_DIR}/distro_variant_manifest.json" ]; then
+  cp -f "${WORK_DIR}/distro_variant_manifest.json" "${RES_STAGE}/distro_variant_manifest.json"
+  cp -f "${WORK_DIR}/distro_variant_manifest.json" "$(dirname -- "$OUT_PKG")/distro_variant_manifest.json"
+fi
 
 # 4. Compile final flat Product .pkg via remote macOS, native productbuild, or cross-OS bomutils+xar
 if [ "$USE_REMOTE_MACOS" -eq 1 ]; then

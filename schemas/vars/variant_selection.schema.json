@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "/schemas/vars/variant_selection.schema.json",
+  "title": "LibScript Component Variant Selection Pack",
+  "description": "Scoped variable pack documenting per-component variant provenance and version-satisfaction overrides merged dynamically by engine/common/component_core.",
+  "type": "object",
+  "properties": {
+    "COMPONENT_VARIANT": {
+      "type": "string",
+      "enum": [
+        "libscript",
+        "distro",
+        "distro-backing",
+        "distro-runtimes",
+        "vendor-repo",
+        "from-source"
+      ],
+      "description": "Template descriptor for <COMP>_VARIANT per-component variant selection override."
+    },
+    "COMPONENT_VERSION_POLICY": {
+      "type": "string",
+      "enum": ["exact", "major", "distro-default"],
+      "description": "Template descriptor for <COMP>_VERSION_POLICY per-component distro version satisfaction override."
+    }
+  }
+}

@@ -48,8 +48,6 @@ goto :find_root
 :: ## root_found
 :: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
-
-
 if "%~1"=="--help" (
     echo Usage: %~nx0 [sysroot_path] [branch]
     echo Configures FreeBSD pkg package repository.
@@ -64,6 +62,7 @@ if "%~1"=="-h" (
 set "REPO_ROOT=!LIBSCRIPT_ROOT_DIR!"
 
 set "SYSROOT=%~1"
+if "%SYSROOT%"=="" if defined LIBSCRIPT_TARGET_SYSROOT set "SYSROOT=%LIBSCRIPT_TARGET_SYSROOT%"
 if "%SYSROOT%"=="" set "SYSROOT=%REPO_ROOT%\build\freebsd-sysroot"
 set "BRANCH=%~2"
 if "%BRANCH%"=="" set "BRANCH=quarterly"
@@ -83,15 +82,30 @@ if exist "%STAMP_FILE%" (
 
 echo [PKG]      Configuring FreeBSD pkg repository (%BRANCH% branch)...
 
-(
-    echo FreeBSD: {
-    echo   url: "pkg+http://pkg.FreeBSD.org/${ABI}/%BRANCH%",
-    echo   mirror_type: "srv",
-    echo   signature_type: "fingerprints",
-    echo   fingerprints: "/usr/share/keys/pkg",
-    echo   enabled: yes
-    echo }
-) > "%SYSROOT%\usr\local\etc\pkg\repos\FreeBSD.conf"
+set "_FBSD_OFF=0"
+if "%LIBSCRIPT_OFFLINE%"=="1" set "_FBSD_OFF=1"
+if "%LIBSCRIPT_FORCE_OFFLINE%"=="1" set "_FBSD_OFF=1"
+if "!_FBSD_OFF!"=="1" (
+    (
+        echo FreeBSD: {
+        echo   enabled: no
+        echo }
+        echo LibScriptOffline: {
+        echo   url: "file:///var/cache/pkg",
+        echo   enabled: yes
+        echo }
+    ) > "%SYSROOT%\usr\local\etc\pkg\repos\FreeBSD.conf"
+) else (
+    (
+        echo FreeBSD: {
+        echo   url: "pkg+http://pkg.FreeBSD.org/${ABI}/%BRANCH%",
+        echo   mirror_type: "srv",
+        echo   signature_type: "fingerprints",
+        echo   fingerprints: "/usr/share/keys/pkg",
+        echo   enabled: yes
+        echo }
+    ) > "%SYSROOT%\usr\local\etc\pkg\repos\FreeBSD.conf"
+)
 
 (
     echo PKG_DBDIR = "/var/db/pkg";

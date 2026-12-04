@@ -58,6 +58,27 @@ if [ "${1:-}" = "$SUBCMD" ]; then
   shift || true
 fi
 
+# Pre-scan synthesis CLI arguments for global variant policy flags so both exec and sourced drivers inherit them
+for _syn_arg in "$@"; do
+  case "$_syn_arg" in
+    --prefer-distro|--choose-official) export LIBSCRIPT_CLI_VARIANT='distro'; export LIBSCRIPT_VARIANT='distro' ;;
+    --prefer-libscript) export LIBSCRIPT_CLI_VARIANT='libscript'; export LIBSCRIPT_VARIANT='libscript' ;;
+    --strict-variant|--no-variant-fallback) export LIBSCRIPT_STRICT_VARIANT=1; export LIBSCRIPT_CLI_VARIANT_FALLBACK='error'; export LIBSCRIPT_VARIANT_FALLBACK='error' ;;
+    --distro-components=*) export LIBSCRIPT_DISTRO_COMPONENTS="${LIBSCRIPT_DISTRO_COMPONENTS:+${LIBSCRIPT_DISTRO_COMPONENTS},}${_syn_arg#*=}" ;;
+    --libscript-components=*) export LIBSCRIPT_LIBSCRIPT_COMPONENTS="${LIBSCRIPT_LIBSCRIPT_COMPONENTS:+${LIBSCRIPT_LIBSCRIPT_COMPONENTS},}${_syn_arg#*=}" ;;
+    --version-policy=*) export LIBSCRIPT_CLI_VERSION_POLICY="${_syn_arg#*=}"; export LIBSCRIPT_VERSION_POLICY="${_syn_arg#*=}" ;;
+    --target-distro=*) export LIBSCRIPT_TARGET_DISTRO="${_syn_arg#*=}" ;;
+    --pkg-mgr=*) export LIBSCRIPT_PKG_MGR="${_syn_arg#*=}" ;;
+    --variant=*)
+      _sv_val="${_syn_arg#*=}"
+      case "$_sv_val" in
+        online|offline) ;;
+        *) export LIBSCRIPT_CLI_VARIANT="$_sv_val"; export LIBSCRIPT_VARIANT="$_sv_val" ;;
+      esac
+      ;;
+  esac
+done
+
 case "$SUBCMD" in
   --help|-h|'')
     show_synthesis_help
@@ -86,16 +107,41 @@ case "$SUBCMD" in
       deb) exec "${LIBSCRIPT_ROOT_DIR}/synthesis/linux/build_deb.sh" "$@" ;;
       rpm) exec "${LIBSCRIPT_ROOT_DIR}/synthesis/linux/build_rpm.sh" "$@" ;;
       apk) exec "${LIBSCRIPT_ROOT_DIR}/synthesis/linux/build_apk.sh" "$@" ;;
+      docker|dockerfile) exec "${LIBSCRIPT_ROOT_DIR}/synthesis/formats/docker.sh" "$@" ;;
+      docker_compose|docker-compose) exec "${LIBSCRIPT_ROOT_DIR}/synthesis/formats/docker_compose.sh" "$@" ;;
       *) exec "${LIBSCRIPT_ROOT_DIR}/synthesis/msi/build_msi.sh" "$@" ;;
     esac
     ;;
   hydrate-cache)
     _hc_linux=0
+    _hc_macos=0
+    _hc_distro=0
+    _hc_prev=''
+    case "${LIBSCRIPT_CLI_VARIANT:-${LIBSCRIPT_VARIANT:-}}" in
+      distro|distro-backing|distro-runtimes) _hc_distro=1 ;;
+    esac
     for _hc_arg in "$@"; do
+      if [ "$_hc_prev" = '--variant' ]; then
+        case "$_hc_arg" in distro*) _hc_distro=1 ;; esac
+        _hc_prev=''
+        continue
+      fi
       case "$_hc_arg" in
-        *.linux.json|--format=deb|--format=rpm|--format=apk|--format=linux) _hc_linux=1 ;;
+        --variant) _hc_prev='--variant' ;;
+        --variant=distro*|--prefer-distro|--include-oci|--oci|--distro-components|--distro-components=*|--format=docker|--format=oci|--format=p5p|--format=ips|--format=omnios|--format=txz|--format=freebsd|--format=brew|--format=winget|--format=apt|--format=dnf)
+          _hc_distro=1 ;;
+        *.macos.json|--format=pkg|--format=dmg|--format=macos)
+          _hc_macos=1 ;;
+        *.linux.json|--format=deb|--format=rpm|--format=apk|--format=linux)
+          _hc_linux=1 ;;
       esac
     done
+    if [ "$_hc_distro" -eq 1 ]; then
+      exec "${LIBSCRIPT_ROOT_DIR}/synthesis/common/hydrate_distro_cache.sh" "$@"
+    fi
+    if [ "$_hc_macos" -eq 1 ]; then
+      exec "${LIBSCRIPT_ROOT_DIR}/synthesis/macos/hydrate_offline_cache.sh" "$@"
+    fi
     if [ "$_hc_linux" -eq 1 ]; then
       exec "${LIBSCRIPT_ROOT_DIR}/synthesis/linux/hydrate_offline_cache.sh" "$@"
     fi
@@ -160,6 +206,7 @@ case "${pkg_type:-}" in
     source_format_driver "${LIBSCRIPT_ROOT_DIR}/synthesis/formats/${pkg_type}.sh" "$@"
     ;;
   txz) source_format_driver "${LIBSCRIPT_ROOT_DIR}/synthesis/formats/txz.sh" "$@" ;;
+  p5p|ips) source_format_driver "${LIBSCRIPT_ROOT_DIR}/synthesis/formats/ips_p5p.sh" "$@" ;;
   tui) source_format_driver "${LIBSCRIPT_ROOT_DIR}/synthesis/formats/tui.sh" "$@" ;;
   linux-distro|linux_distro) exec "${LIBSCRIPT_ROOT_DIR}/synthesis/formats/linux_distro.sh" "$@" ;;
   linux-kernel|linux_kernel)

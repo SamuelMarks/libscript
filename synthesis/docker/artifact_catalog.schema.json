@@ -1,0 +1,71 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "/synthesis/docker/artifact_catalog.schema.json",
+  "title": "LibScript Container ADD Layer-Cache Artifact Catalog Schema",
+  "description": "Defines deterministic upstream Linux x64, arm64, and source archive download URLs and SHA-256 digests so Dockerfile synthesis emits ADD layer-caching directives automatically.",
+  "type": "object",
+  "required": ["schema_version", "components"],
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "JSON Schema URI validating this container artifact download catalog."
+    },
+    "schema_version": {
+      "type": "string",
+      "description": "Semantic version string of the container artifact download catalog format."
+    },
+    "components": {
+      "type": "object",
+      "description": "Map of canonical LibScript component identifiers to default version and URL templates.",
+      "additionalProperties": {
+        "$ref": "#/$defs/artifact_entry"
+      }
+    }
+  },
+  "$defs": {
+    "artifact_entry": {
+      "type": "object",
+      "description": "Upstream download artifact template for a single LibScript component.",
+      "required": ["default_version", "url_x64", "filename_x64"],
+      "properties": {
+        "default_version": {
+          "type": "string",
+          "description": "Concrete upstream version string substituted when 'latest' or a major.minor alias is requested."
+        },
+        "version_map": {
+          "type": "object",
+          "description": "Map of major or major.minor version aliases (e.g. '3.12', '20') to exact upstream release strings.",
+          "additionalProperties": {
+            "type": "string",
+            "description": "Concrete semantic release string matching upstream release filenames."
+          }
+        },
+        "url_x64": {
+          "type": "string",
+          "description": "HTTPS download URL template for Linux x86_64 interpolating {VERSION}."
+        },
+        "filename_x64": {
+          "type": "string",
+          "description": "Target cache filename for Linux x86_64 interpolating {VERSION}."
+        },
+        "url_arm64": {
+          "type": "string",
+          "description": "Optional HTTPS download URL template for Linux aarch64/arm64 interpolating {VERSION}."
+        },
+        "filename_arm64": {
+          "type": "string",
+          "description": "Optional target cache filename for Linux aarch64/arm64 interpolating {VERSION}."
+        },
+        "checksums": {
+          "type": "object",
+          "description": "Map of concrete artifact filenames to verified 64-character lowercase SHA-256 hex digests.",
+          "additionalProperties": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "description": "Verified 64-character lowercase SHA-256 hex digest of the artifact."
+          }
+        }
+      }
+    }
+  }
+}

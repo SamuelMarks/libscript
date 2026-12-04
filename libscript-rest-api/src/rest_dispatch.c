@@ -143,6 +143,9 @@ int rest_is_valid_artifact_format(const char *fmt) {
             strcmp(fmt, "mcuboot-signed") == 0 ||
             strcmp(fmt, "renode-resc") == 0 ||
             strcmp(fmt, "docker") == 0 ||
+            strcmp(fmt, "dockerfile") == 0 ||
+            strcmp(fmt, "docker_compose") == 0 ||
+            strcmp(fmt, "docker-compose") == 0 ||
             strcmp(fmt, "deb") == 0 ||
             strcmp(fmt, "rpm") == 0 ||
             strcmp(fmt, "raw-img") == 0 ||
@@ -155,7 +158,47 @@ int rest_is_valid_artifact_format(const char *fmt) {
             strcmp(fmt, "dmg") == 0 ||
             strcmp(fmt, "apk") == 0 ||
             strcmp(fmt, "pkg") == 0 ||
-            strcmp(fmt, "msi") == 0);
+            strcmp(fmt, "msi") == 0 ||
+            strcmp(fmt, "txz") == 0 ||
+            strcmp(fmt, "p5p") == 0 ||
+            strcmp(fmt, "ips") == 0);
+}
+
+/**
+ * @brief Validates a variant policy token against the OpenAPI 3.2.0 taxonomy enum.
+ */
+int rest_is_valid_variant(const char *variant) {
+    if (variant == NULL || variant[0] == '\0') {
+        return 0;
+    }
+    return (strcmp(variant, "libscript") == 0 ||
+            strcmp(variant, "libscript-variant") == 0 ||
+            strcmp(variant, "libscript_native") == 0 ||
+            strcmp(variant, "distro") == 0 ||
+            strcmp(variant, "distro-variant") == 0 ||
+            strcmp(variant, "official") == 0 ||
+            strcmp(variant, "system") == 0 ||
+            strcmp(variant, "distro-backing") == 0 ||
+            strcmp(variant, "official-backing") == 0 ||
+            strcmp(variant, "distro-runtimes") == 0 ||
+            strcmp(variant, "official-runtimes") == 0 ||
+            strcmp(variant, "vendor-repo") == 0 ||
+            strcmp(variant, "from-source") == 0 ||
+            strcmp(variant, "online") == 0 ||
+            strcmp(variant, "offline") == 0 ||
+            strcmp(variant, "online-remote-pkgs") == 0);
+}
+
+/**
+ * @brief Validates a distro version-satisfaction policy token against the OpenAPI 3.2.0 enum.
+ */
+int rest_is_valid_version_policy(const char *policy) {
+    if (policy == NULL || policy[0] == '\0') {
+        return 0;
+    }
+    return (strcmp(policy, "exact") == 0 ||
+            strcmp(policy, "major") == 0 ||
+            strcmp(policy, "distro-default") == 0);
 }
 
 /**
@@ -191,12 +234,18 @@ int rest_is_valid_package_as_target(const char *target) {
             strcmp(target, "uki") == 0 ||
             strcmp(target, "direct-kernel") == 0 ||
             strcmp(target, "docker") == 0 ||
+            strcmp(target, "dockerfile") == 0 ||
+            strcmp(target, "docker_compose") == 0 ||
+            strcmp(target, "docker-compose") == 0 ||
             strcmp(target, "msi") == 0 ||
             strcmp(target, "deb") == 0 ||
             strcmp(target, "rpm") == 0 ||
             strcmp(target, "apk") == 0 ||
             strcmp(target, "pkg") == 0 ||
-            strcmp(target, "dmg") == 0);
+            strcmp(target, "dmg") == 0 ||
+            strcmp(target, "txz") == 0 ||
+            strcmp(target, "p5p") == 0 ||
+            strcmp(target, "ips") == 0);
 }
 
 /**
@@ -210,7 +259,8 @@ int rest_list_package_as_targets(char *json_out, size_t json_cap) {
              "\"zephyr-distro\",\"freertos-distro\",\"firmware-bin\",\"firmware-elf\","
              "\"firmware-hex\",\"firmware-uf2\",\"mcuboot-signed\",\"renode-resc\","
              "\"qcow2\",\"raw\",\"iso\",\"vhd\",\"vmdk\",\"vdi\",\"box\",\"uki\",\"direct-kernel\","
-             "\"docker\",\"msi\",\"deb\",\"rpm\",\"apk\",\"pkg\",\"dmg\"]}");
+             "\"docker\",\"dockerfile\",\"docker_compose\",\"docker-compose\","
+             "\"msi\",\"deb\",\"rpm\",\"apk\",\"pkg\",\"dmg\",\"txz\",\"p5p\",\"ips\"]}");
     return 0;
 }
 
@@ -520,19 +570,59 @@ int rest_dispatch_experiment(const char *root_dir, const char *suite, const char
 }
 
 /**
- * @brief Dispatches an /api/v1/artifacts/generate synthesis job.
+ * @brief Validates optional rest_variant_opts_t fields and writes error JSON if invalid.
  */
-int rest_dispatch_artifact(const char *root_dir, const char *kernel, const char *fmt,
-                           const char *components_csv, const char *board, int wait_sync,
-                           char *json_out, size_t json_cap) {
+static int validate_variant_opts(const rest_variant_opts_t *vopts, const char *err_code,
+                                 char *json_out, size_t json_cap) {
+    if (vopts == NULL) {
+        return 0;
+    }
+    if (vopts->variant != NULL && vopts->variant[0] != '\0' && !rest_is_valid_variant(vopts->variant)) {
+        snprintf(json_out, json_cap,
+                 "{\"error\":\"%s\",\"message\":\"Invalid variant policy value\"}", err_code);
+        return 1;
+    }
+    if (vopts->version_policy != NULL && vopts->version_policy[0] != '\0' &&
+        !rest_is_valid_version_policy(vopts->version_policy)) {
+        snprintf(json_out, json_cap,
+                 "{\"error\":\"%s\",\"message\":\"Invalid version_policy value\"}", err_code);
+        return 1;
+    }
+    if (vopts->distro_components != NULL && vopts->distro_components[0] != '\0' &&
+        !rest_is_safe_token(vopts->distro_components)) {
+        snprintf(json_out, json_cap,
+                 "{\"error\":\"%s\",\"message\":\"Invalid distro_components CSV\"}", err_code);
+        return 1;
+    }
+    if (vopts->libscript_components != NULL && vopts->libscript_components[0] != '\0' &&
+        !rest_is_safe_token(vopts->libscript_components)) {
+        snprintf(json_out, json_cap,
+                 "{\"error\":\"%s\",\"message\":\"Invalid libscript_components CSV\"}", err_code);
+        return 1;
+    }
+    return 0;
+}
+
+/**
+ * @brief Dispatches an /api/v1/artifacts/generate or /v1/synthesis job with variant policy options.
+ */
+int rest_dispatch_artifact_ex(const char *root_dir, const char *kernel, const char *fmt,
+                              const char *components_csv, const char *board,
+                              const rest_variant_opts_t *vopts, int wait_sync,
+                              char *json_out, size_t json_cap) {
     char kernel_arg[96];
     char fmt_arg[64];
     char comps_arg[512];
     char board_arg[96];
+    char var_arg[96];
+    char ver_pol_arg[96];
+    char dc_arg[288];
+    char lc_arg[288];
     char job_id[37];
-    char esc_comps[512], esc_board[128];
+    char esc_comps[512], esc_board[128], esc_var[64], esc_ver_pol[64];
     int exit_code = 0;
-    char *argv_exec[7];
+    size_t ai = 0;
+    char *argv_exec[14];
 
     if (!rest_is_valid_kernel_target(kernel) || !rest_is_valid_artifact_format(fmt) ||
         !rest_is_safe_token(components_csv)) {
@@ -545,26 +635,45 @@ int rest_dispatch_artifact(const char *root_dir, const char *kernel, const char 
                  "{\"error\":\"invalid_artifact_request\",\"message\":\"Invalid board token\"}");
         return 1;
     }
+    if (validate_variant_opts(vopts, "invalid_artifact_request", json_out, json_cap) != 0) {
+        return 1;
+    }
 
     snprintf(kernel_arg, sizeof(kernel_arg), "--kernel=%s", kernel);
     snprintf(fmt_arg, sizeof(fmt_arg), "--format=%s", fmt);
     snprintf(comps_arg, sizeof(comps_arg), "--components=%s", components_csv);
 
-    argv_exec[0] = "libscript.sh";
-    argv_exec[1] = "build-image";
-    argv_exec[2] = kernel_arg;
+    argv_exec[ai++] = "libscript.sh";
+    argv_exec[ai++] = "build-image";
+    argv_exec[ai++] = kernel_arg;
     if (board != NULL && board[0] != '\0') {
         snprintf(board_arg, sizeof(board_arg), "--board=%s", board);
-        argv_exec[3] = board_arg;
-        argv_exec[4] = fmt_arg;
-        argv_exec[5] = comps_arg;
-        argv_exec[6] = NULL;
-    } else {
-        board_arg[0] = '\0';
-        argv_exec[3] = fmt_arg;
-        argv_exec[4] = comps_arg;
-        argv_exec[5] = NULL;
+        argv_exec[ai++] = board_arg;
     }
+    argv_exec[ai++] = fmt_arg;
+    argv_exec[ai++] = comps_arg;
+    if (vopts != NULL) {
+        if (vopts->variant != NULL && vopts->variant[0] != '\0') {
+            snprintf(var_arg, sizeof(var_arg), "--variant=%s", vopts->variant);
+            argv_exec[ai++] = var_arg;
+        }
+        if (vopts->version_policy != NULL && vopts->version_policy[0] != '\0') {
+            snprintf(ver_pol_arg, sizeof(ver_pol_arg), "--version-policy=%s", vopts->version_policy);
+            argv_exec[ai++] = ver_pol_arg;
+        }
+        if (vopts->strict_variant) {
+            argv_exec[ai++] = "--strict-variant";
+        }
+        if (vopts->distro_components != NULL && vopts->distro_components[0] != '\0') {
+            snprintf(dc_arg, sizeof(dc_arg), "--distro-components=%s", vopts->distro_components);
+            argv_exec[ai++] = dc_arg;
+        }
+        if (vopts->libscript_components != NULL && vopts->libscript_components[0] != '\0') {
+            snprintf(lc_arg, sizeof(lc_arg), "--libscript-components=%s", vopts->libscript_components);
+            argv_exec[ai++] = lc_arg;
+        }
+    }
+    argv_exec[ai] = NULL;
 
     if (spawn_or_queue_job(root_dir, "/api/v1/artifacts/generate", argv_exec, wait_sync, job_id, &exit_code) != 0) {
         snprintf(json_out, json_cap,
@@ -573,35 +682,58 @@ int rest_dispatch_artifact(const char *root_dir, const char *kernel, const char 
     }
 
     rest_json_escape(components_csv, esc_comps, sizeof(esc_comps));
+    rest_json_escape((vopts != NULL && vopts->variant != NULL && vopts->variant[0] != '\0') ? vopts->variant : "libscript",
+                     esc_var, sizeof(esc_var));
+    rest_json_escape((vopts != NULL && vopts->version_policy != NULL && vopts->version_policy[0] != '\0') ? vopts->version_policy : "major",
+                     esc_ver_pol, sizeof(esc_ver_pol));
     if (board != NULL && board[0] != '\0') {
         rest_json_escape(board, esc_board, sizeof(esc_board));
         snprintf(json_out, json_cap,
-                 "{\"job_id\":\"%s\",\"endpoint\":\"/api/v1/artifacts/generate\",\"kernel\":\"%s\",\"board\":\"%s\",\"format\":\"%s\",\"components\":\"%s\",\"status_url\":\"/api/v1/jobs/%s\"}",
-                 job_id, kernel, esc_board, fmt, esc_comps, job_id);
+                 "{\"job_id\":\"%s\",\"endpoint\":\"/api/v1/artifacts/generate\",\"kernel\":\"%s\",\"board\":\"%s\",\"format\":\"%s\",\"components\":\"%s\",\"variant\":\"%s\",\"version_policy\":\"%s\",\"strict_variant\":%s,\"status_url\":\"/api/v1/jobs/%s\"}",
+                 job_id, kernel, esc_board, fmt, esc_comps, esc_var, esc_ver_pol,
+                 (vopts != NULL && vopts->strict_variant) ? "true" : "false", job_id);
     } else {
         snprintf(json_out, json_cap,
-                 "{\"job_id\":\"%s\",\"endpoint\":\"/api/v1/artifacts/generate\",\"kernel\":\"%s\",\"format\":\"%s\",\"components\":\"%s\",\"status_url\":\"/api/v1/jobs/%s\"}",
-                 job_id, kernel, fmt, esc_comps, job_id);
+                 "{\"job_id\":\"%s\",\"endpoint\":\"/api/v1/artifacts/generate\",\"kernel\":\"%s\",\"format\":\"%s\",\"components\":\"%s\",\"variant\":\"%s\",\"version_policy\":\"%s\",\"strict_variant\":%s,\"status_url\":\"/api/v1/jobs/%s\"}",
+                 job_id, kernel, fmt, esc_comps, esc_var, esc_ver_pol,
+                 (vopts != NULL && vopts->strict_variant) ? "true" : "false", job_id);
     }
     return exit_code;
 }
 
 /**
- * @brief Dispatches a /v1/package-as profile-driven synthesis job.
+ * @brief Dispatches an /api/v1/artifacts/generate synthesis job.
  */
-int rest_dispatch_package_as(const char *root_dir, const char *target, const char *profile,
-                             const char *fmt, const char *output_path, int wait_sync,
-                             char *json_out, size_t json_cap) {
+int rest_dispatch_artifact(const char *root_dir, const char *kernel, const char *fmt,
+                           const char *components_csv, const char *board, int wait_sync,
+                           char *json_out, size_t json_cap) {
+    return rest_dispatch_artifact_ex(root_dir, kernel, fmt, components_csv, board, NULL,
+                                     wait_sync, json_out, json_cap);
+}
+
+/**
+ * @brief Dispatches a /v1/package-as profile-driven synthesis job with optional variant policy overrides.
+ */
+int rest_dispatch_package_as_ex(const char *root_dir, const char *target, const char *profile,
+                                const char *fmt, const char *output_path,
+                                const rest_variant_opts_t *vopts, int wait_sync,
+                                char *json_out, size_t json_cap) {
     char prof_arg[280];
     char fmt_arg[80];
     char out_arg[540];
+    char var_arg[96];
+    char ver_pol_arg[96];
+    char dc_arg[288];
+    char lc_arg[288];
     char job_id[37];
     char esc_prof[280];
     char esc_fmt[80];
     char esc_out[540];
+    char esc_var[64];
+    char esc_ver_pol[64];
     int exit_code = 0;
     size_t ai = 0;
-    char *argv_exec[8];
+    char *argv_exec[14];
 
     if (!rest_is_valid_package_as_target(target)) {
         snprintf(json_out, json_cap,
@@ -623,6 +755,9 @@ int rest_dispatch_package_as(const char *root_dir, const char *target, const cha
                  "{\"error\":\"invalid_package_as_request\",\"message\":\"Invalid output path token\"}");
         return 1;
     }
+    if (validate_variant_opts(vopts, "invalid_package_as_request", json_out, json_cap) != 0) {
+        return 1;
+    }
 
     argv_exec[ai++] = "libscript.sh";
     argv_exec[ai++] = "package-as";
@@ -639,6 +774,27 @@ int rest_dispatch_package_as(const char *root_dir, const char *target, const cha
         snprintf(out_arg, sizeof(out_arg), "--output=%s", output_path);
         argv_exec[ai++] = out_arg;
     }
+    if (vopts != NULL) {
+        if (vopts->variant != NULL && vopts->variant[0] != '\0') {
+            snprintf(var_arg, sizeof(var_arg), "--variant=%s", vopts->variant);
+            argv_exec[ai++] = var_arg;
+        }
+        if (vopts->version_policy != NULL && vopts->version_policy[0] != '\0') {
+            snprintf(ver_pol_arg, sizeof(ver_pol_arg), "--version-policy=%s", vopts->version_policy);
+            argv_exec[ai++] = ver_pol_arg;
+        }
+        if (vopts->strict_variant) {
+            argv_exec[ai++] = "--strict-variant";
+        }
+        if (vopts->distro_components != NULL && vopts->distro_components[0] != '\0') {
+            snprintf(dc_arg, sizeof(dc_arg), "--distro-components=%s", vopts->distro_components);
+            argv_exec[ai++] = dc_arg;
+        }
+        if (vopts->libscript_components != NULL && vopts->libscript_components[0] != '\0') {
+            snprintf(lc_arg, sizeof(lc_arg), "--libscript-components=%s", vopts->libscript_components);
+            argv_exec[ai++] = lc_arg;
+        }
+    }
     argv_exec[ai] = NULL;
 
     if (spawn_or_queue_job(root_dir, "/v1/package-as", argv_exec, wait_sync, job_id, &exit_code) != 0) {
@@ -650,10 +806,25 @@ int rest_dispatch_package_as(const char *root_dir, const char *target, const cha
     rest_json_escape((profile != NULL) ? profile : "", esc_prof, sizeof(esc_prof));
     rest_json_escape((fmt != NULL) ? fmt : "", esc_fmt, sizeof(esc_fmt));
     rest_json_escape((output_path != NULL) ? output_path : "", esc_out, sizeof(esc_out));
+    rest_json_escape((vopts != NULL && vopts->variant != NULL && vopts->variant[0] != '\0') ? vopts->variant : "libscript",
+                     esc_var, sizeof(esc_var));
+    rest_json_escape((vopts != NULL && vopts->version_policy != NULL && vopts->version_policy[0] != '\0') ? vopts->version_policy : "major",
+                     esc_ver_pol, sizeof(esc_ver_pol));
     snprintf(json_out, json_cap,
-             "{\"job_id\":\"%s\",\"endpoint\":\"/v1/package-as\",\"target\":\"%s\",\"profile\":\"%s\",\"format\":\"%s\",\"output\":\"%s\",\"status_url\":\"/api/v1/jobs/%s\"}",
-             job_id, target, esc_prof, esc_fmt, esc_out, job_id);
+             "{\"job_id\":\"%s\",\"endpoint\":\"/v1/package-as\",\"target\":\"%s\",\"profile\":\"%s\",\"format\":\"%s\",\"output\":\"%s\",\"variant\":\"%s\",\"version_policy\":\"%s\",\"strict_variant\":%s,\"status_url\":\"/api/v1/jobs/%s\"}",
+             job_id, target, esc_prof, esc_fmt, esc_out, esc_var, esc_ver_pol,
+             (vopts != NULL && vopts->strict_variant) ? "true" : "false", job_id);
     return exit_code;
+}
+
+/**
+ * @brief Dispatches a /v1/package-as profile-driven synthesis job.
+ */
+int rest_dispatch_package_as(const char *root_dir, const char *target, const char *profile,
+                             const char *fmt, const char *output_path, int wait_sync,
+                             char *json_out, size_t json_cap) {
+    return rest_dispatch_package_as_ex(root_dir, target, profile, fmt, output_path, NULL,
+                                       wait_sync, json_out, json_cap);
 }
 
 /**
@@ -891,5 +1062,144 @@ int rest_json_get_string(const char *body, const char *key, char *out, size_t ou
         return -1;
     }
     out[oi] = '\0';
+    return 0;
+}
+
+/**
+ * @brief Extracts a boolean or "0"/"1" flag from a flat JSON request body.
+ */
+int rest_json_get_bool(const char *body, const char *key, int *out) {
+    char pat[128];
+    const char *p;
+    if (body == NULL || key == NULL || out == NULL) {
+        return -1;
+    }
+    snprintf(pat, sizeof(pat), "\"%s\"", key);
+    p = strstr(body, pat);
+    if (p == NULL) {
+        return -1;
+    }
+    p += strlen(pat);
+    while (*p != '\0' && isspace((unsigned char)*p)) {
+        p++;
+    }
+    if (*p != ':') {
+        return -1;
+    }
+    p++;
+    while (*p != '\0' && isspace((unsigned char)*p)) {
+        p++;
+    }
+    if (strncmp(p, "true", 4) == 0 || strncmp(p, "\"1\"", 3) == 0 || strncmp(p, "\"true\"", 6) == 0 || *p == '1') {
+        *out = 1;
+        return 0;
+    }
+    if (strncmp(p, "false", 5) == 0 || strncmp(p, "\"0\"", 3) == 0 || strncmp(p, "\"false\"", 7) == 0 || *p == '0') {
+        *out = 0;
+        return 0;
+    }
+    return -1;
+}
+
+/**
+ * @brief Inspects the Tier 0 official_variants.json catalog and resolution metadata for GET /v1/variants.
+ */
+int rest_inspect_variants(const char *root_dir, const char *comp_filter, const char *os_filter,
+                          char *json_out, size_t json_cap) {
+    char resolved_root[1024];
+    const char *eff_root = root_dir;
+    char cat_path[1280];
+    FILE *fp;
+    int catalog_loaded = 0;
+    int comp_found = 0;
+    char docker_repo[128];
+    char default_tag[128];
+
+    docker_repo[0] = '\0';
+    default_tag[0] = '\0';
+
+    if (eff_root == NULL || eff_root[0] == '\0' || strcmp(eff_root, ".") == 0) {
+        if (rest_resolve_root_dir(NULL, resolved_root, sizeof(resolved_root)) == 0) {
+            eff_root = resolved_root;
+        }
+    }
+
+    if (comp_filter != NULL && comp_filter[0] != '\0' && !rest_is_safe_segment(comp_filter)) {
+        snprintf(json_out, json_cap,
+                 "{\"error\":\"invalid_variant_query\",\"message\":\"Invalid component filter\"}");
+        return 1;
+    }
+    if (os_filter != NULL && os_filter[0] != '\0' && !rest_is_safe_segment(os_filter)) {
+        snprintf(json_out, json_cap,
+                 "{\"error\":\"invalid_variant_query\",\"message\":\"Invalid os filter\"}");
+        return 1;
+    }
+
+    if (eff_root != NULL && eff_root[0] != '\0') {
+        snprintf(cat_path, sizeof(cat_path), "%s/engine/catalog/official_variants.json", eff_root);
+        fp = fopen(cat_path, "rb");
+        if (fp != NULL) {
+            long fsz = 0;
+            if (fseek(fp, 0L, SEEK_END) == 0) {
+                fsz = ftell(fp);
+                (void)fseek(fp, 0L, SEEK_SET);
+            }
+            if (fsz > 0 && fsz < 1048576L) {
+                char *buf = (char *)malloc((size_t)fsz + 1u);
+                if (buf != NULL) {
+                    size_t nr = fread(buf, 1u, (size_t)fsz, fp);
+                    buf[nr] = '\0';
+                    catalog_loaded = 1;
+                    if (comp_filter != NULL && comp_filter[0] != '\0') {
+                        char ckey[160];
+                        const char *cp;
+                        snprintf(ckey, sizeof(ckey), "\"component\": \"%s\"", comp_filter);
+                        cp = strstr(buf, ckey);
+                        if (cp == NULL) {
+                            snprintf(ckey, sizeof(ckey), "\"component\":\"%s\"", comp_filter);
+                            cp = strstr(buf, ckey);
+                        }
+                        if (cp != NULL) {
+                            comp_found = 1;
+                            (void)rest_json_get_string(cp, "image_repo", docker_repo, sizeof(docker_repo));
+                            (void)rest_json_get_string(cp, "default_tag", default_tag, sizeof(default_tag));
+                        }
+                    }
+                    free(buf);
+                }
+            }
+            fclose(fp);
+        }
+    }
+
+    if (comp_filter != NULL && comp_filter[0] != '\0') {
+        char esc_comp[128];
+        char esc_os[64];
+        char esc_repo[128];
+        char esc_tag[128];
+        if (catalog_loaded && !comp_found) {
+            snprintf(json_out, json_cap,
+                     "{\"error\":\"component_not_in_catalog\",\"message\":\"Unknown official variant component\"}");
+            return 1;
+        }
+        rest_json_escape(comp_filter, esc_comp, sizeof(esc_comp));
+        rest_json_escape((os_filter != NULL && os_filter[0] != '\0') ? os_filter : "auto", esc_os, sizeof(esc_os));
+        rest_json_escape(docker_repo, esc_repo, sizeof(esc_repo));
+        rest_json_escape(default_tag, esc_tag, sizeof(esc_tag));
+        snprintf(json_out, json_cap,
+                 "{\"endpoint\":\"/v1/variants\",\"catalog_loaded\":%s,\"component\":\"%s\",\"target_os\":\"%s\","
+                 "\"default_variant\":\"libscript\",\"docker_image_repo\":\"%s\",\"docker_default_tag\":\"%s\","
+                 "\"supported_variants\":[\"libscript\",\"distro\",\"distro-backing\",\"distro-runtimes\",\"vendor-repo\",\"from-source\"],"
+                 "\"version_policies\":[\"exact\",\"major\",\"distro-default\"]}",
+                 catalog_loaded ? "true" : "false", esc_comp, esc_os, esc_repo, esc_tag);
+        return 0;
+    }
+
+    snprintf(json_out, json_cap,
+             "{\"endpoint\":\"/v1/variants\",\"catalog_loaded\":%s,\"default_variant\":\"libscript\","
+             "\"supported_variants\":[\"libscript\",\"distro\",\"distro-backing\",\"distro-runtimes\",\"vendor-repo\",\"from-source\"],"
+             "\"version_policies\":[\"exact\",\"major\",\"distro-default\"],"
+             "\"platforms\":[\"macos\",\"windows\",\"alpine\",\"debian\",\"ubuntu\",\"rocky\",\"omnios\",\"freebsd\"]}",
+             catalog_loaded ? "true" : "false");
     return 0;
 }

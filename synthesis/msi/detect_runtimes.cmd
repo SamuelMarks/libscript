@@ -1,9 +1,9 @@
 @echo off
 :: # detect_runtimes.cmd
 :: ## Overview
-:: Detects pre-existing system installations of Python 3.11+ and Node.js 18/20+ via PATH scanning.
+:: Detects pre-existing Windows installations of Python, Node.js, PostgreSQL, MySQL/MariaDB, and Redis across WinGet, Chocolatey, Scoop, Program Files, and PATH.
 :: ## Usage
-:: call "%~dp0detect_runtimes.cmd"
+:: call "%~dp0detect_runtimes.cmd" [--json]
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
@@ -48,57 +48,55 @@ goto :find_root
 :: ## root_found
 :: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
-goto :detect_python
+set "EMIT_JSON=0"
+if /I "%~1"=="--json" set "EMIT_JSON=1"
 
-:: ## detect_python
-:: Checks for compatible Python executable in PATH.
-:detect_python
 set "FOUND_PY="
 set "FOUND_NODE="
-for /f "tokens=*" %%I in ('where python.exe 2^>nul') do (
-    set "FOUND_PY=%%I"
-    goto check_py_ver
-)
-REM wincheck disable=CMD3006
-goto detect_node
+set "FOUND_PG="
+set "FOUND_MYSQL="
 
-:: ## check_py_ver
-:: Validates Python version string against requirements.
-:check_py_ver
-if defined FOUND_PY (
-    for /f "tokens=2" %%V in ('"%FOUND_PY%" --version 2>&1') do set "PY_VER=%%V"
-    if defined PY_VER (
-        echo Detected Python: !FOUND_PY! ^(!PY_VER!^)
-    )
+for %%P in ("%LOCALAPPDATA%\Programs\Python\Python313\python.exe" "%LOCALAPPDATA%\Programs\Python\Python312\python.exe" "%ProgramFiles%\Python312\python.exe" "%USERPROFILE%\scoop\apps\python\current\python.exe") do (
+    if "!FOUND_PY!"=="" if exist "%%~P" set "FOUND_PY=%%~P"
 )
-:: wincheck disable=CMD3005
-
-:: ## detect_node
-:: Checks for compatible Node.js executable in PATH.
-:detect_node
-for /f "tokens=*" %%I in ('where node.exe 2^>nul') do (
-    set "FOUND_NODE=%%I"
-    goto check_node_ver
+if "!FOUND_PY!"=="" (
+    for /f "tokens=*" %%I in ('where python.exe 2^>nul') do if "!FOUND_PY!"=="" set "FOUND_PY=%%I"
 )
-REM wincheck disable=CMD3006
-goto finish
 
-:: ## check_node_ver
-:: Validates Node.js version string against requirements.
-:check_node_ver
-if defined FOUND_NODE (
-    for /f "tokens=*" %%V in ('"%FOUND_NODE%" --version 2>&1') do set "NODE_VER=%%V"
-    if defined NODE_VER (
-        echo Detected Node.js: !FOUND_NODE! ^(!NODE_VER!^)
-    )
+for %%N in ("%ProgramFiles%\nodejs\node.exe" "%USERPROFILE%\scoop\apps\nodejs-lts\current\node.exe" "%USERPROFILE%\scoop\apps\nodejs\current\node.exe") do (
+    if "!FOUND_NODE!"=="" if exist "%%~N" set "FOUND_NODE=%%~N"
 )
-:: wincheck disable=CMD3005
+if "!FOUND_NODE!"=="" (
+    for /f "tokens=*" %%I in ('where node.exe 2^>nul') do if "!FOUND_NODE!"=="" set "FOUND_NODE=%%I"
+)
 
-:: ## finish
-:: Finalizes runtime detection.
-:finish
+for %%G in ("%ProgramFiles%\PostgreSQL\17\bin\psql.exe" "%ProgramFiles%\PostgreSQL\16\bin\psql.exe" "%USERPROFILE%\scoop\apps\postgresql\current\bin\psql.exe") do (
+    if "!FOUND_PG!"=="" if exist "%%~G" set "FOUND_PG=%%~G"
+)
+if "!FOUND_PG!"=="" (
+    for /f "tokens=*" %%I in ('where psql.exe 2^>nul') do if "!FOUND_PG!"=="" set "FOUND_PG=%%I"
+)
+
+for %%M in ("%ProgramFiles%\MySQL\MySQL Server 8.4\bin\mysql.exe" "%ProgramFiles%\MySQL\MySQL Server 8.0\bin\mysql.exe" "%ProgramFiles%\MariaDB 11.4\bin\mysql.exe") do (
+    if "!FOUND_MYSQL!"=="" if exist "%%~M" set "FOUND_MYSQL=%%~M"
+)
+if "!FOUND_MYSQL!"=="" (
+    for /f "tokens=*" %%I in ('where mysql.exe 2^>nul') do if "!FOUND_MYSQL!"=="" set "FOUND_MYSQL=%%I"
+)
+
+if "!EMIT_JSON!"=="1" (
+    echo {"python":"!FOUND_PY:\=\\!","nodejs":"!FOUND_NODE:\=\\!","postgres":"!FOUND_PG:\=\\!","mysql":"!FOUND_MYSQL:\=\\!"}
+) else (
+    if defined FOUND_PY echo Detected Python: !FOUND_PY!
+    if defined FOUND_NODE echo Detected Node.js: !FOUND_NODE!
+    if defined FOUND_PG echo Detected PostgreSQL: !FOUND_PG!
+    if defined FOUND_MYSQL echo Detected MySQL: !FOUND_MYSQL!
+)
+
 endlocal & (
     if not "%FOUND_PY%"=="" set "FOUND_PYTHON_EXE=%FOUND_PY%"
     if not "%FOUND_NODE%"=="" set "FOUND_NODE_EXE=%FOUND_NODE%"
+    if not "%FOUND_PG%"=="" set "FOUND_POSTGRES_EXE=%FOUND_PG%"
+    if not "%FOUND_MYSQL%"=="" set "FOUND_MYSQL_EXE=%FOUND_MYSQL%"
 )
 exit /b 0

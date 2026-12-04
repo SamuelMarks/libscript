@@ -102,6 +102,45 @@ static void handle_http_client(rest_sock_t client, const char *root_dir) {
     }
 
     if (strcmp(method, "GET") == 0 &&
+        (strcmp(path, "/v1/variants") == 0 || strncmp(path, "/v1/variants?", 13) == 0 ||
+         strcmp(path, "/api/v1/variants") == 0 || strncmp(path, "/api/v1/variants?", 17) == 0)) {
+        char comp_q[64];
+        char os_q[64];
+        const char *q = strchr(path, '?');
+        comp_q[0] = '\0';
+        os_q[0] = '\0';
+        if (q != NULL) {
+            const char *cp = strstr(q + 1, "component=");
+            const char *op = strstr(q + 1, "os=");
+            if (cp != NULL) {
+                size_t ci = 0;
+                cp += 10;
+                while (cp[ci] != '\0' && cp[ci] != '&' && ci + 1u < sizeof(comp_q)) {
+                    comp_q[ci] = cp[ci];
+                    ci++;
+                }
+                comp_q[ci] = '\0';
+            }
+            if (op != NULL) {
+                size_t oi = 0;
+                op += 3;
+                while (op[oi] != '\0' && op[oi] != '&' && oi + 1u < sizeof(os_q)) {
+                    os_q[oi] = op[oi];
+                    oi++;
+                }
+                os_q[oi] = '\0';
+            }
+        }
+        if (rest_inspect_variants(root_dir, comp_q[0] ? comp_q : NULL, os_q[0] ? os_q : NULL,
+                                  json_out, sizeof(json_out)) == 0) {
+            send_json_response(client, 200, "OK", json_out);
+        } else {
+            send_json_response(client, 400, "Bad Request", json_out);
+        }
+        return;
+    }
+
+    if (strcmp(method, "GET") == 0 &&
         (strcmp(path, "/v1/package-as") == 0 || strcmp(path, "/api/v1/package-as") == 0)) {
         (void)rest_list_package_as_targets(json_out, sizeof(json_out));
         send_json_response(client, 200, "OK", json_out);
@@ -111,9 +150,13 @@ static void handle_http_client(rest_sock_t client, const char *root_dir) {
     if (strcmp(method, "POST") == 0 &&
         (strcmp(path, "/v1/package-as") == 0 || strcmp(path, "/api/v1/package-as") == 0)) {
         char target[128], profile[256], fmt[64], output_path[512];
+        char variant[64], version_policy[64], distro_comps[256], libscript_comps[256];
+        int strict_variant = 0;
+        rest_variant_opts_t vopts;
         const char *prof_ptr = NULL;
         const char *fmt_ptr = NULL;
         const char *out_ptr = NULL;
+        memset(&vopts, 0, sizeof(vopts));
         if (rest_json_get_string(body, "target", target, sizeof(target)) != 0) {
             send_json_response(client, 400, "Bad Request",
                                "{\"error\":\"missing_fields\",\"message\":\"target required\"}");
@@ -128,7 +171,26 @@ static void handle_http_client(rest_sock_t client, const char *root_dir) {
         if (rest_json_get_string(body, "output", output_path, sizeof(output_path)) == 0 && output_path[0] != '\0') {
             out_ptr = output_path;
         }
-        if (rest_dispatch_package_as(root_dir, target, prof_ptr, fmt_ptr, out_ptr, 0, json_out, sizeof(json_out)) == 0) {
+        if (rest_json_get_string(body, "variant", variant, sizeof(variant)) == 0 && variant[0] != '\0') {
+            vopts.variant = variant;
+        }
+        if (rest_json_get_string(body, "version_policy", version_policy, sizeof(version_policy)) == 0 &&
+            version_policy[0] != '\0') {
+            vopts.version_policy = version_policy;
+        }
+        if (rest_json_get_bool(body, "strict_variant", &strict_variant) == 0) {
+            vopts.strict_variant = strict_variant;
+        }
+        if (rest_json_get_string(body, "distro_components", distro_comps, sizeof(distro_comps)) == 0 &&
+            distro_comps[0] != '\0') {
+            vopts.distro_components = distro_comps;
+        }
+        if (rest_json_get_string(body, "libscript_components", libscript_comps, sizeof(libscript_comps)) == 0 &&
+            libscript_comps[0] != '\0') {
+            vopts.libscript_components = libscript_comps;
+        }
+        if (rest_dispatch_package_as_ex(root_dir, target, prof_ptr, fmt_ptr, out_ptr, &vopts, 0,
+                                        json_out, sizeof(json_out)) == 0) {
             send_json_response(client, 202, "Accepted", json_out);
         } else {
             send_json_response(client, 400, "Bad Request", json_out);
@@ -204,7 +266,11 @@ static void handle_http_client(rest_sock_t client, const char *root_dir) {
     if (strcmp(method, "POST") == 0 &&
         (strcmp(path, "/v1/synthesis") == 0 || strcmp(path, "/api/v1/artifacts/generate") == 0)) {
         char kernel[64], fmt[64], comps[256], board[64];
+        char variant[64], version_policy[64], distro_comps[256], libscript_comps[256];
+        int strict_variant = 0;
+        rest_variant_opts_t vopts;
         const char *board_ptr = NULL;
+        memset(&vopts, 0, sizeof(vopts));
         if (rest_json_get_string(body, "kernel", kernel, sizeof(kernel)) != 0 ||
             rest_json_get_string(body, "format", fmt, sizeof(fmt)) != 0 ||
             rest_json_get_string(body, "components", comps, sizeof(comps)) != 0) {
@@ -215,7 +281,26 @@ static void handle_http_client(rest_sock_t client, const char *root_dir) {
         if (rest_json_get_string(body, "board", board, sizeof(board)) == 0 && board[0] != '\0') {
             board_ptr = board;
         }
-        if (rest_dispatch_artifact(root_dir, kernel, fmt, comps, board_ptr, 0, json_out, sizeof(json_out)) == 0) {
+        if (rest_json_get_string(body, "variant", variant, sizeof(variant)) == 0 && variant[0] != '\0') {
+            vopts.variant = variant;
+        }
+        if (rest_json_get_string(body, "version_policy", version_policy, sizeof(version_policy)) == 0 &&
+            version_policy[0] != '\0') {
+            vopts.version_policy = version_policy;
+        }
+        if (rest_json_get_bool(body, "strict_variant", &strict_variant) == 0) {
+            vopts.strict_variant = strict_variant;
+        }
+        if (rest_json_get_string(body, "distro_components", distro_comps, sizeof(distro_comps)) == 0 &&
+            distro_comps[0] != '\0') {
+            vopts.distro_components = distro_comps;
+        }
+        if (rest_json_get_string(body, "libscript_components", libscript_comps, sizeof(libscript_comps)) == 0 &&
+            libscript_comps[0] != '\0') {
+            vopts.libscript_components = libscript_comps;
+        }
+        if (rest_dispatch_artifact_ex(root_dir, kernel, fmt, comps, board_ptr, &vopts, 0,
+                                      json_out, sizeof(json_out)) == 0) {
             send_json_response(client, 202, "Accepted", json_out);
         } else {
             send_json_response(client, 400, "Bad Request", json_out);

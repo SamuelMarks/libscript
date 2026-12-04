@@ -137,12 +137,33 @@ libscript_service_fallback() {
   esac
 }
 
+# ## _svc_resolve_distro_unit
+# Resolves a canonical or libscript_<comp> service name ($1) to an installed native distro unit when applicable.
+_svc_resolve_distro_unit() {
+  _sdu_in="$1"
+  _sdu_bare="${_sdu_in#libscript_}"
+  _sdu_data="${LIBSCRIPT_DATA_DIR:-${LIBSCRIPT_HOME:-${HOME:-/root}/.libscript}/data}"
+  _sdu_rcpt="${_sdu_data}/receipts/${_sdu_bare}/install_receipt.json"
+  if [ -f "$_sdu_rcpt" ] && grep -q '"variant"[[:space:]]*:[[:space:]]*"distro"' "$_sdu_rcpt" 2>/dev/null; then
+    _sdu_ru=$(awk -F'"' '/"service_unit"[[:space:]]*:/ { print $4; exit }' "$_sdu_rcpt" 2>/dev/null || true)
+    if [ -n "$_sdu_ru" ]; then
+      printf '%s\n' "$_sdu_ru"
+      return 0
+    fi
+  fi
+  printf '%s\n' "$_sdu_in"
+}
+
 # ## libscript_service
 # Performs the libscript_service operation across supported init systems and updates component state.
 libscript_service() {
   _action="${1:-}"
   _service="${2:-}"
   shift 2 || true
+
+  if [ -n "$_service" ]; then
+    _service=$(_svc_resolve_distro_unit "$_service")
+  fi
 
   if [ "$_action" = "daemon-reload" ] && [ -z "$_service" ]; then
     _service='system'
@@ -203,16 +224,25 @@ libscript_service() {
 
   # 2. Systemd (when active or unit present)
   if command -v systemctl >/dev/null 2>&1 && { [ -d /run/systemd/system ] || [ "${LIBSCRIPT_MOCK_SYSTEMD:-0}" = "1" ]; }; then
-    case "$_service" in
-      libscript_*)
-        _bare_svc="${_service#libscript_}"
-        if ! systemctl is-active --quiet "$_service" 2>/dev/null && [ ! -f "/etc/systemd/system/${_service}.service" ] && [ ! -f "/lib/systemd/system/${_service}.service" ]; then
-          if systemctl is-active --quiet "$_bare_svc" 2>/dev/null || [ -f "/etc/systemd/system/${_bare_svc}.service" ] || [ -f "/lib/systemd/system/${_bare_svc}.service" ]; then
-            _service="$_bare_svc"
-          fi
+    _bare_svc="${_service#libscript_}"
+    if ! systemctl is-active --quiet "$_service" 2>/dev/null && [ ! -f "/etc/systemd/system/${_service}.service" ] && [ ! -f "/lib/systemd/system/${_service}.service" ] && [ ! -f "/usr/lib/systemd/system/${_service}.service" ]; then
+      _extra_units=''
+      case "$_bare_svc" in
+        postgres) _extra_units='postgresql postgresql-17 postgresql-16 postgresql-15' ;;
+        redis) _extra_units='redis-server redis' ;;
+        valkey) _extra_units='valkey-server valkey' ;;
+        mysql) _extra_units='mysql mysqld' ;;
+        httpd|apache) _extra_units='apache2 httpd' ;;
+        rabbitmq) _extra_units='rabbitmq-server' ;;
+      esac
+      # shellcheck disable=SC2086
+      for _cand_u in "$_bare_svc" $_extra_units; do
+        if systemctl is-active --quiet "$_cand_u" 2>/dev/null || [ -f "/etc/systemd/system/${_cand_u}.service" ] || [ -f "/lib/systemd/system/${_cand_u}.service" ] || [ -f "/usr/lib/systemd/system/${_cand_u}.service" ]; then
+          _service="$_cand_u"
+          break
         fi
-        ;;
-    esac
+      done
+    fi
     _systemctl_cmd="priv systemctl"
     if systemctl --user --quiet is-enabled "$_service" 2>/dev/null || systemctl --user --quiet is-active "$_service" 2>/dev/null; then
       _systemctl_cmd="systemctl --user"
@@ -263,14 +293,32 @@ libscript_service() {
 
   # 4. FreeBSD / BSD rc.d
   if [ "${UNAME_LOWER:-}" = "freebsd" ] || [ "${UNAME_LOWER:-}" = "openbsd" ] || [ "${UNAME_LOWER:-}" = "netbsd" ] || command -v sysrc >/dev/null 2>&1; then
-    _rc_svc=$(printf '%s\n' "$_service" | tr '-' '_')
+    _rc_svc=$(printf '%s\n' "${_service#libscript_}" | tr '-' '_')
+    case "$_rc_svc" in
+      postgres) [ -x '/usr/local/etc/rc.d/postgresql' ] && _rc_svc='postgresql' ;;
+      mysql|mariadb) [ -x '/usr/local/etc/rc.d/mysql-server' ] && _rc_svc='mysql-server' ;;
+      httpd|apache) [ -x '/usr/local/etc/rc.d/apache24' ] && _rc_svc='apache24' ;;
+    esac
+    _rc_var=$(printf '%s' "$_rc_svc" | sed 's/-server$//' | tr '-' '_')
     case "$_action" in
       start|stop|restart|status) priv service "$_rc_svc" "$_action" 2>/dev/null || priv service "$_service" "$_action" ;;
       is-active)     priv service "$_rc_svc" onestatus >/dev/null 2>&1 || priv service "$_rc_svc" status >/dev/null 2>&1 || priv service "$_service" status >/dev/null 2>&1 ;;
       reload)        priv service "$_rc_svc" reload 2>/dev/null || priv service "$_rc_svc" restart ;;
       daemon-reload) return 0 ;;
-      enable)        if command -v sysrc >/dev/null 2>&1; then priv sysrc "${_rc_svc}_enable=YES" || true; fi ;;
-      disable)       if command -v sysrc >/dev/null 2>&1; then priv sysrc "${_rc_svc}_enable=NO" || true; fi ;;
+      enable)
+        if priv mkdir -p '/etc/rc.conf.d' 2>/dev/null; then
+          printf '%s_enable="YES"\n' "$_rc_var" | priv tee "/etc/rc.conf.d/${_rc_svc}" >/dev/null 2>&1 || true
+        elif command -v sysrc >/dev/null 2>&1; then
+          priv sysrc "${_rc_var}_enable=YES" || true
+        fi
+        ;;
+      disable)
+        if [ -f "/etc/rc.conf.d/${_rc_svc}" ]; then
+          printf '%s_enable="NO"\n' "$_rc_var" | priv tee "/etc/rc.conf.d/${_rc_svc}" >/dev/null 2>&1 || true
+        elif command -v sysrc >/dev/null 2>&1; then
+          priv sysrc "${_rc_var}_enable=NO" || true
+        fi
+        ;;
       uninstall)     libscript_uninstall_service "$_service" ;;
       logs)
         if [ -f "/var/log/$_rc_svc.log" ]; then
@@ -289,22 +337,27 @@ libscript_service() {
     return 0
   fi
 
-  # 5. macOS launchd
+  # 5. macOS launchd / Homebrew services / MacPorts daemons
   if [ "${UNAME_LOWER:-}" = "darwin" ] && command -v launchctl >/dev/null 2>&1; then
+    _mac_bare="${_service#libscript_}"
     _plist_sys="/Library/LaunchDaemons/com.libscript.${_service}.plist"
     _plist_usr="${HOME:-/tmp}/Library/LaunchAgents/com.libscript.${_service}.plist"
+    _mac_brew_run='brew'
+    if type libscript_run_brew >/dev/null 2>&1; then _mac_brew_run='libscript_run_brew'; fi
     case "$_action" in
       start)
         if [ -f "$_plist_usr" ]; then
-          launchctl load -w "$_plist_usr" 2>/dev/null || true
+          launchctl bootstrap "gui/$(id -u)" "$_plist_usr" 2>/dev/null || launchctl load -w "$_plist_usr" 2>/dev/null || true
           launchctl start "com.libscript.${_service}" 2>/dev/null || true
         elif [ -f "$_plist_sys" ]; then
-          priv launchctl load -w "$_plist_sys" 2>/dev/null || true
+          priv launchctl bootstrap system "$_plist_sys" 2>/dev/null || priv launchctl load -w "$_plist_sys" 2>/dev/null || true
           priv launchctl start "com.libscript.${_service}" 2>/dev/null || true
-        elif command -v brew >/dev/null 2>&1 && brew services list 2>/dev/null | grep -q "^${_service} "; then
-          brew services start "$_service"
+        elif [ "${LIBSCRIPT_PKG_MGR:-}" = 'port' ] && command -v port >/dev/null 2>&1; then
+          priv port load "$_mac_bare" 2>/dev/null || libscript_service_fallback start "$_service"
+        elif command -v brew >/dev/null 2>&1 && $_mac_brew_run services list 2>/dev/null | grep -Eq "^(${_service}|${_mac_bare}) "; then
+          $_mac_brew_run services start "$_mac_bare" 2>/dev/null || $_mac_brew_run services start "$_service"
         else
-          libscript_service_fallback start "$_service" "$@"
+          libscript_service_fallback start "$_service"
         fi
         ;;
       stop)
@@ -312,8 +365,12 @@ libscript_service() {
           launchctl stop "com.libscript.${_service}" 2>/dev/null || true
         elif [ -f "$_plist_sys" ]; then
           priv launchctl stop "com.libscript.${_service}" 2>/dev/null || true
+        elif [ "${LIBSCRIPT_PKG_MGR:-}" = 'port' ] && command -v port >/dev/null 2>&1; then
+          priv port unload "$_mac_bare" 2>/dev/null || true
+        elif command -v brew >/dev/null 2>&1 && $_mac_brew_run services list 2>/dev/null | grep -Eq "^(${_service}|${_mac_bare})[[:space:]]+started"; then
+          $_mac_brew_run services stop "$_mac_bare" 2>/dev/null || $_mac_brew_run services stop "$_service" 2>/dev/null || true
         fi
-        libscript_service_fallback stop "$_service" "$@" || true
+        libscript_service_fallback stop "$_service" || true
         ;;
       restart|reload)
         libscript_service stop "$_service" || true
@@ -360,11 +417,31 @@ libscript_service() {
     return 0
   fi
 
-  # 6. illumos / Solaris SMF (svcadm / svcs)
+  # 6. illumos / OmniOS / Solaris SMF (svcadm / svcs)
   if command -v svcadm >/dev/null 2>&1; then
     _fmri="$_service"
-    if ! svcs "$_fmri" >/dev/null 2>&1 && svcs "application/libscript/$_service" >/dev/null 2>&1; then
-      _fmri="application/libscript/$_service"
+    _smf_bare="${_service#libscript_}"
+    if ! svcs "$_fmri" >/dev/null 2>&1; then
+      if svcs "application/libscript/$_service" >/dev/null 2>&1; then
+        _fmri="application/libscript/$_service"
+      else
+        _ooce_extra=''
+        case "$_smf_bare" in
+          postgres|postgresql) _ooce_extra='svc:/ooce/database/postgresql-17:default svc:/ooce/database/postgresql-16:default svc:/ooce/database/postgresql-15:default' ;;
+          mariadb|mysql) _ooce_extra='svc:/ooce/database/mariadb-114:default svc:/ooce/database/mariadb-1011:default' ;;
+          httpd|apache) _ooce_extra='svc:/ooce/server/apache-24:default' ;;
+        esac
+        # shellcheck disable=SC2086
+        for _ooce_try in \
+          "svc:/ooce/database/${_smf_bare}:default" \
+          "svc:/ooce/server/${_smf_bare}:default" \
+          $_ooce_extra; do
+          if svcs "$_ooce_try" >/dev/null 2>&1; then
+            _fmri="$_ooce_try"
+            break
+          fi
+        done
+      fi
     fi
     case "$_action" in
       start|enable)   priv svcadm enable -s "$_fmri" ;;

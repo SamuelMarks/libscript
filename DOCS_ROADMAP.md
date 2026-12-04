@@ -18,7 +18,8 @@ LibScript, maintaining 100% static documentation coverage (`devtools/audit/doc_c
       air-gapped variants, and modular WiX/MSI + macOS `.pkg`/`.dmg` + Linux `.deb`/`.rpm`/`.apk`
       meta-package chaining in [PACKAGING_BRANDING_GUIDE.md](PACKAGING_BRANDING_GUIDE.md),
       [PAAS.md](PAAS.md), [WINDOWS_MSI.md](WINDOWS_MSI.md), [MACOS_PKG_DMG.md](MACOS_PKG_DMG.md),
-      [LINUX_DEB_RPM_APK.md](LINUX_DEB_RPM_APK.md), and [WINDOWS.md](WINDOWS.md).
+      [LINUX_DEB_RPM_APK.md](LINUX_DEB_RPM_APK.md),
+      [DOCKER_COMPOSE_GUIDE.md](DOCKER_COMPOSE_GUIDE.md), and [WINDOWS.md](WINDOWS.md).
 - [x] **ReactOS, FreeDOS & MIT MS-DOS Synthesis & Native Windows/DOS Porting Specifications:**
       Documented modular ReactOS (`i686`/`x86_64`) synthesis
       (`synthesis/schemas/execution-plan.reactos.schema.json`), rootless FreeDOS (`1.3`/`1.4`) and
@@ -51,6 +52,10 @@ LibScript, maintaining 100% static documentation coverage (`devtools/audit/doc_c
       [experiments/README.md](experiments/README.md)).
 - [x] **Procedural HTML Documentation Generator:** Implemented static HTML portal synthesis in
       `devtools/generate_html_docs.{sh,cmd,ps1}` and `docs-web-template/`.
+- [x] **Official Base Image & Distribution-Maintained Variant Reuse Guide:** Documented the
+      `libscript` vs. `distro` taxonomy, 8-level deterministic precedence, Docker Hub official base
+      image reuse, and 7-OS FHS/service/packaging integration in
+      [CHOOSE_OFFICIAL_GUIDE.md](CHOOSE_OFFICIAL_GUIDE.md) and [TODO_PLAN.md](TODO_PLAN.md).
 
 ## Active & Future Objectives
 

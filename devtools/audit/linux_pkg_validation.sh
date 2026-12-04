@@ -40,12 +40,18 @@ TARGET_FILE=''
 EXPECTED_MODE=''
 REQUIRE_GUARDS=0
 STRICT_OFFLINE_SIZE=0
+EXPECT_DISTRO_DEPS=''
+FORBID_LIBSCRIPT_COMPS=''
 
 while [ $# -gt 0 ]; do
   case "$1" in
     --help|-h|'/?'|'-?') show_help ;;
-    --mode) EXPECTED_MODE="$2"; shift 2 ;;
-    --mode=*) EXPECTED_MODE="${1#*=}"; shift ;;
+    --mode|--variant) EXPECTED_MODE="$2"; shift 2 ;;
+    --mode=*|--variant=*) EXPECTED_MODE="${1#*=}"; shift ;;
+    --expect-distro-deps) EXPECT_DISTRO_DEPS="$2"; shift 2 ;;
+    --expect-distro-deps=*) EXPECT_DISTRO_DEPS="${1#*=}"; shift ;;
+    --forbid-libscript-comps) FORBID_LIBSCRIPT_COMPS="$2"; shift 2 ;;
+    --forbid-libscript-comps=*) FORBID_LIBSCRIPT_COMPS="${1#*=}"; shift ;;
     --require-guards) REQUIRE_GUARDS=1; shift ;;
     --strict-offline-size) STRICT_OFFLINE_SIZE=1; shift ;;
     *)
@@ -230,6 +236,34 @@ validate_deb_file() {
     fi
   fi
 
+  if [ "$EXPECTED_MODE" = 'distro' ] || [ -n "$EXPECT_DISTRO_DEPS" ]; then
+    if ! grep -q '^Depends:' "${_work}/ctrl/control"; then
+      printf '[FAIL] Distro-variant .deb missing Depends: field in DEBIAN/control: %s\n' "$_deb" >&2
+      rm -rf "$_work"
+      return 1
+    fi
+    _deb_deps_line=$(grep '^Depends:' "${_work}/ctrl/control" || true)
+    for _ed in $(printf '%s' "$EXPECT_DISTRO_DEPS" | tr ',' ' '); do
+      [ -z "$_ed" ] && continue
+      case "$_deb_deps_line" in
+        *"$_ed"*) ;;
+        *)
+          printf '[FAIL] Distro-variant .deb Depends (%s) missing expected package %s: %s\n' "$_deb_deps_line" "$_ed" "$_deb" >&2
+          rm -rf "$_work"
+          return 1
+          ;;
+      esac
+    done
+    for _fc in $(printf '%s' "$FORBID_LIBSCRIPT_COMPS" | tr ',' ' '); do
+      [ -z "$_fc" ] && continue
+      if [ -d "${_work}/data/opt/libscript/${_fc}" ]; then
+        printf '[FAIL] Distro-variant .deb contains unintended /opt/libscript/%s payload: %s\n' "$_fc" "$_deb" >&2
+        rm -rf "$_work"
+        return 1
+      fi
+    done
+  fi
+
   rm -rf "$_work"
   printf '[PASS] .deb validation passed: %s\n' "$_deb"
   return 0
@@ -336,6 +370,25 @@ validate_rpm_file() {
     fi
   fi
 
+  if [ "$EXPECTED_MODE" = 'distro' ] || [ -n "$EXPECT_DISTRO_DEPS" ]; then
+    for _ed in $(printf '%s' "$EXPECT_DISTRO_DEPS" | tr ',' ' '); do
+      [ -z "$_ed" ] && continue
+      if ! printf '%s\n' "$_insp" | grep -q "REQUIRES=.*${_ed}"; then
+        printf '[FAIL] Distro-variant .rpm REQUIRES header missing expected package %s: %s\n' "$_ed" "$_rpm" >&2
+        rm -rf "$_work"
+        return 1
+      fi
+    done
+    for _fc in $(printf '%s' "$FORBID_LIBSCRIPT_COMPS" | tr ',' ' '); do
+      [ -z "$_fc" ] && continue
+      if [ -d "${_work}/data/opt/libscript/${_fc}" ]; then
+        printf '[FAIL] Distro-variant .rpm contains unintended /opt/libscript/%s payload: %s\n' "$_fc" "$_rpm" >&2
+        rm -rf "$_work"
+        return 1
+      fi
+    done
+  fi
+
   rm -rf "$_work"
   printf '[PASS] .rpm validation passed: %s\n' "$_rpm"
   return 0
@@ -419,6 +472,30 @@ validate_apk_file() {
       rm -rf "$_work"
       return 1
     fi
+  fi
+
+  if [ "$EXPECTED_MODE" = 'distro' ] || [ -n "$EXPECT_DISTRO_DEPS" ]; then
+    if ! printf '%s\n' "$_insp" | grep -q '^depend = '; then
+      printf '[FAIL] Distro-variant .apk .PKGINFO missing "depend = " entries: %s\n' "$_apk" >&2
+      rm -rf "$_work"
+      return 1
+    fi
+    for _ed in $(printf '%s' "$EXPECT_DISTRO_DEPS" | tr ',' ' '); do
+      [ -z "$_ed" ] && continue
+      if ! printf '%s\n' "$_insp" | grep -q "^depend = ${_ed}"; then
+        printf '[FAIL] Distro-variant .apk .PKGINFO missing "depend = %s": %s\n' "$_ed" "$_apk" >&2
+        rm -rf "$_work"
+        return 1
+      fi
+    done
+    for _fc in $(printf '%s' "$FORBID_LIBSCRIPT_COMPS" | tr ',' ' '); do
+      [ -z "$_fc" ] && continue
+      if [ -d "${_work}/opt/libscript/${_fc}" ]; then
+        printf '[FAIL] Distro-variant .apk contains unintended /opt/libscript/%s payload: %s\n' "$_fc" "$_apk" >&2
+        rm -rf "$_work"
+        return 1
+      fi
+    done
   fi
 
   rm -rf "$_work"

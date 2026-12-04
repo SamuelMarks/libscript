@@ -1,10 +1,10 @@
 @echo off
 :: # pkg_dmg_validation.cmd
 :: ## Overview
-:: Structural validator on Windows for generated macOS `.pkg` (XAR magic, TOC/Distribution/PackageInfo XML, Bom)
+:: Structural validator on Windows for generated macOS `.pkg` (XAR magic, TOC/Distribution/PackageInfo XML, Bom, Brewfile)
 :: and `.dmg` (UDIF 512-byte EOF `koly` trailer or ISO9660 header, 7z/dmg integrity, and optional Vagrant macOS verification).
 :: ## Usage
-:: call devtools\audit\pkg_dmg_validation.cmd <artifact.pkg|artifact.dmg> [--mode online|remote|offline] [--dmg-layout auto|pkg-suite|app-dragdrop]
+:: call devtools\audit\pkg_dmg_validation.cmd <artifact.pkg|artifact.dmg> [--mode online|remote|offline|distro] [--expect-brew-deps <csv>] [--dmg-layout auto|pkg-suite|app-dragdrop]
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
@@ -51,6 +51,7 @@ goto :find_root
 set "TARGET_FILE="
 set "EXPECTED_MODE="
 set "EXPECTED_LAYOUT=auto"
+set "EXPECT_BREW_DEPS="
 goto :parse_args
 
 :: ## parse_args
@@ -62,7 +63,13 @@ if /i "!_A!"=="--help" goto :show_help
 if /i "!_A!"=="-h" goto :show_help
 if /i "!_A!"=="/?" goto :show_help
 if /i "!_A!"=="--mode" ( set "EXPECTED_MODE=%~2" & shift & shift & goto :parse_args )
+if /i "!_A!"=="--variant" ( set "EXPECTED_MODE=%~2" & shift & shift & goto :parse_args )
 if /i "!_A:~0,7!"=="--mode=" ( set "EXPECTED_MODE=!_A:~7!" & shift & goto :parse_args )
+if /i "!_A:~0,10!"=="--variant=" ( set "EXPECTED_MODE=!_A:~10!" & shift & goto :parse_args )
+if /i "!_A!"=="--expect-brew-deps" ( set "EXPECT_BREW_DEPS=%~2" & shift & shift & goto :parse_args )
+if /i "!_A:~0,19!"=="--expect-brew-deps=" ( set "EXPECT_BREW_DEPS=!_A:~19!" & shift & goto :parse_args )
+if /i "!_A!"=="--forbid-libscript-comps" ( shift & shift & goto :parse_args )
+if /i "!_A:~0,25!"=="--forbid-libscript-comps=" ( shift & goto :parse_args )
 if /i "!_A!"=="--dmg-layout" ( set "EXPECTED_LAYOUT=%~2" & shift & shift & goto :parse_args )
 if /i "!_A:~0,13!"=="--dmg-layout=" ( set "EXPECTED_LAYOUT=!_A:~13!" & shift & goto :parse_args )
 if "!TARGET_FILE!"=="" set "TARGET_FILE=%~f1"
@@ -72,7 +79,7 @@ goto :parse_args
 :: ## show_help
 :: Prints usage syntax for pkg_dmg_validation.cmd.
 :show_help
-echo Usage: %~nx0 ^<artifact.pkg^|artifact.dmg^> [--mode online^|remote^|offline] [--dmg-layout auto^|pkg-suite^|app-dragdrop]
+echo Usage: %~nx0 ^<artifact.pkg^|artifact.dmg^> [--mode online^|remote^|offline^|distro] [--expect-brew-deps ^<csv^>] [--dmg-layout auto^|pkg-suite^|app-dragdrop]
 exit /b 0
 
 :: ## dispatch_val
@@ -98,7 +105,7 @@ if /i "!TARGET_FILE:~-4!"==".dmg" goto :val_dmg
 goto :val_pkg
 
 :: ## val_pkg
-:: Verifies XAR 4-byte `xar!` header and expands TOC/Distribution via xar or 7z.
+:: Verifies XAR 4-byte `xar!` header, Brewfile companion when distro mode is requested, and expands TOC/Distribution via xar or 7z.
 :val_pkg
 echo [INFO] Validating macOS .pkg archive: !TARGET_FILE!
 set "HDR_HEX="
@@ -114,6 +121,13 @@ if not errorlevel 1 (
 if not "!HDR_HEX!"=="" if /i not "!HDR_HEX!"=="78617221" (
     echo [FAIL] Invalid .pkg XAR magic header ^(expected 78617221, got !HDR_HEX!^): !TARGET_FILE! 1>&2
     exit /b 1
+)
+if /i "!EXPECTED_MODE!"=="distro" (
+    for %%D in ("!TARGET_FILE!") do set "_PKG_DIR=%%~dpD"
+    if not exist "!_PKG_DIR!Brewfile" (
+        echo [FAIL] Distro-variant .pkg missing companion Brewfile in !_PKG_DIR! 1>&2
+        exit /b 1
+    )
 )
 where 7z >nul 2>&1
 if not errorlevel 1 (

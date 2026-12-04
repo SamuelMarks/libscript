@@ -174,6 +174,8 @@ elif [ "${ONLINE_REMOTE_PKGS:-0}" = '1' ]; then
 else
   set -- "$@" --online
 fi
+[ -n "${LIBSCRIPT_CLI_VARIANT:-${LIBSCRIPT_VARIANT:-}}" ] && set -- "$@" --variant "${LIBSCRIPT_CLI_VARIANT:-${LIBSCRIPT_VARIANT}}"
+[ -n "${LIBSCRIPT_PKG_MGR:-}" ] && set -- "$@" --pkg-mgr "${LIBSCRIPT_PKG_MGR}"
 [ -n "${SIGN_IDENTITY:-}" ] && set -- "$@" --sign-identity "$SIGN_IDENTITY"
 [ -n "${NOTARIZE_PROFILE:-}" ] && set -- "$@" --notarize-profile "$NOTARIZE_PROFILE"
 [ "${USE_REMOTE_MACOS:-0}" = '1' ] && set -- "$@" --use-remote-macos

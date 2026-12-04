@@ -898,6 +898,13 @@ cd libscript
 - [LINUX_DEB_RPM_APK.md](LINUX_DEB_RPM_APK.md): Native & cross-OS Debian (`.deb`), Red Hat (`.rpm`),
   and Alpine (`.apk`) binary package, multi-package suite, `<app>-meta` orchestrator, APT/DNF/APK
   repository (`repogen`), and air-gapped 4-subpackage offline architecture.
+- [DOCKER_COMPOSE_GUIDE.md](DOCKER_COMPOSE_GUIDE.md): Dual-topology `Dockerfile` (`--monolithic`
+  mega-`Dockerfile`) and `docker-compose.yml` (`--compose` multi-`Dockerfile`) synthesis with `ADD`
+  download layer caching, official upstream OCI image reuse, and air-gapped `--offline` isolation.
+- [CHOOSE_OFFICIAL_GUIDE.md](CHOOSE_OFFICIAL_GUIDE.md): Repo-wide `libscript` vs. `distro` variant
+  selection, 8-level deterministic precedence, Docker Hub official runtime/datastore base image
+  reuse, and per-OS official package manager & FHS lifecycle integration across macOS, Windows,
+  Alpine, Debian/Ubuntu, Rocky, OmniOS, and FreeBSD (roadmap: [TODO_PLAN.md](TODO_PLAN.md)).
 - [PAAS.md](PAAS.md): Universal PaaS orchestration, reverse proxy (`netctl`), and daemon
   supervision.
 - [DEPENDENCIES.md](DEPENDENCIES.md): Dependency management and Tarjan SCC solver mechanics.

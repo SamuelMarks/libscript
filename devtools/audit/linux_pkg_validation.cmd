@@ -4,7 +4,7 @@
 :: Structural and binary header validator on Windows for generated Linux `.deb`, `.rpm`, and `.apk`
 :: packages using LibScript's ISO C11 packers (`ls-deb-pack.exe`, `ls-rpm-pack.exe`, `ls-apk-pack.exe`).
 :: ## Usage
-:: call devtools\audit\linux_pkg_validation.cmd <artifact.deb|artifact.rpm|artifact.apk> [--mode online|remote|offline] [--require-guards]
+:: call devtools\audit\linux_pkg_validation.cmd <artifact.deb|artifact.rpm|artifact.apk> [--mode online|remote|offline|distro] [--expect-distro-deps <csv>] [--require-guards]
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
@@ -50,6 +50,8 @@ goto :find_root
 :root_found
 set "TARGET_FILE="
 set "EXPECTED_MODE="
+set "EXPECT_DISTRO_DEPS="
+set "FORBID_LIBSCRIPT_COMPS="
 set "REQUIRE_GUARDS=0"
 goto :parse_args
 
@@ -62,7 +64,13 @@ if /i "!_A!"=="--help" goto :show_help
 if /i "!_A!"=="-h" goto :show_help
 if /i "!_A!"=="/?" goto :show_help
 if /i "!_A!"=="--mode" ( set "EXPECTED_MODE=%~2" & shift & shift & goto :parse_args )
+if /i "!_A!"=="--variant" ( set "EXPECTED_MODE=%~2" & shift & shift & goto :parse_args )
 if /i "!_A:~0,7!"=="--mode=" ( set "EXPECTED_MODE=!_A:~7!" & shift & goto :parse_args )
+if /i "!_A:~0,10!"=="--variant=" ( set "EXPECTED_MODE=!_A:~10!" & shift & goto :parse_args )
+if /i "!_A!"=="--expect-distro-deps" ( set "EXPECT_DISTRO_DEPS=%~2" & shift & shift & goto :parse_args )
+if /i "!_A:~0,21!"=="--expect-distro-deps=" ( set "EXPECT_DISTRO_DEPS=!_A:~21!" & shift & goto :parse_args )
+if /i "!_A!"=="--forbid-libscript-comps" ( set "FORBID_LIBSCRIPT_COMPS=%~2" & shift & shift & goto :parse_args )
+if /i "!_A:~0,25!"=="--forbid-libscript-comps=" ( set "FORBID_LIBSCRIPT_COMPS=!_A:~25!" & shift & goto :parse_args )
 if /i "!_A!"=="--require-guards" ( set "REQUIRE_GUARDS=1" & shift & goto :parse_args )
 if /i "!_A!"=="--strict-offline-size" ( shift & goto :parse_args )
 if "!TARGET_FILE!"=="" set "TARGET_FILE=%~f1"
@@ -72,7 +80,7 @@ goto :parse_args
 :: ## show_help
 :: Prints usage syntax for linux_pkg_validation.cmd.
 :show_help
-echo Usage: %~nx0 ^<artifact.deb^|artifact.rpm^|artifact.apk^> [--mode online^|remote^|offline] [--require-guards]
+echo Usage: %~nx0 ^<artifact.deb^|artifact.rpm^|artifact.apk^> [--mode online^|remote^|offline^|distro] [--expect-distro-deps ^<csv^>] [--require-guards]
 exit /b 0
 
 :: ## dispatch_val

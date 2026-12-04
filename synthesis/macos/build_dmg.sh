@@ -32,6 +32,8 @@ TARGET_SPEC=''
 OUT_DMG=''
 OUT_DIR="${LIBSCRIPT_ROOT_DIR}/dist/dmg"
 VARIANT='online'
+VARIANT_POLICY="${LIBSCRIPT_CLI_VARIANT:-${LIBSCRIPT_VARIANT:-}}"
+MACOS_PKG_MGR="${LIBSCRIPT_PKG_MGR:-brew}"
 ONLINE_REMOTE_PKGS=0
 PKG_BASE_URL=''
 CACHE_DIR=''
@@ -80,6 +82,16 @@ EOF_HELP
   exit 0
 }
 
+# ## _dmg_handle_variant_arg
+# Separates delivery mode (online/offline) from variant provenance policy (libscript/distro/distro-backing).
+_dmg_handle_variant_arg() {
+  case "${1:-}" in
+    online) VARIANT='online' ;;
+    offline) VARIANT='offline'; ONLINE_REMOTE_PKGS=0 ;;
+    *) VARIANT_POLICY="$1"; export LIBSCRIPT_CLI_VARIANT="$1"; export LIBSCRIPT_VARIANT="$1" ;;
+  esac
+}
+
 while [ $# -gt 0 ]; do
   case "$1" in
     --help|-h) show_help ;;
@@ -89,13 +101,28 @@ while [ $# -gt 0 ]; do
     --out-dir=*) OUT_DIR="${1#*=}"; shift ;;
     --online) VARIANT='online'; shift ;;
     --offline) VARIANT='offline'; ONLINE_REMOTE_PKGS=0; shift ;;
-    --variant) VARIANT="$2"; [ "$VARIANT" = 'offline' ] && ONLINE_REMOTE_PKGS=0; shift 2 ;;
-    --variant=*) VARIANT="${1#*=}"; [ "$VARIANT" = 'offline' ] && ONLINE_REMOTE_PKGS=0; shift ;;
+    --variant) _dmg_handle_variant_arg "$2"; shift 2 ;;
+    --variant=*) _dmg_handle_variant_arg "${1#*=}"; shift ;;
+    --prefer-distro|--choose-official) VARIANT_POLICY='distro'; export LIBSCRIPT_CLI_VARIANT='distro'; export LIBSCRIPT_VARIANT='distro'; shift ;;
+    --prefer-libscript) VARIANT_POLICY='libscript'; export LIBSCRIPT_CLI_VARIANT='libscript'; export LIBSCRIPT_VARIANT='libscript'; shift ;;
+    --distro-components) export LIBSCRIPT_DISTRO_COMPONENTS="${LIBSCRIPT_DISTRO_COMPONENTS:+${LIBSCRIPT_DISTRO_COMPONENTS},}$2"; shift 2 ;;
+    --distro-components=*) export LIBSCRIPT_DISTRO_COMPONENTS="${LIBSCRIPT_DISTRO_COMPONENTS:+${LIBSCRIPT_DISTRO_COMPONENTS},}${1#*=}"; shift ;;
+    --libscript-components) export LIBSCRIPT_LIBSCRIPT_COMPONENTS="${LIBSCRIPT_LIBSCRIPT_COMPONENTS:+${LIBSCRIPT_LIBSCRIPT_COMPONENTS},}$2"; shift 2 ;;
+    --libscript-components=*) export LIBSCRIPT_LIBSCRIPT_COMPONENTS="${LIBSCRIPT_LIBSCRIPT_COMPONENTS:+${LIBSCRIPT_LIBSCRIPT_COMPONENTS},}${1#*=}"; shift ;;
+    --pkg-mgr) MACOS_PKG_MGR="$2"; export LIBSCRIPT_PKG_MGR="$2"; shift 2 ;;
+    --pkg-mgr=*) MACOS_PKG_MGR="${1#*=}"; export LIBSCRIPT_PKG_MGR="${1#*=}"; shift ;;
+    --version-policy) export LIBSCRIPT_CLI_VERSION_POLICY="$2"; export LIBSCRIPT_VERSION_POLICY="$2"; shift 2 ;;
+    --version-policy=*) export LIBSCRIPT_CLI_VERSION_POLICY="${1#*=}"; export LIBSCRIPT_VERSION_POLICY="${1#*=}"; shift ;;
+    --strict-variant|--no-variant-fallback) export LIBSCRIPT_STRICT_VARIANT='1'; export LIBSCRIPT_CLI_VARIANT_FALLBACK='error'; shift ;;
     --online-remote-pkgs) ONLINE_REMOTE_PKGS=1; VARIANT='online'; shift ;;
     --pkg-base-url) PKG_BASE_URL="$2"; shift 2 ;;
     --pkg-base-url=*) PKG_BASE_URL="${1#*=}"; shift ;;
     --dmg-layout) DMG_LAYOUT_OVR="$2"; shift 2 ;;
     --dmg-layout=*) DMG_LAYOUT_OVR="${1#*=}"; shift ;;
+    --dmg-format) shift 2 ;;
+    --dmg-format=*) shift ;;
+    --dmg-volname) APP_NAME_OVR="$2"; shift 2 ;;
+    --dmg-volname=*) APP_NAME_OVR="${1#*=}"; shift ;;
     --dmg-background) DMG_BG_OVR="$2"; shift 2 ;;
     --dmg-background=*) DMG_BG_OVR="${1#*=}"; shift ;;
     --prebuilt-pkg) PREBUILT_PKG="$2"; shift 2 ;;
@@ -147,9 +174,12 @@ if ! command -v jq >/dev/null 2>&1; then
   "${LIBSCRIPT_ROOT_DIR}/libscript.sh" install jq latest >/dev/null 2>&1 || true
 fi
 
-APP_ID=$(jq -r '.name // "libscript-app"' "$PKG_JSON")
-APP_TITLE="${APP_NAME_OVR:-$(jq -r '.title // .name // "LibScript Deployment"' "$PKG_JSON")}"
+APP_ID=$(jq -r '.name // .app_id // "libscript-app"' "$PKG_JSON")
+APP_TITLE="${APP_NAME_OVR:-$(jq -r '.title // .app_title // .name // .app_id // "LibScript Deployment"' "$PKG_JSON")}"
 APP_VERSION="${APP_VER_OVR:-$(jq -r '.version // "1.0.0"' "$PKG_JSON")}"
+if [ -z "$VARIANT_POLICY" ]; then
+  VARIANT_POLICY=$(jq -r '.variant_policy.per_platform.macos // .variant_policy.default_variant // "libscript"' "$PKG_JSON" 2>/dev/null || printf 'libscript')
+fi
 DMG_LAYOUT="${DMG_LAYOUT_OVR:-$(jq -r '.dmg.layout // "pkg-suite"' "$PKG_JSON")}"
 DMG_FORMAT=$(jq -r '.dmg.format // "UDZO"' "$PKG_JSON")
 PRIMARY_PORT=$(jq -r '.services[0].port_binding // .wizard_copy.port_1_default // "8000"' "$PKG_JSON")
@@ -225,7 +255,11 @@ if [ "$DMG_LAYOUT" = 'pkg-suite' ]; then
     _pb_choices="${PREBUILT_PKG%.pkg}_choices.xml"
     [ -f "$_pb_choices" ] && cp -f "$_pb_choices" "${VOL_STAGE}/choices.xml"
   else
-    set -- "$PKG_JSON" --out "$STAGE_PKG" --variant "$VARIANT" --app-name "$APP_TITLE" --app-version "$APP_VERSION"
+    set -- "$PKG_JSON" --out "$STAGE_PKG" --variant "$VARIANT" --pkg-mgr "$MACOS_PKG_MGR" --app-name "$APP_TITLE" --app-version "$APP_VERSION"
+    if [ -n "$VARIANT_POLICY" ] && [ "$VARIANT_POLICY" != 'libscript' ]; then
+      set -- "$@" --variant "$VARIANT_POLICY"
+      [ "$VARIANT" = 'offline' ] && set -- "$@" --offline
+    fi
     [ "$ONLINE_REMOTE_PKGS" -eq 1 ] && set -- "$@" --online-remote-pkgs
     [ -n "$PKG_BASE_URL" ] && set -- "$@" --pkg-base-url "$PKG_BASE_URL"
     [ -n "$CACHE_DIR" ] && set -- "$@" --cache-dir "$CACHE_DIR"
@@ -236,6 +270,21 @@ if [ "$DMG_LAYOUT" = 'pkg-suite' ]; then
     "${SCRIPT_DIR}/build_pkg.sh" "$@"
     _gen_choices="${STAGE_PKG%.pkg}_choices.xml"
     [ -f "$_gen_choices" ] && mv -f "$_gen_choices" "${VOL_STAGE}/choices.xml"
+    _gen_brewfile="${STAGE_PKG%.pkg}.Brewfile"
+    if [ -f "$_gen_brewfile" ]; then
+      cp -f "$_gen_brewfile" "${VOL_STAGE}/Brewfile"
+      cp -f "$_gen_brewfile" "$(dirname -- "$OUT_DMG")/Brewfile"
+      mv -f "$_gen_brewfile" "${OUT_DMG%.dmg}.Brewfile"
+    fi
+  fi
+elif [ -n "$VARIANT_POLICY" ] && [ "$VARIANT_POLICY" != 'libscript' ]; then
+  "${SCRIPT_DIR}/template_pkg.sh" "$PKG_JSON" --out-xml "${WORK_DIR}/dmg_dist.xml" --stage-dir "$WORK_DIR" --variant "$VARIANT_POLICY" --pkg-mgr "$MACOS_PKG_MGR" >/dev/null
+  if [ -f "${WORK_DIR}/Brewfile" ]; then
+    cp -f "${WORK_DIR}/Brewfile" "${VOL_STAGE}/Brewfile"
+    cp -f "${WORK_DIR}/Brewfile" "${OUT_DMG%.dmg}.Brewfile"
+  fi
+  if [ -f "${WORK_DIR}/distro_variant_manifest.json" ]; then
+    cp -f "${WORK_DIR}/distro_variant_manifest.json" "${VOL_STAGE}/distro_variant_manifest.json"
   fi
 fi
 

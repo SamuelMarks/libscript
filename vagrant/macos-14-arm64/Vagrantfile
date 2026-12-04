@@ -38,6 +38,7 @@ end
 
 # Read environment variables for target package and repository root
 test_target = ENV['LIBSCRIPT_TEST_TARGET'] || 'sqlite'
+variant_arg = ENV['LIBSCRIPT_VARIANT'] ? "--variant=#{ENV['LIBSCRIPT_VARIANT']}" : ''
 repo_root = ENV['LIBSCRIPT_REPO_ROOT'] || "../.."
 
 # VM name for persistent snapshotting across component test runs
@@ -93,8 +94,13 @@ Vagrant.configure("2") do |config|
         exit $?
       fi
 
+      if [ "#{test_target}" = "official-variants" ] || [ "#{test_target}" = "distro-variants" ]; then
+        /Users/vagrant/libscript/vagrant/_common/verify_official_variants.sh
+        exit $?
+      fi
+
       echo "Installing #{test_target} using libscript..."
-      /Users/vagrant/libscript/libscript.sh install #{test_target}
+      /Users/vagrant/libscript/libscript.sh install #{test_target} #{variant_arg}
 
       echo "Running test for #{test_target}..."
       /Users/vagrant/libscript/libscript.sh test #{test_target}

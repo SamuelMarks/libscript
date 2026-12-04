@@ -1,0 +1,133 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "/synthesis/docker/official_images.schema.json",
+  "title": "LibScript Official Upstream Container Images Registry Schema",
+  "description": "Defines canonical upstream Docker and OCI image mappings, tag templates, ports, volumes, environment bindings, and online/offline healthchecks for stateful backing services and optional reverse proxies.",
+  "type": "object",
+  "required": ["schema_version", "images"],
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "JSON Schema URI validating this official container image registry."
+    },
+    "schema_version": {
+      "type": "string",
+      "description": "Semantic version string of the official container image registry format."
+    },
+    "source_catalog": {
+      "type": "string",
+      "description": "Relative path to the Tier 0 (T0) canonical official_variants.json catalog from which this registry is derived."
+    },
+    "images": {
+      "type": "object",
+      "description": "Map of canonical LibScript component identifiers to upstream container image specifications.",
+      "additionalProperties": {
+        "$ref": "#/$defs/official_image_entry"
+      }
+    }
+  },
+  "$defs": {
+    "official_image_entry": {
+      "type": "object",
+      "description": "Specification for mapping a single LibScript component to its official upstream container image.",
+      "required": [
+        "component",
+        "category",
+        "image_repo",
+        "default_tag",
+        "tag_template",
+        "default_port",
+        "data_volume_target",
+        "healthcheck_online",
+        "healthcheck_offline"
+      ],
+      "properties": {
+        "component": {
+          "type": "string",
+          "description": "Canonical LibScript component short identifier (e.g. postgres, redis, mysql)."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["base_runtime", "backing_service", "proxy_service", "toolchain"],
+          "description": "Container architectural role governing FROM base runtime selection, multi-stage COPY reuse, and Compose service emission."
+        },
+        "official_library": {
+          "type": "boolean",
+          "description": "True when maintained under the Docker Hub Official Images library namespace."
+        },
+        "image_repo": {
+          "type": "string",
+          "description": "Upstream OCI repository reference on Docker Hub or vendor registry (e.g. postgres, getmeili/meilisearch)."
+        },
+        "default_tag": {
+          "type": "string",
+          "description": "Default image tag selected when requested component version is 'latest' or unspecified."
+        },
+        "tag_template": {
+          "type": "string",
+          "description": "Template string interpolating {VERSION} into the upstream tag (e.g. '{VERSION}-alpine' or 'v{VERSION}')."
+        },
+        "alpine_variant": {
+          "type": "boolean",
+          "description": "Whether the upstream tag uses an Alpine Linux minimal base image variant."
+        },
+        "tag_templates": {
+          "type": "object",
+          "description": "Per-distro-family OCI tag templates keyed by debian, bookworm, trixie, ubuntu, noble, alpine, rocky, and ubi.",
+          "additionalProperties": {
+            "type": "string",
+            "description": "OCI tag template interpolating {VERSION} for the named distro family."
+          }
+        },
+        "multi_stage_copy_paths": {
+          "type": "array",
+          "description": "Filesystem paths inside the official runtime image safe to copy via COPY --from=<image> when libc ABI matches.",
+          "items": {
+            "type": "string",
+            "description": "Absolute container path to copy across multi-stage builds."
+          }
+        },
+        "default_port": {
+          "type": "integer",
+          "description": "Default primary TCP port exposed inside the upstream container."
+        },
+        "data_volume_target": {
+          "type": "string",
+          "description": "In-container filesystem path where persistent state or configuration should be mounted."
+        },
+        "host_env_var": {
+          "type": "string",
+          "description": "Environment variable name injected into dependent application services with this service's DNS hostname."
+        },
+        "port_env_var": {
+          "type": "string",
+          "description": "Environment variable name injected into dependent application services with this service's TCP port."
+        },
+        "env_mappings": {
+          "type": "object",
+          "description": "Default environment key-value map configured on the upstream container when instantiated.",
+          "additionalProperties": {
+            "type": "string",
+            "description": "Default environment variable value or Compose interpolation expression."
+          }
+        },
+        "command": {
+          "type": "array",
+          "description": "Optional command argument array overriding default container daemon flags (e.g. UTF8MB4 flags for MySQL).",
+          "items": {
+            "type": "string",
+            "description": "Single command-line argument passed to the container entrypoint."
+          }
+        },
+        "healthcheck_online": {
+          "type": "string",
+          "description": "Docker Compose JSON array string testing readiness in standard online mode."
+        },
+        "healthcheck_offline": {
+          "type": "string",
+          "description": "Docker Compose JSON array string testing readiness in air-gapped offline mode without external fetch tools."
+        }
+      }
+    }
+  }
+}

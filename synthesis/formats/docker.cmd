@@ -1,9 +1,11 @@
 @echo off
 :: # docker.cmd
 :: ## Overview
-:: Dual-modality container export driver for Docker and Docker Compose on Windows. Generates online layer-cached or air-gapped offline Dockerfile and docker-compose.yml.
+:: Dual-modality container export driver on Windows for `libscript.cmd package-as docker`.
+:: Routes between (a) single monolithic / mega-Dockerfile synthesis (--monolithic) and
+:: (b) coordinated multi-Dockerfile + docker-compose.yml synthesis (--compose).
 :: ## Usage
-:: docker.cmd [--compose] [--offline|--online] [args...]
+:: call synthesis\formats\docker.cmd [--monolithic | --compose] [--online | --offline] [OPTIONS] [args...]
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
@@ -46,81 +48,49 @@ if "!d!"=="" (
 goto :find_root
 
 :: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+:: Inspects CLI topology flags and delegates to build_dockerfile.cmd or build_compose.cmd.
 :root_found
+if /i "%~1"=="--help" goto :show_help
+if /i "%~1"=="-h" goto :show_help
+if /i "%~1"=="/?" goto :show_help
+if /i "%~1"=="-?" goto :show_help
 
-
-if "%~1"=="--help" (
-    echo Usage: %~nx0 [--compose] [--offline^|--online] [args...]
-    echo Generates Dockerfile or docker-compose.yml.
-    exit /b 0
-)
-if "%~1"=="-h" (
-    echo Usage: %~nx0 [--compose] [--offline^|--online] [args...]
-    echo Generates Dockerfile or docker-compose.yml.
-    exit /b 0
-)
-
-set "REPO_ROOT=!LIBSCRIPT_ROOT_DIR!"
-
-set "IS_COMPOSE=0"
+set "_DD_TOPO="
+set "_DD_PREV="
 for %%A in (%*) do (
-    if "%%~A"=="--compose" set "IS_COMPOSE=1"
+    set "_T=%%~A"
+    if /i "!_DD_PREV!"=="--topology" (
+        set "_DD_TOPO=!_T!"
+        set "_DD_PREV="
+    ) else if /i "!_T!"=="--topology" (
+        set "_DD_PREV=--topology"
+    ) else if /i "!_T:~0,11!"=="--topology=" (
+        set "_DD_TOPO=!_T:~11!"
+    ) else if /i "!_T!"=="--compose" (
+        set "_DD_TOPO=compose"
+    ) else if /i "!_T!"=="--multi-dockerfile" (
+        set "_DD_TOPO=compose"
+    ) else if /i "!_T!"=="--multi-package" (
+        set "_DD_TOPO=compose"
+    ) else if /i "!_T!"=="--monolithic" (
+        set "_DD_TOPO=monolithic"
+    ) else if /i "!_T!"=="--mega-dockerfile" (
+        set "_DD_TOPO=monolithic"
+    ) else if /i "!_T!"=="--single-dockerfile" (
+        set "_DD_TOPO=monolithic"
+    )
 )
 
-if "%IS_COMPOSE%"=="1" (
-    call "!LIBSCRIPT_ROOT_DIR!\synthesis\formats\docker_compose.cmd" %*
+set "STACK="
+if /i "!_DD_TOPO!"=="compose" (
+    call "!LIBSCRIPT_ROOT_DIR!\synthesis\docker\build_compose.cmd" %*
     exit /b !ERRORLEVEL!
 )
+call "!LIBSCRIPT_ROOT_DIR!\synthesis\docker\build_dockerfile.cmd" %*
+exit /b !ERRORLEVEL!
 
-set "BASE_IMAGE=debian:bookworm-slim"
-set "IS_OFFLINE=0"
-if "%LIBSCRIPT_OFFLINE%"=="1" set "IS_OFFLINE=1"
-
-goto :parse_df_args
-
-:: ## parse_df_args
-:: Parses optional flags (--offline, --online, --base) before component arguments.
-:parse_df_args
-if "%~1"=="" goto :emit_df_hdr
-if /I "%~1"=="--offline" ( set "IS_OFFLINE=1" & shift & goto :parse_df_args )
-if /I "%~1"=="-o" ( set "IS_OFFLINE=1" & shift & goto :parse_df_args )
-if /I "%~1"=="--online" ( set "IS_OFFLINE=0" & shift & goto :parse_df_args )
-if /I "%~1"=="--base" ( set "BASE_IMAGE=%~2" & shift & shift & goto :parse_df_args )
-if /I "%~1"=="--base-image" ( set "BASE_IMAGE=%~2" & shift & shift & goto :parse_df_args )
-goto :emit_df_hdr
-
-:: ## emit_df_hdr
-:: Emits the Dockerfile header and RUN install layers to stdout.
-:emit_df_hdr
-if /I "!BASE_IMAGE!"=="debian" set "BASE_IMAGE=debian:bookworm-slim"
-if /I "!BASE_IMAGE!"=="alpine" set "BASE_IMAGE=alpine:latest"
-echo FROM !BASE_IMAGE!
-echo ARG TARGETOS=linux
-echo ARG TARGETARCH=amd64
-echo ENV LC_ALL=C.UTF-8 LANG=C.UTF-8
-echo ENV LIBSCRIPT_ROOT_DIR="/opt/libscript"
-echo ENV LIBSCRIPT_BUILD_DIR="/opt/libscript_build"
-echo ENV LIBSCRIPT_DATA_DIR="/opt/libscript_data"
-echo ENV LIBSCRIPT_CACHE_DIR="/opt/libscript_cache"
-if "!IS_OFFLINE!"=="1" echo ENV LIBSCRIPT_OFFLINE="1"
-echo COPY . /opt/libscript
-echo WORKDIR /opt/libscript
-
-goto :emit_df_pkgs
-
-:: ## emit_df_pkgs
-:: Iterates through requested component and version pairs to emit RUN layers.
-:emit_df_pkgs
-if "%~1"=="" exit /b 0
-set "_DF_PKG=%~1"
-set "_DF_VER=%~2"
-if "!_DF_VER!"=="" set "_DF_VER=latest"
-if "!IS_OFFLINE!"=="1" (
-    echo RUN ./libscript.sh install !_DF_PKG! "!_DF_VER!" --offline
-) else (
-    echo RUN ./libscript.sh install !_DF_PKG! "!_DF_VER!"
-)
-shift
-if not "%~1"=="" shift
-goto :emit_df_pkgs
+:: ## show_help
+:: Displays command-line usage instructions for docker.cmd.
+:show_help
+echo Usage: docker.cmd [--monolithic ^| --compose] [--online ^| --offline] [--add-checksum] [--out FILE] [--out-dir DIR] [args...]
+exit /b 0

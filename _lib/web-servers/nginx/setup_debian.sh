@@ -40,22 +40,24 @@ done
 
 run_before="${run_before:-0}"
 if [ "${run_before}" -eq 0 ]; then
-  libscript_depends curl gnupg2 ca-certificates lsb-release debian-archive-keyring
-  if [ ! -f '/usr/share/keyrings/nginx-archive-keyring.gpg' ]; then
-    NGINX_KEY=$(mktemp)
-    libscript_download 'https://nginx.org/keys/nginx_signing.key' "${NGINX_KEY}"
-    gpg --dearmor < "${NGINX_KEY}" | priv tee /usr/share/keyrings/nginx-archive-keyring.gpg >/dev/null
-    rm -f "${NGINX_KEY}"
-  fi
-  if [ ! -f '/etc/apt/sources.list.d/nginx.list' ]; then
-    # shellcheck disable=SC1090,SC1091
-    ID="$(. /etc/os-release && printf "%s" "${ID}")"
-    printf 'deb [signed-by=/usr/share/keyrings/nginx-archive-keyring.gpg] http://nginx.org/packages/%s %s nginx\n' "${ID}" "$(lsb_release -cs)" | priv  tee /etc/apt/sources.list.d/nginx.list
-  fi
-  if [ ! -f '/etc/apt/preferences.d/99nginx' ]; then
-    printf 'Package: *\nPin: origin nginx.org\nPin: release o=nginx\nPin-Priority: 900\n' \
-      | priv  tee /etc/apt/preferences.d/99nginx
-    run_before=0
+  if [ "${EFFECTIVE_VARIANT:-${NGINX_VARIANT:-}}" = 'vendor-repo' ] || [ "${LIBSCRIPT_ALLOW_VENDOR_REPOS:-0}" = '1' ]; then
+    libscript_depends curl gnupg2 ca-certificates lsb-release debian-archive-keyring
+    if [ ! -f '/usr/share/keyrings/nginx-archive-keyring.gpg' ]; then
+      NGINX_KEY=$(mktemp)
+      libscript_download 'https://nginx.org/keys/nginx_signing.key' "${NGINX_KEY}"
+      gpg --dearmor < "${NGINX_KEY}" | priv tee /usr/share/keyrings/nginx-archive-keyring.gpg >/dev/null
+      rm -f "${NGINX_KEY}"
+    fi
+    if [ ! -f '/etc/apt/sources.list.d/nginx.list' ]; then
+      # shellcheck disable=SC1090,SC1091
+      ID="$(. /etc/os-release && printf "%s" "${ID}")"
+      printf 'deb [signed-by=/usr/share/keyrings/nginx-archive-keyring.gpg] http://nginx.org/packages/%s %s nginx\n' "${ID}" "$(lsb_release -cs)" | priv  tee /etc/apt/sources.list.d/nginx.list
+    fi
+    if [ ! -f '/etc/apt/preferences.d/99nginx' ]; then
+      printf 'Package: *\nPin: origin nginx.org\nPin: release o=nginx\nPin-Priority: 900\n' \
+        | priv  tee /etc/apt/preferences.d/99nginx
+      run_before=0
+    fi
   fi
 
   libscript_depends nginx

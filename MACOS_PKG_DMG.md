@@ -2,7 +2,9 @@
 
 This guide documents LibScript's native macOS Flat Package (`.pkg`) and Apple Disk Image (`.dmg`)
 installer synthesis, distribution, signing, and air-gapped deployment architecture — the 1:1 macOS
-counterpart to [WINDOWS_MSI.md](WINDOWS_MSI.md).
+counterpart to [WINDOWS_MSI.md](WINDOWS_MSI.md). For `--variant=distro` Homebrew (`brew` /
+`Brewfile`) and MacPorts (`port`) reuse, see [CHOOSE_OFFICIAL_GUIDE.md](CHOOSE_OFFICIAL_GUIDE.md)
+and [TODO_PLAN.md](TODO_PLAN.md).
 
 ## Overview
 

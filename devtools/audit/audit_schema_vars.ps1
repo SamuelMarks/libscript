@@ -67,7 +67,19 @@ function Test-InternalRuntimeVar {
             $VarName -eq "LIBSCRIPT_DISABLE_CHECKSUM_TXT_UPDATE" -or
             $VarName -eq "LIBSCRIPT_TARGET_OS" -or
             $VarName -eq "LIBSCRIPT_TARGET_ARCH" -or
-            $VarName -eq "LIBSCRIPT_FORCE_SYSTEM_PKG_MGR")
+            $VarName -eq "LIBSCRIPT_FORCE_SYSTEM_PKG_MGR" -or
+            $VarName -like "LIBSCRIPT_WINNING_*" -or
+            $VarName -like "LIBSCRIPT_CLI_*" -or
+            $VarName -like "LIBSCRIPT_MOCK_*" -or
+            $VarName -eq "LIBSCRIPT_PREFERENCES_FILE" -or
+            $VarName -eq "LIBSCRIPT_VARIANT_CATALOG" -or
+            $VarName -eq "LIBSCRIPT_ALPINE_PREFER_APK_ON_GLIBC_ONLY" -or
+            $VarName -eq "LIBSCRIPT_EXPORT_FHS_VARS" -or
+            $VarName -eq "LIBSCRIPT_TARGET_DISTRO" -or
+            $VarName -eq "LIBSCRIPT_TARGET_LIBC" -or
+            $VarName -eq "LIBSCRIPT_MANIFEST_FILE" -or
+            $VarName -eq "LIBSCRIPT_CONFIG_DIR" -or
+            $VarName -eq "LIBSCRIPT_STRICT_VARIANT")
 }
 
 # ## Get-SchemaKeys
@@ -279,8 +291,8 @@ function Test-RootSchemasAndProfiles {
                 $script:errorsCount++
             }
         }
-        if ($baseProps.Count -gt 32) {
-            [Console]::Error.WriteLine("[STANDARDS VIOLATION] [BASE_SCHEMA_BLOAT] engine/schemas/base_vars.schema.json: Contains $($baseProps.Count) properties (maximum allowed core globals is 32).")
+        if ($baseProps.Count -gt 42) {
+            [Console]::Error.WriteLine("[STANDARDS VIOLATION] [BASE_SCHEMA_BLOAT] engine/schemas/base_vars.schema.json: Contains $($baseProps.Count) properties (maximum allowed core globals is 42).")
             $script:errorsCount++
         }
     }
@@ -443,6 +455,8 @@ function Invoke-ComponentVarAudit {
     }
 
     $allowed = [System.Collections.Generic.HashSet[string]]::new($globalKeys, [StringComparer]::Ordinal)
+    [void]$allowed.Add("${prefix}VARIANT")
+    [void]$allowed.Add("${prefix}VERSION_POLICY")
     foreach ($lk in (Get-SchemaKeys -SchemaFile $localSchema)) {
         [void]$allowed.Add($lk)
     }

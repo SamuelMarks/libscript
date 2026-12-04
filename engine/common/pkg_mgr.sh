@@ -286,7 +286,7 @@ is_installed() {
       if [ -n "$_pm_root" ]; then apk --root "$_pm_root" info -e "${pkg}" >/dev/null 2>&1; else apk info -e "${pkg}" >/dev/null 2>&1; fi ;;
     'apt'|'apt-get')
       if [ -n "$_pm_root" ]; then dpkg-query --admindir="${_pm_root}/var/lib/dpkg" -W -f='${Status}\n' "${pkg}" 2>/dev/null | grep -q 'install ok installed'; else dpkg-query -W -f='${Status}\n' "${pkg}" 2>/dev/null | grep -q 'install ok installed'; fi ;;
-    'brew')               brew list --formula "${pkg}" >/dev/null 2>&1 ;;
+    'brew')               libscript_run_brew list --formula "${pkg}" >/dev/null 2>&1 ;;
     'dnf'|'yum'|'zypper')
       if [ -n "$_pm_root" ]; then rpm --root "$_pm_root" -q "${pkg}" >/dev/null 2>&1; else rpm -q "${pkg}" >/dev/null 2>&1; fi ;;
     'emerge')             eix -I "${pkg}" >/dev/null 2>&1 ;;
@@ -323,7 +323,7 @@ is_installed() {
     'vcpkg')              vcpkg list 2>/dev/null | grep -q "^${pkg}:" ;;
     'conan')              conan list "${pkg}/*" 2>/dev/null | grep -q "${pkg}" ;;
     'pkgx')               command -v "${pkg}" >/dev/null 2>&1 ;;
-    'winget')             winget list --id "${pkg}" >/dev/null 2>&1 ;;
+    'winget')             winget list --exact --id "${pkg}" --accept-source-agreements >/dev/null 2>&1 ;;
     'choco')              choco list --local-only "${pkg}" 2>/dev/null | grep -qi "^${pkg} " ;;
     'scoop')              scoop list "${pkg}" 2>/dev/null | grep -qi "${pkg}" ;;
     'rapps')
@@ -460,6 +460,97 @@ libscript_install_component_dep() {
   return 0
 }
 
+# ## libscript_run_brew
+# Executes Homebrew safely on macOS, dropping root (UID 0) privileges to SUDO_USER, Console user, or prefix owner.
+libscript_run_brew() {
+  _lrb_bin='brew'
+  if ! command -v brew >/dev/null 2>&1; then
+    for _lrb_cand in '/opt/homebrew/bin/brew' '/usr/local/bin/brew'; do
+      if [ -x "$_lrb_cand" ]; then
+        _lrb_bin="$_lrb_cand"
+        break
+      fi
+    done
+  fi
+  _lrb_uid=$(id -u 2>/dev/null || printf '1000')
+  if [ "$_lrb_uid" = '0' ]; then
+    _lrb_user="${SUDO_USER:-}"
+    if [ -z "$_lrb_user" ] || [ "$_lrb_user" = 'root' ]; then
+      if [ -e '/dev/console' ]; then
+        _lrb_user=$(stat -f '%Su' '/dev/console' 2>/dev/null || true)
+      fi
+    fi
+    if [ -z "$_lrb_user" ] || [ "$_lrb_user" = 'root' ] || [ "$_lrb_user" = '_mbsetupuser' ]; then
+      for _lrb_pfx in '/opt/homebrew/bin/brew' '/opt/homebrew' '/usr/local/Homebrew' '/usr/local/bin/brew'; do
+        if [ -e "$_lrb_pfx" ]; then
+          _lrb_owner=$(stat -f '%Su' "$_lrb_pfx" 2>/dev/null || true)
+          if [ -n "$_lrb_owner" ] && [ "$_lrb_owner" != 'root' ]; then
+            _lrb_user="$_lrb_owner"
+            break
+          fi
+        fi
+      done
+    fi
+    if [ -n "$_lrb_user" ] && [ "$_lrb_user" != 'root' ]; then
+      priv_as "$_lrb_user" env HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INTERACTIVE=1 "$_lrb_bin" "$@"
+      return $?
+    fi
+  fi
+  HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INTERACTIVE=1 "$_lrb_bin" "$@"
+}
+
+# ## libscript_detect_omnios_release
+# Detects the running or target OmniOS release token (e.g. r151052) from /etc/os-release or /etc/release.
+libscript_detect_omnios_release() {
+  if [ -n "${LIBSCRIPT_OMNIOS_RELEASE:-}" ]; then
+    printf '%s\n' "${LIBSCRIPT_OMNIOS_RELEASE}"
+    return 0
+  fi
+  if [ -f '/etc/os-release' ]; then
+    _lor_ver=$(awk -F= '/^VERSION_ID=/ { gsub(/["\r]/, "", $2); print $2; exit }' '/etc/os-release' 2>/dev/null || true)
+    if [ -n "$_lor_ver" ]; then
+      case "$_lor_ver" in
+        r*) printf '%s\n' "$_lor_ver"; return 0 ;;
+        *) printf 'r%s\n' "$_lor_ver"; return 0 ;;
+      esac
+    fi
+  fi
+  if [ -f '/etc/release' ]; then
+    _lor_rel=$(grep -oE 'r[0-9]{6}[a-z]*|bloody' '/etc/release' 2>/dev/null | head -n 1 || true)
+    if [ -n "$_lor_rel" ]; then
+      printf '%s\n' "$_lor_rel"
+      return 0
+    fi
+  fi
+  printf '%s\n' 'r151052'
+}
+
+# ## libscript_ensure_omnios_extra_publisher
+# Idempotently registers the official OmniOS extra.omnios publisher when ooce/* packages are requested.
+libscript_ensure_omnios_extra_publisher() {
+  _oep_pkgs="${1:-}"
+  [ "${LIBSCRIPT_OMNIOS_EXTRA_PUBLISHER:-1}" != '0' ] || return 0
+  case " ${_oep_pkgs} " in
+    *' ooce/'*|*' pkg:/ooce/'*) ;;
+    *) [ "${RESOLVED_REQUIRES_EXTRA_PUB:-0}" = '1' ] || return 0 ;;
+  esac
+  _oep_rel=$(libscript_detect_omnios_release)
+  if [ "${LIBSCRIPT_DRY_RUN_PKG_MGR:-0}" = '1' ]; then
+    log_info "[DRY-RUN] (pkg-ips) ensure publisher extra.omnios https://pkg.omnios.org/${_oep_rel}/extra/"
+    return 0
+  fi
+  if [ "${LIBSCRIPT_FORCE_OFFLINE:-0}" = '1' ] || [ "${LIBSCRIPT_OFFLINE:-0}" = '1' ]; then
+    return 0
+  fi
+  if command -v pkg >/dev/null 2>&1; then
+    if ! pkg publisher extra.omnios >/dev/null 2>&1; then
+      log_info "Registering official OmniOS extra.omnios publisher (https://pkg.omnios.org/${_oep_rel}/extra/)..."
+      priv pkg set-publisher -g "https://pkg.omnios.org/${_oep_rel}/extra/" extra.omnios || return 1
+    fi
+  fi
+  return 0
+}
+
 # ## libscript_depends_via
 # Installs one or more packages explicitly using a specified package manager name.
 libscript_depends_via() {
@@ -547,7 +638,6 @@ libscript_depends() {
       # shellcheck disable=SC2086
       case "${PKG_MGR}" in
         'apt'|'apt-get')
-          export DEBIAN_FRONTEND='noninteractive'
           if [ -n "$_pm_sysroot" ]; then
             mkdir -p "${_pm_sysroot}/var/lib/dpkg" "${_pm_sysroot}/var/cache/apt/archives"
             if [ -x "${_pm_sysroot}/usr/bin/apt-get" ]; then
@@ -560,7 +650,7 @@ libscript_depends() {
                 priv env DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a apt-get -o Dpkg::Lock::Timeout=120 update -qq 2>/dev/null || true
               fi
               (
-                cd "${_pm_sysroot}/var/cache/apt/archives" && apt-get download ${pkgs_to_install}
+                cd "${_pm_sysroot}/var/cache/apt/archives" && env DEBIAN_FRONTEND=noninteractive apt-get download ${pkgs_to_install}
               ) || priv env DEBIAN_FRONTEND=noninteractive apt-get -o Dir::Cache::archives="${_pm_sysroot}/var/cache/apt/archives" install -y --download-only --no-install-recommends ${pkgs_to_install} || _install_failed=1
               if [ "$_install_failed" -eq 0 ]; then
                 set +f
@@ -576,15 +666,19 @@ libscript_depends() {
               priv env DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a apt-get -o Dpkg::Lock::Timeout=120 update -qq || true
             fi
             _created_policy_rc=0
-            case " ${pkgs_to_install} " in
-              *gdm3*|*lightdm*|*sddm*|*greetd*|*network-manager*|*dhcpcd*|*wpasupplicant*|*iwd*|*openvpn*|*chrony*|*avahi*|*plasma*|*gnome*|*lxqt*|*xfce4*|*openbox*|*sway*|*weston*|*labwc*|*seatd*|*dinit*|*openrc*|*runit*|*s6*|*sysvinit*)
-                if [ ! -f /usr/sbin/policy-rc.d ]; then
-                  printf '#!/bin/sh\nexit 101\n' | priv tee /usr/sbin/policy-rc.d >/dev/null 2>&1 || true
-                  priv chmod +x /usr/sbin/policy-rc.d 2>/dev/null || true
-                  _created_policy_rc=1
+            if [ ! -d /run/systemd/system ] && [ "$(ps -p 1 -o comm= 2>/dev/null || true)" != 'systemd' ] && [ ! -f /usr/sbin/policy-rc.d ]; then
+              printf '#!/bin/sh\nexit 101\n' | priv tee /usr/sbin/policy-rc.d >/dev/null 2>&1 || true
+              priv chmod +x /usr/sbin/policy-rc.d 2>/dev/null || true
+              _created_policy_rc=1
+            fi
+            if [ "${RESOLVED_CHANNEL:-}" = 'universe' ] && [ "${ID:-}" = 'ubuntu' ] && [ "${LIBSCRIPT_OFFLINE:-0}" != '1' ]; then
+              if ! grep -Rqs 'universe' /etc/apt/sources.list /etc/apt/sources.list.d 2>/dev/null; then
+                if command -v add-apt-repository >/dev/null 2>&1; then
+                  priv env DEBIAN_FRONTEND=noninteractive add-apt-repository -y universe >/dev/null 2>&1 || true
+                  priv env DEBIAN_FRONTEND=noninteractive apt-get -o Dpkg::Lock::Timeout=120 update -qq 2>/dev/null || true
                 fi
-                ;;
-            esac
+              fi
+            fi
             _apt_cache="${LIBSCRIPT_APT_CACHE:-${LIBSCRIPT_CACHE_DIR:-$LIBSCRIPT_ROOT_DIR/cache}/apt}"
             if [ "${LIBSCRIPT_OFFLINE:-0}" = "1" ] && [ -d "$_apt_cache" ]; then
               log_info "Offline mode: installing deb packages from $_apt_cache..."
@@ -609,13 +703,33 @@ libscript_depends() {
           else
             priv apk $_apk_root_args add --no-cache ${pkgs_to_install} || (priv apk $_apk_root_args fix && priv apk $_apk_root_args add --no-cache ${pkgs_to_install}) || _install_failed=1
           fi ;;
-        'brew')         brew install          ${pkgs_to_install} || _install_failed=1 ;;
+        'brew')
+          _brew_cache="${LIBSCRIPT_BREW_CACHE:-${LIBSCRIPT_CACHE_DIR:-$LIBSCRIPT_ROOT_DIR/cache}/brew}"
+          if [ "${LIBSCRIPT_OFFLINE:-0}" = "1" ] && [ -d "$_brew_cache" ]; then
+            set +f
+            libscript_run_brew install "$_brew_cache"/*.bottle.tar.gz 2>/dev/null || libscript_run_brew install ${pkgs_to_install} || _install_failed=1
+            set -f
+          else
+            libscript_run_brew install ${pkgs_to_install} || _install_failed=1
+          fi ;;
         'dnf')
           _dnf_root_args=''
           if [ -n "$_pm_sysroot" ]; then
             _dnf_root_args="--installroot=${_pm_sysroot} --releasever=${LIBSCRIPT_RELEASEVER:-9}"
-          elif ! rpm -q epel-release >/dev/null 2>&1; then
-            priv dnf install -y epel-release >/dev/null 2>&1 || true
+          else
+            if [ "${RESOLVED_CHANNEL:-}" = 'crb' ]; then
+              priv dnf config-manager --set-enabled crb >/dev/null 2>&1 || priv dnf config-manager --set-enabled powertools >/dev/null 2>&1 || true
+            fi
+            if [ "${LIBSCRIPT_ALLOW_EPEL:-1}" != '0' ] && { [ "${RESOLVED_REQUIRES_EPEL:-0}" = '1' ] || [ "${LIBSCRIPT_ALLOW_EPEL:-}" = '1' ]; }; then
+              if ! rpm -q epel-release >/dev/null 2>&1; then
+                priv dnf install -y epel-release >/dev/null 2>&1 || true
+              fi
+            fi
+            if [ -n "${RESOLVED_DNF_MODULE_STREAM:-}" ]; then
+              _dnf_mod_name="${RESOLVED_DNF_MODULE_STREAM%%:*}"
+              priv dnf module reset -y "$_dnf_mod_name" >/dev/null 2>&1 || true
+              priv dnf module enable -y "${RESOLVED_DNF_MODULE_STREAM}" >/dev/null 2>&1 || true
+            fi
           fi
           _dnf_cache="${LIBSCRIPT_DNF_CACHE:-${LIBSCRIPT_CACHE_DIR:-$LIBSCRIPT_ROOT_DIR/cache}/dnf}"
           if [ "${LIBSCRIPT_OFFLINE:-0}" = "1" ] && [ -d "$_dnf_cache" ]; then
@@ -634,13 +748,30 @@ libscript_depends() {
           fi ;;
         'pkg')
           if [ "${TARGET_OS:-}" = "sunos" ] || [ "${UNAME:-}" = "SunOS" ]; then
-            if [ -n "$_pm_sysroot" ]; then
+            libscript_ensure_omnios_extra_publisher "${pkgs_to_install}" || true
+            _omnios_p5p="${LIBSCRIPT_OMNIOS_CACHE:-${LIBSCRIPT_CACHE_DIR:-$LIBSCRIPT_ROOT_DIR/cache}/omnios/repo.p5p}"
+            if [ "${LIBSCRIPT_OFFLINE:-0}" = "1" ] && [ -f "$_omnios_p5p" ]; then
+              if [ -n "$_pm_sysroot" ]; then
+                priv pkg -R "$_pm_sysroot" install -g "$_omnios_p5p" --accept ${pkgs_to_install} || _install_failed=1
+              else
+                priv pkg install -g "$_omnios_p5p" --accept ${pkgs_to_install} || _install_failed=1
+              fi
+            elif [ -n "$_pm_sysroot" ]; then
               priv pkg -R "$_pm_sysroot" install --accept ${pkgs_to_install} || _install_failed=1
             else
               priv pkg install --accept ${pkgs_to_install} || _install_failed=1
             fi
           else
-            if [ -n "$_pm_sysroot" ]; then
+            _fbsd_cache="${LIBSCRIPT_FREEBSD_PKG_CACHE:-${LIBSCRIPT_CACHE_DIR:-$LIBSCRIPT_ROOT_DIR/cache}/freebsd-pkg}"
+            if [ "${LIBSCRIPT_OFFLINE:-0}" = "1" ] && [ -d "$_fbsd_cache" ]; then
+              set +f
+              if [ -n "$_pm_sysroot" ]; then
+                priv pkg -r "$_pm_sysroot" add "$_fbsd_cache"/*.pkg 2>/dev/null || priv pkg -r "$_pm_sysroot" install -y ${pkgs_to_install} || _install_failed=1
+              else
+                priv pkg add "$_fbsd_cache"/*.pkg 2>/dev/null || priv pkg install -y ${pkgs_to_install} || _install_failed=1
+              fi
+              set -f
+            elif [ -n "$_pm_sysroot" ]; then
               priv pkg -r "$_pm_sysroot" install -y ${pkgs_to_install} || _install_failed=1
             else
               priv pkg install -y ${pkgs_to_install} || _install_failed=1
@@ -694,8 +825,19 @@ libscript_depends() {
         'vcpkg')  vcpkg install               ${pkgs_to_install} || _install_failed=1 ;;
         'conan')  conan install --requires="${pkgs_to_install}" --build=missing || _install_failed=1 ;;
         'pkgx')   pkgx install                ${pkgs_to_install} || _install_failed=1 ;;
-        'winget') winget install --exact --id ${pkgs_to_install} --accept-package-agreements --accept-source-agreements --silent || _install_failed=1 ;;
-        'choco')  choco install -y            ${pkgs_to_install} || _install_failed=1 ;;
+        'winget')
+          for _wg_id in ${pkgs_to_install}; do
+            if winget list --exact --id "${_wg_id}" --accept-source-agreements >/dev/null 2>&1; then
+              log_info "[REUSE] WinGet package '${_wg_id}' is already installed."
+            else
+              _wg_rc=0
+              winget install --exact --id "${_wg_id}" --accept-package-agreements --accept-source-agreements --disable-interactivity --silent || _wg_rc=$?
+              if [ "$_wg_rc" -ne 0 ] && [ "$_wg_rc" -ne -1978335189 ] && [ "$_wg_rc" -ne 2316632107 ]; then
+                _install_failed=1
+              fi
+            fi
+          done ;;
+        'choco')  choco install --yes --no-progress ${pkgs_to_install} || _install_failed=1 ;;
         'scoop')  scoop install               ${pkgs_to_install} || _install_failed=1 ;;
         'rapps')
           for _rpkg in ${pkgs_to_install}; do
@@ -735,6 +877,336 @@ libscript_depends() {
 # Shorthand alias for libscript_depends resolving system or component-level dependencies.
 depends() {
   libscript_depends "$@"
+}
+
+# ## libscript_are_distro_pkgs_installed
+# Returns 0 ("true") if all concrete native packages ($2) are already installed under package manager ($1).
+libscript_are_distro_pkgs_installed() {
+  _adp_pm="$1"
+  _adp_pkgs="${2:-}"
+  [ -n "$_adp_pkgs" ] || return 1
+  if [ "${LIBSCRIPT_DRY_RUN_PKG_MGR:-0}" = '1' ]; then
+    if [ "${LIBSCRIPT_MOCK_PREEXISTING_INSTALLED:-0}" = '1' ]; then
+      return 0
+    fi
+    return 1
+  fi
+  _adp_saved_pm="${PKG_MGR:-}"
+  PKG_MGR="$_adp_pm"
+  [ "$PKG_MGR" = 'pkg-ips' ] && PKG_MGR='pkg'
+  [ "$PKG_MGR" = 'pkg-freebsd' ] && PKG_MGR='pkg'
+  export PKG_MGR
+  _adp_all=1
+  for _adp_p in $_adp_pkgs; do
+    if ! is_installed "$_adp_p" >/dev/null 2>&1; then
+      _adp_all=0
+      break
+    fi
+  done
+  PKG_MGR="$_adp_saved_pm"
+  export PKG_MGR
+  [ "$_adp_all" -eq 1 ]
+}
+
+# ## libscript_install_distro_pkgs
+# Idempotently installs already-resolved concrete native package names ($2) via package manager ($1).
+libscript_install_distro_pkgs() {
+  _idp_pm="$1"
+  _idp_pkgs="${2:-}"
+  [ -n "$_idp_pkgs" ] || return 1
+  _idp_real_pm="$_idp_pm"
+  case "$_idp_real_pm" in
+    pkg-ips|pkg-freebsd) _idp_real_pm='pkg' ;;
+  esac
+  _idp_saved_pm="${PKG_MGR:-}"
+  PKG_MGR="$_idp_real_pm"
+  export PKG_MGR
+
+  if [ "$_idp_pm" = 'pkg-ips' ]; then
+    libscript_ensure_omnios_extra_publisher "$_idp_pkgs" || true
+  fi
+  if [ "$_idp_real_pm" = 'dnf' ] && [ -n "${RESOLVED_DNF_MODULE_STREAM:-}" ]; then
+    if [ "${LIBSCRIPT_DRY_RUN_PKG_MGR:-0}" = '1' ]; then
+      log_info "[DRY-RUN] (dnf) module enable -y ${RESOLVED_DNF_MODULE_STREAM}"
+    elif [ -z "${LIBSCRIPT_TARGET_SYSROOT:-}" ] || [ "${LIBSCRIPT_TARGET_SYSROOT}" = '/' ]; then
+      _idp_mod="${RESOLVED_DNF_MODULE_STREAM%%:*}"
+      priv dnf module reset -y "$_idp_mod" >/dev/null 2>&1 || true
+      priv dnf module enable -y "${RESOLVED_DNF_MODULE_STREAM}" >/dev/null 2>&1 || true
+    fi
+  fi
+  if [ "$_idp_real_pm" = 'dnf' ] && [ "${RESOLVED_REQUIRES_EPEL:-0}" = '1' ] && [ "${LIBSCRIPT_ALLOW_EPEL:-1}" = '0' ]; then
+    log_error "Package(s) '${_idp_pkgs}' require EPEL on Rocky/RHEL, which is disabled via LIBSCRIPT_ALLOW_EPEL=0."
+    PKG_MGR="$_idp_saved_pm"
+    export PKG_MGR
+    return 1
+  fi
+
+  _idp_missing=''
+  for _idp_p in $_idp_pkgs; do
+    if [ "${LIBSCRIPT_DRY_RUN_PKG_MGR:-0}" = '1' ]; then
+      if [ "${LIBSCRIPT_MOCK_PREEXISTING_INSTALLED:-0}" != '1' ]; then
+        _idp_missing="${_idp_missing:+${_idp_missing} }${_idp_p}"
+      fi
+    elif ! is_installed "$_idp_p" >/dev/null 2>&1; then
+      _idp_missing="${_idp_missing:+${_idp_missing} }${_idp_p}"
+    fi
+  done
+
+  if [ -z "$_idp_missing" ]; then
+    log_info "[REUSE] Native ${_idp_pm} package(s) already installed: ${_idp_pkgs}"
+    PKG_MGR="$_idp_saved_pm"
+    export PKG_MGR
+    return 0
+  fi
+
+  if [ "${LIBSCRIPT_DRY_RUN_PKG_MGR:-0}" = '1' ]; then
+    _idp_sys_note=''
+    if [ -n "${LIBSCRIPT_TARGET_SYSROOT:-}" ] && [ "${LIBSCRIPT_TARGET_SYSROOT}" != '/' ]; then
+      [ "$_idp_pm" = 'pkg-freebsd' ] && _idp_sys_note=" -r ${LIBSCRIPT_TARGET_SYSROOT}"
+      [ "$_idp_pm" = 'pkg-ips' ] && _idp_sys_note=" -R ${LIBSCRIPT_TARGET_SYSROOT}"
+    fi
+    log_info "[DRY-RUN] (${_idp_pm}${_idp_sys_note}) install ${_idp_missing}"
+    PKG_MGR="$_idp_saved_pm"
+    export PKG_MGR
+    return 0
+  fi
+
+  # Perform actual installation using the same native PKG_MGR backend
+  _idp_rc=0
+  _idp_sysroot="${LIBSCRIPT_TARGET_SYSROOT:-}"
+  [ "$_idp_sysroot" = '/' ] && _idp_sysroot=''
+  # shellcheck disable=SC2086
+  case "$_idp_real_pm" in
+    apt|apt-get)
+      _idp_pol=0
+      if [ -z "$_idp_sysroot" ] && [ ! -d /run/systemd/system ] && [ ! -f /usr/sbin/policy-rc.d ]; then
+        printf '#!/bin/sh\nexit 101\n' | priv tee /usr/sbin/policy-rc.d >/dev/null 2>&1 || true
+        priv chmod +x /usr/sbin/policy-rc.d 2>/dev/null || true
+        _idp_pol=1
+      fi
+      _idp_apt_cache="${LIBSCRIPT_APT_CACHE:-${LIBSCRIPT_CACHE_DIR:-$LIBSCRIPT_ROOT_DIR/cache}/apt}"
+      if [ "${LIBSCRIPT_FORCE_OFFLINE:-0}" = '1' ] || { [ "${LIBSCRIPT_OFFLINE:-0}" = '1' ] && [ -d "$_idp_apt_cache" ]; }; then
+        set +f
+        priv env DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a dpkg -i "$_idp_apt_cache"/*.deb || _idp_rc=1
+        set -f
+      else
+        if [ "${PKG_MGR_UPDATE_REGISTRY:-1}" -eq 1 ] && [ "${LIBSCRIPT_OFFLINE:-0}" != '1' ]; then
+          priv env DEBIAN_FRONTEND=noninteractive apt-get -o Dpkg::Lock::Timeout=120 update -qq || true
+        fi
+        priv env DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a apt-get -o Dpkg::Lock::Timeout=120 -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold install -y --no-install-recommends ${_idp_missing} || _idp_rc=1
+      fi
+      if [ "$_idp_pol" -eq 1 ]; then
+        priv rm -f /usr/sbin/policy-rc.d 2>/dev/null || true
+      fi
+      ;;
+    apk)
+      _idp_apk_args=''
+      [ -n "$_idp_sysroot" ] && _idp_apk_args="--root $_idp_sysroot --initdb"
+      _idp_apk_cache="${LIBSCRIPT_APK_CACHE:-${LIBSCRIPT_CACHE_DIR:-$LIBSCRIPT_ROOT_DIR/cache}/apk}"
+      if [ "${LIBSCRIPT_FORCE_OFFLINE:-0}" = '1' ] || { [ "${LIBSCRIPT_OFFLINE:-0}" = '1' ] && [ -d "$_idp_apk_cache" ]; }; then
+        set +f
+        priv apk $_idp_apk_args add --no-network --allow-untrusted "$_idp_apk_cache"/*.apk || _idp_rc=1
+        set -f
+      else
+        priv apk $_idp_apk_args add --no-cache ${_idp_missing} || _idp_rc=1
+      fi
+      ;;
+    dnf|yum)
+      _idp_dnf_args=''
+      [ -n "$_idp_sysroot" ] && _idp_dnf_args="--installroot=${_idp_sysroot} --releasever=${LIBSCRIPT_RELEASEVER:-9}"
+      _idp_dnf_cache="${LIBSCRIPT_DNF_CACHE:-${LIBSCRIPT_CACHE_DIR:-$LIBSCRIPT_ROOT_DIR/cache}/dnf}"
+      if [ "${LIBSCRIPT_FORCE_OFFLINE:-0}" = '1' ] || { [ "${LIBSCRIPT_OFFLINE:-0}" = '1' ] && [ -d "$_idp_dnf_cache" ]; }; then
+        set +f
+        priv dnf $_idp_dnf_args install -y --disablerepo='*' --allowerasing "$_idp_dnf_cache"/*.rpm || _idp_rc=1
+        set -f
+      else
+        [ "${RESOLVED_CHANNEL:-}" = 'crb' ] && [ -z "$_idp_sysroot" ] && { priv dnf config-manager --set-enabled crb >/dev/null 2>&1 || true; }
+        if [ "${LIBSCRIPT_ALLOW_EPEL:-1}" != '0' ] && [ "${RESOLVED_REQUIRES_EPEL:-0}" = '1' ] && [ -z "$_idp_sysroot" ]; then
+          rpm -q epel-release >/dev/null 2>&1 || priv dnf install -y epel-release >/dev/null 2>&1 || true
+        fi
+        priv dnf $_idp_dnf_args install -y --allowerasing ${_idp_missing} || _idp_rc=1
+      fi
+      ;;
+    brew)
+      _idp_brew_cache="${LIBSCRIPT_BREW_CACHE:-${LIBSCRIPT_CACHE_DIR:-$LIBSCRIPT_ROOT_DIR/cache}/brew}"
+      if [ "${LIBSCRIPT_FORCE_OFFLINE:-0}" = '1' ] || { [ "${LIBSCRIPT_OFFLINE:-0}" = '1' ] && [ -d "$_idp_brew_cache" ]; }; then
+        set +f
+        libscript_run_brew install --offline "$_idp_brew_cache"/*.bottle.tar.gz 2>/dev/null || libscript_run_brew install "$_idp_brew_cache"/*.bottle.tar.gz || _idp_rc=1
+        set -f
+      else
+        libscript_run_brew install ${_idp_missing} || _idp_rc=1
+      fi
+      ;;
+    port)
+      if [ "${LIBSCRIPT_FORCE_OFFLINE:-0}" = '1' ]; then
+        priv port -N -o install ${_idp_missing} || _idp_rc=1
+      else
+        priv port -N install ${_idp_missing} || _idp_rc=1
+      fi
+      ;;
+    pkg)
+      if [ "$_idp_pm" = 'pkg-ips' ] || [ "${TARGET_OS:-}" = 'sunos' ] || [ "${UNAME:-}" = 'SunOS' ]; then
+        _idp_p5p="${LIBSCRIPT_OMNIOS_CACHE:-${LIBSCRIPT_CACHE_DIR:-$LIBSCRIPT_ROOT_DIR/cache}/omnios/repo.p5p}"
+        if [ "${LIBSCRIPT_FORCE_OFFLINE:-0}" = '1' ] || { [ "${LIBSCRIPT_OFFLINE:-0}" = '1' ] && [ -f "$_idp_p5p" ]; }; then
+          if [ -n "$_idp_sysroot" ]; then priv pkg -R "$_idp_sysroot" install -g "$_idp_p5p" --accept ${_idp_missing} || _idp_rc=1; else priv pkg install -g "$_idp_p5p" --accept ${_idp_missing} || _idp_rc=1; fi
+        elif [ -n "$_idp_sysroot" ]; then
+          priv pkg -R "$_idp_sysroot" install --accept ${_idp_missing} || _idp_rc=1
+        else
+          priv pkg install --accept ${_idp_missing} || _idp_rc=1
+        fi
+        if [ "$_idp_rc" -eq 0 ] && [ -n "${RESOLVED_IPS_MEDIATOR:-}" ] && [ -n "${_VR_MAJOR:-}" ]; then
+          priv pkg set-mediator -V "${_VR_MAJOR}" "${RESOLVED_IPS_MEDIATOR}" >/dev/null 2>&1 || true
+        fi
+      else
+        _idp_fbsd_cache="${LIBSCRIPT_FREEBSD_PKG_CACHE:-${LIBSCRIPT_CACHE_DIR:-$LIBSCRIPT_ROOT_DIR/cache}/freebsd-pkg}"
+        if [ "${LIBSCRIPT_FORCE_OFFLINE:-0}" = '1' ] || { [ "${LIBSCRIPT_OFFLINE:-0}" = '1' ] && [ -d "$_idp_fbsd_cache" ]; }; then
+          set +f
+          if [ -n "$_idp_sysroot" ]; then priv pkg -r "$_idp_sysroot" add "$_idp_fbsd_cache"/*.pkg || _idp_rc=1; else priv pkg add "$_idp_fbsd_cache"/*.pkg || _idp_rc=1; fi
+          set -f
+        elif [ -n "$_idp_sysroot" ]; then
+          priv pkg -r "$_idp_sysroot" install -y ${_idp_missing} || _idp_rc=1
+        else
+          priv pkg install -y ${_idp_missing} || _idp_rc=1
+        fi
+      fi
+      ;;
+    pkgin)
+      if [ "${LIBSCRIPT_FORCE_OFFLINE:-0}" = '1' ]; then
+        priv pkgin -y -l install ${_idp_missing} || _idp_rc=1
+      else
+        priv pkgin -y install ${_idp_missing} || _idp_rc=1
+      fi
+      ;;
+    winget)
+      _idp_wg_cache="${LIBSCRIPT_WINGET_CACHE:-${LIBSCRIPT_CACHE_DIR:-$LIBSCRIPT_ROOT_DIR/cache}/winget}"
+      for _idp_w in $_idp_missing; do
+        _idp_wrc=0
+        if [ "${LIBSCRIPT_FORCE_OFFLINE:-0}" = '1' ]; then
+          if [ -f "${_idp_wg_cache}/${_idp_w}.yaml" ]; then
+            winget install --manifest "${_idp_wg_cache}/${_idp_w}.yaml" --accept-package-agreements --accept-source-agreements --disable-interactivity --silent || _idp_wrc=$?
+          else
+            log_error "Offline WinGet manifest missing for ${_idp_w} in ${_idp_wg_cache}"
+            _idp_wrc=1
+          fi
+        else
+          winget install --exact --id "$_idp_w" --accept-package-agreements --accept-source-agreements --disable-interactivity --silent || _idp_wrc=$?
+        fi
+        if [ "$_idp_wrc" -ne 0 ] && [ "$_idp_wrc" -ne -1978335189 ] && [ "$_idp_wrc" -ne 2316632107 ]; then
+          _idp_rc=1
+        fi
+      done
+      ;;
+    choco)
+      _idp_choco_cache="${LIBSCRIPT_CHOCO_CACHE:-${LIBSCRIPT_CACHE_DIR:-$LIBSCRIPT_ROOT_DIR/cache}/choco}"
+      if [ "${LIBSCRIPT_FORCE_OFFLINE:-0}" = '1' ]; then
+        choco install --yes --no-progress --source "$_idp_choco_cache" ${_idp_missing} || _idp_rc=1
+      else
+        choco install --yes --no-progress ${_idp_missing} || _idp_rc=1
+      fi
+      ;;
+    scoop)
+      _idp_scoop_cache="${LIBSCRIPT_SCOOP_CACHE:-${LIBSCRIPT_CACHE_DIR:-$LIBSCRIPT_ROOT_DIR/cache}/scoop}"
+      if [ "${LIBSCRIPT_FORCE_OFFLINE:-0}" = '1' ]; then
+        SCOOP_CACHE="$_idp_scoop_cache" scoop install --no-update-scoop ${_idp_missing} || _idp_rc=1
+      else
+        scoop install ${_idp_missing} || _idp_rc=1
+      fi
+      ;;
+    *)
+      _idp_rc=1
+      ;;
+  esac
+  PKG_MGR="$_idp_saved_pm"
+  export PKG_MGR
+  return "$_idp_rc"
+}
+
+# ## libscript_prefetch_distro_pkgs
+# Prefetches concrete native packages ($4) for platform ($1) and package manager ($2) into offline cache directory ($3).
+libscript_prefetch_distro_pkgs() {
+  _pdp_plat="$1"
+  _pdp_pm="$2"
+  _pdp_dir="$3"
+  _pdp_pkgs="$4"
+  [ -n "$_pdp_pkgs" ] || return 0
+  mkdir -p "$_pdp_dir"
+  # shellcheck disable=SC2086
+  case "$_pdp_plat" in
+    debian|ubuntu)
+      (cd "$_pdp_dir" && apt-get download $_pdp_pkgs) || priv env DEBIAN_FRONTEND=noninteractive apt-get install -y --download-only -o Dir::Cache::archives="$_pdp_dir" $_pdp_pkgs
+      ;;
+    alpine)
+      apk fetch --recursive -o "$_pdp_dir" $_pdp_pkgs
+      ;;
+    rocky|rhel|almalinux|fedora)
+      dnf download --resolve --alldeps --destdir="$_pdp_dir" $_pdp_pkgs
+      ;;
+    freebsd)
+      priv pkg fetch -y -d -o "$_pdp_dir" $_pdp_pkgs
+      priv pkg repo "$_pdp_dir" >/dev/null 2>&1 || true
+      ;;
+    omnios|sunos|illumos)
+      _pdp_rel="${LIBSCRIPT_OMNIOS_RELEASE:-r151052}"
+      _pdp_p5p="${_pdp_dir}/repo.p5p"
+      for _op in $_pdp_pkgs; do
+        case "$_op" in
+          ooce/*|pkg:/ooce/*) pkgrecv -s "https://pkg.omnios.org/${_pdp_rel}/extra/" -a -d "$_pdp_p5p" --recursive "$_op" ;;
+          *) pkgrecv -s "https://pkg.omnios.org/${_pdp_rel}/core" -a -d "$_pdp_p5p" --recursive "$_op" ;;
+        esac
+      done
+      ;;
+    macos|darwin)
+      if [ "$_pdp_pm" = 'port' ]; then
+        priv port -N fetch $_pdp_pkgs
+      else
+        _pdp_bottle_tag=''
+        [ -n "${LIBSCRIPT_BREW_BOTTLE_TAG:-}" ] && _pdp_bottle_tag="--bottle-tag=${LIBSCRIPT_BREW_BOTTLE_TAG}"
+        HOMEBREW_CACHE="$_pdp_dir" libscript_run_brew fetch --deps $_pdp_bottle_tag $_pdp_pkgs
+      fi
+      ;;
+    windows)
+      for _wp in $_pdp_pkgs; do
+        winget download --exact --id "$_wp" -d "$_pdp_dir" --accept-package-agreements --accept-source-agreements --disable-interactivity
+      done
+      ;;
+  esac
+}
+
+# ## libscript_uninstall_distro_pkgs
+# Removes concrete native packages ($2) via package manager ($1) when not marked preexisting in install_receipt.json.
+libscript_uninstall_distro_pkgs() {
+  _udp_pm="$1"
+  _udp_pkgs="${2:-}"
+  [ -n "$_udp_pkgs" ] || return 0
+  if [ "${LIBSCRIPT_DRY_RUN_PKG_MGR:-0}" = '1' ]; then
+    log_info "[DRY-RUN] (${_udp_pm}) uninstall ${_udp_pkgs}"
+    return 0
+  fi
+  # shellcheck disable=SC2086
+  case "$_udp_pm" in
+    apt|apt-get) priv env DEBIAN_FRONTEND=noninteractive apt-get remove -y ${_udp_pkgs} || true ;;
+    apk) priv apk del ${_udp_pkgs} || true ;;
+    dnf|yum) priv dnf remove -y ${_udp_pkgs} || true ;;
+    brew) libscript_run_brew uninstall --formula ${_udp_pkgs} || true ;;
+    port) priv port -N uninstall ${_udp_pkgs} || true ;;
+    pkg-ips) priv pkg uninstall ${_udp_pkgs} || true ;;
+    pkg-freebsd|pkg)
+      if [ "${TARGET_OS:-}" = 'sunos' ] || [ "${UNAME:-}" = 'SunOS' ]; then
+        priv pkg uninstall ${_udp_pkgs} || true
+      else
+        priv pkg delete -y ${_udp_pkgs} || true
+      fi
+      ;;
+    pkgin) priv pkgin -y remove ${_udp_pkgs} || true ;;
+    winget)
+      for _udp_w in $_udp_pkgs; do
+        winget uninstall --exact --id "$_udp_w" --silent --accept-source-agreements --disable-interactivity || true
+      done
+      ;;
+    choco) choco uninstall --yes --no-progress ${_udp_pkgs} || true ;;
+    scoop) scoop uninstall ${_udp_pkgs} || true ;;
+  esac
+  return 0
 }
 
 # ## libscript_resolve_gh_token

@@ -118,6 +118,73 @@ if "!arg:~0,10!"=="--secrets=" (
     set "LIBSCRIPT_SECRETS=!arg:~10!"
     set "is_opt=1"
 )
+if "!arg:~0,10!"=="--variant=" (
+    set "LIBSCRIPT_CLI_VARIANT=!arg:~10!"
+    set "LIBSCRIPT_VARIANT=!arg:~10!"
+    set "is_opt=1"
+)
+if /i "!arg!"=="--variant" (
+    set "LIBSCRIPT_CLI_VARIANT=%~2"
+    set "LIBSCRIPT_VARIANT=%~2"
+    shift
+    set "is_opt=1"
+)
+if /i "!arg!"=="--prefer-distro" (
+    set "LIBSCRIPT_CLI_VARIANT=distro"
+    set "LIBSCRIPT_VARIANT=distro"
+    set "is_opt=1"
+)
+if /i "!arg!"=="--choose-official" (
+    set "LIBSCRIPT_CLI_VARIANT=distro"
+    set "LIBSCRIPT_VARIANT=distro"
+    set "is_opt=1"
+)
+if /i "!arg!"=="--prefer-libscript" (
+    set "LIBSCRIPT_CLI_VARIANT=libscript"
+    set "LIBSCRIPT_VARIANT=libscript"
+    set "is_opt=1"
+)
+if "!arg:~0,20!"=="--distro-components=" (
+    set "LIBSCRIPT_DISTRO_COMPONENTS=!arg:~20!"
+    set "is_opt=1"
+)
+if /i "!arg!"=="--distro-components" (
+    set "LIBSCRIPT_DISTRO_COMPONENTS=%~2"
+    shift
+    set "is_opt=1"
+)
+if "!arg:~0,23!"=="--libscript-components=" (
+    set "LIBSCRIPT_LIBSCRIPT_COMPONENTS=!arg:~23!"
+    set "is_opt=1"
+)
+if /i "!arg!"=="--libscript-components" (
+    set "LIBSCRIPT_LIBSCRIPT_COMPONENTS=%~2"
+    shift
+    set "is_opt=1"
+)
+if "!arg:~0,17!"=="--version-policy=" (
+    set "LIBSCRIPT_CLI_VERSION_POLICY=!arg:~17!"
+    set "LIBSCRIPT_VERSION_POLICY=!arg:~17!"
+    set "is_opt=1"
+)
+if /i "!arg!"=="--version-policy" (
+    set "LIBSCRIPT_CLI_VERSION_POLICY=%~2"
+    set "LIBSCRIPT_VERSION_POLICY=%~2"
+    shift
+    set "is_opt=1"
+)
+if /i "!arg!"=="--strict-variant" (
+    set "LIBSCRIPT_STRICT_VARIANT=1"
+    set "LIBSCRIPT_CLI_VARIANT_FALLBACK=error"
+    set "LIBSCRIPT_VARIANT_FALLBACK=error"
+    set "is_opt=1"
+)
+if /i "!arg!"=="--no-variant-fallback" (
+    set "LIBSCRIPT_STRICT_VARIANT=1"
+    set "LIBSCRIPT_CLI_VARIANT_FALLBACK=error"
+    set "LIBSCRIPT_VARIANT_FALLBACK=error"
+    set "is_opt=1"
+)
 
 if "!is_opt!"=="1" (
     shift
@@ -438,7 +505,7 @@ echo   list                                      List all available components
 echo   search ^<query^>                            Search available components by name or description
 echo   depends ^<package_name...^>                 Resolve and install component or OS dependencies
 echo   install-deps [file]                       Install all dependencies defined in a JSON file (default: libscript.json)
-echo   package-as ^<format^> [args...]             Package libscript usage (e.g., docker, docker_compose)
+echo   package-as ^<format^> [args...]             Package stack ^(msi, deb, rpm, apk, pkg, dmg, docker [--monolithic^|--compose], docker_compose^)
 echo   scaffold [options]                        Generate a new component-package-manager interactively or from JSON
 echo   install ^<package_name^> ^<version^>
 echo   use ^<package_name^> ^<version^>
@@ -474,5 +541,12 @@ echo   --log-format=^<text^|json^>      Set log output format
 echo   --log-level=^<0-4^>             Set minimum log level (0=DEBUG, 1=INFO, etc)
 echo   --log-file=^<path^>             Set a file to mirror all logs to
 echo   --secrets=^<dir^|url^>         Save generated secrets to a directory or OpenBao/Vault URL
+echo   --variant=^<mode^>            Global variant policy ^(libscript, distro, distro-backing, distro-runtimes, vendor-repo, from-source^)
+echo   --prefer-distro             Shorthand for --variant=distro ^(alias: --choose-official^)
+echo   --prefer-libscript          Shorthand for --variant=libscript
+echo   --distro-components=^<csv^>   Comma-separated components forced to use distro variant
+echo   --libscript-components=^<csv^> Comma-separated components forced to use libscript variant
+echo   --version-policy=^<pol^>      Distro version satisfaction policy ^(exact, major, distro-default^)
+echo   --strict-variant            Abort with exit 65 instead of falling back to libscript ^(alias: --no-variant-fallback^)
 echo.
 exit /b 0

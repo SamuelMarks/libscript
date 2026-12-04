@@ -51,6 +51,10 @@ set "TARGET_SPEC="
 set "OUT_PKG="
 set "OUT_DIR=!LIBSCRIPT_ROOT_DIR!\dist\pkg"
 set "VARIANT=online"
+set "VARIANT_POLICY=libscript"
+if not "%LIBSCRIPT_VARIANT%"=="" set "VARIANT_POLICY=%LIBSCRIPT_VARIANT%"
+set "MACOS_PKG_MGR=brew"
+if not "%LIBSCRIPT_PKG_MGR%"=="" set "MACOS_PKG_MGR=%LIBSCRIPT_PKG_MGR%"
 set "ONLINE_REMOTE_PKGS=0"
 set "PKG_BASE_URL="
 set "CACHE_DIR=!LIBSCRIPT_ROOT_DIR!\cache\macos-arm64"
@@ -80,8 +84,29 @@ if /i "!_A!"=="--out-dir" ( set "OUT_DIR=%~2" & shift & shift & goto :parse_args
 if /i "!_A:~0,10!"=="--out-dir=" ( set "OUT_DIR=!_A:~10!" & shift & goto :parse_args )
 if /i "!_A!"=="--online" ( set "VARIANT=online" & shift & goto :parse_args )
 if /i "!_A!"=="--offline" ( set "VARIANT=offline" & set "ONLINE_REMOTE_PKGS=0" & shift & goto :parse_args )
-if /i "!_A!"=="--variant" ( set "VARIANT=%~2" & shift & shift & goto :parse_args )
-if /i "!_A:~0,10!"=="--variant=" ( set "VARIANT=!_A:~10!" & shift & goto :parse_args )
+if /i "!_A!"=="--variant" (
+    if /i "%~2"=="online" ( set "VARIANT=online" ) else if /i "%~2"=="offline" ( set "VARIANT=offline" & set "ONLINE_REMOTE_PKGS=0" ) else ( set "VARIANT_POLICY=%~2" )
+    shift & shift & goto :parse_args
+)
+if /i "!_A:~0,10!"=="--variant=" (
+    set "_VV=!_A:~10!"
+    if /i "!_VV!"=="online" ( set "VARIANT=online" ) else if /i "!_VV!"=="offline" ( set "VARIANT=offline" & set "ONLINE_REMOTE_PKGS=0" ) else ( set "VARIANT_POLICY=!_VV!" )
+    shift & goto :parse_args
+)
+if /i "!_A!"=="--prefer-distro" ( set "VARIANT_POLICY=distro" & shift & goto :parse_args )
+if /i "!_A!"=="--choose-official" ( set "VARIANT_POLICY=distro" & shift & goto :parse_args )
+if /i "!_A!"=="--prefer-libscript" ( set "VARIANT_POLICY=libscript" & shift & goto :parse_args )
+if /i "!_A!"=="--pkg-mgr" ( set "MACOS_PKG_MGR=%~2" & shift & shift & goto :parse_args )
+if /i "!_A:~0,10!"=="--pkg-mgr=" ( set "MACOS_PKG_MGR=!_A:~10!" & shift & goto :parse_args )
+if /i "!_A!"=="--distro-components" ( shift & shift & goto :parse_args )
+if /i "!_A:~0,20!"=="--distro-components=" ( shift & goto :parse_args )
+if /i "!_A!"=="--libscript-components" ( shift & shift & goto :parse_args )
+if /i "!_A:~0,23!"=="--libscript-components=" ( shift & goto :parse_args )
+if /i "!_A!"=="--version-policy" ( shift & shift & goto :parse_args )
+if /i "!_A:~0,17!"=="--version-policy=" ( shift & goto :parse_args )
+if /i "!_A!"=="--strict-variant" ( shift & goto :parse_args )
+if /i "!_A!"=="--no-variant-fallback" ( shift & goto :parse_args )
+if /i "!_A!"=="--fast-smoke" ( shift & goto :parse_args )
 if /i "!_A!"=="--online-remote-pkgs" ( set "ONLINE_REMOTE_PKGS=1" & set "VARIANT=online" & shift & goto :parse_args )
 if /i "!_A!"=="--pkg-base-url" ( set "PKG_BASE_URL=%~2" & shift & shift & goto :parse_args )
 if /i "!_A:~0,15!"=="--pkg-base-url=" ( set "PKG_BASE_URL=!_A:~15!" & shift & goto :parse_args )
@@ -127,7 +152,7 @@ set "WORK_DIR=%TEMP%\ls_build_pkg_%RANDOM%"
 mkdir "!WORK_DIR!" 2>nul
 
 set "_JQ_P=!WORK_DIR!\p.jq"
->"!_JQ_P!" echo [ ^(.name // "libscript-app"^), ^(.title // .name // "LibScript Deployment"^), ^(.version // "1.0.0"^) ] ^| .[]
+>"!_JQ_P!" echo [ ^(.name // .app_id // "libscript-app"^), ^(.title // .app_title // .name // .app_id // "LibScript Deployment"^), ^(.version // "1.0.0"^) ] ^| .[]
 "!JQ_BIN!" -r -f "!_JQ_P!" "!PKG_JSON!" > "!WORK_DIR!\p.txt"
 set "_N=0"
 for /f "usebackq delims=" %%V in ("!WORK_DIR!\p.txt") do (
@@ -153,7 +178,8 @@ for %%O in ("!OUT_PKG!") do (
 )
 
 call "!SCRIPT_DIR!\synthesize_branding.cmd" "!PKG_JSON!" --output-dir "!WORK_DIR!\branding" >nul
-set "_TPL_ARGS=--out-xml=!WORK_DIR!\Distribution.xml --choices-xml=!CHOICES_OUT! --stage-dir=!WORK_DIR! --variant=!VARIANT!"
+set "_TPL_ARGS=--out-xml=!WORK_DIR!\Distribution.xml --choices-xml=!CHOICES_OUT! --stage-dir=!WORK_DIR! --variant=!VARIANT! --pkg-mgr=!MACOS_PKG_MGR!"
+if /i not "!VARIANT_POLICY!"=="libscript" set "_TPL_ARGS=!_TPL_ARGS! --variant=!VARIANT_POLICY!"
 if "!ONLINE_REMOTE_PKGS!"=="1" set "_TPL_ARGS=!_TPL_ARGS! --online-remote-pkgs"
 if not "!PKG_BASE_URL!"=="" set "_TPL_ARGS=!_TPL_ARGS! --pkg-base-url=!PKG_BASE_URL!"
 if not "!BUNDLE_ID_OVR!"=="" set "_TPL_ARGS=!_TPL_ARGS! --bundle-id=!BUNDLE_ID_OVR!"
@@ -166,6 +192,13 @@ copy /y "!WORK_DIR!\Distribution.xml" "!FLAT_DIR!\Distribution" >nul
 for %%R in (installer_background.png installer_background_dark.png welcome.html license.html license.rtf conclusion.html) do (
     if exist "!WORK_DIR!\branding\%%R" copy /y "!WORK_DIR!\branding\%%R" "!FLAT_DIR!\Resources\%%R" >nul
     if exist "!WORK_DIR!\branding\Resources\en.lproj\%%R" copy /y "!WORK_DIR!\branding\Resources\en.lproj\%%R" "!FLAT_DIR!\Resources\en.lproj\%%R" >nul
+)
+if exist "!WORK_DIR!\Brewfile" (
+    copy /y "!WORK_DIR!\Brewfile" "!FLAT_DIR!\Resources\Brewfile" >nul
+    for %%O in ("!OUT_PKG!") do copy /y "!WORK_DIR!\Brewfile" "%%~dpnO.Brewfile" >nul
+)
+if exist "!WORK_DIR!\distro_variant_manifest.json" (
+    copy /y "!WORK_DIR!\distro_variant_manifest.json" "!FLAT_DIR!\Resources\distro_variant_manifest.json" >nul
 )
 
 set "ENG_REL=Library\Application Support\!APP_ID!\libscript"

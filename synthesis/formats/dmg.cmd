@@ -159,6 +159,10 @@ if not exist "!ADHOC_DIR!" mkdir "!ADHOC_DIR!" 2>nul
 set "_MODE_FLAGS=--online"
 if "!OFFLINE!"=="1" set "_MODE_FLAGS=--offline"
 if "!ONLINE_REMOTE_PKGS!"=="1" set "_MODE_FLAGS=--online-remote-pkgs --pkg-base-url !PKG_BASE_URL!"
+if not "!LIBSCRIPT_CLI_VARIANT!"=="" set "_MODE_FLAGS=!_MODE_FLAGS! --variant !LIBSCRIPT_CLI_VARIANT!"
+if not "!LIBSCRIPT_PKG_MGR!"=="" set "_MODE_FLAGS=!_MODE_FLAGS! --pkg-mgr !LIBSCRIPT_PKG_MGR!"
+if not "!LIBSCRIPT_CLI_VARIANT!"=="" set "_MODE_FLAGS=!_MODE_FLAGS! --variant !LIBSCRIPT_CLI_VARIANT!"
+if not "!LIBSCRIPT_PKG_MGR!"=="" set "_MODE_FLAGS=!_MODE_FLAGS! --pkg-mgr !LIBSCRIPT_PKG_MGR!"
 
 call "!LIBSCRIPT_ROOT_DIR!\synthesis\macos\build_dmg.cmd" "!ADHOC_DIR!\packaging.json" --out "!FINAL_DMG!" --bundle-id "!BUNDLE_ID!" --dmg-layout "!DMG_LAYOUT!" --dmg-format "!DMG_FORMAT!" !_MODE_FLAGS!
 set "_RC=!ERRORLEVEL!"

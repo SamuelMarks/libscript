@@ -33,6 +33,9 @@ SCRIPT_DIR=$(cd -- "$(dirname -- "${THIS_FILE}")" && pwd)
 map_package_dynamic() {
   _mpd_pkg="$1"
   _mpd_pm="${PKG_MGR:-}"
+  if [ "${LIBSCRIPT_DRY_RUN_PKG_MGR:-0}" = '1' ] || [ "${LIBSCRIPT_FORCE_OFFLINE:-0}" = '1' ]; then
+    return 1
+  fi
   case "${_mpd_pkg}:${_mpd_pm}" in
     postgres:apt-get|postgresql:apt-get)
       if command -v apt-cache >/dev/null 2>&1; then
@@ -46,7 +49,7 @@ map_package_dynamic() {
           printf 'postgresql-common postgresql-server-dev-14 postgresql-14\n'; return 0
         fi
       fi
-      printf 'postgresql postgresql-contrib\n'
+      printf 'postgresql postgresql-contrib postgresql-client\n'
       return 0
       ;;
     java:apt-get)
@@ -104,7 +107,7 @@ map_package() {
   _mp_tsv="${LIBSCRIPT_ROOT_DIR}/engine/common/pkg_map.tsv"
   _mp_sel="${PKG_MGR:-}"
   _mp_os_sel=''
-  if [ "$_mp_sel" = 'pkg' ] && { [ "${TARGET_OS:-}" = 'sunos' ] || [ "${UNAME:-}" = 'SunOS' ]; }; then
+  if [ "$_mp_sel" = 'pkg' ] && { [ "${TARGET_OS:-}" = 'sunos' ] || [ "${TARGET_OS:-}" = 'omnios' ] || [ "${UNAME:-}" = 'SunOS' ]; }; then
     _mp_os_sel='pkg:sunos'
   fi
 

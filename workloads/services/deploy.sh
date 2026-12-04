@@ -85,6 +85,30 @@ while [ $# -gt 0 ]; do
     --install-hook=*) HOOK_DIR="${1#*=}"; shift ;;
     --install-hook) HOOK_DIR="${2:-}"; shift 2 ;;
     --dry-run) DRY_RUN_MODE="1"; export DRY_RUN="true"; PASSTHROUGH_ARGS="${PASSTHROUGH_ARGS} --dry-run"; shift ;;
+    --variant=*)
+      export LIBSCRIPT_CLI_VARIANT="${1#*=}"; export LIBSCRIPT_VARIANT="${1#*=}"
+      PASSTHROUGH_ARGS="${PASSTHROUGH_ARGS} $1"; shift ;;
+    --variant)
+      export LIBSCRIPT_CLI_VARIANT="${2:-}"; export LIBSCRIPT_VARIANT="${2:-}"
+      PASSTHROUGH_ARGS="${PASSTHROUGH_ARGS} --variant=${2:-}"; shift 2 ;;
+    --prefer-distro|--choose-official)
+      export LIBSCRIPT_CLI_VARIANT='distro'; export LIBSCRIPT_VARIANT='distro'
+      PASSTHROUGH_ARGS="${PASSTHROUGH_ARGS} --prefer-distro"; shift ;;
+    --prefer-libscript)
+      export LIBSCRIPT_CLI_VARIANT='libscript'; export LIBSCRIPT_VARIANT='libscript'
+      PASSTHROUGH_ARGS="${PASSTHROUGH_ARGS} --prefer-libscript"; shift ;;
+    --distro-components=*)
+      export LIBSCRIPT_DISTRO_COMPONENTS="${LIBSCRIPT_DISTRO_COMPONENTS:+${LIBSCRIPT_DISTRO_COMPONENTS},}${1#*=}"
+      PASSTHROUGH_ARGS="${PASSTHROUGH_ARGS} $1"; shift ;;
+    --libscript-components=*)
+      export LIBSCRIPT_LIBSCRIPT_COMPONENTS="${LIBSCRIPT_LIBSCRIPT_COMPONENTS:+${LIBSCRIPT_LIBSCRIPT_COMPONENTS},}${1#*=}"
+      PASSTHROUGH_ARGS="${PASSTHROUGH_ARGS} $1"; shift ;;
+    --version-policy=*)
+      export LIBSCRIPT_CLI_VERSION_POLICY="${1#*=}"; export LIBSCRIPT_VERSION_POLICY="${1#*=}"
+      PASSTHROUGH_ARGS="${PASSTHROUGH_ARGS} $1"; shift ;;
+    --strict-variant|--no-variant-fallback)
+      export LIBSCRIPT_STRICT_VARIANT='1'; export LIBSCRIPT_CLI_VARIANT_FALLBACK='error'; export LIBSCRIPT_VARIANT_FALLBACK='error'
+      PASSTHROUGH_ARGS="${PASSTHROUGH_ARGS} --strict-variant"; shift ;;
     --*)
       PASSTHROUGH_ARGS="${PASSTHROUGH_ARGS} $1"
       shift

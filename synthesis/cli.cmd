@@ -86,6 +86,8 @@ if /i "!PKG_TYPE!"=="deb" goto :fmt_deb
 if /i "!PKG_TYPE!"=="rpm" goto :fmt_rpm
 if /i "!PKG_TYPE!"=="apk" goto :fmt_apk
 if /i "!PKG_TYPE!"=="txz" goto :fmt_txz
+if /i "!PKG_TYPE!"=="p5p" goto :fmt_p5p
+if /i "!PKG_TYPE!"=="ips" goto :fmt_p5p
 if /i "!PKG_TYPE!"=="pkg" goto :fmt_pkg
 if /i "!PKG_TYPE!"=="dmg" goto :fmt_dmg
 if /i "!PKG_TYPE!"=="tui" goto :fmt_tui
@@ -208,14 +210,56 @@ if /i "!_BI_FMT!"=="apk" (
     call "!LIBSCRIPT_ROOT_DIR!\synthesis\linux\build_apk.cmd" %2 %3 %4 %5 %6 %7 %8 %9
     exit /b !errorlevel!
 )
+if /i "!_BI_FMT!"=="docker" (
+    call "!LIBSCRIPT_ROOT_DIR!\synthesis\formats\docker.cmd" %2 %3 %4 %5 %6 %7 %8 %9
+    exit /b !errorlevel!
+)
+if /i "!_BI_FMT!"=="dockerfile" (
+    call "!LIBSCRIPT_ROOT_DIR!\synthesis\formats\docker.cmd" %2 %3 %4 %5 %6 %7 %8 %9
+    exit /b !errorlevel!
+)
+if /i "!_BI_FMT!"=="docker_compose" (
+    call "!LIBSCRIPT_ROOT_DIR!\synthesis\formats\docker_compose.cmd" %2 %3 %4 %5 %6 %7 %8 %9
+    exit /b !errorlevel!
+)
+if /i "!_BI_FMT!"=="docker-compose" (
+    call "!LIBSCRIPT_ROOT_DIR!\synthesis\formats\docker_compose.cmd" %2 %3 %4 %5 %6 %7 %8 %9
+    exit /b !errorlevel!
+)
 call "!LIBSCRIPT_ROOT_DIR!\synthesis\msi\build_msi.cmd" %2 %3 %4 %5 %6 %7 %8 %9
 exit /b !errorlevel!
 
 :: ## do_hydrate_cache
-:: Dispatches offline installer cache hydration to synthesis\msi or synthesis\linux.
+:: Dispatches offline installer cache hydration to synthesis\common\hydrate_distro_cache.cmd, synthesis\macos, synthesis\linux, or synthesis\msi.
 :do_hydrate_cache
+set "_HC_DISTRO=0"
+if /i "%LIBSCRIPT_CLI_VARIANT:~0,6%"=="distro" set "_HC_DISTRO=1"
+if /i "%LIBSCRIPT_VARIANT:~0,6%"=="distro" set "_HC_DISTRO=1"
 for %%A in (%2 %3 %4 %5 %6 %7 %8 %9) do (
     set "_HT=%%~A"
+    if /i "!_HT:~0,16!"=="--variant=distro" set "_HC_DISTRO=1"
+    if /i "!_HT!"=="--prefer-distro" set "_HC_DISTRO=1"
+    if /i "!_HT!"=="--include-oci" set "_HC_DISTRO=1"
+    if /i "!_HT!"=="--oci" set "_HC_DISTRO=1"
+    if /i "!_HT!"=="--format=docker" set "_HC_DISTRO=1"
+    if /i "!_HT!"=="--format=oci" set "_HC_DISTRO=1"
+    if /i "!_HT!"=="--format=omnios" set "_HC_DISTRO=1"
+    if /i "!_HT!"=="--format=p5p" set "_HC_DISTRO=1"
+    if /i "!_HT!"=="--format=freebsd" set "_HC_DISTRO=1"
+    if /i "!_HT!"=="--format=txz" set "_HC_DISTRO=1"
+    if /i "!_HT!"=="--format=brew" set "_HC_DISTRO=1"
+    if /i "!_HT!"=="--format=winget" set "_HC_DISTRO=1"
+)
+if "!_HC_DISTRO!"=="1" (
+    call "!LIBSCRIPT_ROOT_DIR!\synthesis\common\hydrate_distro_cache.cmd" %2 %3 %4 %5 %6 %7 %8 %9
+    exit /b !errorlevel!
+)
+for %%A in (%2 %3 %4 %5 %6 %7 %8 %9) do (
+    set "_HT=%%~A"
+    if /i "!_HT:~-11!"==".macos.json" (
+        call "!LIBSCRIPT_ROOT_DIR!\synthesis\macos\hydrate_offline_cache.cmd" %2 %3 %4 %5 %6 %7 %8 %9
+        exit /b !errorlevel!
+    )
     if /i "!_HT:~-11!"==".linux.json" (
         call "!LIBSCRIPT_ROOT_DIR!\synthesis\linux\hydrate_offline_cache.cmd" %2 %3 %4 %5 %6 %7 %8 %9
         exit /b !errorlevel!
@@ -240,15 +284,43 @@ call "!LIBSCRIPT_ROOT_DIR!\synthesis\repogen\cli.cmd" %2 %3 %4 %5 %6 %7 %8 %9
 exit /b !errorlevel!
 
 :: ## fmt_dockerfile
-:: Dispatches Dockerfile export.
+:: Dispatches Dockerfile export forwarding all remaining positional arguments.
 :fmt_dockerfile
-call "!LIBSCRIPT_ROOT_DIR!\synthesis\formats\docker.cmd" %1 %2 %3 %4 %5 %6 %7 %8 %9
+set "_DOCKER_FWD="
+goto :collect_dockerfile_args
+
+:: ## collect_dockerfile_args
+:: Accumulates shifted CLI arguments beyond %9 for docker.cmd.
+:collect_dockerfile_args
+if "%~1"=="" goto :exec_dockerfile_fmt
+set "_DOCKER_FWD=!_DOCKER_FWD! "%~1""
+shift
+goto :collect_dockerfile_args
+
+:: ## exec_dockerfile_fmt
+:: Executes synthesis\formats\docker.cmd with all accumulated arguments.
+:exec_dockerfile_fmt
+call "!LIBSCRIPT_ROOT_DIR!\synthesis\formats\docker.cmd" !_DOCKER_FWD!
 exit /b !errorlevel!
 
 :: ## fmt_docker_compose
-:: Dispatches Docker Compose export.
+:: Dispatches Docker Compose export forwarding all remaining positional arguments.
 :fmt_docker_compose
-call "!LIBSCRIPT_ROOT_DIR!\synthesis\formats\docker_compose.cmd" %1 %2 %3 %4 %5 %6 %7 %8 %9
+set "_COMPOSE_FWD="
+goto :collect_compose_args
+
+:: ## collect_compose_args
+:: Accumulates shifted CLI arguments beyond %9 for docker_compose.cmd.
+:collect_compose_args
+if "%~1"=="" goto :exec_compose_fmt
+set "_COMPOSE_FWD=!_COMPOSE_FWD! "%~1""
+shift
+goto :collect_compose_args
+
+:: ## exec_compose_fmt
+:: Executes synthesis\formats\docker_compose.cmd with all accumulated arguments.
+:exec_compose_fmt
+call "!LIBSCRIPT_ROOT_DIR!\synthesis\formats\docker_compose.cmd" !_COMPOSE_FWD!
 exit /b !errorlevel!
 
 :: ## fmt_msi
@@ -307,6 +379,12 @@ exit /b !errorlevel!
 :: Dispatches FreeBSD .txz package generation.
 :fmt_txz
 call "!LIBSCRIPT_ROOT_DIR!\synthesis\formats\txz.cmd" %1 %2 %3 %4 %5 %6 %7 %8 %9
+exit /b !errorlevel!
+
+:: ## fmt_p5p
+:: Dispatches OmniOS illumos IPS .p5p package archive generation.
+:fmt_p5p
+call "!LIBSCRIPT_ROOT_DIR!\synthesis\formats\ips_p5p.cmd" %1 %2 %3 %4 %5 %6 %7 %8 %9
 exit /b !errorlevel!
 
 :: ## fmt_pkg

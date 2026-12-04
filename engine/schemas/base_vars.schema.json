@@ -95,12 +95,15 @@
       "description": "Flag (0 or 1) to simulate OS package manager invocations without mutating the host system."
     },
     "LIBSCRIPT_DEFAULT_INSTALL_METHOD": {
-      "description": "Global override for how software should be installed ('libscript_native' prebuilt binary, 'from-source' compiled from source code, or 'system' via OS/selected package manager).",
+      "description": "Global override for how software should be installed ('libscript_native'/'libscript' isolated binary, 'from-source' compiled from source code, 'system'/'distro' via native OS package manager, or 'vendor-repo' via upstream vendor repo; harmonized with LIBSCRIPT_VARIANT).",
       "type": "string",
       "enum": [
         "libscript_native",
+        "libscript",
         "from-source",
         "system",
+        "distro",
+        "vendor-repo",
         "nix",
         "guix",
         "spack",
@@ -113,6 +116,51 @@
       ],
       "default": "libscript_native",
       "deprecated_aliases": ["LIBSCRIPT_GLOBAL_INSTALL_METHOD"]
+    },
+    "LIBSCRIPT_VARIANT": {
+      "type": "string",
+      "enum": [
+        "libscript",
+        "distro",
+        "distro-backing",
+        "distro-runtimes",
+        "vendor-repo",
+        "from-source"
+      ],
+      "default": "libscript",
+      "description": "Global variant selection policy choosing between isolated LibScript installations (libscript), official OS/Docker Hub packages (distro), hybrid backing/runtime modes, opt-in vendor repos, or source builds."
+    },
+    "LIBSCRIPT_VERSION_POLICY": {
+      "type": "string",
+      "enum": ["exact", "major", "distro-default"],
+      "default": "major",
+      "description": "Version satisfaction policy enforced when resolving distro-maintained packages against requested versions."
+    },
+    "LIBSCRIPT_VARIANT_FALLBACK": {
+      "type": "string",
+      "enum": ["libscript", "error"],
+      "default": "libscript",
+      "description": "Fallback behavior when a requested distro package is unavailable or fails LIBSCRIPT_VERSION_POLICY ('libscript' falls back cleanly; 'error' exits with code 65)."
+    },
+    "LIBSCRIPT_DISTRO_COMPONENTS": {
+      "type": "string",
+      "description": "Comma-separated list of component identifiers forced to use the distro-maintained variant."
+    },
+    "LIBSCRIPT_LIBSCRIPT_COMPONENTS": {
+      "type": "string",
+      "description": "Comma-separated list of component identifiers forced to use the isolated libscript variant."
+    },
+    "LIBSCRIPT_ALLOW_EPEL": {
+      "type": "string",
+      "enum": ["0", "1"],
+      "default": "1",
+      "description": "Flag (0 or 1) controlling whether Fedora EPEL packages may be enabled on Rocky/RHEL/AlmaLinux under distro variant resolution."
+    },
+    "LIBSCRIPT_OMNIOS_EXTRA_PUBLISHER": {
+      "type": "string",
+      "enum": ["0", "1"],
+      "default": "1",
+      "description": "Flag (0 or 1) controlling automatic registration of the official pkg.omnios.org extra.omnios publisher for ooce/* packages on OmniOS."
     },
     "LIBSCRIPT_PKG_MGR": {
       "description": "Explicit package manager override for 'system' or package-manager-driven installations (e.g., 'apt-get', 'apk', 'dnf', 'yum', 'zypper', 'pacman', 'brew', 'port', 'pkg', 'xbps', 'emerge', 'winget', 'choco', 'scoop', 'nix', 'guix', 'spack', 'vcpkg', 'conan').",
@@ -178,6 +226,12 @@
       "enum": ["0", "1"],
       "default": "0",
       "description": "Flag (0 or 1) forcing recompilation or service unit regeneration from scratch."
+    },
+    "LIBSCRIPT_ALLOW_VENDOR_REPOS": {
+      "type": "string",
+      "enum": ["0", "1"],
+      "default": "0",
+      "description": "Flag (0 or 1) permitting third-party upstream vendor APT/YUM repositories (such as PGDG or nginx.org) when explicitly requested."
     }
   }
 }

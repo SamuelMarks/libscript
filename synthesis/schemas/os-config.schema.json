@@ -18,6 +18,96 @@
       "type": "string",
       "description": "Detailed description of the target operating system appliance or profile"
     },
+    "variant_policy": {
+      "type": "object",
+      "description": "Declarative variant selection policy controlling whether sysroot and appliance userland packages use native distro repositories or isolated LibScript recipes.",
+      "properties": {
+        "default_variant": {
+          "type": "string",
+          "enum": [
+            "libscript",
+            "distro",
+            "distro-backing",
+            "distro-runtimes",
+            "vendor-repo",
+            "from-source"
+          ],
+          "description": "Default variant policy for OS profile components."
+        },
+        "version_policy": {
+          "type": "string",
+          "enum": ["exact", "major", "distro-default"],
+          "description": "Version satisfaction policy enforced against target distro repositories."
+        },
+        "fallback": {
+          "type": "string",
+          "enum": ["libscript", "error"],
+          "description": "Fallback behavior when a distro package cannot satisfy version_policy."
+        },
+        "distro_components": {
+          "type": "array",
+          "description": "Explicit component identifiers forced to use native distro packages.",
+          "items": {
+            "type": "string",
+            "description": "Canonical LibScript component identifier."
+          }
+        },
+        "libscript_components": {
+          "type": "array",
+          "description": "Explicit component identifiers forced to use isolated LibScript builds.",
+          "items": {
+            "type": "string",
+            "description": "Canonical LibScript component identifier."
+          }
+        },
+        "allow_vendor_repos": {
+          "type": "boolean",
+          "description": "Whether opt-in upstream vendor repositories are permitted in the target sysroot."
+        },
+        "per_platform": {
+          "type": "object",
+          "description": "Per-OS platform variant policy overrides.",
+          "properties": {
+            "macos": {
+              "type": "string",
+              "description": "Variant policy override on macOS."
+            },
+            "windows": {
+              "type": "string",
+              "description": "Variant policy override on Windows."
+            },
+            "alpine": {
+              "type": "string",
+              "description": "Variant policy override on Alpine Linux."
+            },
+            "debian": {
+              "type": "string",
+              "description": "Variant policy override on Debian Linux."
+            },
+            "ubuntu": {
+              "type": "string",
+              "description": "Variant policy override on Ubuntu Linux."
+            },
+            "rocky": {
+              "type": "string",
+              "description": "Variant policy override on Rocky Linux."
+            },
+            "omnios": {
+              "type": "string",
+              "description": "Variant policy override on OmniOS."
+            },
+            "freebsd": {
+              "type": "string",
+              "description": "Variant policy override on FreeBSD."
+            },
+            "docker": {
+              "type": "string",
+              "description": "Variant policy override for OCI container targets."
+            }
+          }
+        }
+      }
+    },
     "target": {
       "type": "object",
       "description": "Architecture, operating system family, and runtime target specifications",

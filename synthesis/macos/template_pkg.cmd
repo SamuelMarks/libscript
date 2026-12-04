@@ -52,6 +52,10 @@ set "OUT_XML="
 set "CHOICES_XML="
 set "STAGE_DIR="
 set "VARIANT=online"
+set "VARIANT_POLICY=libscript"
+if not "%LIBSCRIPT_VARIANT%"=="" set "VARIANT_POLICY=%LIBSCRIPT_VARIANT%"
+set "MACOS_PKG_MGR=brew"
+if not "%LIBSCRIPT_PKG_MGR%"=="" set "MACOS_PKG_MGR=%LIBSCRIPT_PKG_MGR%"
 set "ONLINE_REMOTE_PKGS=0"
 set "PKG_BASE_URL="
 set "BUNDLE_ID_OVR="
@@ -77,8 +81,28 @@ if /i "!_A!"=="--choices-xml" ( set "CHOICES_XML=%~2" & shift & shift & goto :pa
 if /i "!_A:~0,14!"=="--choices-xml=" ( set "CHOICES_XML=!_A:~14!" & shift & goto :parse_args )
 if /i "!_A!"=="--stage-dir" ( set "STAGE_DIR=%~2" & shift & shift & goto :parse_args )
 if /i "!_A:~0,12!"=="--stage-dir=" ( set "STAGE_DIR=!_A:~12!" & shift & goto :parse_args )
-if /i "!_A!"=="--variant" ( set "VARIANT=%~2" & shift & shift & goto :parse_args )
-if /i "!_A:~0,10!"=="--variant=" ( set "VARIANT=!_A:~10!" & shift & goto :parse_args )
+if /i "!_A!"=="--variant" (
+    if /i "%~2"=="online" ( set "VARIANT=online" ) else if /i "%~2"=="offline" ( set "VARIANT=offline" & set "ONLINE_REMOTE_PKGS=0" ) else ( set "VARIANT_POLICY=%~2" )
+    shift & shift & goto :parse_args
+)
+if /i "!_A:~0,10!"=="--variant=" (
+    set "_VV=!_A:~10!"
+    if /i "!_VV!"=="online" ( set "VARIANT=online" ) else if /i "!_VV!"=="offline" ( set "VARIANT=offline" & set "ONLINE_REMOTE_PKGS=0" ) else ( set "VARIANT_POLICY=!_VV!" )
+    shift & goto :parse_args
+)
+if /i "!_A!"=="--prefer-distro" ( set "VARIANT_POLICY=distro" & shift & goto :parse_args )
+if /i "!_A!"=="--choose-official" ( set "VARIANT_POLICY=distro" & shift & goto :parse_args )
+if /i "!_A!"=="--prefer-libscript" ( set "VARIANT_POLICY=libscript" & shift & goto :parse_args )
+if /i "!_A!"=="--pkg-mgr" ( set "MACOS_PKG_MGR=%~2" & shift & shift & goto :parse_args )
+if /i "!_A:~0,10!"=="--pkg-mgr=" ( set "MACOS_PKG_MGR=!_A:~10!" & shift & goto :parse_args )
+if /i "!_A!"=="--distro-components" ( set "LIBSCRIPT_DISTRO_COMPONENTS=%~2" & shift & shift & goto :parse_args )
+if /i "!_A:~0,20!"=="--distro-components=" ( set "LIBSCRIPT_DISTRO_COMPONENTS=!_A:~20!" & shift & goto :parse_args )
+if /i "!_A!"=="--libscript-components" ( set "LIBSCRIPT_LIBSCRIPT_COMPONENTS=%~2" & shift & shift & goto :parse_args )
+if /i "!_A:~0,23!"=="--libscript-components=" ( set "LIBSCRIPT_LIBSCRIPT_COMPONENTS=!_A:~23!" & shift & goto :parse_args )
+if /i "!_A!"=="--version-policy" ( shift & shift & goto :parse_args )
+if /i "!_A:~0,17!"=="--version-policy=" ( shift & goto :parse_args )
+if /i "!_A!"=="--strict-variant" ( shift & goto :parse_args )
+if /i "!_A!"=="--no-variant-fallback" ( shift & goto :parse_args )
 if /i "!_A!"=="--online" ( set "VARIANT=online" & shift & goto :parse_args )
 if /i "!_A!"=="--offline" ( set "VARIANT=offline" & set "ONLINE_REMOTE_PKGS=0" & shift & goto :parse_args )
 if /i "!_A!"=="--online-remote-pkgs" ( set "ONLINE_REMOTE_PKGS=1" & set "VARIANT=online" & shift & goto :parse_args )
@@ -132,10 +156,10 @@ if not exist "!TMP_W!" mkdir "!TMP_W!" 2>nul
 set "JQ_EXT=!TMP_W!\ext.jq"
 (
     echo [
-    echo   ^(.name // "libscript-app"^),
-    echo   ^(.title // .name // "LibScript Deployment"^),
+    echo   ^(.name // .app_id // "libscript-app"^),
+    echo   ^(.title // .app_title // .name // .app_id // "LibScript Deployment"^),
     echo   ^(.version // "1.0.0"^),
-    echo   ^(.bundle_identifier // ""^),
+    echo   ^(.bundle_identifier // .macos_bundle_id // ""^),
     echo   ^(.online_remote_pkg_base_url // "https://releases.libscript.org/macos/pkg"^),
     echo   ^(.topology // "standalone"^),
     echo   ^(.directories.macos_app_default // .directories.app_default // "/Library/LibScript/[ProductName]"^),
@@ -183,7 +207,33 @@ set "XML_TITLE=!XML_TITLE:>=&gt;!"
     echo MACOS_APP_DIR='!MACOS_APP_DIR!'
     echo MACOS_DATA_DIR='!MACOS_DATA_DIR!'
     echo MACOS_LOGS_DIR='/Library/Logs/!APP_ID!'
+    echo VARIANT_POLICY='!VARIANT_POLICY!'
+    echo MACOS_PKG_MGR='!MACOS_PKG_MGR!'
 ) > "!STAGE_DIR!\directories.env"
+
+if /i not "!VARIANT_POLICY!"=="libscript" (
+    set "JQ_BF=!TMP_W!\bf.jq"
+    (
+        echo ^([.chained_packages[]? ^| ^(.id // .component^)]^) as $cs
+        echo ^| {
+        echo     app_id: "!APP_ID!",
+        echo     version: "!APP_VER!",
+        echo     variant_policy: "!VARIANT_POLICY!",
+        echo     pkg_mgr: "!MACOS_PKG_MGR!",
+        echo     distro_components: $cs,
+        echo     libscript_components: [],
+        echo     brew_formulas: $cs
+        echo   }
+    ) > "!JQ_BF!"
+    "!JQ_BIN!" -f "!JQ_BF!" "!PKG_JSON!" > "!STAGE_DIR!\distro_variant_manifest.json"
+    (
+        echo # Deterministic companion Brewfile synthesized by LibScript
+        echo # stack: !APP_ID! ^(!APP_VER!^) ^| variant_policy: !VARIANT_POLICY! ^| pkg_mgr: !MACOS_PKG_MGR!
+        for /f "usebackq delims=" %%B in (`"!JQ_BIN!" -r ".chained_packages[]? | (.id // .component)" "!PKG_JSON!" 2^>nul`) do (
+            echo brew "%%B"
+        )
+    ) > "!STAGE_DIR!\Brewfile"
+)
 
 (
     echo ^<?xml version="1.0" encoding="utf-8"?^>

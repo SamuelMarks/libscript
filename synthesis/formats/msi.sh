@@ -66,6 +66,10 @@ EOF2
         deps_list=$(find_components | sort | awk '{printf "%s latest ", $1}')
       fi
 
+      # Emit companion WinGet Configuration DSC (.configuration.dsc.yaml & .winget) when distro variant is selected
+      # shellcheck disable=SC2086
+      "${LIBSCRIPT_ROOT_DIR}/synthesis/msi/emit_winget_dsc.sh" --out "$OUT_FILE" --app-name "$APP_NAME" --app-version "$APP_VERSION" $deps_list >/dev/null 2>&1 || true
+
       printf '%s\n' "    <Directory Id=\"TARGETDIR\" Name=\"SourceDir\">"
       printf '%s\n' "      <Directory Id=\"ProgramFilesFolder\">"
       printf '%s\n' "        <Directory Id=\"INSTALLFOLDER\" Name=\"$APP_NAME\" />"
@@ -357,6 +361,19 @@ EOF2
       printf '%s\n' '</Wix>'
 
       exec 1>&3 3>&-
+
+      case "${LIBSCRIPT_CLI_VARIANT:-${LIBSCRIPT_VARIANT:-}}" in
+        distro*)
+          # shellcheck disable=SC2086
+          sh "${LIBSCRIPT_ROOT_DIR}/synthesis/msi/emit_winget_dsc.sh" --app-name "$APP_NAME" --app-version "$APP_VERSION" --out-prefix "$OUT_FILE" $deps_list
+          ;;
+        *)
+          if [ -n "${LIBSCRIPT_DISTRO_COMPONENTS:-}" ]; then
+            # shellcheck disable=SC2086
+            sh "${LIBSCRIPT_ROOT_DIR}/synthesis/msi/emit_winget_dsc.sh" --app-name "$APP_NAME" --app-version "$APP_VERSION" --out-prefix "$OUT_FILE" $deps_list
+          fi
+          ;;
+      esac
 
       # Ensure msi-rs is available via libscript mechanisms
       if ! command -v candle >/dev/null 2>&1 && ! command -v candle.exe >/dev/null 2>&1 && ! command -v wix >/dev/null 2>&1 && ! command -v wix.exe >/dev/null 2>&1; then

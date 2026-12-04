@@ -13,8 +13,12 @@ into immutable OS images, unikernels, MCU firmware, and native installers:
   discovery, partitioning, LUKS encryption, and filesystem formatting.
 - `synthesis/distro/` & `synthesis/repogen/`: Linux, FreeBSD, illumos, ReactOS, unikernel, RTOS, and
   Bento distro assemblers plus native package repository generators.
-- `synthesis/formats/`, `synthesis/msi/` & `synthesis/macos/`: Unified `package-as` format drivers
-  (`.msi`, `.deb`, `.rpm`, `.apk`, `.txz`, `.dmg`, `.pkg`, `inno`, `nsis`, `qcow2`, `iso`,
-  `raw_img`, `oci_image`, `unikernel_img`, `firmware_bin`), Modular Windows MSI synthesis
-  (`synthesis/msi/`), and Modular macOS `.pkg`/`.dmg` synthesis (`synthesis/macos/`, see
-  [../MACOS_PKG_DMG.md](../MACOS_PKG_DMG.md)).
+- `synthesis/formats/`, `synthesis/msi/`, `synthesis/macos/`, `synthesis/linux/` &
+  `synthesis/docker/`: Unified `package-as` format drivers (`.msi`, `.deb`, `.rpm`, `.apk`, `.txz`,
+  `.dmg`, `.pkg`, `docker`, `docker_compose`, `inno`, `nsis`, `qcow2`, `iso`, `raw_img`,
+  `oci_image`, `unikernel_img`, `firmware_bin`), Modular Windows MSI synthesis (`synthesis/msi/`),
+  Modular macOS `.pkg`/`.dmg` synthesis (`synthesis/macos/`, see
+  [../MACOS_PKG_DMG.md](../MACOS_PKG_DMG.md)), Linux binary package synthesis (`synthesis/linux/`,
+  see [../LINUX_DEB_RPM_APK.md](../LINUX_DEB_RPM_APK.md)), and Dual-Topology `Dockerfile` /
+  `docker-compose.yml` synthesis (`synthesis/docker/`, see
+  [../DOCKER_COMPOSE_GUIDE.md](../DOCKER_COMPOSE_GUIDE.md)).

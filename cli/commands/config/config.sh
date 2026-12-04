@@ -53,6 +53,16 @@ OVERRIDE_HEAP=""
 OVERRIDE_MCUBOOT='0'
 
 # Parse subcommands and arguments
+if [ $# -gt 0 ] && [ "$1" = "config" ]; then
+  shift
+fi
+if [ $# -gt 0 ] && { [ "$1" = "variant" ] || [ "$1" = "variants" ]; }; then
+  shift
+  unset SCRIPT_NAME || true
+  STACK="${STACK%"${THIS_FILE}":}"
+  export STACK
+  exec sh "${LIBSCRIPT_ROOT_DIR}/cli/commands/config/variant.sh" "$@"
+fi
 if [ $# -gt 0 ] && [ "$1" = "os" ]; then
   shift
 fi
