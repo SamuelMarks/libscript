@@ -272,13 +272,26 @@ if [ -n "$_eb_pkg" ] && [ "$_eb_pkg" != "_common" ] && [ "$_eb_pkg" != "_noop" ]
     export "${_eb_pkg_up}_VERSION=${_eb_ver}"
   fi
 
+  _eb_d83_pkg="$_eb_pkg"
+  if type libscript_dos83_comp >/dev/null 2>&1; then
+    _eb_d83_pkg=$(libscript_dos83_comp "$_eb_pkg")
+  elif [ -f "${LIBSCRIPT_ROOT_DIR}/engine/common/dos_83.sh" ] && { [ "${IS_MSDOS:-0}" = '1' ] || [ "${LIBSCRIPT_DOS_83:-0}" = '1' ] || [ "${TARGET_OS:-${LIBSCRIPT_TARGET_OS:-}}" = 'msdos' ]; }; then
+    _eb_d83_pkg=$(STACK='' "${LIBSCRIPT_ROOT_DIR}/engine/common/dos_83.sh" comp "$_eb_pkg" 2>/dev/null || printf '%s' "$_eb_pkg")
+  fi
+
   # Determine whether distro variant is explicitly active or recorded in install_receipt.json
   _eb_prefer_distro=0
   _eb_var_env=$(printenv "${_eb_pkg_up}_VARIANT" 2>/dev/null || true)
   case "${_eb_var_env:-${LIBSCRIPT_CLI_VARIANT:-${LIBSCRIPT_VARIANT:-}}}" in
     distro) _eb_prefer_distro=1 ;;
   esac
-  _eb_rcpt="${LIBSCRIPT_DATA_DIR:-${_eb_home}/data}/receipts/${_eb_pkg}/install_receipt.json"
+  if type libscript_receipt_path >/dev/null 2>&1; then
+    _eb_rcpt=$(libscript_receipt_path "$_eb_pkg")
+  elif [ "$_eb_d83_pkg" != "$_eb_pkg" ] || [ "${LIBSCRIPT_DOS_83:-0}" = '1' ] || [ "${IS_MSDOS:-0}" = '1' ] || [ "${TARGET_OS:-${LIBSCRIPT_TARGET_OS:-}}" = 'msdos' ]; then
+    _eb_rcpt="${LIBSCRIPT_DATA_DIR:-${_eb_home}/DATA}/RECEIPTS/${_eb_d83_pkg}/RECEIPT.JSN"
+  else
+    _eb_rcpt="${LIBSCRIPT_DATA_DIR:-${_eb_home}/data}/receipts/${_eb_pkg}/install_receipt.json"
+  fi
   if [ "$_eb_prefer_distro" -eq 0 ] && [ -f "$_eb_rcpt" ]; then
     if grep -q '"variant"[[:space:]]*:[[:space:]]*"distro"' "$_eb_rcpt" 2>/dev/null; then
       _eb_prefer_distro=1
@@ -287,13 +300,6 @@ if [ -n "$_eb_pkg" ] && [ "$_eb_pkg" != "_common" ] && [ "$_eb_pkg" != "_noop" ]
 
   if [ "$_eb_prefer_distro" -eq 1 ]; then
     _eb_discover_distro_paths "$_eb_pkg" "$_eb_ver"
-  fi
-
-  _eb_d83_pkg="$_eb_pkg"
-  if type libscript_dos83_comp >/dev/null 2>&1; then
-    _eb_d83_pkg=$(libscript_dos83_comp "$_eb_pkg")
-  elif [ -f "${LIBSCRIPT_ROOT_DIR}/engine/common/dos_83.sh" ] && { [ "${IS_MSDOS:-0}" = '1' ] || [ "${LIBSCRIPT_DOS_83:-0}" = '1' ]; }; then
-    _eb_d83_pkg=$("${LIBSCRIPT_ROOT_DIR}/engine/common/dos_83.sh" comp "$_eb_pkg" 2>/dev/null || printf '%s' "$_eb_pkg")
   fi
   _eb_found_local=0
   if [ "$_eb_prefer_distro" -eq 0 ]; then

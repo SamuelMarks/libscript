@@ -96,7 +96,7 @@ if [ ! -d "${PRESTASHOP_WWWROOT}/classes" ] && [ ! -d "${PRESTASHOP_WWWROOT}/ins
   if [ -f "${tmp_dir}/prestashop.zip" ]; then
     priv unzip -q -o "${tmp_dir}/prestashop.zip" -d "${PRESTASHOP_WWWROOT}"
   else
-    (set +f; priv cp -r "${tmp_dir}/"* "${PRESTASHOP_WWWROOT}/")
+    (set +f; priv cp -R "${tmp_dir}/"* "${PRESTASHOP_WWWROOT}/")
   fi
 
   rm -rf "${tmp_zip}" "${tmp_dir}"

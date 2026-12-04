@@ -80,7 +80,7 @@ fi
 
 # 2. Copy wp-content and wp-config.php
 if [ -d "${WWWROOT}/wp-content" ]; then
-  cp -r "${WWWROOT}/wp-content" "${TMP_DIR}/wp-content"
+  cp -R "${WWWROOT}/wp-content" "${TMP_DIR}/wp-content"
 fi
 if [ -f "${WWWROOT}/wp-config.php" ]; then
   cp "${WWWROOT}/wp-config.php" "${TMP_DIR}/wp-config.php"

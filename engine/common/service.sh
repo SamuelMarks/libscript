@@ -142,8 +142,12 @@ libscript_service_fallback() {
 _svc_resolve_distro_unit() {
   _sdu_in="$1"
   _sdu_bare="${_sdu_in#libscript_}"
-  _sdu_data="${LIBSCRIPT_DATA_DIR:-${LIBSCRIPT_HOME:-${HOME:-/root}/.libscript}/data}"
-  _sdu_rcpt="${_sdu_data}/receipts/${_sdu_bare}/install_receipt.json"
+  if type libscript_receipt_path >/dev/null 2>&1; then
+    _sdu_rcpt=$(libscript_receipt_path "$_sdu_bare")
+  else
+    _sdu_data="${LIBSCRIPT_DATA_DIR:-${LIBSCRIPT_HOME:-${HOME:-/root}/.libscript}/data}"
+    _sdu_rcpt="${_sdu_data}/receipts/${_sdu_bare}/install_receipt.json"
+  fi
   if [ -f "$_sdu_rcpt" ] && grep -q '"variant"[[:space:]]*:[[:space:]]*"distro"' "$_sdu_rcpt" 2>/dev/null; then
     _sdu_ru=$(awk -F'"' '/"service_unit"[[:space:]]*:/ { print $4; exit }' "$_sdu_rcpt" 2>/dev/null || true)
     if [ -n "$_sdu_ru" ]; then

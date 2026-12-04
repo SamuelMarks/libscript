@@ -54,8 +54,18 @@ goto :resolve_component_paths
 :: Computes standard installation, binary, configuration, and data paths for a component.
 :resolve_component_paths
 if "%PACKAGE_NAME%"=="" (
-    for %%I in ("%CD%") do set "PACKAGE_NAME=%%~nxI"
+    if not "%_SCRIPT_DIR_NAME%"=="" (
+        for %%I in ("%_SCRIPT_DIR_NAME%") do set "PACKAGE_NAME=%%~nxI"
+    ) else (
+        for %%I in ("%CD%") do set "PACKAGE_NAME=%%~nxI"
+    )
 )
+
+set "DOS83_COMP=!PACKAGE_NAME!"
+if exist "!LIBSCRIPT_ROOT_DIR!\engine\common\dos_83.cmd" (
+    call "!LIBSCRIPT_ROOT_DIR!\engine\common\dos_83.cmd" :libscript_dos83_comp "!PACKAGE_NAME!" >nul 2>&1
+)
+set "_PKG_DIR_SEG=!DOS83_COMP!"
 
 if "!LIBSCRIPT_ROOT_DIR!"=="" (
     set "SCRIPT_DIR=%~dp0"
@@ -74,7 +84,7 @@ if "%LIBSCRIPT_DATA_DIR%"=="" (
         set "LIBSCRIPT_DATA_DIR=%TMP%\libscript_data"
     )
 )
-if "%DATA_DIR%"=="" set "DATA_DIR=%LIBSCRIPT_DATA_DIR%\%PACKAGE_NAME%"
+if "%DATA_DIR%"=="" set "DATA_DIR=%LIBSCRIPT_DATA_DIR%\!_PKG_DIR_SEG!"
 if "%BIN_DIR%"=="" set "BIN_DIR=%DATA_DIR%\bin"
 
 if "%LIBSCRIPT_LOG_DIR%"=="" if not "%LIBSCRIPT_LOGS_DIR%"=="" set "LIBSCRIPT_LOG_DIR=%LIBSCRIPT_LOGS_DIR%"
@@ -86,7 +96,7 @@ if "%LIBSCRIPT_LOG_DIR%"=="" (
     )
 )
 set "LIBSCRIPT_LOGS_DIR=%LIBSCRIPT_LOG_DIR%"
-if "%LOGS_DIR%"=="" set "LOGS_DIR=%LIBSCRIPT_LOG_DIR%\%PACKAGE_NAME%"
+if "%LOGS_DIR%"=="" set "LOGS_DIR=%LIBSCRIPT_LOG_DIR%\!_PKG_DIR_SEG!"
 
 if not exist "%DOWNLOAD_DIR%" mkdir "%DOWNLOAD_DIR%" >nul 2>&1
 if not exist "%DATA_DIR%" mkdir "%DATA_DIR%" >nul 2>&1

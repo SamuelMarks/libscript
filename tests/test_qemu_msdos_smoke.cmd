@@ -96,6 +96,9 @@ set "DOWNLOAD_DIR=!TEST_WORK!\DL"
 set "STACK="
 call "!LIBSCRIPT_ROOT_DIR!\libscript.cmd" depends jq
 if errorlevel 1 goto :fail_cleanup
+set "STACK="
+call "!LIBSCRIPT_ROOT_DIR!\libscript.cmd" depends jq
+if errorlevel 1 goto :fail_cleanup
 
 if not exist "!DOS_HOME!\JQ\1_8_2\bin\jq.exe" (
     echo [FAIL] Expected strict 8.3 path !DOS_HOME!\JQ\1_8_2\bin\jq.exe 1>&2
@@ -105,6 +108,12 @@ if not exist "!DOS_HOME!\JQ\ACTIVE.VER" (
     echo [FAIL] Expected !DOS_HOME!\JQ\ACTIVE.VER pointer in 8.3 mode 1>&2
     goto :fail_cleanup
 )
+if not exist "!DOS_HOME!\DATA\RECEIPTS\JQ\RECEIPT.JSN" (
+    echo [FAIL] Expected strict 8.3 receipt !DOS_HOME!\DATA\RECEIPTS\JQ\RECEIPT.JSN 1>&2
+    goto :fail_cleanup
+)
+call :verify_fat16_83_tree "!DOS_HOME!"
+if errorlevel 1 goto :fail_cleanup
 
 :: 3. Verify Watt-32 WATTCP.CFG online vs offline generation
 set "LIBSCRIPT_OFFLINE=1"
@@ -269,6 +278,56 @@ for %%S in (!_STEMS!) do (
     )
 )
 exit /b 1
+
+:: ## verify_fat16_83_tree
+:: Asserts every directory and filename inside %~1 obeys strict FAT16 8.3 naming.
+:verify_fat16_83_tree
+set "_V83_ROOT=%~f1"
+set "_V83_ERR=0"
+for /f "delims=" %%E in ('dir /b /s "!_V83_ROOT!" 2^>nul') do (
+    call :check_83_leaf "%%~nxE" "%%~fE"
+    if errorlevel 1 set "_V83_ERR=1"
+)
+exit /b !_V83_ERR!
+
+:: ## check_83_leaf
+:: Validates that a single path leaf (%~1) conforms to strict 8.3 base (1..8) and extension (0..3) lengths.
+:check_83_leaf
+set "_C83_LEAF=%~1"
+set "_C83_FULL=%~2"
+if "!_C83_LEAF!"=="" exit /b 0
+if "!_C83_LEAF:~0,1!"=="." (
+    echo [FAIL] Strict FAT16 8.3 violation ^(leading dot^): !_C83_FULL! 1>&2
+    exit /b 1
+)
+set "_C83_AFTER1=!_C83_LEAF:*.=!"
+if not "!_C83_AFTER1!"=="!_C83_LEAF!" (
+    if not "!_C83_AFTER1:.=!"=="!_C83_AFTER1!" (
+        echo [FAIL] Strict FAT16 8.3 violation ^(multiple dots^): !_C83_FULL! 1>&2
+        exit /b 1
+    )
+)
+set "_C83_S1="
+set "_C83_S2="
+set "_C83_S3="
+for /f "tokens=1,2,3 delims=." %%A in ("!_C83_LEAF!") do (
+    set "_C83_S1=%%A"
+    set "_C83_S2=%%B"
+    set "_C83_S3=%%C"
+)
+if not "!_C83_S3!"=="" (
+    echo [FAIL] Strict FAT16 8.3 violation ^(multiple dots^): !_C83_FULL! 1>&2
+    exit /b 1
+)
+if not "!_C83_S1:~8,1!"=="" (
+    echo [FAIL] Strict FAT16 8.3 violation ^(stem ^> 8 chars^): !_C83_FULL! 1>&2
+    exit /b 1
+)
+if not "!_C83_S2:~3,1!"=="" (
+    echo [FAIL] Strict FAT16 8.3 violation ^(extension ^> 3 chars^): !_C83_FULL! 1>&2
+    exit /b 1
+)
+exit /b 0
 
 :: ## fail_cleanup
 :: Removes temporary test artifacts and exits with status 1.

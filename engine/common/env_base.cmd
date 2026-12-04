@@ -96,10 +96,20 @@ if not "!_EB_PKG!"=="" if /i not "!_EB_PKG!"=="_common" if /i not "!_EB_PKG!"=="
     if /i "%LIBSCRIPT_CLI_VARIANT%"=="distro" set "_EB_PREFER_DISTRO=1"
     if /i "%LIBSCRIPT_VARIANT%"=="distro" set "_EB_PREFER_DISTRO=1"
     for %%V in ("!_EB_PKG_UP!_VARIANT") do if /i "!%%~V!"=="distro" set "_EB_PREFER_DISTRO=1"
+    set "DOS83_COMP=!_EB_PKG!"
+    if exist "!LIBSCRIPT_ROOT_DIR!\engine\common\dos_83.cmd" (
+        set "_EB_D83_ST=!STACK!"
+        set "STACK="
+        call "!LIBSCRIPT_ROOT_DIR!\engine\common\dos_83.cmd" :libscript_dos83_comp "!_EB_PKG!" >nul 2>&1
+        set "STACK=!_EB_D83_ST!"
+    )
     set "_EB_RCPT=!LIBSCRIPT_DATA_DIR!"
     if "!_EB_RCPT!"=="" set "_EB_RCPT=!LIBSCRIPT_HOME!\data"
     if exist "!_EB_RCPT!\receipts\!_EB_PKG!\install_receipt.json" (
         findstr /I /C:"\"variant\": \"distro\"" "!_EB_RCPT!\receipts\!_EB_PKG!\install_receipt.json" >nul 2>&1
+        if not errorlevel 1 set "_EB_PREFER_DISTRO=1"
+    ) else if exist "!LIBSCRIPT_HOME!\DATA\RECEIPTS\!DOS83_COMP!\RECEIPT.JSN" (
+        findstr /I /C:"\"variant\":\"distro\"" /C:"\"variant\": \"distro\"" "!LIBSCRIPT_HOME!\DATA\RECEIPTS\!DOS83_COMP!\RECEIPT.JSN" >nul 2>&1
         if not errorlevel 1 set "_EB_PREFER_DISTRO=1"
     )
 
@@ -110,10 +120,6 @@ if not "!_EB_PKG!"=="" if /i not "!_EB_PKG!"=="_common" if /i not "!_EB_PKG!"=="
     )
 
     if "!_EB_ADDED!"=="0" (
-        set "DOS83_COMP=!_EB_PKG!"
-        if exist "!LIBSCRIPT_ROOT_DIR!\engine\common\dos_83.cmd" (
-            call "!LIBSCRIPT_ROOT_DIR!\engine\common\dos_83.cmd" :libscript_dos83_comp "!_EB_PKG!" >nul 2>&1
-        )
         set "_EB_ACT_VER="
         if exist "!LIBSCRIPT_HOME!\!DOS83_COMP!\ACTIVE.VER" set /p _EB_ACT_VER=<"!LIBSCRIPT_HOME!\!DOS83_COMP!\ACTIVE.VER"
         for %%C in ("!LIBSCRIPT_HOME!\!DOS83_COMP!\!_EB_VER!\bin" "!LIBSCRIPT_HOME!\!DOS83_COMP!\!_EB_ACT_VER!\bin" "!LIBSCRIPT_HOME!\!DOS83_COMP!\default\bin" "!LIBSCRIPT_HOME!\!_EB_PKG!\!_EB_VER!\bin" "!LIBSCRIPT_HOME!\!_EB_PKG!\v!_EB_VER!\bin" "!LIBSCRIPT_HOME!\!_EB_PKG!\default\bin" "!LIBSCRIPT_HOME!\!_EB_PKG!\latest\bin") do (

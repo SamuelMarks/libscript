@@ -101,7 +101,7 @@ ssh "root@${HOST}" << 'EOF'
   mkdir -p /etc/cni/net.d /opt/cni/bin /var/lib/kubelet /var/lib/kube-proxy /var/lib/kubernetes /var/run/kubernetes
   cp -f crictl kube-proxy kubelet runc /usr/local/bin/ || true
   cp -f containerd containerd-shim-runc-v2 containerd-stress /bin/ || true
-  cp -rf cni-plugins/* /opt/cni/bin/ || true
+  cp -Rf cni-plugins/* /opt/cni/bin/ || true
   cp -f 10-bridge.conf 99-loopback.conf /etc/cni/net.d/ || true
   modprobe br-netfilter || true
   modprobe x_tables || true

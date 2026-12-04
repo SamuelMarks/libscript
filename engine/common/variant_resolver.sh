@@ -29,7 +29,7 @@ SCRIPT_DIR=$(cd -- "$(dirname -- "${THIS_FILE}")" && pwd)
 : "${LIBSCRIPT_ROOT_DIR:=$(d="$SCRIPT_DIR"; while [ ! -f "$d/libscript.sh" ]; do n="${d%/*}"; [ -z "$n" ] && n="/"; [ "$d" = "$n" ] && break; d="$n"; done; printf '%s\n' "$d")}"
 export LIBSCRIPT_ROOT_DIR
 
-for _vr_lib in 'engine/common/log.sh' 'engine/common/os_info.sh' 'engine/common/pkg_mapper.sh'; do
+for _vr_lib in 'engine/common/log.sh' 'engine/common/os_info.sh' 'engine/common/dos_83.sh' 'engine/common/pkg_mapper.sh'; do
   SCRIPT_NAME="${LIBSCRIPT_ROOT_DIR}/${_vr_lib}"
   export SCRIPT_NAME
   # shellcheck disable=SC1090,SC1091
@@ -935,9 +935,15 @@ libscript_resolve_distro_paths() {
 }
 
 # ## libscript_receipt_path
-# Returns the canonical installation receipt JSON path for <component>.
+# Returns the canonical installation receipt JSON path for <component> (mapping to strict FAT16 8.3 DATA/RECEIPTS/<COMP83>/RECEIPT.JSN on MS-DOS).
 libscript_receipt_path() {
   _lrp_comp=$(libscript_canonical_component "${1:-}")
+  if type libscript_dos83_enabled >/dev/null 2>&1 && libscript_dos83_enabled; then
+    _lrp_d83=$(libscript_dos83_comp "$_lrp_comp")
+    _lrp_data="${LIBSCRIPT_DATA_DIR:-${LIBSCRIPT_HOME:-${HOME:-/root}/.libscript}/DATA}"
+    printf '%s\n' "${_lrp_data}/RECEIPTS/${_lrp_d83}/RECEIPT.JSN"
+    return 0
+  fi
   _lrp_data="${LIBSCRIPT_DATA_DIR:-${LIBSCRIPT_HOME:-${HOME:-/root}/.libscript}/data}"
   printf '%s\n' "${_lrp_data}/receipts/${_lrp_comp}/install_receipt.json"
 }
@@ -1010,7 +1016,11 @@ libscript_write_install_receipt() {
   [ "$_wir_pre" = '0' ] && _wir_pre='false'
   [ "$_wir_pre" != 'true' ] && _wir_pre='false'
 
-  _wir_tmp="${_wir_dst}.tmp.$$"
+  if type libscript_dos83_enabled >/dev/null 2>&1 && libscript_dos83_enabled; then
+    _wir_tmp="${_wir_dir}/RECEIPT.TMP"
+  else
+    _wir_tmp="${_wir_dst}.tmp.$$"
+  fi
   if _vr_ensure_jq; then
     # shellcheck disable=SC2016
     _vr_jq_lf -n \

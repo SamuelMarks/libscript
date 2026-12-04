@@ -439,12 +439,12 @@ libscript_install_component_dep() {
   if [ -n "$_lic_applet" ]; then
     (
       unset SCRIPT_NAME || true
-      env STACK='' _LS_ACTIVE_COMP_DEPS="${_lic_next_active}" LIBSCRIPT_DEFAULT_INSTALL_METHOD='libscript_native' "${_lic_prefix}_INSTALL_METHOD=libscript_native" FREEBSD_USR_BIN_APPLET="$_lic_applet" ACTION='install' "${_lic_setup}"
+      env STACK='' PACKAGE_NAME="${_lic_comp}" _LS_ACTIVE_COMP_DEPS="${_lic_next_active}" LIBSCRIPT_DEFAULT_INSTALL_METHOD='libscript_native' "${_lic_prefix}_INSTALL_METHOD=libscript_native" FREEBSD_USR_BIN_APPLET="$_lic_applet" ACTION='install' "${_lic_setup}"
     ) || return 1
   else
     (
       unset SCRIPT_NAME || true
-      env STACK='' _LS_ACTIVE_COMP_DEPS="${_lic_next_active}" LIBSCRIPT_DEFAULT_INSTALL_METHOD='libscript_native' "${_lic_prefix}_INSTALL_METHOD=libscript_native" ACTION='install' "${_lic_setup}"
+      env STACK='' PACKAGE_NAME="${_lic_comp}" _LS_ACTIVE_COMP_DEPS="${_lic_next_active}" LIBSCRIPT_DEFAULT_INSTALL_METHOD='libscript_native' "${_lic_prefix}_INSTALL_METHOD=libscript_native" ACTION='install' "${_lic_setup}"
     ) || return 1
   fi
 

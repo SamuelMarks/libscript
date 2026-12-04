@@ -34,9 +34,12 @@ libscript_dos83_enabled() {
   if [ "${LIBSCRIPT_DOS_83:-}" = '0' ]; then
     return 1
   fi
-  if [ "${LIBSCRIPT_DOS_83:-0}" = '1' ] || [ "${IS_MSDOS:-0}" = '1' ] || [ "${TARGET_OS:-}" = 'msdos' ]; then
+  if [ "${LIBSCRIPT_DOS_83:-0}" = '1' ] || [ "${IS_MSDOS:-0}" = '1' ]; then
     return 0
   fi
+  case "${TARGET_OS:-${LIBSCRIPT_TARGET_OS:-}}" in
+    msdos|dos|dos32) return 0 ;;
+  esac
   return 1
 }
 
@@ -47,7 +50,7 @@ libscript_dos83_home() {
     printf '%s\n' "${LIBSCRIPT_HOME}"
     return 0
   fi
-  if [ "${IS_MSDOS:-0}" = '1' ] || [ "${TARGET_OS:-}" = 'msdos' ] || [ "${LIBSCRIPT_DOS_83:-0}" = '1' ]; then
+  if libscript_dos83_enabled; then
     case "${UNAME:-}" in
       MS-DOS*|DOS*|FreeDOS*|DJGPP*|Windows_NT|MINGW*|MSYS*|CYGWIN*)
         printf '%s\n' 'C:\LIBSCRIP'

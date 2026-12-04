@@ -137,9 +137,9 @@ case "$ACTION" in
             elif case "$cache_file" in *.zip) true;; *) false;; esac; then
               unzip -q -o "$cache_file" -d "${TARGET_DIR}" || true
               if [ -d "${TARGET_DIR}/Memcached-${EXACT_VERSION}-win64/bin" ]; then
-                (set +f; cp -r "${TARGET_DIR}/Memcached-${EXACT_VERSION}-win64/bin/"* "${TARGET_DIR}/bin/" 2>/dev/null || true)
+                (set +f; cp -R "${TARGET_DIR}/Memcached-${EXACT_VERSION}-win64/bin/"* "${TARGET_DIR}/bin/" 2>/dev/null || true)
               elif (set +f; set -- "${TARGET_DIR}"/Memcached-*-win64/bin; [ -d "${1:-}" ]); then
-                (set +f; cp -r "${TARGET_DIR}"/Memcached-*-win64/bin/* "${TARGET_DIR}/bin/" 2>/dev/null || true)
+                (set +f; cp -R "${TARGET_DIR}"/Memcached-*-win64/bin/* "${TARGET_DIR}/bin/" 2>/dev/null || true)
               fi
             else
               cp "$cache_file" "${TARGET_DIR}/bin/memcached" || true
@@ -155,9 +155,9 @@ case "$ACTION" in
             elif case "${MEMCACHED_DOWNLOAD_URL:-}" in *.zip) true;; *) false;; esac; then
               unzip -q -o "${TEMP_FILE}" -d "${TARGET_DIR}" || true
               if [ -d "${TARGET_DIR}/Memcached-${EXACT_VERSION}-win64/bin" ]; then
-                (set +f; cp -r "${TARGET_DIR}/Memcached-${EXACT_VERSION}-win64/bin/"* "${TARGET_DIR}/bin/" 2>/dev/null || true)
+                (set +f; cp -R "${TARGET_DIR}/Memcached-${EXACT_VERSION}-win64/bin/"* "${TARGET_DIR}/bin/" 2>/dev/null || true)
               elif (set +f; set -- "${TARGET_DIR}"/Memcached-*-win64/bin; [ -d "${1:-}" ]); then
-                (set +f; cp -r "${TARGET_DIR}"/Memcached-*-win64/bin/* "${TARGET_DIR}/bin/" 2>/dev/null || true)
+                (set +f; cp -R "${TARGET_DIR}"/Memcached-*-win64/bin/* "${TARGET_DIR}/bin/" 2>/dev/null || true)
               fi
             else
               cp "${TEMP_FILE}" "${TARGET_DIR}/bin/memcached" || true

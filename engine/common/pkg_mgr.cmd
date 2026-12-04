@@ -374,6 +374,8 @@ set "_lic_prev_active=%_LS_ACTIVE_COMP_DEPS%"
 set "_LS_ACTIVE_COMP_DEPS=%_LS_ACTIVE_COMP_DEPS%:!_lic_comp!:"
 set "_lic_saved_def_im=%LIBSCRIPT_DEFAULT_INSTALL_METHOD%"
 set "_lic_saved_app=%FREEBSD_USR_BIN_APPLET%"
+set "_lic_saved_pkg=%PACKAGE_NAME%"
+set "PACKAGE_NAME=!_lic_comp!"
 set "LIBSCRIPT_DEFAULT_INSTALL_METHOD=libscript_native"
 set "JQ_INSTALL_METHOD=libscript_native"
 set "GAWK_INSTALL_METHOD=libscript_native"
@@ -392,6 +394,7 @@ set "_lic_rc=!errorlevel!"
 set "_LS_ACTIVE_COMP_DEPS=!_lic_prev_active!"
 set "LIBSCRIPT_DEFAULT_INSTALL_METHOD=!_lic_saved_def_im!"
 set "FREEBSD_USR_BIN_APPLET=!_lic_saved_app!"
+set "PACKAGE_NAME=!_lic_saved_pkg!"
 if "!_lic_rc!" neq "0" exit /b !_lic_rc!
 
 for %%V in (default latest) do (

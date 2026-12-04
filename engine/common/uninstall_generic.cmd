@@ -113,6 +113,10 @@ if not "%VERSION%"=="" (
     if "%LIBSCRIPT_HOME%"=="" set "TARGET_DIR=%USERPROFILE%\.libscript\%COMPONENT_NAME%"
     echo Removing all native installations of %COMPONENT_NAME%...
     if exist "!TARGET_DIR!" rmdir /s /q "!TARGET_DIR!"
+    if exist "!VR_CMD!" (
+        call "!VR_CMD!" :libscript_receipt_path "!COMPONENT_NAME!" >nul 2>&1
+        if exist "!RECEIPT_PATH!" del /f /q "!RECEIPT_PATH!" >nul 2>&1
+    )
 )
 set "STACK="
 call "!LIBSCRIPT_ROOT_DIR!\engine\common\versioning.cmd" :libscript_cleanup_active_bin "%COMPONENT_NAME%"

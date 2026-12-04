@@ -194,6 +194,13 @@ env LIBSCRIPT_TARGET_OS='msdos' LIBSCRIPT_DOS_83='1' LIBSCRIPT_OFFLINE='1' \
   SQLITE_TOOLS_VERSION='3.47.2' \
   "${LIBSCRIPT_ROOT_DIR}/libscript.sh" install sqlite-tools 3.47.2
 
+# Verify 2x idempotency of MS-DOS 8.3 staging & receipt recording
+env LIBSCRIPT_TARGET_OS='msdos' LIBSCRIPT_DOS_83='1' LIBSCRIPT_OFFLINE='1' \
+  LIBSCRIPT_HOME="${DOS_HOME}" DOWNLOAD_DIR="${DL_FIX}" \
+  SQLITE_TOOLS_DOWNLOAD_URL="file://${DL_FIX}/sqlite-tools/sqlite-tools-3.47.2-dos32.zip" \
+  SQLITE_TOOLS_VERSION='3.47.2' \
+  "${LIBSCRIPT_ROOT_DIR}/libscript.sh" install sqlite-tools 3.47.2
+
 env LIBSCRIPT_TARGET_OS='msdos' LIBSCRIPT_DOS_83='1' LIBSCRIPT_OFFLINE='1' \
   LIBSCRIPT_HOME="${DOS_HOME}" DASH_INSTALL_METHOD='from-source' \
   "${LIBSCRIPT_ROOT_DIR}/libscript.sh" install dash 0.5.12
@@ -203,6 +210,8 @@ env LIBSCRIPT_TARGET_OS='msdos' LIBSCRIPT_DOS_83='1' LIBSCRIPT_OFFLINE='1' \
 [ -f "${DOS_HOME}/SQLITETL/3_47_2/bin/sqlite3.exe" ] || fail_smoke 'Expected SQLITETL/3_47_2/bin/sqlite3.exe in 8.3 mode'
 [ -f "${DOS_HOME}/WINCMDRS/ACTIVE.VER" ] || fail_smoke 'Expected WINCMDRS/ACTIVE.VER pointer in 8.3 mode'
 [ -f "${DOS_HOME}/GAWK/5_4_60/bin/DOS32A.EXE" ] || fail_smoke 'Expected co-staged DOS32A.EXE in GAWK/5_4_60/bin'
+[ -f "${DOS_HOME}/DATA/RECEIPTS/SQLITETL/RECEIPT.JSN" ] || fail_smoke 'Expected 8.3 receipt DATA/RECEIPTS/SQLITETL/RECEIPT.JSN'
+[ ! -e "${DOS_HOME}/DATA/RECEIPTS/LIBSCRIP" ] || fail_smoke 'Unexpected cwd-derived LIBSCRIP receipt directory'
 
 verify_fat16_83_tree "${DOS_HOME}"
 

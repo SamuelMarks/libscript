@@ -61,7 +61,7 @@ if "%~1"=="" (
 if /i "%~1"=="--help" goto :show_help
 if /i "%~1"=="-h" goto :show_help
 
-call %1 "%~2" "%~3" "%~4" "%~5" "%~6"
+call %1 "%~2" "%~3" "%~4" "%~5" "%~6" "%~7" "%~8"
 set "_VR_RC=!ERRORLEVEL!"
 endlocal & (
     set "LIBSCRIPT_WINNING_POLICY=%LIBSCRIPT_WINNING_POLICY%"
@@ -612,19 +612,43 @@ for /f "usebackq tokens=1,2,3,4,5,6 delims=	" %%A in (`jq -r --arg c "!_RDP_CMP!
 exit /b 0
 
 :: ## libscript_receipt_path
-:: Resolves the canonical install_receipt.json path on Windows for component (%1).
+:: Resolves the canonical install_receipt.json path on Windows (or strict FAT16 8.3 DATA\RECEIPTS\<COMP83>\RECEIPT.JSN on MS-DOS) for component (%1).
 :libscript_receipt_path
 call :canonical_comp "%~1"
 set "_LRP_CMP=!_CC_OUT!"
-set "_LRP_DATA=!LIBSCRIPT_DATA_DIR!"
-if "!_LRP_DATA!"=="" (
-    if defined LIBSCRIPT_HOME (
-        set "_LRP_DATA=!LIBSCRIPT_HOME!\data"
-    ) else (
-        set "_LRP_DATA=%USERPROFILE%\.libscript\data"
-    )
+set "_LRP_IS_83=0"
+if exist "!LIBSCRIPT_ROOT_DIR!\engine\common\dos_83.cmd" (
+    set "_LRP_SAVED_ST=!STACK!"
+    set "STACK="
+    call "!LIBSCRIPT_ROOT_DIR!\engine\common\dos_83.cmd" :libscript_dos83_enabled
+    if not errorlevel 1 set "_LRP_IS_83=1"
+    set "STACK=!_LRP_SAVED_ST!"
 )
-set "RECEIPT_PATH=!_LRP_DATA!\receipts\!_LRP_CMP!\install_receipt.json"
+set "_LRP_DATA=!LIBSCRIPT_DATA_DIR!"
+if "!_LRP_IS_83!"=="1" (
+    set "DOS83_COMP=!_LRP_CMP!"
+    set "_LRP_SAVED_ST=!STACK!"
+    set "STACK="
+    call "!LIBSCRIPT_ROOT_DIR!\engine\common\dos_83.cmd" :libscript_dos83_comp "!_LRP_CMP!" >nul 2>&1
+    set "STACK=!_LRP_SAVED_ST!"
+    if "!_LRP_DATA!"=="" (
+        if defined LIBSCRIPT_HOME (
+            set "_LRP_DATA=!LIBSCRIPT_HOME!\DATA"
+        ) else (
+            set "_LRP_DATA=C:\LIBSCRIP\DATA"
+        )
+    )
+    set "RECEIPT_PATH=!_LRP_DATA!\RECEIPTS\!DOS83_COMP!\RECEIPT.JSN"
+) else (
+    if "!_LRP_DATA!"=="" (
+        if defined LIBSCRIPT_HOME (
+            set "_LRP_DATA=!LIBSCRIPT_HOME!\data"
+        ) else (
+            set "_LRP_DATA=%USERPROFILE%\.libscript\data"
+        )
+    )
+    set "RECEIPT_PATH=!_LRP_DATA!\receipts\!_LRP_CMP!\install_receipt.json"
+)
 echo(!RECEIPT_PATH!
 exit /b 0
 
@@ -677,7 +701,11 @@ if exist "!RECEIPT_PATH!" (
     )
 )
 
-set "_WIR_TMP=!RECEIPT_PATH!.tmp.!RANDOM!"
+if "!_LRP_IS_83!"=="1" (
+    set "_WIR_TMP=!_WIR_DIR!\RECEIPT.TMP"
+) else (
+    set "_WIR_TMP=!RECEIPT_PATH!.tmp.!RANDOM!"
+)
 call :ensure_jq
 if not errorlevel 1 (
     jq -n --arg comp "!_WIR_CMP!" --arg var "!_WIR_VAR!" --arg ver "!_WIR_VER!" --arg pm "!_WIR_PM!" --arg pkgs "!_WIR_PKGS!" --arg svc "!_WIR_SVC!" --argjson pre "!_WIR_PRE!" "{component:$comp,variant:$var,version:$ver,pkg_mgr:$pm,native_packages:(if $pkgs == \"\" then [] else ($pkgs | split(\" \") | map(select(length > 0))) end),service_unit:$svc,preexisting:$pre}" > "!_WIR_TMP!"

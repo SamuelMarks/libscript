@@ -144,7 +144,7 @@ migrate_legacy_ollama_models() {
             if command -v rsync >/dev/null 2>&1; then
               priv rsync -a "${_mlom_legacy}/${_mlom_sub}/" "${_mlom_dest}/${_mlom_sub}/" 2>/dev/null || true
             else
-              priv cp -rn "${_mlom_legacy}/${_mlom_sub}/." "${_mlom_dest}/${_mlom_sub}/" 2>/dev/null || priv cp -r "${_mlom_legacy}/${_mlom_sub}/." "${_mlom_dest}/${_mlom_sub}/" 2>/dev/null || true
+              priv cp -Rn "${_mlom_legacy}/${_mlom_sub}/." "${_mlom_dest}/${_mlom_sub}/" 2>/dev/null || priv cp -R "${_mlom_legacy}/${_mlom_sub}/." "${_mlom_dest}/${_mlom_sub}/" 2>/dev/null || true
             fi
           fi
         done
