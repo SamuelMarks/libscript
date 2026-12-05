@@ -144,7 +144,8 @@ if "!DEPS_COUNT!"=="0" (
 
 call :sanitize_slug "!APP_NAME!"
 set "APP_SLUG=!SLUG_OUT!"
-set "IPS_VER=!APP_VERSION:v=!"
+set "IPS_VER="
+if defined APP_VERSION set "IPS_VER=!APP_VERSION:v=!"
 if "!IPS_VER!"=="" set "IPS_VER=1.0.0"
 
 for %%F in ("!OUT_FILE!") do set "_BASE_OUT=%%~nxF"
@@ -238,6 +239,7 @@ exit /b 0
 :process_p5p_dep
 set "_PD_COMP=%~1"
 set "_PD_VER=%~2"
+if "!_PD_VER!"=="" set "_PD_VER=latest"
 call "!VR_CMD!" :libscript_resolve_variant "!_PD_COMP!" "!_PD_VER!" "package"
 if /i "!LIBSCRIPT_WINNING_VARIANT!"=="distro" (
     call "!VR_CMD!" :libscript_resolve_distro_pkg_spec "!_PD_COMP!" "!_PD_VER!" "omnios" "!_P5P_PM!"

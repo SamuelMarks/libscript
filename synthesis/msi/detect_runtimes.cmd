@@ -85,7 +85,15 @@ if "!FOUND_MYSQL!"=="" (
 )
 
 if "!EMIT_JSON!"=="1" (
-    echo {"python":"!FOUND_PY:\=\\!","nodejs":"!FOUND_NODE:\=\\!","postgres":"!FOUND_PG:\=\\!","mysql":"!FOUND_MYSQL:\=\\!"}
+    set "_JSON_PY="
+    if defined FOUND_PY set "_JSON_PY=!FOUND_PY:\=\\!"
+    set "_JSON_NODE="
+    if defined FOUND_NODE set "_JSON_NODE=!FOUND_NODE:\=\\!"
+    set "_JSON_PG="
+    if defined FOUND_PG set "_JSON_PG=!FOUND_PG:\=\\!"
+    set "_JSON_MYSQL="
+    if defined FOUND_MYSQL set "_JSON_MYSQL=!FOUND_MYSQL:\=\\!"
+    echo {"python":"!_JSON_PY!","nodejs":"!_JSON_NODE!","postgres":"!_JSON_PG!","mysql":"!_JSON_MYSQL!"}
 ) else (
     if defined FOUND_PY echo Detected Python: !FOUND_PY!
     if defined FOUND_NODE echo Detected Node.js: !FOUND_NODE!

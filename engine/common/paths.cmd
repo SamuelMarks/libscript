@@ -63,7 +63,10 @@ if "%PACKAGE_NAME%"=="" (
 
 set "DOS83_COMP=!PACKAGE_NAME!"
 if exist "!LIBSCRIPT_ROOT_DIR!\engine\common\dos_83.cmd" (
+    set "_PTH_D83_ST=!STACK!"
+    set "STACK="
     call "!LIBSCRIPT_ROOT_DIR!\engine\common\dos_83.cmd" :libscript_dos83_comp "!PACKAGE_NAME!" >nul 2>&1
+    set "STACK=!_PTH_D83_ST!"
 )
 set "_PKG_DIR_SEG=!DOS83_COMP!"
 

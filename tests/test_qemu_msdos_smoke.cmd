@@ -56,6 +56,7 @@ goto :find_root
 
 set "SMOKE_MODE=auto"
 if not defined BENTO_DIR set "BENTO_DIR=%LIBSCRIPT_ROOT_DIR%\..\bento"
+if /i "%~1"=="--check-83-leaf" goto :cli_check_83_leaf
 
 call :parse_smoke_args %*
 if errorlevel 2 exit /b 0
@@ -113,6 +114,8 @@ if not exist "!DOS_HOME!\DATA\RECEIPTS\JQ\RECEIPT.JSN" (
     goto :fail_cleanup
 )
 call :verify_fat16_83_tree "!DOS_HOME!"
+if errorlevel 1 goto :fail_cleanup
+call :self_test_check_83_leaf
 if errorlevel 1 goto :fail_cleanup
 
 :: 3. Verify Watt-32 WATTCP.CFG online vs offline generation
@@ -290,44 +293,97 @@ for /f "delims=" %%E in ('dir /b /s "!_V83_ROOT!" 2^>nul') do (
 )
 exit /b !_V83_ERR!
 
+:: ## cli_check_83_leaf
+:: CLI entrypoint for unit-testing :check_83_leaf directly via cmd.exe or ls-wincmd.
+:cli_check_83_leaf
+call :check_83_leaf "%~2" "%~3"
+exit /b !ERRORLEVEL!
+
+:: ## self_test_check_83_leaf
+:: Regression-tests :check_83_leaf against valid extensionless/dotted 8.3 names and invalid FAT16 violations.
+:self_test_check_83_leaf
+for %%V in ("bin" "BINOWNER" "1_8_2" "jq.exe" "RECEIPT.JSN" "ACTIVE.VER" "README.") do (
+    call :check_83_leaf "%%~V" "%%~V"
+    if errorlevel 1 (
+        echo [FAIL] Expected valid FAT16 8.3 leaf %%~V to pass :check_83_leaf 1>&2
+        exit /b 1
+    )
+)
+for %%I in (".GIT" "ARCHITECT.EXE" "ARCHITECT" "RECEIPT.JSON" "1.8.2" "FOO..BAR") do (
+    call :check_83_leaf "%%~I" "%%~I" 2>nul
+    if not errorlevel 1 (
+        echo [FAIL] Expected invalid FAT16 8.3 leaf %%~I to fail :check_83_leaf 1>&2
+        exit /b 1
+    )
+)
+exit /b 0
+
 :: ## check_83_leaf
 :: Validates that a single path leaf (%~1) conforms to strict 8.3 base (1..8) and extension (0..3) lengths.
 :check_83_leaf
 set "_C83_LEAF=%~1"
 set "_C83_FULL=%~2"
+if "!_C83_FULL!"=="" set "_C83_FULL=!_C83_LEAF!"
 if "!_C83_LEAF!"=="" exit /b 0
-if "!_C83_LEAF:~0,1!"=="." (
-    echo [FAIL] Strict FAT16 8.3 violation ^(leading dot^): !_C83_FULL! 1>&2
-    exit /b 1
-)
+if "!_C83_LEAF:~0,1!"=="." goto :c83_err_leading_dot
 set "_C83_AFTER1=!_C83_LEAF:*.=!"
-if not "!_C83_AFTER1!"=="!_C83_LEAF!" (
-    if not "!_C83_AFTER1:.=!"=="!_C83_AFTER1!" (
-        echo [FAIL] Strict FAT16 8.3 violation ^(multiple dots^): !_C83_FULL! 1>&2
-        exit /b 1
-    )
-)
-set "_C83_S1="
-set "_C83_S2="
-set "_C83_S3="
-for /f "tokens=1,2,3 delims=." %%A in ("!_C83_LEAF!") do (
-    set "_C83_S1=%%A"
-    set "_C83_S2=%%B"
-    set "_C83_S3=%%C"
-)
-if not "!_C83_S3!"=="" (
-    echo [FAIL] Strict FAT16 8.3 violation ^(multiple dots^): !_C83_FULL! 1>&2
-    exit /b 1
-)
-if not "!_C83_S1:~8,1!"=="" (
-    echo [FAIL] Strict FAT16 8.3 violation ^(stem ^> 8 chars^): !_C83_FULL! 1>&2
-    exit /b 1
-)
-if not "!_C83_S2:~3,1!"=="" (
-    echo [FAIL] Strict FAT16 8.3 violation ^(extension ^> 3 chars^): !_C83_FULL! 1>&2
-    exit /b 1
-)
+if "!_C83_AFTER1!"=="!_C83_LEAF!" goto :c83_check_no_ext
+if not defined _C83_AFTER1 goto :c83_trailing_dot
+if not "!_C83_AFTER1:.=!"=="!_C83_AFTER1!" goto :c83_err_multi_dots
+if not "!_C83_AFTER1:~3,1!"=="" goto :c83_err_ext_len
+if "!_C83_AFTER1:~1,1!"=="" set "_C83_STEM=!_C83_LEAF:~0,-2!"
+if not "!_C83_AFTER1:~1,1!"=="" if "!_C83_AFTER1:~2,1!"=="" set "_C83_STEM=!_C83_LEAF:~0,-3!"
+if not "!_C83_AFTER1:~2,1!"=="" set "_C83_STEM=!_C83_LEAF:~0,-4!"
+goto :c83_check_stem
+
+:: ## c83_trailing_dot
+:: Extracts the stem when a leaf ends with a single trailing dot (0-char extension).
+:c83_trailing_dot
+set "_C83_STEM=!_C83_LEAF:~0,-1!"
+goto :c83_check_stem
+
+:: ## c83_check_no_ext
+:: Validates stem length (1..8) when a leaf contains no extension separator dot.
+:c83_check_no_ext
+set "_C83_STEM=!_C83_LEAF!"
+goto :c83_check_stem
+
+:: ## c83_check_stem
+:: Asserts the resolved 8.3 stem is non-empty and at most 8 characters long.
+:c83_check_stem
+if not defined _C83_STEM goto :c83_err_empty_stem
+if not "!_C83_STEM:~8,1!"=="" goto :c83_err_stem_len
 exit /b 0
+
+:: ## c83_err_leading_dot
+:: Reports a leading-dot FAT16 8.3 violation and returns exit code 1.
+:c83_err_leading_dot
+echo [FAIL] Strict FAT16 8.3 violation ^(leading dot^): !_C83_FULL! 1>&2
+exit /b 1
+
+:: ## c83_err_multi_dots
+:: Reports a multi-dot FAT16 8.3 violation and returns exit code 1.
+:c83_err_multi_dots
+echo [FAIL] Strict FAT16 8.3 violation ^(multiple dots^): !_C83_FULL! 1>&2
+exit /b 1
+
+:: ## c83_err_ext_len
+:: Reports an extension-length (> 3 chars) FAT16 8.3 violation and returns exit code 1.
+:c83_err_ext_len
+echo [FAIL] Strict FAT16 8.3 violation ^(extension ^> 3 chars^): !_C83_FULL! 1>&2
+exit /b 1
+
+:: ## c83_err_empty_stem
+:: Reports an empty-stem FAT16 8.3 violation and returns exit code 1.
+:c83_err_empty_stem
+echo [FAIL] Strict FAT16 8.3 violation ^(empty stem^): !_C83_FULL! 1>&2
+exit /b 1
+
+:: ## c83_err_stem_len
+:: Reports a stem-length (> 8 chars) FAT16 8.3 violation and returns exit code 1.
+:c83_err_stem_len
+echo [FAIL] Strict FAT16 8.3 violation ^(stem ^> 8 chars^): !_C83_FULL! 1>&2
+exit /b 1
 
 :: ## fail_cleanup
 :: Removes temporary test artifacts and exits with status 1.

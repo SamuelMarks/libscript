@@ -34,6 +34,50 @@ show_smoke_usage() {
   printf 'Usage: %s [--use-bento-disk|--use-bento-vagrant|--synthetic-only] [--bento-dir <path>]\n' "${THIS_FILE}"
 }
 
+# ## check_83_leaf
+# Validates that a single path leaf ($1) conforms to strict FAT16 8.3 base (1..8) and extension (0..3) lengths.
+check_83_leaf() {
+  _c83_leaf="${1:-}"
+  _c83_full="${2:-${_c83_leaf}}"
+  [ -n "${_c83_leaf}" ] || return 0
+  case "${_c83_leaf}" in
+    .*)
+      printf '[FAIL] Strict FAT16 8.3 violation (leading dot): %s\n' "${_c83_full}" >&2
+      return 1
+      ;;
+  esac
+  case "${_c83_leaf}" in
+    *.*.*)
+      printf '[FAIL] Strict FAT16 8.3 violation (multiple dots): %s\n' "${_c83_full}" >&2
+      return 1
+      ;;
+    *.*)
+      _c83_stem="${_c83_leaf%%.*}"
+      _c83_ext="${_c83_leaf#*.}"
+      if [ -z "${_c83_stem}" ] || [ "${#_c83_stem}" -gt 8 ]; then
+        printf '[FAIL] Strict FAT16 8.3 violation (stem > 8 chars): %s\n' "${_c83_full}" >&2
+        return 1
+      fi
+      if [ "${#_c83_ext}" -gt 3 ]; then
+        printf '[FAIL] Strict FAT16 8.3 violation (extension > 3 chars): %s\n' "${_c83_full}" >&2
+        return 1
+      fi
+      ;;
+    *)
+      if [ "${#_c83_leaf}" -gt 8 ]; then
+        printf '[FAIL] Strict FAT16 8.3 violation (stem > 8 chars): %s\n' "${_c83_full}" >&2
+        return 1
+      fi
+      ;;
+  esac
+  return 0
+}
+
+if [ "${1:-}" = '--check-83-leaf' ]; then
+  check_83_leaf "${2:-}" "${3:-}"
+  exit $?
+fi
+
 while [ $# -gt 0 ]; do
   case "$1" in
     --use-bento-disk) SMOKE_MODE='bento-disk'; shift ;;
@@ -227,15 +271,30 @@ cat << 'EOF_BAT_FIX' > "${TEST_WORK}/FIXTURE.CMD"
 setlocal EnableDelayedExpansion
 set "RAW_PATH=freebsd/usr/bin"
 set "NORM=!RAW_PATH:/=\!"
+set "UNDEF_EXT="
+set "UNDEF_MOD=!UNDEF_EXT:~3,1!"
 call :emit_tag "DOS32A"
 exit /b 0
 :emit_tag
-echo [%~1] !NORM!
+echo [%~1] !NORM! [!UNDEF_MOD!]
 exit /b 0
 EOF_BAT_FIX
 
 BAT_OUT=$("${WINCMD_BIN}" "${TEST_WORK}/FIXTURE.CMD")
-[ "${BAT_OUT}" = '[DOS32A] freebsd\usr\bin' ] || fail_smoke "Unexpected wincmd output: ${BAT_OUT}"
+[ "${BAT_OUT}" = '[DOS32A] freebsd\usr\bin [~3,1]' ] || fail_smoke "Unexpected wincmd output: ${BAT_OUT}"
+
+for _v83_ok in 'bin' 'BINOWNER' '1_8_2' 'jq.exe' 'RECEIPT.JSN' 'ACTIVE.VER' 'README.'; do
+  check_83_leaf "${_v83_ok}" "${_v83_ok}" || fail_smoke "POSIX check_83_leaf rejected valid 8.3 leaf: ${_v83_ok}"
+  env STACK='' LIBSCRIPT_ROOT_DIR="${LIBSCRIPT_ROOT_DIR}" "${WINCMD_BIN}" "${LIBSCRIPT_ROOT_DIR}/tests/test_qemu_msdos_smoke.cmd" --check-83-leaf "${_v83_ok}" "${_v83_ok}" || fail_smoke "Batch :check_83_leaf rejected valid 8.3 leaf: ${_v83_ok}"
+done
+for _v83_bad in '.GIT' 'ARCHITECT.EXE' 'ARCHITECT' 'RECEIPT.JSON' '1.8.2' 'FOO..BAR'; do
+  if check_83_leaf "${_v83_bad}" "${_v83_bad}" 2>/dev/null; then
+    fail_smoke "POSIX check_83_leaf accepted invalid 8.3 leaf: ${_v83_bad}"
+  fi
+  if env STACK='' LIBSCRIPT_ROOT_DIR="${LIBSCRIPT_ROOT_DIR}" "${WINCMD_BIN}" "${LIBSCRIPT_ROOT_DIR}/tests/test_qemu_msdos_smoke.cmd" --check-83-leaf "${_v83_bad}" "${_v83_bad}" >/dev/null 2>&1; then
+    fail_smoke "Batch :check_83_leaf accepted invalid 8.3 leaf: ${_v83_bad}"
+  fi
+done
 
 printf '{"runtime":"dos32a","applets":["jq","gawk","toybox","sed"]}\n' > "${TEST_WORK}/FIXTURE.JSN"
 printf 'alpha 10\nbeta 32\n' > "${TEST_WORK}/FIXTURE.TXT"

@@ -144,7 +144,8 @@ if "!DEPS_COUNT!"=="0" (
 
 call :sanitize_slug "!APP_NAME!"
 set "APP_SLUG=!SLUG_OUT!"
-set "PKG_VER=!APP_VERSION:v=!"
+set "PKG_VER="
+if defined APP_VERSION set "PKG_VER=!APP_VERSION:v=!"
 if "!PKG_VER!"=="" set "PKG_VER=1.0.0"
 set "WWW_URL=!APP_URL!"
 if "!WWW_URL!"=="" set "WWW_URL=https://github.com/SamuelMarks/libscript"
@@ -260,6 +261,7 @@ exit /b 0
 :process_txz_dep
 set "_TD_COMP=%~1"
 set "_TD_VER=%~2"
+if "!_TD_VER!"=="" set "_TD_VER=latest"
 call "!VR_CMD!" :libscript_resolve_variant "!_TD_COMP!" "!_TD_VER!" "package"
 if /I "!LIBSCRIPT_WINNING_VARIANT!"=="distro" (
     call "!VR_CMD!" :libscript_resolve_distro_pkg_spec "!_TD_COMP!" "!_TD_VER!" "freebsd" "!_TXZ_PM!"

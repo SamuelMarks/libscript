@@ -168,7 +168,10 @@ exit /b 0
 :discover_win_distro_paths
 set "_DW_PKG=%~1"
 set "_DW_VER=%~2"
-for /f "tokens=1 delims=." %%M in ("!_DW_VER:v=!") do set "_DW_MAJ=%%M"
+set "_DW_MAJ="
+if defined _DW_VER (
+    for /f "tokens=1 delims=." %%M in ("!_DW_VER:v=!") do set "_DW_MAJ=%%M"
+)
 if /i "!_DW_PKG!"=="nodejs" (
     call :prepend_path "%ProgramFiles%\nodejs"
     call :prepend_path "%USERPROFILE%\scoop\apps\nodejs-lts\current\bin"
