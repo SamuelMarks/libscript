@@ -137,10 +137,27 @@ if [ "${NOOP}" -eq 0 ]; then
   VALKEY_CONF="${TMPDIR:-/tmp}/valkey_$$.conf"
   cp -- "${LIBSCRIPT_ROOT_DIR}"'/_lib/caches/valkey/conf/valkey.conf' "${VALKEY_CONF}"
   if [ -n "${VALKEY_LISTEN_SOCKET:-${LIBSCRIPT_LISTEN_SOCKET:-}}" ]; then
-    grep -q "^port 0" "${VALKEY_CONF}" || {
-      sed "s|^port |port 0\n# port |g" "${VALKEY_CONF}" > "${VALKEY_CONF}.tmp" && mv "${VALKEY_CONF}.tmp" "${VALKEY_CONF}"
+    _vk_sock="${VALKEY_LISTEN_SOCKET:-${LIBSCRIPT_LISTEN_SOCKET}}"
+    grep -q '^port 0' "${VALKEY_CONF}" || {
+      awk '{
+        if ($0 ~ /^port /) {
+          print "port 0"
+          print "# " $0
+        } else {
+          print $0
+        }
+      }' "${VALKEY_CONF}" > "${VALKEY_CONF}.tmp" && mv "${VALKEY_CONF}.tmp" "${VALKEY_CONF}"
     }
-    sed -e "s|^bind |# bind |g" -e "s|^# unixsocket .*|unixsocket ${VALKEY_LISTEN_SOCKET:-${LIBSCRIPT_LISTEN_SOCKET}}\nunixsocketperm 777|" "${VALKEY_CONF}" > "${VALKEY_CONF}.tmp" && mv "${VALKEY_CONF}.tmp" "${VALKEY_CONF}"
+    awk -v sock="${_vk_sock}" '{
+      if ($0 ~ /^bind /) {
+        print "# " $0
+      } else if ($0 ~ /^# unixsocket /) {
+        print "unixsocket " sock
+        print "unixsocketperm 777"
+      } else {
+        print $0
+      }
+    }' "${VALKEY_CONF}" > "${VALKEY_CONF}.tmp" && mv "${VALKEY_CONF}.tmp" "${VALKEY_CONF}"
   else
     if [ -n "${VALKEY_LISTEN_ADDRESS:-${LIBSCRIPT_LISTEN_ADDRESS:-}}" ]; then
       sed "s|^bind .*|bind ${VALKEY_LISTEN_ADDRESS:-${LIBSCRIPT_LISTEN_ADDRESS}}|" "${VALKEY_CONF}" > "${VALKEY_CONF}.tmp" && mv "${VALKEY_CONF}.tmp" "${VALKEY_CONF}"

@@ -121,6 +121,15 @@ case "$ACTION" in
       fi
       if command -v postgres >/dev/null 2>&1; then
         ln -sf "$(command -v postgres)" "${TARGET_DIR}/bin/postgres" 2>/dev/null || true
+      else
+        set +f
+        for _pg_srv in /usr/lib/postgresql/*/bin/postgres; do
+          if [ -x "$_pg_srv" ]; then
+            ln -sf "$_pg_srv" "${TARGET_DIR}/bin/postgres" 2>/dev/null || true
+            break
+          fi
+        done
+        set -f
       fi
       libscript_symlink_alias "postgres" "$VERSION" "${EXACT_VERSION}"
       libscript_symlink_alias "postgres" "default" "${EXACT_VERSION}"
@@ -174,7 +183,18 @@ case "$ACTION" in
               export PATH="/opt/ooce/bin:/opt/ooce/pgsql-16/bin:/opt/ooce/pgsql-17/bin:/opt/ooce/pgsql-18/bin:/usr/local/bin:${PATH}"
               if command -v psql >/dev/null 2>&1; then
                 ln -sf "$(command -v psql)" "${TARGET_DIR}/bin/psql" 2>/dev/null || true
+              fi
+              if command -v postgres >/dev/null 2>&1; then
                 ln -sf "$(command -v postgres)" "${TARGET_DIR}/bin/postgres" 2>/dev/null || true
+              else
+                set +f
+                for _pg_srv in /usr/lib/postgresql/*/bin/postgres; do
+                  if [ -x "$_pg_srv" ]; then
+                    ln -sf "$_pg_srv" "${TARGET_DIR}/bin/postgres" 2>/dev/null || true
+                    break
+                  fi
+                done
+                set -f
               fi
             else
               log_warn "No download URL provided for postgres ${VERSION}."

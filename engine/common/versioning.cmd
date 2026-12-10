@@ -429,26 +429,63 @@ if /i "!_hga_act!"=="ls-remote" (
         call "!LIBSCRIPT_ROOT_DIR!\engine\common\pkg_mgr.cmd" :libscript_fetch_stdout "!_hga_rel!"
         exit /b 0
     )
+    if "!_hga_repo!"=="" (
+        set "_hga_mdir=!DIR!"
+        if "!_hga_mdir!"=="" set "_hga_mdir=!COMP_DIR!"
+        if not "!_hga_mdir!"=="" if exist "!_hga_mdir!\manifest.json" (
+            where jq >nul 2>&1
+            if not errorlevel 1 (
+                for /f "usebackq delims=" %%R in (`jq -r ".repository // empty" "!_hga_mdir!\manifest.json" 2^>nul`) do set "_hga_repo=%%R"
+            )
+        )
+    )
     if not "!_hga_repo!"=="" (
-        git ls-remote --tags "!_hga_repo!" 2^>nul ^| findstr /R "[0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*"
+        git ls-remote --tags "!_hga_repo!" 2>nul | findstr /R "[0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*"
         exit /b 0
     )
     echo No versions found
     exit /b 0
 )
 if /i "!_hga_act!"=="use" (
+    set "_hga_rcpt_v="
+    if exist "!LIBSCRIPT_ROOT_DIR!\engine\common\variant_resolver.cmd" (
+        set "_hga_vr_st=!STACK!"
+        set "STACK="
+        call "!LIBSCRIPT_ROOT_DIR!\engine\common\variant_resolver.cmd" :libscript_read_receipt_field "!_hga_comp!" "variant" >nul 2>&1
+        set "_hga_rcpt_v=!RECEIPT_FIELD_VALUE!"
+        set "STACK=!_hga_vr_st!"
+    )
+    set "_hga_is_distro=0"
+    if /i "!EFFECTIVE_VARIANT!"=="distro" set "_hga_is_distro=1"
+    if /i "!_hga_rcpt_v!"=="distro" set "_hga_is_distro=1"
+    if /i "!LIBSCRIPT_CLI_VARIANT!"=="distro" set "_hga_is_distro=1"
+    if /i "!LIBSCRIPT_VARIANT!"=="distro" set "_hga_is_distro=1"
+    if "!_hga_is_distro!"=="1" (
+        if exist "!LIBSCRIPT_ROOT_DIR!\engine\common\variant_resolver.cmd" (
+            set "STACK="
+            call "!LIBSCRIPT_ROOT_DIR!\engine\common\variant_resolver.cmd" :libscript_distro_use "!_hga_comp!" "!_hga_ver!"
+            exit /b !errorlevel!
+        )
+    )
     if /i "!_hga_method!"=="system" (
+        if exist "!LIBSCRIPT_ROOT_DIR!\engine\common\variant_resolver.cmd" (
+            set "STACK="
+            call "!LIBSCRIPT_ROOT_DIR!\engine\common\variant_resolver.cmd" :libscript_distro_use "!_hga_comp!" "!_hga_ver!"
+            exit /b !errorlevel!
+        )
         echo Cannot 'use' specific version with system package manager.
         exit /b 0
     )
     set "_hga_exact=!EXACT_VERSION!"
     if "!_hga_exact!"=="" set "_hga_exact=!_hga_ver!"
     if not exist "!_hga_home!\!_hga_comp!\!_hga_exact!" (
-        if exist "!DIR!\setup.cmd" (
+        set "_hga_sdir=!DIR!"
+        if "!_hga_sdir!"=="" set "_hga_sdir=!COMP_DIR!"
+        if exist "!_hga_sdir!\setup.cmd" (
             echo [INFO] !_hga_comp! !_hga_exact! is not installed. Installing it now...
             set "STACK="
             set "ACTION=install"
-            call "!DIR!\setup.cmd" install "!_hga_comp!" "!_hga_ver!"
+            call "!_hga_sdir!\setup.cmd" install "!_hga_comp!" "!_hga_ver!"
             if errorlevel 1 exit /b !errorlevel!
         )
     )

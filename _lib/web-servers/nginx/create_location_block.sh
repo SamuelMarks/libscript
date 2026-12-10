@@ -36,8 +36,13 @@ done
 unset SCRIPT_NAME || true
 
 if [ -z "${ENV_SCRIPT_FILE+x}" ]; then
-  >&2 printf 'ENV_SCRIPT_FILE must be set'
-  exit 3
+  >&2 printf 'ENV_SCRIPT_FILE must be set\n'
+  STACK="${STACK%"${THIS_FILE}":}"
+  export STACK
+  [ -n "${_clb_caller_this:-}" ] && THIS_FILE="${_clb_caller_this}"
+  [ -n "${_clb_caller_dir:-}" ] && SCRIPT_DIR="${_clb_caller_dir}"
+  unset SCRIPT_NAME _clb_caller_this _clb_caller_dir || true
+  if (return 0 2>/dev/null); then return 3; else exit 3; fi
 fi
 
 _ws_saved_this="${THIS_FILE}"
@@ -52,8 +57,13 @@ SCRIPT_DIR="${_ws_saved_dir}"
 unset _ws_saved_this _ws_saved_dir || true
 
 if [ -z "${SERVER_NAME+x}" ]; then
-  >&2 printf 'SERVER_NAME must be set for nginx sites-available to work'
-  exit 3
+  >&2 printf 'SERVER_NAME must be set for nginx sites-available to work\n'
+  STACK="${STACK%"${THIS_FILE}":}"
+  export STACK
+  [ -n "${_clb_caller_this:-}" ] && THIS_FILE="${_clb_caller_this}"
+  [ -n "${_clb_caller_dir:-}" ] && SCRIPT_DIR="${_clb_caller_dir}"
+  unset SCRIPT_NAME _clb_caller_this _clb_caller_dir || true
+  if (return 0 2>/dev/null); then return 3; else exit 3; fi
 fi
 
 export LOCATION_EXPR="${LOCATION_EXPR:-/}"
@@ -66,7 +76,12 @@ if [ "${NGINX_FRAGMENT_CONF-}" ]; then
     conf_child_tpl="${LIBSCRIPT_ROOT_DIR}"'/'"${NGINX_FRAGMENT_CONF}"
     if [ ! -f "${conf_child_tpl}" ]; then
       >&2 printf 'Template to interpolate for nginx not found: "%s"\n' "${conf_child_tpl}"
-      exit 2
+      STACK="${STACK%"${THIS_FILE}":}"
+      export STACK
+      [ -n "${_clb_caller_this:-}" ] && THIS_FILE="${_clb_caller_this}"
+      [ -n "${_clb_caller_dir:-}" ] && SCRIPT_DIR="${_clb_caller_dir}"
+      unset SCRIPT_NAME _clb_caller_this _clb_caller_dir || true
+      if (return 0 2>/dev/null); then return 2; else exit 2; fi
     fi
   fi
 elif [ "${NGINX_WWWROOT-}" ]; then
@@ -90,8 +105,13 @@ elif [ "${PROXY_PASS-}" ]; then
 fi
 
 if [ -z "${conf_child_tpl+x}" ]; then
-  >&2 printf 'Could not determine which template to interpolate for nginx'
-  exit 3
+  >&2 printf 'Could not determine which template to interpolate for nginx\n'
+  STACK="${STACK%"${THIS_FILE}":}"
+  export STACK
+  [ -n "${_clb_caller_this:-}" ] && THIS_FILE="${_clb_caller_this}"
+  [ -n "${_clb_caller_dir:-}" ] && SCRIPT_DIR="${_clb_caller_dir}"
+  unset SCRIPT_NAME _clb_caller_this _clb_caller_dir || true
+  if (return 0 2>/dev/null); then return 3; else exit 3; fi
 fi
 
 envsubst_safe < "${conf_child_tpl}"

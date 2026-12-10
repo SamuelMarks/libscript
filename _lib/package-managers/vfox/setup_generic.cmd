@@ -88,7 +88,6 @@ goto :action_install
 :: ## action_ls
 :: Lists all locally installed versions of the component under LIBSCRIPT_HOME.
 :action_ls
-if "%VFOX_INSTALL_METHOD%"=="mise" ( mise ls vfox & exit /b 0 )
 if "%VFOX_INSTALL_METHOD%"=="asdf" ( asdf list vfox & exit /b 0 )
 if "%VFOX_INSTALL_METHOD%"=="pkgx" ( echo pkgx does not have a local list command & exit /b 0 )
 if "%VFOX_INSTALL_METHOD%"=="vfox" ( vfox ls vfox & exit /b 0 )
@@ -99,7 +98,6 @@ exit /b 0
 :: ## action_ls_remote
 :: Lists upstream release versions available for download.
 :action_ls_remote
-if "%VFOX_INSTALL_METHOD%"=="mise" ( mise ls-remote vfox & exit /b 0 )
 if "%VFOX_INSTALL_METHOD%"=="asdf" ( asdf list all vfox & exit /b 0 )
 if "%VFOX_INSTALL_METHOD%"=="pkgx" ( echo pkgx does not have a local list command & exit /b 0 )
 if "%VFOX_INSTALL_METHOD%"=="vfox" ( vfox ls all vfox & exit /b 0 )
@@ -107,14 +105,13 @@ if "%VFOX_INSTALL_METHOD%"=="system" ( echo System package manager does not supp
 if not "%VFOX_RELEASES_URL%"=="" (
     call "!LIBSCRIPT_ROOT_DIR!\engine\common\pkg_mgr.cmd" :libscript_fetch_stdout "%VFOX_RELEASES_URL%"
 ) else (
-    git ls-remote --tags "https://github.com/version-fox/vfox" 2^>nul ^| findstr /R "[0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*"
+    git ls-remote --tags "https://github.com/version-fox/vfox" 2>nul | findstr /R "[0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*"
 )
 exit /b 0
 
 :: ## action_use
 :: Activates the specified component version by updating the active symlink or junction.
 :action_use
-if "%VFOX_INSTALL_METHOD%"=="mise" ( mise use "vfox@%VFOX_VERSION%" & exit /b 0 )
 if "%VFOX_INSTALL_METHOD%"=="asdf" ( asdf global vfox "%VFOX_VERSION%" & exit /b 0 )
 if "%VFOX_INSTALL_METHOD%"=="pkgx" ( echo pkgx does not use explicit versions this way & exit /b 0 )
 if "%VFOX_INSTALL_METHOD%"=="vfox" ( vfox use "vfox@%VFOX_VERSION%" & exit /b 0 )
@@ -161,7 +158,6 @@ if "%VFOX_INSTALL_METHOD%"=="system" (
     call "!LIBSCRIPT_ROOT_DIR!\engine\common\pkg_mgr.cmd" :libscript_depends vfox
     exit /b !errorlevel!
 )
-if "%VFOX_INSTALL_METHOD%"=="mise" ( mise install "vfox@%VFOX_VERSION%" & exit /b 0 )
 if "%VFOX_INSTALL_METHOD%"=="asdf" ( asdf install vfox "%VFOX_VERSION%" & exit /b 0 )
 if "%VFOX_INSTALL_METHOD%"=="pkgx" ( pkgx install "vfox@%VFOX_VERSION%" & exit /b 0 )
 if "%VFOX_INSTALL_METHOD%"=="vfox" ( vfox add vfox & vfox install "vfox@%VFOX_VERSION%" & exit /b 0 )

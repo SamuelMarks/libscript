@@ -84,7 +84,7 @@ case "$ACTION" in
     if [ -n "${RUBY_RELEASES_URL:-}" ]; then
       libscript_fetch_stdout "${RUBY_RELEASES_URL}" | grep -oE 'v[0-9]+\.[0-9]+\.[0-9]+' | libscript_sort_versions | uniq || printf '%s\n' "No versions found"
     else
-    git ls-remote --tags "https://github.com/wch/r-sourceuby" 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | libscript_sort_versions | uniq || printf '%s\n' "No versions found"
+    git ls-remote --tags "https://github.com/ruby/ruby" 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | libscript_sort_versions | uniq || printf '%s\n' "No versions found"
     fi
     exit 0
     ;;

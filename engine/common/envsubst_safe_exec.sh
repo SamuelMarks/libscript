@@ -29,8 +29,10 @@ SCRIPT_DIR=$(cd -- "$(dirname -- "${THIS_FILE}")" && pwd)
 DIR=$(cd -- "$(dirname -- "${THIS_FILE}")" && pwd)
 
 SCRIPT_NAME="${DIR}"'/envsubst_safe.sh'
+export SCRIPT_NAME
 # shellcheck disable=SC1090,SC1091
 . "${SCRIPT_NAME}"
+unset SCRIPT_NAME || true
 
 STACK="${STACK%"${THIS_FILE}":}"
 export STACK

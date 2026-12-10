@@ -31,8 +31,12 @@ SCRIPT_DIR=$(cd -- "$(dirname -- "${THIS_FILE}")" && pwd)
 export LIBSCRIPT_ROOT_DIR
 
 ACTION="${1:-install}"
-ROOTFS="${2:-${LIBSCRIPT_ROOT_DIR}/build/lfs/rootfs}"
-STAMPS_DIR="${LIBSCRIPT_ROOT_DIR}/build/stamps"
+ROOTFS="${2:-${LIBSCRIPT_TARGET_SYSROOT:-${LIBSCRIPT_ROOT_DIR}/build/lfs/rootfs}}"
+if [ -n "${LIBSCRIPT_TARGET_SYSROOT:-}" ]; then
+  STAMPS_DIR="${LIBSCRIPT_TARGET_SYSROOT%/}/var/lib/libscript/stamps"
+else
+  STAMPS_DIR="${LIBSCRIPT_ROOT_DIR}/build/stamps"
+fi
 
 mkdir -p "$STAMPS_DIR"
 STAMP_AUDIO="${STAMPS_DIR}/.stamp.lfs_audio_pipewire"

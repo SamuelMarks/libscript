@@ -268,7 +268,7 @@ case "$ACTION" in
         *) ;;
       esac
 
-      if [ ! -d "${NODE_DIR}" ]; then
+      if [ ! -x "${NODE_DIR}/bin/node" ]; then
         mkdir -p "${NODE_DIR}"
         if [ -f "${DOWNLOAD_DIR:-/tmp/libscript_downloads}/nodejs/node-v${EXACT_VERSION}-${os}-${arch}.tar.gz" ]; then
           log_info 'Extracting from cache...'

@@ -42,7 +42,7 @@ DOCKER_BUILDER_CMD='docker_builder.cmd'
 DOCKER_BUILDER_PARALLEL='docker_builder_parallel.sh'
 DOCKER_BUILDER_PARALLEL_CMD='docker_builder_parallel.cmd'
 HEADER_TPL='###################\n#\t\t%s\t#\n###################\n\n'
-HEADER_CMD_TPL=':: ###################\n:: #\t%s #\n:: ###################\n\n'
+HEADER_CMD_TPL=':: ###################\r\n:: #\t%s #\r\n:: ###################\r\n\r\n'
 
 VERBOSE=0
 INPUT_DIRECTORY=
@@ -53,8 +53,7 @@ while getopts 'p:s:i:vh' opt; do
       'p')  PREFIX="${OPTARG}" ;;
       's')  SUFFIX="${OPTARG}" ;;
       'i')  INPUT_DIRECTORY="${OPTARG}" ;;
-      'v')  # shellcheck disable=SC2003
-            VERBOSE=$(expr "${VERBOSE}" + 1) ;;
+      'v')  VERBOSE=$((VERBOSE + 1)) ;;
       'h')  HELP=1 ;;
       *) ;;
     esac
@@ -91,13 +90,108 @@ if [ "${INPUT_DIRECTORY-}" ]; then
   cd -- "${INPUT_DIRECTORY}"
 fi
 
-: > "${DOCKER_BUILDER}"
-: > "${DOCKER_BUILDER_PARALLEL}"
-printf '@echo off\r\n:: Auto-generated docker build script\r\n\r\n' > "${DOCKER_BUILDER_CMD}"
-printf '@echo off\r\n:: Auto-generated parallel docker build script\r\n\r\n' > "${DOCKER_BUILDER_PARALLEL_CMD}"
+# ## emit_sh_header
+# Writes a compliant POSIX /bin/sh header with THIS_FILE, STACK, SCRIPT_DIR, and LIBSCRIPT_ROOT_DIR using LF line endings.
+emit_sh_header() {
+  _out_sh="$1"
+  _desc_sh="$2"
+  cat <<EOF_SH_HDR > "${_out_sh}"
+#!/bin/sh
+# ## Overview
+# ${_desc_sh}
+#
+# ## Usage
+# ./${_out_sh}
 
-awk 'NR==1,/^fi$/' "${LIBSCRIPT_ROOT_DIR}"'/engine/common/prelude.sh' | tee -a "${DOCKER_BUILDER}" "${DOCKER_BUILDER_PARALLEL}" >/dev/null
-chmod +x "${DOCKER_BUILDER}" "${DOCKER_BUILDER_PARALLEL}"
+set -feu
+if [ "\${SCRIPT_NAME-}" ]; then
+  THIS_FILE="\${SCRIPT_NAME}"
+elif [ "\${BASH_SOURCE-}" ]; then
+  THIS_FILE="\${BASH_SOURCE}"
+elif [ "\${ZSH_VERSION-}" ]; then
+  # shellcheck disable=SC2296
+  THIS_FILE="\${(%):-%x}"
+else
+  THIS_FILE="\${0}"
+fi
+case "\${STACK+x}" in
+  *':'"\${THIS_FILE}"':'*)
+    printf '[STOP]     processing "%s"\n' "\${THIS_FILE}" >&2
+    if (return 0 2>/dev/null); then return; else exit 0; fi ;;
+  *) printf '[CONTINUE] processing "%s"\n' "\${THIS_FILE}" >&2 ;;
+esac
+export STACK="\${STACK:-}\${THIS_FILE}"':'
+SCRIPT_DIR=\$(cd -- "\$(dirname -- "\${THIS_FILE}")" && pwd)
+: "\${LIBSCRIPT_ROOT_DIR:=\$(d="\$SCRIPT_DIR"; while [ ! -f "\$d/libscript.sh" ]; do n="\${d%/*}"; [ -z "\$n" ] && n="/"; [ "\$d" = "\$n" ] && break; d="\$n"; done; printf '%s\n' "\$d")}"
+
+EOF_SH_HDR
+  chmod +x "${_out_sh}"
+}
+
+# ## emit_cmd_header
+# Writes a compliant Windows Batch header with STACK guard and :find_root resolution using CRLF line endings.
+emit_cmd_header() {
+  _out_cmd="$1"
+  _desc_cmd="$2"
+  awk -v name="${_out_cmd}" -v desc="${_desc_cmd}" 'BEGIN {
+    lines[1]  = "@echo off"
+    lines[2]  = ":: # " name
+    lines[3]  = ":: ## Overview"
+    lines[4]  = ":: " desc
+    lines[5]  = ":: ## Usage"
+    lines[6]  = ":: " name
+    lines[7]  = ""
+    lines[8]  = "setlocal EnableDelayedExpansion"
+    lines[9]  = "set \"THIS_FILE=%~f0\""
+    lines[10] = "if defined STACK ("
+    lines[11] = "    echo \"!STACK!\" | findstr /I /C:\":!THIS_FILE!:\" >nul 2>&1"
+    lines[12] = "    if not errorlevel 1 ("
+    lines[13] = "        echo [STOP] processing \"!THIS_FILE!\" >&2"
+    lines[14] = "        exit /b 0"
+    lines[15] = "    )"
+    lines[16] = ")"
+    lines[17] = "set \"STACK=%STACK%:!THIS_FILE!:\""
+    lines[18] = "set \"SCRIPT_DIR=%~dp0\""
+    lines[19] = "if \"%SCRIPT_DIR:~-1%\"==\"\\\" set \"SCRIPT_DIR=%SCRIPT_DIR:~0,-1%\""
+    lines[20] = "if not defined LIBSCRIPT_ROOT_DIR ("
+    lines[21] = "    set \"d=!SCRIPT_DIR!\""
+    lines[22] = "    call :find_root"
+    lines[23] = ")"
+    lines[24] = "goto :root_found"
+    lines[25] = ""
+    lines[26] = ":: ## find_root"
+    lines[27] = ":: Ascends the directory tree looking for ROOT or libscript.cmd."
+    lines[28] = ":find_root"
+    lines[29] = "if exist \"!d!\\libscript.cmd\" ("
+    lines[30] = "    set \"LIBSCRIPT_ROOT_DIR=!d!\""
+    lines[31] = "    exit /b 0"
+    lines[32] = ")"
+    lines[33] = "if exist \"!d!\\ROOT\" ("
+    lines[34] = "    set \"LIBSCRIPT_ROOT_DIR=!d!\""
+    lines[35] = "    exit /b 0"
+    lines[36] = ")"
+    lines[37] = "for %%P in (\"!d!\") do set \"parent=%%~dpP\""
+    lines[38] = "set \"d=!parent:~0,-1!\""
+    lines[39] = "if \"!d!\"==\"\" ("
+    lines[40] = "    echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2"
+    lines[41] = "    exit /b 1"
+    lines[42] = ")"
+    lines[43] = "goto :find_root"
+    lines[44] = ""
+    lines[45] = ":: ## root_found"
+    lines[46] = ":: Continues execution once LIBSCRIPT_ROOT_DIR is verified."
+    lines[47] = ":root_found"
+    lines[48] = ""
+    for (i = 1; i <= 48; i++) {
+      printf "%s\r\n", lines[i]
+    }
+  }' > "${_out_cmd}"
+}
+
+emit_sh_header "${DOCKER_BUILDER}" 'Auto-generated serial Docker image build script.'
+emit_sh_header "${DOCKER_BUILDER_PARALLEL}" 'Auto-generated parallel Docker image build script.'
+emit_cmd_header "${DOCKER_BUILDER_CMD}" 'Auto-generated serial Docker image build script.'
+emit_cmd_header "${DOCKER_BUILDER_PARALLEL_CMD}" 'Auto-generated parallel Docker image build script.'
 
 # ## collect_when_pattern
 # Extracts conditional matching patterns for Dockerfile generation.
@@ -126,13 +220,23 @@ THIRD_PARTY_DFS="$(collect_when_pattern 'docker/*.third_party.Dockerfile')"
 TOOLCHAIN_DFS="$(collect_when_pattern 'docker/*.toolchain.Dockerfile')"
 WWWROOT_DFS="$(collect_when_pattern 'docker/*.wwwroot.Dockerfile')"
 
+if [ ! -d 'docker' ]; then
+  SERVER_DFS="$(collect_when_pattern '*.server.Dockerfile')"
+  STORAGE_DFS="$(collect_when_pattern '*.storage.Dockerfile')"
+  THIRD_PARTY_DFS="$(collect_when_pattern '*.third_party.Dockerfile')"
+  TOOLCHAIN_DFS="$(collect_when_pattern '*.toolchain.Dockerfile')"
+  WWWROOT_DFS="$(collect_when_pattern '*.wwwroot.Dockerfile')"
+fi
+
 PROCESSED=' '"${SERVER_DFS}"' '"${STORAGE_DFS}"' '"${THIRD_PARTY_DFS}"' '"${TOOLCHAIN_DFS}"' '"${WWWROOT_DFS}"' '
 REMAINING=''
-for dockerfile in docker/*Dockerfile; do
+_df_glob='docker/*Dockerfile'
+[ -d 'docker' ] || _df_glob='*Dockerfile'
+for dockerfile in ${_df_glob}; do
   case "${PROCESSED}" in
-    *[[:space:]]"${dockerfile}"[[:space:]]*|'*Dockerfile') ;;
+    *[[:space:]]"${dockerfile}"[[:space:]]*|'*Dockerfile'|'docker/*Dockerfile') ;;
     *)
-      if [ ! "${dockerfile}" = '*Dockerfile' ]; then REMAINING="${REMAINING}${dockerfile}"' ' ; fi
+      if [ -f "${dockerfile}" ]; then REMAINING="${REMAINING}${dockerfile}"' ' ; fi
       ;;
   esac
 done
@@ -148,13 +252,15 @@ fi
 NL='
 '
 # ## process_one_dockerfile
-# Renders a single Dockerfile from template definitions and component layers.
+# Renders a single Dockerfile build invocation with directory prefix stripped from image tags.
 process_one_dockerfile() {
-  dockerfile="${1}";
+  dockerfile="${1}"
   end="${2:-${NL}}"
   q="${3:-\'}"
-IFS=. read -r tag name _ <<EOF
-  ${dockerfile}
+  base_df="${dockerfile##*/}"
+  base_df="${base_df##*\\}"
+  IFS=. read -r tag name _ <<EOF
+${base_df}
 EOF
     tag=$(printf '%s' "${tag}" | tr -d '[:space:]')
     if [ "${name}" = 'Dockerfile' ]; then
@@ -197,18 +303,19 @@ for section in "${TOOLCHAIN_DFS}" "${SERVER_DFS}" "${STORAGE_DFS}" "${THIRD_PART
   # shellcheck disable=SC2059
   printf "${HEADER_CMD_TPL}" "${res}" | tee -a "${DOCKER_BUILDER_CMD}" "${DOCKER_BUILDER_PARALLEL_CMD}" >/dev/null
   for dockerfile in ${section}; do
-    process_one_dockerfile "${dockerfile}" ' &
-' "'" >> "${DOCKER_BUILDER_PARALLEL}"
-    process_one_dockerfile "${dockerfile}" '
-' "'" >> "${DOCKER_BUILDER}"
-    process_one_dockerfile "${dockerfile}" '
-' '"' >> "${DOCKER_BUILDER_CMD}"
+    process_one_dockerfile "${dockerfile}" " &${NL}" "'" >> "${DOCKER_BUILDER_PARALLEL}"
+    process_one_dockerfile "${dockerfile}" "${NL}" "'" >> "${DOCKER_BUILDER}"
+    process_one_dockerfile "${dockerfile}" "${NL}" '"' >> "${DOCKER_BUILDER_CMD}"
     printf 'start "" /b ' >> "${DOCKER_BUILDER_PARALLEL_CMD}"
-    process_one_dockerfile "${dockerfile}" '
-' '"' >> "${DOCKER_BUILDER_PARALLEL_CMD}"
+    process_one_dockerfile "${dockerfile}" "${NL}" '"' >> "${DOCKER_BUILDER_PARALLEL_CMD}"
   done
   printf 'wait\n\n' >> "${DOCKER_BUILDER_PARALLEL}"
-  printf '\n' | tee -a "${DOCKER_BUILDER}" "${DOCKER_BUILDER_CMD}" "${DOCKER_BUILDER_PARALLEL_CMD}" >/dev/null
+  printf '\n' >> "${DOCKER_BUILDER}"
+  printf '\n' | tee -a "${DOCKER_BUILDER_CMD}" "${DOCKER_BUILDER_PARALLEL_CMD}" >/dev/null
+done
+
+for _gen_cmd in "${DOCKER_BUILDER_CMD}" "${DOCKER_BUILDER_PARALLEL_CMD}"; do
+  awk '{ sub(/\r$/, "", $0); printf "%s\r\n", $0 }' "${_gen_cmd}" > "${_gen_cmd}.tmp" && mv "${_gen_cmd}.tmp" "${_gen_cmd}"
 done
 
 if [ "${INPUT_DIRECTORY-}" ]; then

@@ -50,6 +50,7 @@ J_OUT="${5:-}"
 [ -n "$J_OUT" ] || exit 0
 
 J_TMP=$(mktemp "${TMPDIR:-/tmp}/ls_fbsd_jf.XXXXXX")
+trap 'rm -f "$J_TMP"' EXIT INT TERM
 J_REL="${LIBSCRIPT_FREEBSD_RELEASE:-14.2}"
 
 case "$J_FMT" in
@@ -110,4 +111,5 @@ case "$J_FMT" in
 esac
 
 _efj_write_if_changed "$J_TMP" "$J_OUT"
+rm -f "$J_TMP"
 exit 0

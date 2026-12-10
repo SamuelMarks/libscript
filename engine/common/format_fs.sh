@@ -7,21 +7,22 @@
 # Execute with target device and filesystem type:
 #   ./engine/common/format_fs.sh <block_device_or_image> [fs_type] [mount_point]
 
-set -feu; _ffs_caller_this="${THIS_FILE:-}"; _ffs_caller_dir="${SCRIPT_DIR:-}"
+set -feu
+_ffs_caller_this="${THIS_FILE:-}"; _ffs_caller_dir="${SCRIPT_DIR:-}"; _ffs_was_sourced=0
 if [ "${SCRIPT_NAME-}" ]; then
-  THIS_FILE="${SCRIPT_NAME}"
+  THIS_FILE="${SCRIPT_NAME}"; _ffs_was_sourced=1
 elif [ "${BASH_SOURCE-}" ]; then
-  THIS_FILE="${BASH_SOURCE}"
+  THIS_FILE="${BASH_SOURCE}"; [ "${THIS_FILE}" != "${0}" ] && _ffs_was_sourced=1
 elif [ "${ZSH_VERSION-}" ]; then
   # shellcheck disable=SC2296
-  THIS_FILE="${(%):-%x}"
+  THIS_FILE="${(%):-%x}"; [ "${THIS_FILE}" != "${0}" ] && _ffs_was_sourced=1
 else
   THIS_FILE="${0}"
 fi
 case "${STACK+x}" in
   *':'"${THIS_FILE}"':'*)
     printf '[STOP]     processing "%s"\n' "${THIS_FILE}" >&2
-    [ -n "${_ffs_caller_dir:-}" ] && SCRIPT_DIR="${_ffs_caller_dir}"; [ -n "${_ffs_caller_this:-}" ] && THIS_FILE="${_ffs_caller_this}"; unset SCRIPT_NAME _ffs_caller_this _ffs_caller_dir || true; if (return 0 2>/dev/null); then return; else exit 0; fi ;;
+    [ -n "${_ffs_caller_dir:-}" ] && SCRIPT_DIR="${_ffs_caller_dir}"; [ -n "${_ffs_caller_this:-}" ] && THIS_FILE="${_ffs_caller_this}"; unset SCRIPT_NAME _ffs_caller_this _ffs_caller_dir _ffs_was_sourced || true; if (return 0 2>/dev/null); then return; else exit 0; fi ;;
   *) printf '[CONTINUE] processing "%s"\n' "${THIS_FILE}" >&2 ;;
 esac
 export STACK="${STACK:-}${THIS_FILE}"':'
@@ -29,84 +30,94 @@ SCRIPT_DIR=$(cd -- "$(dirname -- "${THIS_FILE}")" && pwd)
 : "${LIBSCRIPT_ROOT_DIR:=$(d="$SCRIPT_DIR"; while [ ! -f "$d/libscript.sh" ]; do n="${d%/*}"; [ -z "$n" ] && n="/"; [ "$d" = "$n" ] && break; d="$n"; done; printf '%s\n' "$d")}"
 export LIBSCRIPT_ROOT_DIR
 
-DEV_PATH="${1:-}"
-FS_TYPE="${2:-ext4}"
-MOUNT_POINT="${3:-/}"
+# ## libscript_format_fs
+# Formats a block device or disk image idempotently, populates an optional sysroot, and writes /etc/fstab.
+libscript_format_fs() {
+  DEV_PATH="${1:-}"
+  FS_TYPE="${2:-ext4}"
+  MOUNT_POINT="${3:-/}"
 
-if [ -z "$DEV_PATH" ]; then
-  printf '[ERROR] Target device or partition path required.\n' >&2
-  printf 'Usage: %s <block_device_or_image> [fs_type] [mount_point]\n' "$THIS_FILE" >&2
-  exit 1
-fi
-
-# Idempotency: check blkid
-existing_fs=""
-if command -v blkid >/dev/null 2>&1; then
-  existing_fs=$(blkid -s TYPE -o value "$DEV_PATH" 2>/dev/null || true)
-fi
-
-if [ -n "$existing_fs" ]; then
-  printf '[INFO] Device %s already formatted as %s. Skipping.\n' "$DEV_PATH" "$existing_fs"
-  exit 0
-fi
-
-printf '[INFO] Formatting %s as %s...\n' "$DEV_PATH" "$FS_TYPE"
-case "$FS_TYPE" in
-  ext4)
-    mkfs.ext4 -F "$DEV_PATH"
-    ;;
-  btrfs)
-    mkfs.btrfs -f "$DEV_PATH"
-    ;;
-  xfs)
-    mkfs.xfs -f "$DEV_PATH"
-    ;;
-  vfat|fat32)
-    mkfs.vfat -F32 "$DEV_PATH"
-    ;;
-  zfs)
-    if command -v zpool >/dev/null 2>&1; then
-      zpool create -f -o ashift=12 -O compression=lz4 -O acltype=posixacl -O xattr=sa -O normalization=formD -R "$MOUNT_POINT" zroot "$DEV_PATH" 2>/dev/null || true
-    fi
-    ;;
-  *)
-    printf '[ERROR] Unsupported filesystem type: %s\n' "$FS_TYPE" >&2
-    exit 1
-    ;;
-esac
-
-# 2. Sysroot population via rsync if source sysroot provided
-SRC_SYSROOT="${4:-${LIBSCRIPT_TARGET_SYSROOT:-}}"
-if [ -n "$SRC_SYSROOT" ] && [ -d "$SRC_SYSROOT" ] && [ "$MOUNT_POINT" != "/" ] && [ -d "$MOUNT_POINT" ]; then
-  if command -v rsync >/dev/null 2>&1; then
-    printf '[INFO] Populating sysroot into %s via rsync...\n' "$MOUNT_POINT"
-    rsync -aHAX --quiet "$SRC_SYSROOT/" "$MOUNT_POINT/" 2>/dev/null || cp -a "$SRC_SYSROOT/." "$MOUNT_POINT/" 2>/dev/null || true
+  if [ -z "$DEV_PATH" ]; then
+    printf '[ERROR] Target device or partition path required.\n' >&2
+    printf 'Usage: format_fs.sh <block_device_or_image> [fs_type] [mount_point]\n' >&2
+    return 1
   fi
-fi
 
-# 3. Persistent /etc/fstab generation using blkid UUID
-if [ -d "$MOUNT_POINT/etc" ] && command -v blkid >/dev/null 2>&1; then
-  PART_UUID=$(blkid -s UUID -o value "$DEV_PATH" 2>/dev/null || true)
-  if [ -n "$PART_UUID" ]; then
-    mkdir -p "$MOUNT_POINT/etc"
-    if [ ! -f "$MOUNT_POINT/etc/fstab" ]; then
-      cat <<EOF > "$MOUNT_POINT/etc/fstab"
+  existing_fs=''
+  if command -v blkid >/dev/null 2>&1; then
+    existing_fs=$(blkid -s TYPE -o value "$DEV_PATH" 2>/dev/null || true)
+  fi
+
+  if [ -n "$existing_fs" ]; then
+    printf '[INFO] Device %s already formatted as %s. Skipping.\n' "$DEV_PATH" "$existing_fs"
+    return 0
+  fi
+
+  printf '[INFO] Formatting %s as %s...\n' "$DEV_PATH" "$FS_TYPE"
+  case "$FS_TYPE" in
+    ext4)
+      mkfs.ext4 -F "$DEV_PATH"
+      ;;
+    btrfs)
+      mkfs.btrfs -f "$DEV_PATH"
+      ;;
+    xfs)
+      mkfs.xfs -f "$DEV_PATH"
+      ;;
+    vfat|fat32)
+      mkfs.vfat -F32 "$DEV_PATH"
+      ;;
+    zfs)
+      if command -v zpool >/dev/null 2>&1; then
+        zpool create -f -o ashift=12 -O compression=lz4 -O acltype=posixacl -O xattr=sa -O normalization=formD -R "$MOUNT_POINT" zroot "$DEV_PATH" 2>/dev/null || true
+      fi
+      ;;
+    *)
+      printf '[ERROR] Unsupported filesystem type: %s\n' "$FS_TYPE" >&2
+      return 1
+      ;;
+  esac
+
+  SRC_SYSROOT="${4:-${LIBSCRIPT_TARGET_SYSROOT:-}}"
+  if [ -n "$SRC_SYSROOT" ] && [ -d "$SRC_SYSROOT" ] && [ "$MOUNT_POINT" != '/' ] && [ -d "$MOUNT_POINT" ]; then
+    printf '[INFO] Populating sysroot into %s...\n' "$MOUNT_POINT"
+    # libscript-allow-raw-sync
+    if command -v rsync >/dev/null 2>&1; then
+      # libscript-allow-raw-sync
+      rsync -aHAX --quiet "$SRC_SYSROOT/" "$MOUNT_POINT/" 2>/dev/null || cp -pRP "$SRC_SYSROOT/." "$MOUNT_POINT/" 2>/dev/null || true
+    else
+      cp -pRP "$SRC_SYSROOT/." "$MOUNT_POINT/" 2>/dev/null || true
+    fi
+  fi
+
+  if [ -d "$MOUNT_POINT/etc" ] && command -v blkid >/dev/null 2>&1; then
+    PART_UUID=$(blkid -s UUID -o value "$DEV_PATH" 2>/dev/null || true)
+    if [ -n "$PART_UUID" ]; then
+      mkdir -p "$MOUNT_POINT/etc"
+      if [ ! -f "$MOUNT_POINT/etc/fstab" ]; then
+        cat <<EOF > "$MOUNT_POINT/etc/fstab"
 # /etc/fstab generated by LibScript
 UUID=${PART_UUID}  /  ${FS_TYPE}  defaults,noatime  0  1
 tmpfs  /tmp  tmpfs  defaults,nosuid,nodev,mode=1777  0  0
 EOF
+      fi
     fi
   fi
-fi
 
-printf '[INFO] Filesystem format completed: %s (%s)\n' "$DEV_PATH" "$FS_TYPE"
+  printf '[INFO] Filesystem format completed: %s (%s)\n' "$DEV_PATH" "$FS_TYPE"
+}
 
-if (return 0 2>/dev/null); then
-  STACK="${STACK%"${THIS_FILE}":}"
-  export STACK
-  [ -n "${_ffs_caller_dir:-}" ] && SCRIPT_DIR="${_ffs_caller_dir}"
-  [ -n "${_ffs_caller_this:-}" ] && THIS_FILE="${_ffs_caller_this}"
-  unset SCRIPT_NAME _ffs_caller_this _ffs_caller_dir || true
-  return 0
+STACK="${STACK%"${THIS_FILE}":}"
+export STACK
+[ -n "${_ffs_caller_dir:-}" ] && SCRIPT_DIR="${_ffs_caller_dir}"
+[ -n "${_ffs_caller_this:-}" ] && THIS_FILE="${_ffs_caller_this}"
+_ffs_run_cli=0
+[ "${_ffs_was_sourced}" = '0' ] && _ffs_run_cli=1
+unset SCRIPT_NAME _ffs_caller_this _ffs_caller_dir _ffs_was_sourced || true
+
+if [ "${_ffs_run_cli}" = '1' ]; then
+  unset _ffs_run_cli || true
+  libscript_format_fs "$@"
+  exit $?
 fi
-exit 0
+unset _ffs_run_cli || true

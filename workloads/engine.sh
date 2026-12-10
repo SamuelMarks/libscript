@@ -28,6 +28,7 @@ export STACK="${STACK:-}${THIS_FILE}"':'
 SCRIPT_DIR=$(cd -- "$(dirname -- "${THIS_FILE}")" && pwd)
 : "${LIBSCRIPT_ROOT_DIR:=$(d="$SCRIPT_DIR"; while [ ! -f "$d/libscript.sh" ]; do n="${d%/*}"; [ -z "$n" ] && n="/"; [ "$d" = "$n" ] && break; d="$n"; done; printf '%s\n' "$d")}"
 export LIBSCRIPT_ROOT_DIR
+unset SCRIPT_NAME || true
 
 if [ "${1:-}" = "--help" ] || [ "${1:-}" = "-h" ]; then
   printf '%s\n' "Usage: ${THIS_FILE} <compile|submit|status|logs|stop|destroy> <payload.json_or_id> [--scheduler <name>]"
@@ -96,7 +97,6 @@ if [ ! -f "$SCHED_SCRIPT" ]; then
   exit 1
 fi
 
-SCRIPT_NAME="$SCHED_SCRIPT"
-export SCRIPT_NAME
+unset SCRIPT_NAME || true
 # shellcheck disable=SC2086
 exec sh "$SCHED_SCRIPT" "$ACTION" "$TARGET" $EXTRA_ARGS

@@ -49,11 +49,19 @@ shift 2 2>/dev/null || shift $#
 EXEC_MODE='staged'
 [ "${LIBSCRIPT_TOPOLOGY_LIVE:-0}" = "1" ] && EXEC_MODE='live'
 EXTRA_POS=''
+EXTRA_POS2=''
 while [ $# -gt 0 ]; do
   case "$1" in
     --live) EXEC_MODE='live'; shift ;;
     --mock|--dry-run) EXEC_MODE='mock'; shift ;;
-    *) [ -z "$EXTRA_POS" ] && EXTRA_POS="$1"; shift ;;
+    *)
+      if [ -z "$EXTRA_POS" ]; then
+        EXTRA_POS="$1"
+      elif [ -z "$EXTRA_POS2" ]; then
+        EXTRA_POS2="$1"
+      fi
+      shift
+      ;;
   esac
 done
 
@@ -122,28 +130,32 @@ checkpoint_state() {
 init_or_resume_state() {
   if [ ! -f "$STATE_FILE" ]; then
     _ts=$(now_utc)
-    jq --arg ts "$_ts" --arg mode "$EXEC_MODE" '{
-      topology: .name,
-      version: .version,
-      mode: $mode,
-      quorum_strategy: .quorum_strategy,
-      fencing_policy: .fencing_policy,
-      status: "INIT",
-      updated_at: $ts,
-      completed_hooks: [],
-      nodes: [
+    jq --arg ts "$_ts" --arg mode "$EXEC_MODE" '
+      ([
         .node_groups[] as $g | range(0; ($g.count // $g.replicas // 1)) | {
           id: "\($g.name)-\(.)",
           group: $g.name,
-          role: $g.role,
+          role: ($g.role // (if (($g.roles // []) | index("leader")) and . == 0 then "leader" else ($g.roles[1] // $g.roles[0] // "worker") end)),
           provider: $g.provider,
           region: $g.region,
           size: $g.size,
           state: "PENDING",
           private_ip: "172.30.\((. / 250 | floor) + 1).\((. % 250) + 10)"
         }
-      ]
-    }' "$TOPO_FILE" > "${STATE_FILE}.tmp"
+      ]) as $nodes |
+      {
+        topology: .name,
+        version: .version,
+        mode: $mode,
+        quorum_strategy: .quorum_strategy,
+        fencing_policy: .fencing_policy,
+        status: "INIT",
+        active_leader_id: (([ $nodes[] | select(.role == "leader" or .role == "control-plane") ][0].id) // ($nodes[0].id // null)),
+        updated_at: $ts,
+        completed_hooks: [],
+        nodes: $nodes
+      }
+    ' "$TOPO_FILE" > "${STATE_FILE}.tmp"
     mv "${STATE_FILE}.tmp" "$STATE_FILE"
   fi
 }
@@ -197,8 +209,16 @@ case "$CMD" in
     acquire_lock
     init_or_resume_state
     GROUP_SPEC="$EXTRA_POS"
-    GROUP_NAME="${GROUP_SPEC%%=*}"
-    GROUP_COUNT="${GROUP_SPEC#*=}"
+    case "$GROUP_SPEC" in
+      *=*)
+        GROUP_NAME="${GROUP_SPEC%%=*}"
+        GROUP_COUNT="${GROUP_SPEC#*=}"
+        ;;
+      *)
+        GROUP_NAME="$GROUP_SPEC"
+        GROUP_COUNT="${EXTRA_POS2:-1}"
+        ;;
+    esac
     _ts=$(now_utc)
     jq --arg gn "$GROUP_NAME" --argjson gc "$GROUP_COUNT" --arg ts "$_ts" --slurpfile topo "$TOPO_FILE" '
       (([ $topo[0].node_groups[] | select(.name == $gn) ][0]) // {}) as $group_def
@@ -239,11 +259,33 @@ case "$CMD" in
   failover)
     acquire_lock
     init_or_resume_state
-    DEAD_LEADER="$EXTRA_POS"
-    "${LIBSCRIPT_ROOT_DIR}/engine/consensus/fence.sh" "$DEAD_LEADER" 'cloud-api-poweroff' "$STATE_FILE" >/dev/null || true
-    checkpoint_state "(.nodes[] | select(.id == \"$DEAD_LEADER\")) |= (.state = \"FENCED\" | .role = \"fenced\")"
-    NEW_LEADER=$(jq -r '[.nodes[] | select(.role == "follower" and .state == "HEALTHY")][0].id // empty' "$STATE_FILE")
-    [ -n "$NEW_LEADER" ] && checkpoint_state "(.nodes[] | select(.id == \"$NEW_LEADER\")).role = \"leader\""
+    TARGET_NODE="$EXTRA_POS"
+    DEAD_LEADER=$(jq -r --arg target "$TARGET_NODE" '
+      ((.nodes | map(select(.id == $target))[0]) // {}) as $target_node
+      | if ($target_node.role == "leader" or ($target | endswith("-0"))) then $target
+        else (([.nodes[] | select(.group == ($target_node.group // "") and .id != $target and (.role == "leader" or (.id | endswith("-0"))))][0].id)
+          // ((.active_leader_id // empty) | select(. != "" and . != $target))
+          // ([.nodes[] | select(.role == "leader")][0].id)
+          // "")
+        end
+    ' "$STATE_FILE")
+    if [ -n "$DEAD_LEADER" ]; then
+      "${LIBSCRIPT_ROOT_DIR}/engine/consensus/fence.sh" "$DEAD_LEADER" 'cloud-api-poweroff' "$STATE_FILE" >/dev/null || true
+    fi
+    _ts=$(now_utc)
+    jq --arg target "$TARGET_NODE" --arg dead "$DEAD_LEADER" --arg ts "$_ts" '
+      ((.nodes | map(select(.id == $target))[0]) // {}) as $target_node
+      | (if ($target == $dead) then
+           ([.nodes[] | select(.id != $dead and .state == "HEALTHY" and (.role == "follower" or .role == "control-plane" or .group == ($target_node.group // "")))][0].id
+            // [.nodes[] | select(.id != $dead and .state == "HEALTHY")][0].id
+            // "")
+         else $target
+         end) as $new_leader
+      | (if $dead != "" then (.nodes |= map(if .id == $dead then .state = "FENCED" | .role = "fenced" else . end)) else . end)
+      | (if $new_leader != "" then (.nodes |= map(if .id == $new_leader then .role = "leader" | .state = "HEALTHY" else . end) | .active_leader_id = $new_leader) else . end)
+      | .updated_at = $ts
+    ' "$STATE_FILE" > "${STATE_FILE}.tmp"
+    mv "${STATE_FILE}.tmp" "$STATE_FILE"
     release_lock
     cat "$STATE_FILE"
     ;;

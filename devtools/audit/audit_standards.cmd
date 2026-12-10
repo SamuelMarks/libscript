@@ -246,5 +246,18 @@ if not errorlevel 1 (
     echo [STANDARDS VIOLATION] [BATCH_QUOTED_DOUBLE_CARET_BANG] !_NBF!: Double-caret bang inside double quotes under EnableDelayedExpansion. >&2
     set /a _NB_ERR+=1
 )
+set "_NB_EP=2^>nul"
+findstr /C:"!_NB_EP! ^|" "!_NBF_PATH!" > "!_NB_TMP1!" 2>nul
+findstr /V /I /R /C:"^[ ]*::" /C:"^[ ]*rem " /C:"for[ ][ ]*/f " /C:"echo " "!_NB_TMP1!" >nul 2>&1
+if not errorlevel 1 (
+    echo [STANDARDS VIOLATION] [BATCH_ESCAPED_PIPE] !_NBF!: Escaped 2^^>nul ^^| outside FOR /F passes literal arguments. >&2
+    set /a _NB_ERR+=1
+)
+findstr /I /R /C:"mise[ ]*install " /C:"mise\.exe[ ]*install " /C:"fnm[ ]*install " /C:"fnm\.exe[ ]*install " "!_NBF_PATH!" > "!_NB_TMP1!" 2>nul
+findstr /V /I /R /C:"^[ ]*::" /C:"^[ ]*rem " /C:"echo " "!_NB_TMP1!" >nul 2>&1
+if not errorlevel 1 (
+    echo [STANDARDS VIOLATION] [DISALLOWED_VERSION_MANAGER] !_NBF!: Disallowed mise/fnm invocation found. >&2
+    set /a _NB_ERR+=1
+)
 del /f /q "!_NB_TMP1!" "!_NB_TMP2!" >nul 2>&1
 exit /b 0

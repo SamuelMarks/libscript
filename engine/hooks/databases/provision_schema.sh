@@ -30,13 +30,18 @@ SCRIPT_DIR=$(cd -- "$(dirname -- "${THIS_FILE}")" && pwd)
 : "${LIBSCRIPT_ROOT_DIR:=$(d="$SCRIPT_DIR"; while [ ! -f "$d/libscript.sh" ]; do n="${d%/*}"; [ -z "$n" ] && n="/"; [ "$d" = "$n" ] && break; d="$n"; done; printf '%s\n' "$d")}"
 export DIR="${SCRIPT_DIR}"
 
-if [ -f "${LIBSCRIPT_ROOT_DIR}/engine/common/log.sh" ]; then
-  SCRIPT_NAME="${LIBSCRIPT_ROOT_DIR}/engine/common/log.sh"
-  export SCRIPT_NAME
-  # shellcheck disable=SC1090,SC1091
-  . "${SCRIPT_NAME}"
-  unset SCRIPT_NAME || true
-fi
+_ps_saved_this="${THIS_FILE}"; _ps_saved_dir="${SCRIPT_DIR}"
+for _ps_lib in 'engine/common/log.sh' 'engine/common/priv.sh'; do
+  if [ -f "${LIBSCRIPT_ROOT_DIR}/${_ps_lib}" ]; then
+    SCRIPT_NAME="${LIBSCRIPT_ROOT_DIR}/${_ps_lib}"
+    export SCRIPT_NAME
+    # shellcheck disable=SC1090,SC1091
+    . "${SCRIPT_NAME}"
+    unset SCRIPT_NAME || true
+  fi
+done
+THIS_FILE="${_ps_saved_this}"; SCRIPT_DIR="${_ps_saved_dir}"
+unset _ps_saved_this _ps_saved_dir _ps_lib || true
 
 engine=""
 host='127.0.0.1'
@@ -73,18 +78,15 @@ if [ -z "$engine" ] || [ -z "$schema_name" ] || [ -z "$tenant_user" ] || [ -z "$
 fi
 
 # ## run_psql_admin
-# Executes a psql administrative query trying TCP with admin_pass, Unix socket via sudo -u postgres, or su - postgres.
+# Executes a psql administrative query trying TCP with admin_pass, Unix socket via priv_as postgres, or tenant credentials.
 run_psql_admin() {
   _rpa_db="${1:-postgres}"
   shift
   if PGPASSWORD="${admin_pass}" psql -h "$host" -p "$port" -U "$admin_user" -d "$_rpa_db" "$@" 2>/dev/null; then
     return 0
   fi
-  if command -v sudo >/dev/null 2>&1 && sudo -n -u postgres psql -d "$_rpa_db" "$@" 2>/dev/null; then
+  if type priv_as >/dev/null 2>&1 && priv_as postgres psql -d "$_rpa_db" "$@" 2>/dev/null; then
     return 0
-  fi
-  if [ "$(id -u 2>/dev/null || printf '1')" = "0" ] && command -v su >/dev/null 2>&1; then
-    su - postgres -c "psql -d \"$_rpa_db\" $*" 2>/dev/null && return 0
   fi
   PGPASSWORD="${tenant_pass}" psql -h "$host" -p "$port" -U "$tenant_user" -d "$_rpa_db" "$@" 2>/dev/null
 }

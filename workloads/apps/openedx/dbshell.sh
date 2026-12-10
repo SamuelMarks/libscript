@@ -20,12 +20,13 @@ fi
 case "${STACK+x}" in
   *':'"${THIS_FILE}"':'*)
     printf '[STOP]     processing "%s"\n' "${THIS_FILE}" >&2
-    if (return 0 2>/dev/null); then return; else exit 0; fi ;;
+    unset SCRIPT_NAME || true; if (return 0 2>/dev/null); then return; else exit 0; fi ;;
   *) printf '[CONTINUE] processing "%s"\n' "${THIS_FILE}" >&2 ;;
 esac
 export STACK="${STACK:-}${THIS_FILE}"':'
 SCRIPT_DIR=$(cd -- "$(dirname -- "${THIS_FILE}")" && pwd)
 : "${LIBSCRIPT_ROOT_DIR:=$(d="$SCRIPT_DIR"; while [ ! -f "$d/libscript.sh" ]; do n="${d%/*}"; [ -z "$n" ] && n="/"; [ "$d" = "$n" ] && break; d="$n"; done; printf '%s\n' "$d")}"
+unset SCRIPT_NAME || true
 export DIR="${SCRIPT_DIR}"
 
 if [ -f "${LIBSCRIPT_ROOT_DIR}/env.sh" ]; then
@@ -59,33 +60,36 @@ MONGODB_DATABASE="${MONGODB_DATABASE:-openedx}"
 REDIS_HOST="${REDIS_HOST:-127.0.0.1}"
 REDIS_PORT="${REDIS_PORT:-6379}"
 
-# If lms.env.json exists, parse configuration overrides using python
-if [ "${SKIP_CONFIG:-0}" != "1" ] && [ -f "${CONFIG_JSON}" ] && command -v python3 >/dev/null 2>&1; then
-  _cfg_tmp=$(mktemp)
-  python3 - "${CONFIG_JSON}" > "$_cfg_tmp" 2>/dev/null << 'EOF' || true
-import json, sys
-try:
-    with open(sys.argv[1]) as f:
-        cfg = json.load(f)
-    db = cfg.get("DATABASES", {}).get("default", {})
-    if db.get("HOST"): print(f'MYSQL_HOST={db["HOST"]}')
-    if db.get("PORT"): print(f'MYSQL_PORT={db["PORT"]}')
-    if db.get("USER"): print(f'MYSQL_USER={db["USER"]}')
-    if db.get("PASSWORD"): print(f'MYSQL_PASSWORD={db["PASSWORD"]}')
-    if db.get("NAME"): print(f'MYSQL_DATABASE={db["NAME"]}')
-except Exception:
-    pass
-EOF
-  while IFS='=' read -r key val; do
-    case "$key" in
-      MYSQL_HOST) [ -n "$val" ] && MYSQL_HOST="$val" ;;
-      MYSQL_PORT) [ -n "$val" ] && MYSQL_PORT="$val" ;;
-      MYSQL_USER) [ -n "$val" ] && MYSQL_USER="$val" ;;
-      MYSQL_PASSWORD) [ -n "$val" ] && MYSQL_PASSWORD="$val" ;;
-      MYSQL_DATABASE) [ -n "$val" ] && MYSQL_DATABASE="$val" ;;
-    esac
-  done < "$_cfg_tmp"
-  rm -f "$_cfg_tmp"
+# If lms.env.json exists, parse configuration overrides using jq
+if [ "${SKIP_CONFIG:-0}" != '1' ] && [ -f "${CONFIG_JSON}" ]; then
+  if ! command -v jq >/dev/null 2>&1 && [ -f "${LIBSCRIPT_ROOT_DIR}/_lib/utilities/jq/env.sh" ]; then
+    SCRIPT_NAME="${LIBSCRIPT_ROOT_DIR}/_lib/utilities/jq/env.sh"
+    export SCRIPT_NAME
+    # shellcheck disable=SC1090,SC1091
+    . "${SCRIPT_NAME}" >/dev/null 2>&1 || true
+    unset SCRIPT_NAME || true
+  fi
+  if command -v jq >/dev/null 2>&1; then
+    _cfg_tmp=$(mktemp)
+    jq -r '
+      (.DATABASES.default // {}) as $db |
+      (if ($db.HOST // "") != "" then "MYSQL_HOST=\($db.HOST)" else empty end),
+      (if ($db.PORT // "") != "" then "MYSQL_PORT=\($db.PORT)" else empty end),
+      (if ($db.USER // "") != "" then "MYSQL_USER=\($db.USER)" else empty end),
+      (if ($db.PASSWORD // "") != "" then "MYSQL_PASSWORD=\($db.PASSWORD)" else empty end),
+      (if ($db.NAME // "") != "" then "MYSQL_DATABASE=\($db.NAME)" else empty end)
+    ' "${CONFIG_JSON}" > "$_cfg_tmp" 2>/dev/null || : > "$_cfg_tmp"
+    while IFS='=' read -r key val; do
+      case "$key" in
+        MYSQL_HOST) if [ -n "$val" ]; then MYSQL_HOST="$val"; fi ;;
+        MYSQL_PORT) if [ -n "$val" ]; then MYSQL_PORT="$val"; fi ;;
+        MYSQL_USER) if [ -n "$val" ]; then MYSQL_USER="$val"; fi ;;
+        MYSQL_PASSWORD) if [ -n "$val" ]; then MYSQL_PASSWORD="$val"; fi ;;
+        MYSQL_DATABASE) if [ -n "$val" ]; then MYSQL_DATABASE="$val"; fi ;;
+      esac
+    done < "$_cfg_tmp"
+    rm -f "$_cfg_tmp"
+  fi
 fi
 
 # ## run_mysql
@@ -181,11 +185,11 @@ show_help() {
 Open edX Database Console Wrapper
 
 Usage:
-  $0 mysql [optional_args...]
-  $0 mongo [optional_args...]
-  $0 redis [optional_args...]
-  $0 query <sql_statement>
-  $0 help
+  ${THIS_FILE} mysql [optional_args...]
+  ${THIS_FILE} mongo [optional_args...]
+  ${THIS_FILE} redis [optional_args...]
+  ${THIS_FILE} query <sql_statement>
+  ${THIS_FILE} help
 
 Commands:
   mysql     Open MySQL interactive console

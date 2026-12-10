@@ -99,7 +99,7 @@ if "%KAFKA_INSTALL_METHOD%"=="system" ( echo System package manager does not sup
 if not "%KAFKA_RELEASES_URL%"=="" (
     call "!LIBSCRIPT_ROOT_DIR!\engine\common\pkg_mgr.cmd" :libscript_fetch_stdout "%KAFKA_RELEASES_URL%"
 ) else (
-    git ls-remote --tags "https://github.com/apache/kafka" 2^>nul ^| findstr /R "[0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*"
+    git ls-remote --tags "https://github.com/apache/kafka" 2>nul | findstr /R "[0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*"
 )
 exit /b 0
 

@@ -133,6 +133,17 @@ if /i "!EFFECTIVE_VARIANT!"=="distro" (
                 set "EFFECTIVE_PKG_MGR=libscript"
                 set "EFFECTIVE_DISTRO_PKGS="
             )
+        ) else (
+            set "_SB_IS_LINUX_PM=0"
+            for %%M in (apt-get apt apk dnf yum) do if /i "!EFFECTIVE_PKG_MGR!"=="%%M" set "_SB_IS_LINUX_PM=1"
+            if "!_SB_IS_LINUX_PM!"=="1" if not "!LIBSCRIPT_FORCE_OFFLINE!"=="1" if not "!LIBSCRIPT_DRY_RUN_PKG_MGR!"=="1" (
+                call "!VR_CMD!" :libscript_check_version_policy "!_SB_COMP!" "!_SB_VER!" "__UNSUPPORTED__"
+                if "!errorlevel!"=="65" exit /b 65
+                call "!LOG_CMD!" :log_warn "Distro package(s) [!EFFECTIVE_DISTRO_PKGS!] not found in !EFFECTIVE_PKG_MGR! repositories for !_SB_COMP!; falling back to libscript variant."
+                set "EFFECTIVE_VARIANT=libscript"
+                set "EFFECTIVE_PKG_MGR=libscript"
+                set "EFFECTIVE_DISTRO_PKGS="
+            )
         )
     )
 )
@@ -155,6 +166,7 @@ if /i "!EFFECTIVE_VARIANT!"=="distro" (
     if /i "!_SB_ACT!"=="status" goto :sb_distro_svc
     if /i "!_SB_ACT!"=="health" goto :sb_distro_svc
     if /i "!_SB_ACT!"=="logs" goto :sb_distro_svc
+    if /i "!_SB_ACT!"=="ls-remote" goto :sb_native_flow
     exit /b 0
 )
 goto :sb_native_flow
@@ -196,7 +208,7 @@ if "!_SB_NEED_ADMIN!"=="1" (
         if not "%CALLER_FILE%"=="" (
             call "!LIBSCRIPT_ROOT_DIR!\engine\common\priv.cmd" :priv "%CALLER_FILE%" %*
         ) else (
-            call "!LIBSCRIPT_ROOT_DIR!\engine\common\priv.cmd" :priv "%~f0" %*
+            call "!LIBSCRIPT_ROOT_DIR!\engine\common\priv.cmd" :priv "!THIS_FILE!" %*
         )
         exit /b !ERRORLEVEL!
     )
@@ -204,12 +216,22 @@ if "!_SB_NEED_ADMIN!"=="1" (
 
 set "SETUP_ERR=1"
 set "STACK="
-if exist "%TARGET_DIR%\setup_windows.cmd" (
+set "_USE_SETUP_WIN=0"
+if /i "!_SB_ACT!"=="install" if exist "%TARGET_DIR%\setup_windows.cmd" set "_USE_SETUP_WIN=1"
+if "!_USE_SETUP_WIN!"=="1" (
     call "%TARGET_DIR%\setup_windows.cmd" %*
     set "SETUP_ERR=!errorlevel!"
 ) else if exist "%TARGET_DIR%\setup_generic.cmd" (
     call "%TARGET_DIR%\setup_generic.cmd" %*
     set "SETUP_ERR=!errorlevel!"
+) else if exist "%TARGET_DIR%\setup_windows.cmd" (
+    if /i "!_SB_ACT!"=="setup" (
+        call "%TARGET_DIR%\setup_windows.cmd" %*
+        set "SETUP_ERR=!errorlevel!"
+    ) else (
+        call "!LOG_CMD!" :log_error "Action '!_SB_ACT!' is not supported by legacy setup_windows.cmd in %TARGET_DIR%"
+        exit /b 1
+    )
 ) else if exist "%TARGET_DIR%\setup.ps1" (
     where powershell >nul 2>&1
     if not errorlevel 1 (

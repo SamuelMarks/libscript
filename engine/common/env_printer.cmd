@@ -97,7 +97,16 @@ exit /b 0
 :do_hydrate
 set "MANIFEST_FILE=%~2"
 if "!MANIFEST_FILE!"=="" set "MANIFEST_FILE=libscript.json"
+set "_HD_EXP_CMD=%TEMP%\libscript_hd_exp_!RANDOM!_!RANDOM!.cmd"
+type nul > "!_HD_EXP_CMD!"
 call :hydrate_manifest "!MANIFEST_FILE!"
+if defined _HM_CUSTOM_KEYS (
+    for %%K in (!_HM_CUSTOM_KEYS!) do (
+        if defined %%K (
+            >> "!_HD_EXP_CMD!" echo set "%%K=!%%K!"
+        )
+    )
+)
 endlocal & (
     set "PATH=%PATH%"
     set "SERVICE_PATH=%PATH%"
@@ -158,6 +167,10 @@ endlocal & (
     set "REMOTE_HOME=%REMOTE_HOME%"
     set "REMOTE_APP_DIR=%REMOTE_APP_DIR%"
     set "SERVICE_EXTRA_PATH=%SERVICE_EXTRA_PATH%"
+    if exist "%_HD_EXP_CMD%" (
+        call "%_HD_EXP_CMD%"
+        del /f /q "%_HD_EXP_CMD%" >nul 2>&1
+    )
 )
 exit /b 0
 
@@ -240,9 +253,9 @@ set "_FMT=%~1"
 set "_BIN=%~2"
 if "!_BIN!"=="" exit /b 0
 if "!_FMT!"=="cmd" (
-    echo echo %%PATH%% ^| findstr /i /c:"!_BIN!" ^>nul ^|^| SET "PATH=!_BIN!;!PATH!"
+    echo echo ";%%PATH%%;" ^| findstr /i /c:";!_BIN!;" ^>nul ^|^| SET "PATH=!_BIN!;%%PATH%%"
 ) else if "!_FMT!"=="powershell" (
-    echo if ^($env:PATH -notlike '*!_BIN!*'^) {
+    echo if ^(^(";" + $env:PATH + ";"^) -notlike '*;!_BIN!;*'^) {
     echo   $env:PATH = "!_BIN!;" + $env:PATH
     echo }
 ) else if "!_FMT!"=="docker" (
@@ -252,7 +265,7 @@ if "!_FMT!"=="cmd" (
     set "FWD_BIN=!_BIN:\=/!"
     echo PATH=!FWD_BIN!:$PATH
 ) else if "!_FMT!"=="json" (
-    set "ESCAPED_BIN=!_BIN:\=\!"
+    set "ESCAPED_BIN=!_BIN:\=\\!"
     echo { "PATH": "!ESCAPED_BIN!" }
 ) else (
     set "FWD_BIN=!_BIN:\=/!"
@@ -285,6 +298,22 @@ if exist "!_HM_DIR!\.venv\Scripts\python.exe" (
 )
 where jq >nul 2>&1
 if errorlevel 1 exit /b 0
+set "_HM_CUSTOM_KEYS="
+set "_HM_VARS_TMP=%TEMP%\libscript_hm_vars_!RANDOM!.txt"
+jq -r "((.vars // {}) * (.env // {})) | to_entries[]? | select((.value | type) == \"string\" or (.value | type) == \"number\") | (.key + \"=\" + (.value | tostring))" "!_HM_JSON!" > "!_HM_VARS_TMP!" 2>nul
+if exist "!_HM_VARS_TMP!" (
+    for /f "usebackq tokens=1* delims==" %%A in ("!_HM_VARS_TMP!") do (
+        set "_hm_vk=%%A"
+        if not "!_hm_vk!"=="" (
+            set "_HM_CUSTOM_KEYS=!_HM_CUSTOM_KEYS! %%A"
+            if not defined %%A (
+                set "%%A=%%B"
+                call :expand_manifest_vars "%%A"
+            )
+        )
+    )
+    del /f /q "!_HM_VARS_TMP!" >nul 2>&1
+)
 set "_HM_TMP=%TEMP%\libscript_hm_!RANDOM!.txt"
 if exist "!LIBSCRIPT_ROOT_DIR!\engine\solver\resolve_stack.cmd" (
     call "!LIBSCRIPT_ROOT_DIR!\engine\solver\resolve_stack.cmd" "!_HM_JSON!" > "!_HM_TMP!.json" 2>nul
@@ -423,9 +452,14 @@ if /i "!_PM_FMT!"=="dotenv" (
     )
     call :emit_var "!_PM_FMT!" "SERVICE_PATH" "!PATH!"
 )
-for %%K in (NODEJS_VERSION PYTHON_VERSION PYTHONHOME PYTHONPATH VIRTUAL_ENV GOROOT GO_VERSION JAVA_HOME JAVA_VERSION RUST_VERSION CARGO_HOME RUSTUP_HOME POSTGRES_VERSION POSTGRESQL_VERSION POSTGRES_URL POSTGRES_DATA_DIR PGDATA DATABASE_URL DUCKDB_PATH SQLITE_PATH REDIS_URL VALKEY_URL VALKEY_DATA_DIR REDIS_DATA_DIR OLLAMA_MODELS_DIR OLLAMA_MODELS OLLAMA_HOST OLLAMA_NUM_PARALLEL OLLAMA_MAX_LOADED_MODELS OLLAMA_FLASH_ATTENTION OLLAMA_KV_CACHE_TYPE OLLAMA_CONTEXT_LENGTH OLLAMA_MAX_QUEUE OLLAMA_KEEP_ALIVE GGML_BACKEND_AMX OLLAMA_LLM_LIBRARY OLLAMA_NUM_GPU) do (
-    if defined %%K (
-        call :emit_var "!_PM_FMT!" "%%K" "!%%K!"
+set "_EMITTED_KEYS= "
+for %%K in (NODEJS_VERSION PYTHON_VERSION PYTHONHOME PYTHONPATH VIRTUAL_ENV GOROOT GO_VERSION JAVA_HOME JAVA_VERSION RUST_VERSION CARGO_HOME RUSTUP_HOME POSTGRES_VERSION POSTGRESQL_VERSION POSTGRES_URL POSTGRES_DATA_DIR PGDATA DATABASE_URL DUCKDB_PATH SQLITE_PATH REDIS_URL VALKEY_URL VALKEY_DATA_DIR REDIS_DATA_DIR OLLAMA_MODELS_DIR OLLAMA_MODELS OLLAMA_HOST OLLAMA_NUM_PARALLEL OLLAMA_MAX_LOADED_MODELS OLLAMA_FLASH_ATTENTION OLLAMA_KV_CACHE_TYPE OLLAMA_CONTEXT_LENGTH OLLAMA_MAX_QUEUE OLLAMA_KEEP_ALIVE GGML_BACKEND_AMX OLLAMA_LLM_LIBRARY OLLAMA_NUM_GPU !_HM_CUSTOM_KEYS!) do (
+    echo.!_EMITTED_KEYS! | findstr /I /C:" %%K " >nul 2>&1
+    if errorlevel 1 (
+        set "_EMITTED_KEYS=!_EMITTED_KEYS!%%K "
+        if defined %%K (
+            call :emit_var "!_PM_FMT!" "%%K" "!%%K!"
+        )
     )
 )
 exit /b 0

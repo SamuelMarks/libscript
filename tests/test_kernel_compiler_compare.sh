@@ -37,26 +37,27 @@ verify_kernel_profiles_resolution() {
     return 0
   fi
   for _prof in linux-kernel-gcc-tiny.json linux-kernel-clang-tiny.json linux-kernel-tcc-tiny.json linux-kernel-edgcpp-tiny.json linux-kernel-edgcpp-4.19-tiny.json linux-kernel-edgcpp-5.15-tiny.json linux-kernel-edgcpp-6.1-tiny.json linux-kernel-edgcpp-6.12-tiny.json linux-kernel-custom-cc-tiny.json linux-kernel-gcc-defconfig.json linux-kernel-edgcpp-defconfig.json linux-kernel-custom-cc-defconfig.json; do
-    _prof_path="${LIBSCRIPT_ROOT_DIR}/profiles/${_prof}"
+    _prof_path="${LIBSCRIPT_ROOT_DIR}/synthesis/profiles/linux/${_prof}"
     [ -f "${_prof_path}" ]
-    _plan="$(jq -L "${LIBSCRIPT_ROOT_DIR}/engine/common" -L "${LIBSCRIPT_ROOT_DIR}/_lib/orchestration" --arg target_os linux -f "${LIBSCRIPT_ROOT_DIR}/engine/solver/resolve_stack.jq" "${_prof_path}")"
+    _plan="$(jq -L "${LIBSCRIPT_ROOT_DIR}/engine/common" -L "${LIBSCRIPT_ROOT_DIR}/engine/solver" --arg target_os linux -f "${LIBSCRIPT_ROOT_DIR}/engine/solver/resolve_stack.jq" "${_prof_path}")"
     printf '%s\n' "${_plan}" | grep -q '"LINUX_BUILD_TOOLCHAIN"'
   done
 }
 
 # ## verify_kernel_compiler_matrix
-# Runs _lib/kernel/linux/compare_compilers.sh twice consecutively and verifies the comparison JSON report.
+# Runs _lib/kernel/linux/compare_compilers.sh twice consecutively in an isolated workspace and verifies the comparison JSON report.
 verify_kernel_compiler_matrix() {
+  _kcc_tmp="$(mktemp -d "${TMPDIR:-/tmp}/libscript-kcc-test.XXXXXX")"
   unset SCRIPT_NAME || true
-  "${LIBSCRIPT_ROOT_DIR}/_lib/kernel/linux/compare_compilers.sh"
-  "${LIBSCRIPT_ROOT_DIR}/_lib/kernel/linux/compare_compilers.sh"
+  LIBSCRIPT_TARGET_SYSROOT="${_kcc_tmp}/sysroot" LIBSCRIPT_BUILD_DIR="${_kcc_tmp}/build" "${LIBSCRIPT_ROOT_DIR}/_lib/kernel/linux/compare_compilers.sh"
+  LIBSCRIPT_TARGET_SYSROOT="${_kcc_tmp}/sysroot" LIBSCRIPT_BUILD_DIR="${_kcc_tmp}/build" "${LIBSCRIPT_ROOT_DIR}/_lib/kernel/linux/compare_compilers.sh"
 
-  _kreport="${LIBSCRIPT_ROOT_DIR}/build/kernel-compiler-comparison.json"
+  _kreport="${_kcc_tmp}/build/kernel-compiler-comparison.json"
   [ -f "${_kreport}" ]
   grep -q '"LIBSCRIPT_KERNEL_BOOT_OK"' "${_kreport}"
   grep -q '"compiler_id": "edgcpp"' "${_kreport}"
   grep -q '"compiler_id": "custom-cc"' "${_kreport}"
-  rm -rf "${LIBSCRIPT_ROOT_DIR}/build" 2>/dev/null || true
+  rm -rf "${_kcc_tmp}" 2>/dev/null || true
 }
 
 verify_kernel_profiles_resolution

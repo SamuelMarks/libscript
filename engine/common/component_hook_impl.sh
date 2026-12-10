@@ -64,6 +64,7 @@ COMPONENT=%s
 ' "$comp" "$role" "$comp" "$comp" > "$conf_marker"
   if [ -f "${LIBSCRIPT_ROOT_DIR}/engine/common/hw_tune.sh" ]; then
     SCRIPT_NAME="${LIBSCRIPT_ROOT_DIR}/engine/common/hw_tune.sh"
+    export SCRIPT_NAME
     # shellcheck disable=SC1090,SC1091
     . "${LIBSCRIPT_ROOT_DIR}/engine/common/hw_tune.sh"
     unset SCRIPT_NAME || true

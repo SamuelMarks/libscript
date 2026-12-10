@@ -99,7 +99,7 @@ if "%GHCUP_INSTALL_METHOD%"=="system" ( echo System package manager does not sup
 if not "%GHCUP_RELEASES_URL%"=="" (
     call "!LIBSCRIPT_ROOT_DIR!\engine\common\pkg_mgr.cmd" :libscript_fetch_stdout "%GHCUP_RELEASES_URL%"
 ) else (
-    git ls-remote --tags "https://gitlab.haskell.org/haskell/ghcup-hs" 2^>nul ^| findstr /R "[0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*"
+    git ls-remote --tags "https://gitlab.haskell.org/haskell/ghcup-hs" 2>nul | findstr /R "[0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*"
 )
 exit /b 0
 

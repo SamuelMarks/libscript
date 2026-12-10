@@ -99,7 +99,7 @@ if "%SWUPD_INSTALL_METHOD%"=="system" ( echo System package manager does not sup
 if not "%SWUPD_RELEASES_URL%"=="" (
     call "!LIBSCRIPT_ROOT_DIR!\engine\common\pkg_mgr.cmd" :libscript_fetch_stdout "%SWUPD_RELEASES_URL%"
 ) else (
-    git ls-remote --tags "https://github.com/sbabic/swupdate" 2^>nul ^| findstr /R "[0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*"
+    git ls-remote --tags "https://github.com/sbabic/swupdate" 2>nul | findstr /R "[0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*"
 )
 exit /b 0
 

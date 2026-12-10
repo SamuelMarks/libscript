@@ -63,11 +63,11 @@ resolve_exact_version() {
     if [ "${TARGET_OS:-}" = 'msdos' ] || [ "${TARGET_OS:-}" = 'windows' ]; then
       _rel_api="${JQ_RELEASES_URL:-https://api.github.com/repos/SamuelMarks/jq-windows/releases/latest}"
       EXACT_VERSION=$(libscript_fetch_stdout "${_rel_api}" 2>/dev/null | tr ',' '\n' | sed -n 's/.*"tag_name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n 1 | sed 's/^v//;s/^jq-//' || true)
-      [ -z "$EXACT_VERSION" ] && EXACT_VERSION='1.8.2'
+      if [ -z "$EXACT_VERSION" ]; then EXACT_VERSION='1.8.2'; fi
     else
       _rel_api="${JQ_RELEASES_URL:-https://api.github.com/repos/jqlang/jq/releases/latest}"
       EXACT_VERSION=$(libscript_fetch_stdout "${_rel_api}" 2>/dev/null | tr ',' '\n' | sed -n 's/.*"tag_name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n 1 | sed 's/^jq-//;s/^v//' || true)
-      [ -z "$EXACT_VERSION" ] && EXACT_VERSION='1.7.1'
+      if [ -z "$EXACT_VERSION" ]; then EXACT_VERSION='1.7.1'; fi
     fi
   else
     EXACT_VERSION="${VERSION#v}"

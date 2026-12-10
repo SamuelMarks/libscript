@@ -64,33 +64,38 @@ if "%~1"=="-h" (
 set "REPO_ROOT=!LIBSCRIPT_ROOT_DIR!"
 
 set "SYSROOT=%~1"
-if "%SYSROOT%"=="" set "SYSROOT=%REPO_ROOT%\build\freebsd-sysroot"
+if "!SYSROOT!"=="" if defined LIBSCRIPT_TARGET_SYSROOT set "SYSROOT=!LIBSCRIPT_TARGET_SYSROOT!"
+if "!SYSROOT!"=="" set "SYSROOT=!REPO_ROOT!\build\freebsd-sysroot"
 set "DM=%~2"
-if "%DM%"=="" set "DM=none"
+if "!DM!"=="" set "DM=none"
 set "AUTOLOGIN_USER=%~3"
 
-set "STAMP_DIR=%SYSROOT%\.libscript_stamps"
-set "STAMP_FILE=%STAMP_DIR%\dm_%DM%.stamp"
+set "STAMP_DIR=!SYSROOT!\.libscript_stamps"
+set "STAMP_FILE=!STAMP_DIR!\dm_!DM!.stamp"
 
-if not exist "%STAMP_DIR%" mkdir "%STAMP_DIR%"
+if not exist "!STAMP_DIR!" mkdir "!STAMP_DIR!"
+if not exist "!SYSROOT!\etc" mkdir "!SYSROOT!\etc"
 
-if exist "%STAMP_FILE%" (
-    echo [SKIP]     FreeBSD display manager %DM% already configured in %SYSROOT%
+if exist "!STAMP_FILE!" (
+    echo [SKIP]     FreeBSD display manager !DM! already configured in !SYSROOT!
     exit /b 0
 )
 
-echo [DM]       Configuring display manager: %DM%...
+echo [DM]       Configuring display manager: !DM!...
 
-if "%DM%"=="lightdm" (
-    echo lightdm_enable="YES">> "%SYSROOT%\etc\rc.conf"
+if "!DM!"=="lightdm" (
+    findstr /C:"lightdm_enable=" "!SYSROOT!\etc\rc.conf" >nul 2>&1 || echo lightdm_enable="YES">> "!SYSROOT!\etc\rc.conf"
 )
-if "%DM%"=="sddm" (
-    echo sddm_enable="YES">> "%SYSROOT%\etc\rc.conf"
+if "!DM!"=="sddm" (
+    findstr /C:"sddm_enable=" "!SYSROOT!\etc\rc.conf" >nul 2>&1 || echo sddm_enable="YES">> "!SYSROOT!\etc\rc.conf"
 )
-if "%DM%"=="greetd" (
-    echo greetd_enable="YES">> "%SYSROOT%\etc\rc.conf"
+if "!DM!"=="greetd" (
+    findstr /C:"greetd_enable=" "!SYSROOT!\etc\rc.conf" >nul 2>&1 || echo greetd_enable="YES">> "!SYSROOT!\etc\rc.conf"
+)
+if "!DM!"=="gdm" (
+    findstr /C:"gdm_enable=" "!SYSROOT!\etc\rc.conf" >nul 2>&1 || echo gdm_enable="YES">> "!SYSROOT!\etc\rc.conf"
 )
 
-echo %DATE% %TIME%> "%STAMP_FILE%"
-echo [OK]       Display manager %DM% configured.
+echo !DATE! !TIME!> "!STAMP_FILE!"
+echo [OK]       Display manager !DM! configured.
 exit /b 0

@@ -1,15 +1,23 @@
 /**
- * @file libscript_bench_probe.c
- * @brief Cross-platform zero-dependency C11/C89 subprocess timing, CPU, RSS, hardware counter, and timeout probe.
+ * ## Overview
+ * Cross-platform zero-dependency C11/C89 subprocess timing, CPU, RSS, hardware
+ * counter, and timeout probe.
  *
- * Measures monotonic wall-clock nanoseconds (`QueryPerformanceCounter` on Win32,
- * `clock_gettime(CLOCK_MONOTONIC)` on POSIX), child user and system CPU nanoseconds
- * (`GetProcessTimes` / Job Object accounting on Win32, `wait4` / `getrusage` on POSIX),
- * OS-normalized peak resident memory in bytes and MiB (`PeakJobMemoryUsed` / `PeakWorkingSetSize`
- * on Windows, `ru_maxrss` bytes on Darwin, `ru_maxrss * 1024` on Linux/BSD, page scaling on
- * SunOS/illumos), hardware retired instructions and elapsed cycles (`proc_pid_rusage`
- * `RUSAGE_INFO_V4` on Darwin, `perf_event_open` on Linux, `QueryProcessCycleTime` on Win32),
- * optional `--stdout-file` / `--stderr-file` redirection, and `--timeout-ms` deadline enforcement.
+ * Measures monotonic wall-clock nanoseconds (`QueryPerformanceCounter` on
+ * Win32, `clock_gettime(CLOCK_MONOTONIC)` on POSIX), child user and system CPU
+ * nanoseconds
+ * (`GetProcessTimes` / Job Object accounting on Win32, `wait4` / `getrusage` on
+ * POSIX), OS-normalized peak resident memory in bytes and MiB
+ * (`PeakJobMemoryUsed` / `PeakWorkingSetSize` on Windows, `ru_maxrss` bytes on
+ * Darwin, `ru_maxrss * 1024` on Linux/BSD, page scaling on SunOS/illumos),
+ * hardware retired instructions and elapsed cycles (`proc_pid_rusage`
+ * `RUSAGE_INFO_V4` on Darwin, `perf_event_open` on Linux,
+ * `QueryProcessCycleTime` on Win32), optional `--stdout-file` / `--stderr-file`
+ * redirection, and `--timeout-ms` deadline enforcement.
+ *
+ * ## Usage
+ * libscript_bench_probe [--now-ns | --div-mib <bytes> | [--json-out <file>]
+ * [--timeout-ms <ms>] --exec <cmd...>]
  */
 
 #if !defined(_WIN32)
@@ -25,8 +33,8 @@
 
 #if defined(_WIN32)
 #define WIN32_LEAN_AND_MEAN
-#include <windows.h>
 #include <psapi.h>
+#include <windows.h>
 #if defined(_MSC_VER)
 #pragma comment(lib, "psapi.lib")
 #endif
@@ -76,6 +84,7 @@ typedef struct ls_child_metrics {
 } ls_child_metrics;
 
 /**
+ * ## ls_monotonic_now_ns
  * @brief Returns a monotonic timestamp in integer nanoseconds.
  * @param out_ns Pointer receiving the monotonic timestamp in nanoseconds.
  * @return 0 on success, non-zero on OS clock failure.
@@ -94,7 +103,8 @@ static int ls_monotonic_now_ns(ls_u64 *out_ns) {
   }
   whole_sec = (ls_u64)(counter.QuadPart / freq.QuadPart);
   rem_ticks = (ls_u64)(counter.QuadPart % freq.QuadPart);
-  *out_ns = (whole_sec * 1000000000ULL) + ((rem_ticks * 1000000000ULL) / (ls_u64)freq.QuadPart);
+  *out_ns = (whole_sec * 1000000000ULL) +
+            ((rem_ticks * 1000000000ULL) / (ls_u64)freq.QuadPart);
   return 0;
 #else
   struct timespec ts;
@@ -108,7 +118,9 @@ static int ls_monotonic_now_ns(ls_u64 *out_ns) {
 
 #if defined(_WIN32)
 /**
- * @brief Converts a Win32 FILETIME (100-ns intervals) into unsigned 64-bit nanoseconds.
+ * ## ls_filetime_to_ns
+ * @brief Converts a Win32 FILETIME (100-ns intervals) into unsigned 64-bit
+ * nanoseconds.
  * @param ft Pointer to FILETIME structure.
  * @return Duration in nanoseconds.
  */
@@ -120,7 +132,9 @@ static ls_u64 ls_filetime_to_ns(const FILETIME *ft) {
 }
 
 /**
- * @brief Appends a properly escaped Win32 command-line argument to a mutable buffer.
+ * ## ls_append_win_arg
+ * @brief Appends a properly escaped Win32 command-line argument to a mutable
+ * buffer.
  * @param dst Destination character buffer.
  * @param cap Total buffer capacity in bytes.
  * @param arg Null-terminated argument string to quote/append.
@@ -132,7 +146,8 @@ static int ls_append_win_arg(char *dst, size_t cap, const char *arg) {
   int need_quotes = 0;
 
   if (len > 0) {
-    if (len + 1 >= cap) return 1;
+    if (len + 1 >= cap)
+      return 1;
     dst[len++] = ' ';
     dst[len] = '\0';
   }
@@ -148,11 +163,13 @@ static int ls_append_win_arg(char *dst, size_t cap, const char *arg) {
   }
   if (!need_quotes) {
     size_t alen = strlen(arg);
-    if (len + alen >= cap) return 1;
+    if (len + alen >= cap)
+      return 1;
     memcpy(dst + len, arg, alen + 1);
     return 0;
   }
-  if (len + 1 >= cap) return 1;
+  if (len + 1 >= cap)
+    return 1;
   dst[len++] = '"';
   for (p = arg; *p != '\0'; ++p) {
     size_t backslashes = 0;
@@ -163,29 +180,35 @@ static int ls_append_win_arg(char *dst, size_t cap, const char *arg) {
     if (*p == '\0') {
       size_t k;
       for (k = 0; k < backslashes * 2; ++k) {
-        if (len + 1 >= cap) return 1;
+        if (len + 1 >= cap)
+          return 1;
         dst[len++] = '\\';
       }
       break;
     } else if (*p == '"') {
       size_t k;
       for (k = 0; k < backslashes * 2 + 1; ++k) {
-        if (len + 1 >= cap) return 1;
+        if (len + 1 >= cap)
+          return 1;
         dst[len++] = '\\';
       }
-      if (len + 1 >= cap) return 1;
+      if (len + 1 >= cap)
+        return 1;
       dst[len++] = '"';
     } else {
       size_t k;
       for (k = 0; k < backslashes; ++k) {
-        if (len + 1 >= cap) return 1;
+        if (len + 1 >= cap)
+          return 1;
         dst[len++] = '\\';
       }
-      if (len + 1 >= cap) return 1;
+      if (len + 1 >= cap)
+        return 1;
       dst[len++] = *p;
     }
   }
-  if (len + 2 >= cap) return 1;
+  if (len + 2 >= cap)
+    return 1;
   dst[len++] = '"';
   dst[len] = '\0';
   return 0;
@@ -194,7 +217,9 @@ static int ls_append_win_arg(char *dst, size_t cap, const char *arg) {
 
 #if defined(__linux__)
 /**
- * @brief Opens a Linux inherited user-space hardware perf counter fd for child measurement.
+ * ## ls_open_linux_hw_counter
+ * @brief Opens a Linux inherited user-space hardware perf counter fd for child
+ * measurement.
  * @param hw_config `PERF_COUNT_HW_*` counter selector.
  * @return File descriptor >= 0 on success, -1 if unsupported or restricted.
  */
@@ -224,22 +249,21 @@ static int ls_open_linux_hw_counter(ls_u64 hw_config) {
 #endif
 
 /**
- * @brief Executes a child process while recording wall time, CPU time, peak RSS, HW counters, and timeout state.
+ * ## ls_measure_child
+ * @brief Executes a child process while recording wall time, CPU time, peak
+ * RSS, HW counters, and timeout state.
  * @param argc Number of child command arguments.
  * @param argv Null-terminated child command argument array.
- * @param timeout_ms Maximum allowed wall-clock runtime in milliseconds (0 = unlimited).
+ * @param timeout_ms Maximum allowed wall-clock runtime in milliseconds (0 =
+ * unlimited).
  * @param stdout_path Optional path to redirect child stdout (NULL = inherit).
  * @param stderr_path Optional path to redirect child stderr (NULL = inherit).
  * @param out Pointer receiving aggregated telemetry.
  * @return 0 on successful measurement, non-zero if spawn failed.
  */
-static int ls_measure_child(
-    int argc,
-    char **argv,
-    ls_u64 timeout_ms,
-    const char *stdout_path,
-    const char *stderr_path,
-    ls_child_metrics *out) {
+static int ls_measure_child(int argc, char **argv, ls_u64 timeout_ms,
+                            const char *stdout_path, const char *stderr_path,
+                            ls_child_metrics *out) {
   memset(out, 0, sizeof(*out));
   out->hw_counter_source = "unavailable";
 
@@ -257,7 +281,9 @@ static int ls_measure_child(
     PROCESS_MEMORY_COUNTERS pmc;
     FILETIME ft_create, ft_exit, ft_kernel, ft_user;
     ULONG64 proc_cycles = 0;
-    DWORD wait_limit = (timeout_ms > 0 && timeout_ms < 0xFFFFFFFFULL) ? (DWORD)timeout_ms : INFINITE;
+    DWORD wait_limit = (timeout_ms > 0 && timeout_ms < 0xFFFFFFFFULL)
+                           ? (DWORD)timeout_ms
+                           : INFINITE;
     DWORD wait_rc;
     DWORD exit_code = 1;
     BOOL inherit_handles = FALSE;
@@ -288,8 +314,9 @@ static int ls_measure_child(
       si.hStdError = GetStdHandle(STD_ERROR_HANDLE);
       inherit_handles = TRUE;
       if (stdout_path != NULL) {
-        h_out = CreateFileA(
-            stdout_path, GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, &sa, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+        h_out = CreateFileA(stdout_path, GENERIC_WRITE,
+                            FILE_SHARE_READ | FILE_SHARE_WRITE, &sa,
+                            CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
         if (h_out == INVALID_HANDLE_VALUE) {
           return 1;
         }
@@ -299,10 +326,12 @@ static int ls_measure_child(
         if (stdout_path != NULL && strcmp(stdout_path, stderr_path) == 0) {
           si.hStdError = h_out;
         } else {
-          h_err = CreateFileA(
-              stderr_path, GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, &sa, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+          h_err = CreateFileA(stderr_path, GENERIC_WRITE,
+                              FILE_SHARE_READ | FILE_SHARE_WRITE, &sa,
+                              CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
           if (h_err == INVALID_HANDLE_VALUE) {
-            if (h_out != INVALID_HANDLE_VALUE) CloseHandle(h_out);
+            if (h_out != INVALID_HANDLE_VALUE)
+              CloseHandle(h_out);
             return 1;
           }
           si.hStdError = h_err;
@@ -313,36 +342,38 @@ static int ls_measure_child(
     job = CreateJobObjectA(NULL, NULL);
     if (job != NULL) {
       ZeroMemory(&jeli, sizeof(jeli));
-      jeli.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_SILENT_BREAKAWAY_OK;
-      SetInformationJobObject(job, JobObjectExtendedLimitInformation, &jeli, sizeof(jeli));
+      jeli.BasicLimitInformation.LimitFlags =
+          JOB_OBJECT_LIMIT_SILENT_BREAKAWAY_OK;
+      SetInformationJobObject(job, JobObjectExtendedLimitInformation, &jeli,
+                              sizeof(jeli));
     }
 
     if (ls_monotonic_now_ns(&t0) != 0) {
-      if (h_out != INVALID_HANDLE_VALUE) CloseHandle(h_out);
-      if (h_err != INVALID_HANDLE_VALUE) CloseHandle(h_err);
-      if (job != NULL) CloseHandle(job);
+      if (h_out != INVALID_HANDLE_VALUE)
+        CloseHandle(h_out);
+      if (h_err != INVALID_HANDLE_VALUE)
+        CloseHandle(h_err);
+      if (job != NULL)
+        CloseHandle(job);
       return 1;
     }
 
-    if (!CreateProcessA(
-            NULL,
-            cmdline,
-            NULL,
-            NULL,
-            inherit_handles,
-            CREATE_SUSPENDED | CREATE_NO_WINDOW,
-            NULL,
-            NULL,
-            &si,
-            &pi)) {
-      if (h_out != INVALID_HANDLE_VALUE) CloseHandle(h_out);
-      if (h_err != INVALID_HANDLE_VALUE) CloseHandle(h_err);
-      if (job != NULL) CloseHandle(job);
+    if (!CreateProcessA(NULL, cmdline, NULL, NULL, inherit_handles,
+                        CREATE_SUSPENDED | CREATE_NO_WINDOW, NULL, NULL, &si,
+                        &pi)) {
+      if (h_out != INVALID_HANDLE_VALUE)
+        CloseHandle(h_out);
+      if (h_err != INVALID_HANDLE_VALUE)
+        CloseHandle(h_err);
+      if (job != NULL)
+        CloseHandle(job);
       return 1;
     }
 
-    if (h_out != INVALID_HANDLE_VALUE) CloseHandle(h_out);
-    if (h_err != INVALID_HANDLE_VALUE) CloseHandle(h_err);
+    if (h_out != INVALID_HANDLE_VALUE)
+      CloseHandle(h_out);
+    if (h_err != INVALID_HANDLE_VALUE)
+      CloseHandle(h_err);
 
     if (job != NULL) {
       AssignProcessToJobObject(job, pi.hProcess);
@@ -368,7 +399,8 @@ static int ls_measure_child(
       out->exit_code = 1;
     }
 
-    if (GetProcessTimes(pi.hProcess, &ft_create, &ft_exit, &ft_kernel, &ft_user)) {
+    if (GetProcessTimes(pi.hProcess, &ft_create, &ft_exit, &ft_kernel,
+                        &ft_user)) {
       out->user_cpu_ns = ls_filetime_to_ns(&ft_user);
       out->sys_cpu_ns = ls_filetime_to_ns(&ft_kernel);
     }
@@ -385,7 +417,8 @@ static int ls_measure_child(
     }
     if (job != NULL) {
       ZeroMemory(&jeli, sizeof(jeli));
-      if (QueryInformationJobObject(job, JobObjectExtendedLimitInformation, &jeli, sizeof(jeli), NULL)) {
+      if (QueryInformationJobObject(job, JobObjectExtendedLimitInformation,
+                                    &jeli, sizeof(jeli), NULL)) {
         if ((ls_u64)jeli.PeakJobMemoryUsed > peak_b) {
           peak_b = (ls_u64)jeli.PeakJobMemoryUsed;
         }
@@ -394,11 +427,14 @@ static int ls_measure_child(
         }
       }
       ZeroMemory(&jbai, sizeof(jbai));
-      if (QueryInformationJobObject(job, JobObjectBasicAccountingInformation, &jbai, sizeof(jbai), NULL)) {
+      if (QueryInformationJobObject(job, JobObjectBasicAccountingInformation,
+                                    &jbai, sizeof(jbai), NULL)) {
         ls_u64 job_user_ns = ((ls_u64)jbai.TotalUserTime.QuadPart) * 100ULL;
         ls_u64 job_kern_ns = ((ls_u64)jbai.TotalKernelTime.QuadPart) * 100ULL;
-        if (job_user_ns > out->user_cpu_ns) out->user_cpu_ns = job_user_ns;
-        if (job_kern_ns > out->sys_cpu_ns) out->sys_cpu_ns = job_kern_ns;
+        if (job_user_ns > out->user_cpu_ns)
+          out->user_cpu_ns = job_user_ns;
+        if (job_kern_ns > out->sys_cpu_ns)
+          out->sys_cpu_ns = job_kern_ns;
       }
       CloseHandle(job);
     }
@@ -427,8 +463,10 @@ static int ls_measure_child(
     memset(&ru, 0, sizeof(ru));
     if (ls_monotonic_now_ns(&t0) != 0) {
 #if defined(__linux__)
-      if (fd_inst >= 0) close(fd_inst);
-      if (fd_cyc >= 0) close(fd_cyc);
+      if (fd_inst >= 0)
+        close(fd_inst);
+      if (fd_cyc >= 0)
+        close(fd_cyc);
 #endif
       return 1;
     }
@@ -436,8 +474,10 @@ static int ls_measure_child(
     pid = fork();
     if (pid < 0) {
 #if defined(__linux__)
-      if (fd_inst >= 0) close(fd_inst);
-      if (fd_cyc >= 0) close(fd_cyc);
+      if (fd_inst >= 0)
+        close(fd_inst);
+      if (fd_cyc >= 0)
+        close(fd_cyc);
 #endif
       return 1;
     }
@@ -447,17 +487,23 @@ static int ls_measure_child(
       }
       if (stdout_path != NULL) {
         int fd_o = open(stdout_path, O_WRONLY | O_CREAT | O_TRUNC, 0644);
-        if (fd_o < 0) _exit(126);
-        if (dup2(fd_o, STDOUT_FILENO) < 0) _exit(126);
+        if (fd_o < 0)
+          _exit(126);
+        if (dup2(fd_o, STDOUT_FILENO) < 0)
+          _exit(126);
         if (stderr_path != NULL && strcmp(stdout_path, stderr_path) == 0) {
-          if (dup2(fd_o, STDERR_FILENO) < 0) _exit(126);
+          if (dup2(fd_o, STDERR_FILENO) < 0)
+            _exit(126);
         }
         close(fd_o);
       }
-      if (stderr_path != NULL && (stdout_path == NULL || strcmp(stdout_path, stderr_path) != 0)) {
+      if (stderr_path != NULL &&
+          (stdout_path == NULL || strcmp(stdout_path, stderr_path) != 0)) {
         int fd_e = open(stderr_path, O_WRONLY | O_CREAT | O_TRUNC, 0644);
-        if (fd_e < 0) _exit(126);
-        if (dup2(fd_e, STDERR_FILENO) < 0) _exit(126);
+        if (fd_e < 0)
+          _exit(126);
+        if (dup2(fd_e, STDERR_FILENO) < 0)
+          _exit(126);
         close(fd_e);
       }
       execvp(argv[0], argv);
@@ -475,10 +521,12 @@ static int ls_measure_child(
         ls_u64 now_ns = 0;
         struct timespec sleep_ts;
         memset(&si, 0, sizeof(si));
-        if (waitid(P_PID, (id_t)pid, &si, WEXITED | WNOHANG | WNOWAIT) == 0 && si.si_pid == pid) {
+        if (waitid(P_PID, (id_t)pid, &si, WEXITED | WNOHANG | WNOWAIT) == 0 &&
+            si.si_pid == pid) {
           break;
         }
-        if (ls_monotonic_now_ns(&now_ns) == 0 && now_ns > t0 && (now_ns - t0) >= limit_ns) {
+        if (ls_monotonic_now_ns(&now_ns) == 0 && now_ns > t0 &&
+            (now_ns - t0) >= limit_ns) {
           out->timed_out = 1;
           kill(-pid, SIGTERM);
           kill(pid, SIGTERM);
@@ -520,7 +568,8 @@ static int ls_measure_child(
     }
 #endif
 
-#if defined(__APPLE__) || defined(__linux__) || defined(__FreeBSD__) || defined(__OpenBSD__) || defined(__NetBSD__)
+#if defined(__APPLE__) || defined(__linux__) || defined(__FreeBSD__) ||        \
+    defined(__OpenBSD__) || defined(__NetBSD__)
     while (wait4(pid, &status, 0, &ru) < 0) {
       if (errno != EINTR) {
         return 1;
@@ -558,17 +607,18 @@ static int ls_measure_child(
     if (ru.ru_maxrss > 0) {
       raw_rss = (ls_u64)ru.ru_maxrss;
     }
-    out->user_cpu_ns =
-        ((ls_u64)ru.ru_utime.tv_sec * 1000000000ULL) + ((ls_u64)ru.ru_utime.tv_usec * 1000ULL);
-    out->sys_cpu_ns =
-        ((ls_u64)ru.ru_stime.tv_sec * 1000000000ULL) + ((ls_u64)ru.ru_stime.tv_usec * 1000ULL);
+    out->user_cpu_ns = ((ls_u64)ru.ru_utime.tv_sec * 1000000000ULL) +
+                       ((ls_u64)ru.ru_utime.tv_usec * 1000ULL);
+    out->sys_cpu_ns = ((ls_u64)ru.ru_stime.tv_sec * 1000000000ULL) +
+                      ((ls_u64)ru.ru_stime.tv_usec * 1000ULL);
 
 #if defined(__APPLE__)
     out->peak_bytes = raw_rss;
 #elif defined(__sun)
     {
       long pg = sysconf(_SC_PAGESIZE);
-      if (pg <= 0) pg = 4096;
+      if (pg <= 0)
+        pg = 4096;
       out->peak_bytes = raw_rss * (ls_u64)pg;
     }
 #else
@@ -591,10 +641,12 @@ static int ls_measure_child(
 }
 
 /**
+ * ## main
  * @brief CLI entry point for `libscript_bench_probe`.
  * @param argc Argument count.
  * @param argv Argument vector (`--now-ns`, `--div-mib <bytes>`, or
- *             `[--json-out <path>] [--timeout-ms <ms>] [--stdout-file <path>] [--stderr-file <path>] --exec <cmd...>`).
+ *             `[--json-out <path>] [--timeout-ms <ms>] [--stdout-file <path>]
+ * [--stderr-file <path>] --exec <cmd...>`).
  * @return Process exit status.
  */
 int main(int argc, char **argv) {
@@ -605,11 +657,11 @@ int main(int argc, char **argv) {
   int i = 1;
 
   if (argc < 2) {
-    fprintf(
-        stderr,
-        "Usage: %s [--now-ns | --div-mib <bytes> | [--json-out <file>] [--timeout-ms <ms>] "
-        "[--stdout-file <file>] [--stderr-file <file>] --exec <cmd...>]\n",
-        argv[0]);
+    fprintf(stderr,
+            "Usage: %s [--now-ns | --div-mib <bytes> | [--json-out <file>] "
+            "[--timeout-ms <ms>] "
+            "[--stdout-file <file>] [--stderr-file <file>] --exec <cmd...>]\n",
+            argv[0]);
     return 2;
   }
 
@@ -645,7 +697,8 @@ int main(int argc, char **argv) {
       ls_child_metrics m;
       double mib;
 
-      if (ls_measure_child(argc - (i + 1), &argv[i + 1], timeout_ms, stdout_path, stderr_path, &m) != 0) {
+      if (ls_measure_child(argc - (i + 1), &argv[i + 1], timeout_ms,
+                           stdout_path, stderr_path, &m) != 0) {
         return 127;
       }
       mib = (double)m.peak_bytes / 1048576.0;
@@ -654,43 +707,34 @@ int main(int argc, char **argv) {
         if (fp == NULL) {
           return 1;
         }
-        fprintf(
-            fp,
-            "{\n"
-            "  \"elapsed_ns\": " LS_U64_FMT ",\n"
-            "  \"elapsed_ms\": %.6f,\n"
-            "  \"elapsed_s\": %.6f,\n"
-            "  \"user_cpu_ns\": " LS_U64_FMT ",\n"
-            "  \"sys_cpu_ns\": " LS_U64_FMT ",\n"
-            "  \"user_cpu_s\": %.6f,\n"
-            "  \"sys_cpu_s\": %.6f,\n"
-            "  \"peak_rss_bytes\": " LS_U64_FMT ",\n"
-            "  \"peak_rss_mib\": %.4f,\n"
-            "  \"peak_rss_mb\": %.4f,\n"
-            "  \"hw_instructions\": " LS_U64_FMT ",\n"
-            "  \"hw_cycles\": " LS_U64_FMT ",\n"
-            "  \"hw_counter_source\": \"%s\",\n"
-            "  \"timed_out\": %s,\n"
-            "  \"exit_code\": %d\n"
-            "}\n",
-            m.elapsed_ns,
-            (double)m.elapsed_ns / 1000000.0,
-            (double)m.elapsed_ns / 1000000000.0,
-            m.user_cpu_ns,
-            m.sys_cpu_ns,
-            (double)m.user_cpu_ns / 1000000000.0,
-            (double)m.sys_cpu_ns / 1000000000.0,
-            m.peak_bytes,
-            mib,
-            mib,
-            m.hw_instructions,
-            m.hw_cycles,
-            m.hw_counter_source,
-            m.timed_out ? "true" : "false",
-            m.exit_code);
+        fprintf(fp,
+                "{\n"
+                "  \"elapsed_ns\": " LS_U64_FMT ",\n"
+                "  \"elapsed_ms\": %.6f,\n"
+                "  \"elapsed_s\": %.6f,\n"
+                "  \"user_cpu_ns\": " LS_U64_FMT ",\n"
+                "  \"sys_cpu_ns\": " LS_U64_FMT ",\n"
+                "  \"user_cpu_s\": %.6f,\n"
+                "  \"sys_cpu_s\": %.6f,\n"
+                "  \"peak_rss_bytes\": " LS_U64_FMT ",\n"
+                "  \"peak_rss_mib\": %.4f,\n"
+                "  \"peak_rss_mb\": %.4f,\n"
+                "  \"hw_instructions\": " LS_U64_FMT ",\n"
+                "  \"hw_cycles\": " LS_U64_FMT ",\n"
+                "  \"hw_counter_source\": \"%s\",\n"
+                "  \"timed_out\": %s,\n"
+                "  \"exit_code\": %d\n"
+                "}\n",
+                m.elapsed_ns, (double)m.elapsed_ns / 1000000.0,
+                (double)m.elapsed_ns / 1000000000.0, m.user_cpu_ns,
+                m.sys_cpu_ns, (double)m.user_cpu_ns / 1000000000.0,
+                (double)m.sys_cpu_ns / 1000000000.0, m.peak_bytes, mib, mib,
+                m.hw_instructions, m.hw_cycles, m.hw_counter_source,
+                m.timed_out ? "true" : "false", m.exit_code);
         fclose(fp);
       } else {
-        printf(LS_U64_FMT " " LS_U64_FMT " %d\n", m.elapsed_ns, m.peak_bytes, m.exit_code);
+        printf(LS_U64_FMT " " LS_U64_FMT " %d\n", m.elapsed_ns, m.peak_bytes,
+               m.exit_code);
       }
       return m.exit_code;
     } else {

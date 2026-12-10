@@ -2,12 +2,11 @@
 # ## Overview
 # Serves as the primary Unix setup entry point for the AWS Cloud Provider component.
 # It delegates the core initialization logic to the common `setup_base.sh`.
-# 
+#
 # ## Usage
 # Execute this script to orchestrate the complete setup lifecycle for AWS.
 
-
-set -feu
+set -feu; _aws_stp_caller_this="${THIS_FILE:-}"; _aws_stp_caller_dir="${SCRIPT_DIR:-}"
 if [ "${SCRIPT_NAME-}" ]; then
   THIS_FILE="${SCRIPT_NAME}"
 elif [ "${BASH_SOURCE-}" ]; then
@@ -18,14 +17,15 @@ elif [ "${ZSH_VERSION-}" ]; then
 else
   THIS_FILE="${0}"
 fi
-
 case "${STACK+x}" in
   *':'"${THIS_FILE}"':'*)
     printf '[STOP]     processing "%s"\n' "${THIS_FILE}" >&2
-    if (return 0 2>/dev/null); then return; else exit 0; fi ;;
+    [ -n "${_aws_stp_caller_dir:-}" ] && SCRIPT_DIR="${_aws_stp_caller_dir}"; [ -n "${_aws_stp_caller_this:-}" ] && THIS_FILE="${_aws_stp_caller_this}"
+    unset SCRIPT_NAME _aws_stp_caller_this _aws_stp_caller_dir || true; if (return 0 2>/dev/null); then return; else exit 0; fi ;;
   *) printf '[CONTINUE] processing "%s"\n' "${THIS_FILE}" >&2 ;;
 esac
 export STACK="${STACK:-}${THIS_FILE}"':'
+unset SCRIPT_NAME || true
 SCRIPT_DIR=$(cd -- "$(dirname -- "${THIS_FILE}")" && pwd)
 : "${LIBSCRIPT_ROOT_DIR:=$(d="$SCRIPT_DIR"; while [ ! -f "$d/libscript.sh" ]; do n="${d%/*}"; [ -z "$n" ] && n="/"; [ "$d" = "$n" ] && break; d="$n"; done; printf '%s\n' "$d")}"
 export LIBSCRIPT_ROOT_DIR
@@ -39,7 +39,12 @@ case "${1:-}" in
 
     if [ ! -f "$IMG_PATH" ]; then
       printf '[ERROR] Target disk image not found: %s\n' "$IMG_PATH" >&2
-      exit 1
+      STACK="${STACK%"${THIS_FILE}":}"
+      export STACK
+      [ -n "${_aws_stp_caller_dir:-}" ] && SCRIPT_DIR="${_aws_stp_caller_dir}"
+      [ -n "${_aws_stp_caller_this:-}" ] && THIS_FILE="${_aws_stp_caller_this}"
+      unset SCRIPT_NAME _aws_stp_caller_this _aws_stp_caller_dir || true
+      if (return 0 2>/dev/null); then return 1; else exit 1; fi
     fi
 
     printf '[CLOUD] Uploading %s to s3://%s/...\n' "$IMG_PATH" "$S3_BUCKET"
@@ -55,11 +60,26 @@ case "${1:-}" in
     else
       printf '[INFO] aws CLI not found. Staged AMI registration artifact for: %s (s3://%s/%s)\n' "$AMI_NAME" "$S3_BUCKET" "$(basename "$IMG_PATH")"
     fi
-    exit 0
+    STACK="${STACK%"${THIS_FILE}":}"
+    export STACK
+    [ -n "${_aws_stp_caller_dir:-}" ] && SCRIPT_DIR="${_aws_stp_caller_dir}"
+    [ -n "${_aws_stp_caller_this:-}" ] && THIS_FILE="${_aws_stp_caller_this}"
+    unset SCRIPT_NAME _aws_stp_caller_this _aws_stp_caller_dir || true
+    if (return 0 2>/dev/null); then return 0; else exit 0; fi
     ;;
 esac
 
+_aws_stp_self_this="${THIS_FILE}"; _aws_stp_self_dir="${SCRIPT_DIR}"
 SCRIPT_NAME="${LIBSCRIPT_ROOT_DIR}/engine/common/setup_base.sh"
 export SCRIPT_NAME
 # shellcheck disable=SC1090
 . "${SCRIPT_NAME}"
+unset SCRIPT_NAME || true
+THIS_FILE="${_aws_stp_self_this}"; SCRIPT_DIR="${_aws_stp_self_dir}"
+unset _aws_stp_self_this _aws_stp_self_dir || true
+
+STACK="${STACK%"${THIS_FILE}":}"
+export STACK
+[ -n "${_aws_stp_caller_dir:-}" ] && SCRIPT_DIR="${_aws_stp_caller_dir}"
+[ -n "${_aws_stp_caller_this:-}" ] && THIS_FILE="${_aws_stp_caller_this}"
+unset SCRIPT_NAME _aws_stp_caller_this _aws_stp_caller_dir || true

@@ -64,50 +64,49 @@ if "%~1"=="-h" (
 set "REPO_ROOT=!LIBSCRIPT_ROOT_DIR!"
 
 set "SYSROOT=%~1"
-if "%SYSROOT%"=="" set "SYSROOT=%REPO_ROOT%\build\freebsd-sysroot"
+if "!SYSROOT!"=="" if defined LIBSCRIPT_TARGET_SYSROOT set "SYSROOT=!LIBSCRIPT_TARGET_SYSROOT!"
+if "!SYSROOT!"=="" set "SYSROOT=!REPO_ROOT!\build\freebsd-sysroot"
 set "PROTOCOL=%~2"
-if "%PROTOCOL%"=="" set "PROTOCOL=none"
+if "!PROTOCOL!"=="" set "PROTOCOL=none"
 set "DRIVER=%~3"
-if "%DRIVER%"=="" set "DRIVER=drm-kmod"
+if "!DRIVER!"=="" set "DRIVER=drm-kmod"
 
-set "STAMP_DIR=%SYSROOT%\.libscript_stamps"
-set "STAMP_FILE=%STAMP_DIR%\display_%PROTOCOL%.stamp"
+set "STAMP_DIR=!SYSROOT!\.libscript_stamps"
+set "STAMP_FILE=!STAMP_DIR!\display_!PROTOCOL!.stamp"
 
-if not exist "%STAMP_DIR%" mkdir "%STAMP_DIR%"
-if not exist "%SYSROOT%\etc" mkdir "%SYSROOT%\etc"
+if not exist "!STAMP_DIR!" mkdir "!STAMP_DIR!"
+if not exist "!SYSROOT!\etc" mkdir "!SYSROOT!\etc"
 
-if exist "%STAMP_FILE%" (
-    echo [SKIP]     FreeBSD display protocol %PROTOCOL% already configured in %SYSROOT%
+if exist "!STAMP_FILE!" (
+    echo [SKIP]     FreeBSD display protocol !PROTOCOL! already configured in !SYSROOT!
     exit /b 0
 )
 
-echo [DISPLAY]  Configuring display protocol: %PROTOCOL% (driver: %DRIVER%)...
+echo [DISPLAY]  Configuring display protocol: !PROTOCOL! ^(driver: !DRIVER!^)...
 
-if "%PROTOCOL%"=="none" (
+if "!PROTOCOL!"=="none" (
     echo [DISPLAY]  Headless mode active, zero display packages staged.
-    echo !DATE! !TIME!> "%STAMP_FILE%"
+    echo !DATE! !TIME!> "!STAMP_FILE!"
     exit /b 0
 )
 
-if "%DRIVER%"=="drm-kmod" (
-    echo kld_list="${kld_list:-} /boot/modules/virtio_gpu.ko">> "%SYSROOT%\etc\rc.conf"
+if "!DRIVER!"=="drm-kmod" (
+    findstr /C:"virtio_gpu.ko" "!SYSROOT!\etc\rc.conf" >nul 2>&1 || echo kld_list="${kld_list:-} /boot/modules/virtio_gpu.ko">> "!SYSROOT!\etc\rc.conf"
 )
 
-(
-    echo [system=10]
-    echo add path 'dri/*' mode 0666 group video
-    echo add path 'drm/*' mode 0666 group video
-    echo add path 'input/*' mode 0660 group video
-) > "%SYSROOT%\etc\devfs.rules"
-echo devfs_system_ruleset="system">> "%SYSROOT%\etc\rc.conf"
+findstr /C:"[system=10]" "!SYSROOT!\etc\devfs.rules" >nul 2>&1 || echo [system=10]>> "!SYSROOT!\etc\devfs.rules"
+findstr /C:"add path 'dri/*'" "!SYSROOT!\etc\devfs.rules" >nul 2>&1 || echo add path 'dri/*' mode 0666 group video>> "!SYSROOT!\etc\devfs.rules"
+findstr /C:"add path 'drm/*'" "!SYSROOT!\etc\devfs.rules" >nul 2>&1 || echo add path 'drm/*' mode 0666 group video>> "!SYSROOT!\etc\devfs.rules"
+findstr /C:"add path 'input/*'" "!SYSROOT!\etc\devfs.rules" >nul 2>&1 || echo add path 'input/*' mode 0660 group video>> "!SYSROOT!\etc\devfs.rules"
+findstr /C:"devfs_system_ruleset=" "!SYSROOT!\etc\rc.conf" >nul 2>&1 || echo devfs_system_ruleset="system">> "!SYSROOT!\etc\rc.conf"
 
-if "%PROTOCOL%"=="wayland" (
-    echo seatd_enable="YES">> "%SYSROOT%\etc\rc.conf"
+if "!PROTOCOL!"=="wayland" (
+    findstr /C:"seatd_enable=" "!SYSROOT!\etc\rc.conf" >nul 2>&1 || echo seatd_enable="YES">> "!SYSROOT!\etc\rc.conf"
 )
-if "%PROTOCOL%"=="x11" (
-    if not exist "%SYSROOT%\usr\local\etc\X11\xorg.conf.d" mkdir "%SYSROOT%\usr\local\etc\X11\xorg.conf.d"
+if "!PROTOCOL!"=="x11" (
+    if not exist "!SYSROOT!\usr\local\etc\X11\xorg.conf.d" mkdir "!SYSROOT!\usr\local\etc\X11\xorg.conf.d"
 )
 
-echo %DATE% %TIME%> "%STAMP_FILE%"
-echo [OK]       Display protocol %PROTOCOL% configured.
+echo !DATE! !TIME!> "!STAMP_FILE!"
+echo [OK]       Display protocol !PROTOCOL! configured.
 exit /b 0

@@ -27,6 +27,17 @@ esac
 export STACK="${STACK:-}${THIS_FILE}"':'
 SCRIPT_DIR=$(cd -- "$(dirname -- "${THIS_FILE}")" && pwd)
 : "${LIBSCRIPT_ROOT_DIR:=$(d="$SCRIPT_DIR"; while [ ! -f "$d/libscript.sh" ]; do n="${d%/*}"; [ -z "$n" ] && n="/"; [ "$d" = "$n" ] && break; d="$n"; done; printf '%s\n' "$d")}"
+
+if ! command -v find_components >/dev/null 2>&1; then
+  # ## find_components
+  # Lists available component names from _lib/*/*/manifest.json when invoked standalone.
+  find_components() {
+    find "${LIBSCRIPT_ROOT_DIR}/_lib" -mindepth 3 -maxdepth 3 -name 'manifest.json' 2>/dev/null | awk -F'/' '{print $(NF-1)}'
+  }
+fi
+
+: "${pkg_type:=innosetup}"
+export pkg_type
   _ls_src_this="${THIS_FILE:-}"; _ls_src_dir="${SCRIPT_DIR:-}"
   SCRIPT_NAME="$LIBSCRIPT_ROOT_DIR/synthesis/formats/_common_installer_args.sh"
   export SCRIPT_NAME
@@ -35,6 +46,9 @@ SCRIPT_DIR=$(cd -- "$(dirname -- "${THIS_FILE}")" && pwd)
   unset SCRIPT_NAME || true
   [ -n "${_ls_src_this:-}" ] && THIS_FILE="$_ls_src_this"
   [ -n "${_ls_src_dir:-}" ] && SCRIPT_DIR="$_ls_src_dir"
+      _inno_out_dir=$(dirname -- "$OUT_FILE")
+      _inno_out_base=$(basename -- "$OUT_FILE")
+      _inno_out_base="${_inno_out_base%.exe}"
       cat << EOF2
 [Setup]
 AppName=$APP_NAME
@@ -49,8 +63,8 @@ EOF2
       cat << EOF2
 DefaultDirName={autopf}\\$APP_NAME
 PrivilegesRequired=${inno_priv:-admin}
-OutputDir=.
-OutputBaseFilename=$OUT_FILE
+OutputDir=$_inno_out_dir
+OutputBaseFilename=$_inno_out_base
 EOF2
       if [ "$UPGRADE_CODE" != "PUT-GUID-HERE" ]; then printf '%s\n' "AppId=$UPGRADE_CODE"; fi
       if [ -n "$ICON_PATH" ]; then printf '%s\n' "SetupIconFile=$ICON_PATH"; fi
@@ -193,7 +207,7 @@ EOF2
             for varname in $vars_json; do
               if case "$varname" in *"_PORT"*) true;; *) false;; esac; then
                 printf '%s\n' "    if (Page_$pkg.Values[$var_idx] <> '') then begin"
-                printf '%s\n' "      if Exec('cmd.exe', '/c netstat -an | findstr /R /C:"":'' + Page_$pkg.Values[$var_idx] + '' .*LISTENING""', '', SW_HIDE, ewWaitUntilTerminated, ResultCode) then begin"
+                printf "      if Exec('cmd.exe', '/c netstat -an | findstr /R /C:\":' + Page_%s.Values[%s] + ' .*LISTENING\"', '', SW_HIDE, ewWaitUntilTerminated, ResultCode) then begin\n" "$pkg" "$var_idx"
                 printf '%s\n' '        if ResultCode = 0 then begin'
                 printf '%s\n' "          MsgBox('Port ' + Page_$pkg.Values[$var_idx] + ' is already in use. Please select a different port.', mbError, MB_OK);"
                 printf '%s\n' '          Result := False;'
@@ -334,6 +348,12 @@ EOF2
         distro*)
           # shellcheck disable=SC2086
           sh "${LIBSCRIPT_ROOT_DIR}/synthesis/msi/emit_winget_dsc.sh" --app-name "$APP_NAME" --app-version "$APP_VERSION" --out-prefix "$OUT_FILE" $deps_list >/dev/null
+          ;;
+        *)
+          if [ -n "${LIBSCRIPT_DISTRO_COMPONENTS:-}" ]; then
+            # shellcheck disable=SC2086
+            sh "${LIBSCRIPT_ROOT_DIR}/synthesis/msi/emit_winget_dsc.sh" --app-name "$APP_NAME" --app-version "$APP_VERSION" --out-prefix "$OUT_FILE" $deps_list >/dev/null
+          fi
           ;;
       esac
       exit 0

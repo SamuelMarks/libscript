@@ -127,7 +127,7 @@ syslogd_enable="NO"
 EOF
 
 # Copy bootloader files to ISO directory
-cp -a "$ROOTFS/boot" "$BUILD_DIR/iso/"
+cp -pRP "$ROOTFS/boot" "$BUILD_DIR/iso/"
 
 # 4. Generate mfsroot and ISO image
 printf '[BUILD] Generating mfsroot and ISO image...\n'

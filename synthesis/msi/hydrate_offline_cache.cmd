@@ -47,7 +47,13 @@ goto :find_root
 :: ## root_found
 :: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
-
+set "_DELEGATE_DISTRO=0"
+call :prescan_distro %*
+if "!_DELEGATE_DISTRO!"=="1" (
+    set "STACK="
+    call "!LIBSCRIPT_ROOT_DIR!\synthesis\common\hydrate_distro_cache.cmd" --platform windows %*
+    exit /b !ERRORLEVEL!
+)
 
 set "MANIFEST="
 set "CACHE_DIR="
@@ -122,16 +128,18 @@ exit /b 0
 :: ## execute
 :: Executes the primary orchestration workflow for this script.
 :execute
-if /i "!TARGET_PLATFORM:~0,6!"=="darwin" (
-    set "_MAC_ARGS=--platform !TARGET_PLATFORM!"
-    if not "!MANIFEST!"=="" set "_MAC_ARGS=!_MAC_ARGS! --manifest=!MANIFEST!"
-    if not "!CACHE_DIR!"=="" set "_MAC_ARGS=!_MAC_ARGS! --cache-dir=!CACHE_DIR!"
-    if not "!COMPONENT!"=="" set "_MAC_ARGS=!_MAC_ARGS! --component=!COMPONENT!"
-    if "!VERIFY_ONLY!"=="1" set "_MAC_ARGS=!_MAC_ARGS! --verify-only"
-    if "!WHEELS!"=="1" set "_MAC_ARGS=!_MAC_ARGS! --wheels"
-    if "!CODEBASE!"=="1" set "_MAC_ARGS=!_MAC_ARGS! --codebase"
-    call "!LIBSCRIPT_ROOT_DIR!\synthesis\macos\hydrate_offline_cache.cmd" !_MAC_ARGS!
-    exit /b !errorlevel!
+if defined TARGET_PLATFORM (
+    if /i "!TARGET_PLATFORM:~0,6!"=="darwin" (
+        set "_MAC_ARGS=--platform !TARGET_PLATFORM!"
+        if not "!MANIFEST!"=="" set "_MAC_ARGS=!_MAC_ARGS! --manifest=!MANIFEST!"
+        if not "!CACHE_DIR!"=="" set "_MAC_ARGS=!_MAC_ARGS! --cache-dir=!CACHE_DIR!"
+        if not "!COMPONENT!"=="" set "_MAC_ARGS=!_MAC_ARGS! --component=!COMPONENT!"
+        if "!VERIFY_ONLY!"=="1" set "_MAC_ARGS=!_MAC_ARGS! --verify-only"
+        if "!WHEELS!"=="1" set "_MAC_ARGS=!_MAC_ARGS! --wheels"
+        if "!CODEBASE!"=="1" set "_MAC_ARGS=!_MAC_ARGS! --codebase"
+        call "!LIBSCRIPT_ROOT_DIR!\synthesis\macos\hydrate_offline_cache.cmd" !_MAC_ARGS!
+        exit /b !errorlevel!
+    )
 )
 set "PS_ARGS="
 if not "%MANIFEST%"=="" set PS_ARGS=!PS_ARGS! -Manifest "%MANIFEST%"
@@ -143,3 +151,19 @@ if "%CODEBASE%"=="1" set PS_ARGS=!PS_ARGS! -Codebase
 
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File "!SCRIPT_DIR!\hydrate_offline_cache.ps1" !PS_ARGS!
 exit /b %errorlevel%
+
+:: ## prescan_distro
+:: Pre-scans CLI arguments for distro-variant or OCI hydration flags.
+:prescan_distro
+if "%~1"=="" if "%1"=="" exit /b 0
+set "_PA=%~1"
+if /i "!_PA:~0,16!"=="--variant=distro" ( set "_DELEGATE_DISTRO=1" & exit /b 0 )
+if /i "!_PA!"=="--variant" (
+    set "_PA2=%~2"
+    if /i "!_PA2:~0,6!"=="distro" ( set "_DELEGATE_DISTRO=1" & exit /b 0 )
+)
+if /i "!_PA!"=="--prefer-distro" ( set "_DELEGATE_DISTRO=1" & exit /b 0 )
+if /i "!_PA!"=="--include-oci" ( set "_DELEGATE_DISTRO=1" & exit /b 0 )
+if /i "!_PA!"=="--oci" ( set "_DELEGATE_DISTRO=1" & exit /b 0 )
+shift
+goto :prescan_distro

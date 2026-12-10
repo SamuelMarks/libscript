@@ -69,6 +69,8 @@ fi
 
 _DEL='postgres://'"${POSTGRES_USER?}"':'"${POSTGRES_PASSWORD?}"'@'"${POSTGRES_HOST?}"'/'"${POSTGRES_DB?}"
 PID=
+_pg_policy_rcd_touched=0
+_pg_policy_rcd_existed=0
 # ## _pg_debian_cleanup
 # Restores policy-rc.d and stops single-user postgres if interrupted.
 _pg_debian_cleanup() {
@@ -77,8 +79,13 @@ _pg_debian_cleanup() {
     priv rm -f -- '/var/run/postgresql/'"${POSTGRES_VERSION}"'-main.pid' 2>/dev/null || true
     PID=
   fi
-  if [ -f '/usr/sbin/policy-rc.d.prev' ]; then
-    priv mv -- '/usr/sbin/policy-rc.d.prev' '/usr/sbin/policy-rc.d' 2>/dev/null || true
+  if [ "${_pg_policy_rcd_touched:-0}" -eq 1 ]; then
+    if [ "${_pg_policy_rcd_existed:-0}" -eq 1 ] && [ -f '/usr/sbin/policy-rc.d.prev' ]; then
+      priv mv -- '/usr/sbin/policy-rc.d.prev' '/usr/sbin/policy-rc.d' 2>/dev/null || true
+    else
+      priv rm -f -- '/usr/sbin/policy-rc.d' '/usr/sbin/policy-rc.d.prev' 2>/dev/null || true
+    fi
+    _pg_policy_rcd_touched=0
   fi
 }
 trap '_pg_debian_cleanup' EXIT HUP INT QUIT TERM
@@ -110,10 +117,12 @@ if ! dpkg -s -- 'postgresql-'"${POSTGRES_VERSION}" >/dev/null 2>&1; then
       export PREVIOUS_RUNLEVEL=
     fi
     export RUNLEVEL=1
+    _pg_policy_rcd_touched=1
     if [ -f '/usr/sbin/policy-rc.d' ]; then
+      _pg_policy_rcd_existed=1
       priv mv -- '/usr/sbin/policy-rc.d' '/usr/sbin/policy-rc.d.prev'
     else
-      priv touch -- '/usr/sbin/policy-rc.d.prev'
+      _pg_policy_rcd_existed=0
     fi
     printf '#!/bin/sh\nexit 0' | priv dd status='none' of='/usr/sbin/policy-rc.d'
     priv chmod 755 '/usr/sbin/policy-rc.d'
@@ -157,7 +166,15 @@ unset SCRIPT_NAME || true
 if [ -n "${PID}" ]; then
   priv kill "${PID}"
   priv rm -f -- '/var/run/postgresql/'"${POSTGRES_VERSION}"'-main.pid'
-  priv mv -- '/usr/sbin/policy-rc.d.prev' '/usr/sbin/policy-rc.d'
+  PID=
+  if [ "${_pg_policy_rcd_touched}" -eq 1 ]; then
+    if [ "${_pg_policy_rcd_existed}" -eq 1 ] && [ -f '/usr/sbin/policy-rc.d.prev' ]; then
+      priv mv -- '/usr/sbin/policy-rc.d.prev' '/usr/sbin/policy-rc.d'
+    else
+      priv rm -f -- '/usr/sbin/policy-rc.d' '/usr/sbin/policy-rc.d.prev'
+    fi
+    _pg_policy_rcd_touched=0
+  fi
   export RUNLEVEL="${PREVIOUS_RUNLEVEL}"
   export PREVIOUS_RUNLEVEL=
 fi

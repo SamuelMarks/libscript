@@ -48,11 +48,25 @@ goto :find_root
 :: ## root_found
 :: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if not "%LIBSCRIPT_TARGET_SYSROOT%"=="" (
+    set "_SYSROOT_CLEAN=%LIBSCRIPT_TARGET_SYSROOT%"
+    if "!_SYSROOT_CLEAN:~-1!"=="\" set "_SYSROOT_CLEAN=!_SYSROOT_CLEAN:~0,-1!"
+    if "!_SYSROOT_CLEAN:~-1!"=="/" set "_SYSROOT_CLEAN=!_SYSROOT_CLEAN:~0,-1!"
+    set "STAMPS_DIR=!_SYSROOT_CLEAN!\var\lib\libscript\stamps"
+) else (
+    set "STAMPS_DIR=!LIBSCRIPT_ROOT_DIR!\build\stamps"
+)
 
+IF /I "%~1"=="clean" (
+    for %%S in (sysroot binutils_stage1 gcc_stage1 kernel_headers libc_stage1 gcc_stage2) do (
+        if exist "!STAMPS_DIR!\.stamp.lfs_%%S" del /f /q "!STAMPS_DIR!\.stamp.lfs_%%S" >nul 2>&1
+    )
+    goto end
+)
 
-
-IF "%~1"=="status" (
+IF /I "%~1"=="status" (
     echo === LFS Toolchain Status ^(Win32^) ===
+    echo Stamps Dir: !STAMPS_DIR!
     echo Toolchain builds are executed via Linux container or Vagrant VM builder.
     goto end
 )

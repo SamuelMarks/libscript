@@ -59,14 +59,19 @@ set "OVERRIDE_LIBC="
 set "OVERRIDE_HEAP="
 set "OVERRIDE_MCUBOOT=0"
 set "_ORIG_ARGS=%*"
+set "_VARIANT_ARGS=%*"
 
-if /i "%~1"=="config" shift
+if /i "%~1"=="config" (
+    set "_VARIANT_ARGS="
+    for /f "tokens=1* delims= 	" %%I in ("%*") do set "_VARIANT_ARGS=%%J"
+    shift
+)
 if /i "%~1"=="variant" (
-    call "!LIBSCRIPT_ROOT_DIR!\cli\commands\config\variant.cmd" %1 %2 %3 %4 %5 %6 %7 %8 %9
+    call "!LIBSCRIPT_ROOT_DIR!\cli\commands\config\variant.cmd" !_VARIANT_ARGS!
     exit /b !ERRORLEVEL!
 )
 if /i "%~1"=="variants" (
-    call "!LIBSCRIPT_ROOT_DIR!\cli\commands\config\variant.cmd" %1 %2 %3 %4 %5 %6 %7 %8 %9
+    call "!LIBSCRIPT_ROOT_DIR!\cli\commands\config\variant.cmd" !_VARIANT_ARGS!
     exit /b !ERRORLEVEL!
 )
 if /i "%~1"=="os" shift

@@ -53,7 +53,7 @@ libscript_exp_ensure_bench_probe() {
   _prb_bin="${_prb_dir}/libscript_bench_probe"
   _prb_src="${LIBSCRIPT_ROOT_DIR}/experiments/_common/c_probes/libscript_bench_probe.c"
   [ -f "${_prb_src}" ] || return 1
-  if [ -x "${_prb_bin}" ] && [ "${FORCE_REBUILD:-0}" != "1" ] && [ ! "${_prb_src}" -nt "${_prb_bin}" ]; then
+  if [ -x "${_prb_bin}" ] && [ "${FORCE_REBUILD:-0}" != '1' ] && [ -z "$(find "${_prb_src}" -prune -newer "${_prb_bin}" 2>/dev/null)" ]; then
     export LIBSCRIPT_BENCH_PROBE_BIN="${_prb_bin}"
     return 0
   fi
@@ -244,7 +244,7 @@ libscript_exp_capture_ecosystem_metadata() {
   _eem_wix_v=$(wix --version 2>/dev/null | head -n 1 | sed 's/\\/\\\\/g; s/"/\\"/g' || printf 'unavailable')
   _eem_wixl_v=$(wixl --version 2>/dev/null | head -n 1 | sed 's/\\/\\\\/g; s/"/\\"/g' || printf 'unavailable')
   _eem_wine_v=$(wine --version 2>/dev/null | head -n 1 | sed 's/\\/\\\\/g; s/"/\\"/g' || printf 'unavailable')
-  _eem_kern=$(uname -srm 2>/dev/null | sed 's/\\/\\\\/g; s/"/\\"/g' || printf 'unknown')
+  _eem_kern=$(printf '%s %s %s' "${UNAME:-unknown}" "${KERNEL_RELEASE:-unknown}" "${ARCH:-unknown}" | sed 's/\\/\\\\/g; s/"/\\"/g')
   _eem_ts=$(date -u +'%Y-%m-%dT%H:%M:%SZ' 2>/dev/null || printf '1970-01-01T00:00:00Z')
   _eem_hw_esc=$(printf '%s' "${_eem_hw}" | sed 's/\\/\\\\/g; s/"/\\"/g')
 

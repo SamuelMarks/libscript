@@ -7,7 +7,6 @@
 #   ./cli.sh <subcommand> [args...]
 #   ./cli.sh help
 set -feu
-
 if [ "${SCRIPT_NAME-}" ]; then
   THIS_FILE="${SCRIPT_NAME}"
 elif [ "${BASH_SOURCE-}" ]; then
@@ -18,80 +17,55 @@ elif [ "${ZSH_VERSION-}" ]; then
 else
   THIS_FILE="${0}"
 fi
-
 case "${STACK+x}" in
   *':'"${THIS_FILE}"':'*)
     printf '[STOP]     processing "%s"\n' "${THIS_FILE}" >&2
+    unset SCRIPT_NAME || true
     if (return 0 2>/dev/null); then return; else exit 0; fi ;;
   *) printf '[CONTINUE] processing "%s"\n' "${THIS_FILE}" >&2 ;;
 esac
 export STACK="${STACK:-}${THIS_FILE}"':'
 SCRIPT_DIR=$(cd -- "$(dirname -- "${THIS_FILE}")" && pwd)
 : "${LIBSCRIPT_ROOT_DIR:=$(d="$SCRIPT_DIR"; while [ ! -f "$d/libscript.sh" ]; do n="${d%/*}"; [ -z "$n" ] && n="/"; [ "$d" = "$n" ] && break; d="$n"; done; printf '%s\n' "$d")}"
+unset SCRIPT_NAME || true
 export DIR="${SCRIPT_DIR}"
+unset SCRIPT_NAME || true
 
 case "${1:-}" in
   start|stop|restart|status)
-    SCRIPT_NAME="${SCRIPT_DIR}/service.sh"
-    export SCRIPT_NAME
-    # shellcheck disable=SC1090
-    exec "${SCRIPT_NAME}" "$@"
+    exec "${SCRIPT_DIR}/service.sh" "$@"
     ;;
   user)
     shift
-    SCRIPT_NAME="${SCRIPT_DIR}/user.sh"
-    export SCRIPT_NAME
-    # shellcheck disable=SC1090
-    exec "${SCRIPT_NAME}" "$@"
+    exec "${SCRIPT_DIR}/user.sh" "$@"
     ;;
   config)
     shift
-    SCRIPT_NAME="${SCRIPT_DIR}/config.sh"
-    export SCRIPT_NAME
-    # shellcheck disable=SC1090
-    exec "${SCRIPT_NAME}" "$@"
+    exec "${SCRIPT_DIR}/config.sh" "$@"
     ;;
   dbshell|sql|query)
     shift
-    SCRIPT_NAME="${SCRIPT_DIR}/dbshell.sh"
-    export SCRIPT_NAME
-    # shellcheck disable=SC1090
-    exec "${SCRIPT_NAME}" "$@"
+    exec "${SCRIPT_DIR}/dbshell.sh" "$@"
     ;;
   healthcheck|health|status-all)
     shift
-    SCRIPT_NAME="${SCRIPT_DIR}/healthcheck.sh"
-    export SCRIPT_NAME
-    # shellcheck disable=SC1090
-    exec "${SCRIPT_NAME}" "$@"
+    exec "${SCRIPT_DIR}/healthcheck.sh" "$@"
     ;;
   backup)
     shift
-    SCRIPT_NAME="${SCRIPT_DIR}/backup.sh"
-    export SCRIPT_NAME
-    # shellcheck disable=SC1090
-    exec "${SCRIPT_NAME}" "$@"
+    exec "${SCRIPT_DIR}/backup.sh" "$@"
     ;;
   restore)
     shift
-    SCRIPT_NAME="${SCRIPT_DIR}/restore.sh"
-    export SCRIPT_NAME
-    # shellcheck disable=SC1090
-    exec "${SCRIPT_NAME}" "$@"
+    exec "${SCRIPT_DIR}/restore.sh" "$@"
     ;;
   cron)
     shift
-    SCRIPT_NAME="${SCRIPT_DIR}/cron.sh"
-    export SCRIPT_NAME
-    # shellcheck disable=SC1090
-    exec "${SCRIPT_NAME}" "$@"
+    exec "${SCRIPT_DIR}/cron.sh" "$@"
     ;;
   upgrade)
     shift
-    SCRIPT_NAME="${SCRIPT_DIR}/upgrade.sh"
-    export SCRIPT_NAME
-    # shellcheck disable=SC1090
-    exec "${SCRIPT_NAME}" "$@"
+    exec "${SCRIPT_DIR}/upgrade.sh" "$@"
     ;;
   wp)
     shift
@@ -105,7 +79,7 @@ case "${1:-}" in
       exit 1
     fi
     ;;
-  help|--help|-h|"")
+  help|--help|-h|'')
     cat << 'EOF_HELP'
 WordPress 7.1.2 Management Console
 
@@ -132,5 +106,6 @@ EOF_HELP
     export SCRIPT_NAME
     # shellcheck disable=SC1090
     . "${SCRIPT_NAME}"
+    unset SCRIPT_NAME || true
     ;;
 esac

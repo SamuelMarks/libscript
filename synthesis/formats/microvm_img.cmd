@@ -1,9 +1,9 @@
 @echo off
 :: # microvm_img.cmd
 :: ## Overview
-:: Synthesizes stripped microVM guest appliances for Firecracker and Cloud-Hypervisor on Windows.
+:: Synthesizes stripped microVM guest appliances for Firecracker and Cloud-Hypervisor on Windows, or exits 86 under Option A when native tools are absent.
 :: ## Usage
-:: call synthesis\formats\microvm_img.cmd [sysroot_dir] [out_dir]
+:: call synthesis\formats\microvm_img.cmd [--allow-stub] [sysroot_dir] [out_dir]
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
@@ -47,28 +47,66 @@ goto :find_root
 :: ## root_found
 :: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+set "POS_COUNT=0"
+set "POS_1="
+set "POS_2="
+goto :parse_args
 
+:: ## parse_args
+:: Parses --help and --allow-stub flags and positional arguments.
+:parse_args
+if "%~1"=="" goto :args_done
+if /I "%~1"=="--help" goto :show_help
+if /I "%~1"=="-h" goto :show_help
+if /I "%~1"=="--allow-stub" (
+    set "LIBSCRIPT_ALLOW_STUB=1"
+    shift
+    goto :parse_args
+)
+set /a POS_COUNT+=1
+set "POS_!POS_COUNT!=%~1"
+shift
+goto :parse_args
 
-set "SYSROOT=%~1"
-if "%SYSROOT%"=="" set "SYSROOT=!LIBSCRIPT_ROOT_DIR!\build\rootfs"
-set "OUT_DIR=%~2"
-if "%OUT_DIR%"=="" set "OUT_DIR=!LIBSCRIPT_ROOT_DIR!\build\microvm"
+:: ## args_done
+:: Validates Option A native tool availability or explicit stub permission and synthesizes artifacts.
+:args_done
+set "HAS_MKFS=0"
+where mkfs.ext4 >nul 2>&1
+if not errorlevel 1 set "HAS_MKFS=1"
 
-if not exist "%OUT_DIR%" mkdir "%OUT_DIR%"
+if "!HAS_MKFS!"=="0" (
+    if not "!LIBSCRIPT_ALLOW_STUB!"=="1" (
+        echo [SKIP] Option A: Native ext4/vmlinux microVM tooling ^(mkfs.ext4^) is unavailable on Windows ^(pass --allow-stub or LIBSCRIPT_ALLOW_STUB=1^). 1>&2
+        exit /b 86
+    )
+)
 
-set "ROOTFS_IMG=%OUT_DIR%\rootfs.ext4"
-set "VMLINUX_BIN=%OUT_DIR%\vmlinux"
-set "CONFIG_JSON=%OUT_DIR%\vm_config.json"
+set "SYSROOT=!POS_1!"
+if "!SYSROOT!"=="" set "SYSROOT=!LIBSCRIPT_ROOT_DIR!\build\rootfs"
+set "OUT_DIR=!POS_2!"
+if "!OUT_DIR!"=="" set "OUT_DIR=!LIBSCRIPT_ROOT_DIR!\build\microvm"
 
-if exist "%ROOTFS_IMG%" if exist "%VMLINUX_BIN%" if exist "%CONFIG_JSON%" (
-    echo [IDEMPOTENT] MicroVM appliance artifacts already exist at: %OUT_DIR%
+if not exist "!OUT_DIR!" mkdir "!OUT_DIR!"
+
+set "ROOTFS_IMG=!OUT_DIR!\rootfs.ext4"
+set "VMLINUX_BIN=!OUT_DIR!\vmlinux"
+set "CONFIG_JSON=!OUT_DIR!\vm_config.json"
+
+if exist "!ROOTFS_IMG!" if exist "!VMLINUX_BIN!" if exist "!CONFIG_JSON!" (
+    echo [IDEMPOTENT] MicroVM appliance artifacts already exist at: !OUT_DIR!
     exit /b 0
 )
 
-echo [MICROVM-IMG] Synthesizing MicroVM appliance in %OUT_DIR%...
+echo [MICROVM-IMG] Synthesizing MicroVM appliance in !OUT_DIR!...
 
-echo LibScript Uncompressed MicroVM Kernel Stub (vmlinux) > "%VMLINUX_BIN%"
-echo MicroVM 4096-block ext4 Rootfs Stub > "%ROOTFS_IMG%"
+echo LibScript Uncompressed MicroVM Kernel Stub (vmlinux)> "!VMLINUX_BIN!"
+if "!HAS_MKFS!"=="1" (
+    fsutil file createnew "!ROOTFS_IMG!" 268435456 >nul 2>&1
+    mkfs.ext4 -F -b 4096 -L rootfs "!ROOTFS_IMG!" >nul 2>&1
+) else (
+    echo MicroVM 4096-block ext4 Rootfs Stub> "!ROOTFS_IMG!"
+)
 
 (
     echo {
@@ -85,7 +123,13 @@ echo MicroVM 4096-block ext4 Rootfs Stub > "%ROOTFS_IMG%"
     echo     }
     echo   ]
     echo }
-) > "%CONFIG_JSON%"
+) > "!CONFIG_JSON!"
 
-echo [OK] MicroVM appliance synthesized successfully: %OUT_DIR%
+echo [OK] MicroVM appliance synthesized successfully: !OUT_DIR!
+exit /b 0
+
+:: ## show_help
+:: Displays usage instructions for microvm_img.cmd.
+:show_help
+echo Usage: %~nx0 [--allow-stub] [sysroot_dir] [out_dir]
 exit /b 0

@@ -48,7 +48,7 @@ fi
 # Compiles and caches mkdosfs_img inside build/tools/.
 ensure_mkdosfs_bin() {
   _bin="${LIBSCRIPT_ROOT_DIR}/build/tools/mkdosfs_img"
-  if [ -x "${_bin}" ] && [ ! "${SCRIPT_DIR}/src/mkdosfs_img.c" -nt "${_bin}" ]; then
+  if [ -x "${_bin}" ] && [ -z "$(find "${SCRIPT_DIR}/src/mkdosfs_img.c" -newer "${_bin}" 2>/dev/null)" ]; then
     printf '%s\n' "${_bin}"
     return 0
   fi

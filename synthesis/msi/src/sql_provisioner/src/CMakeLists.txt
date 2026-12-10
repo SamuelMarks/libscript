@@ -1,6 +1,9 @@
 # ## Overview
 # Target definition and compiler warning configuration for sql_provisioner DLL.
 # Enables pedantic warning levels and treats all warnings as errors across MSVC, GCC, and Clang.
+#
+# ## Usage
+# Included via add_subdirectory(src) from the root CMakeLists.txt.
 
 add_library(sql_provisioner SHARED
     sql_provisioner.cpp

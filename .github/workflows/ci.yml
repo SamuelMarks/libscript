@@ -109,7 +109,9 @@ jobs:
         shell: sh
         run: |
           QEMU_INSTALL_METHOD=system QEMU_TARGET_ARCHS=x86_64 QEMU_SETUP_KVM_GROUPS=0 ./libscript.sh install qemu latest
-          SCRIPT_NAME="./engine/common/pkg_mgr.sh" . ./engine/common/pkg_mgr.sh && libscript_depends zip
+          _PKG_MGR="$GITHUB_WORKSPACE/engine/common/pkg_mgr.sh"
+          [ -f "$_PKG_MGR" ] || _PKG_MGR="$(pwd)/engine/common/pkg_mgr.sh"
+          SCRIPT_NAME="$_PKG_MGR"; export SCRIPT_NAME; . "$SCRIPT_NAME" && libscript_depends zip
 
       - name: Run Headless QEMU MS-DOS DOS32A Smoke Suite
         shell: sh

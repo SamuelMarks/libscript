@@ -137,8 +137,9 @@ compare_single_compiler() {
 EOF
 }
 
-mkdir -p "${LIBSCRIPT_ROOT_DIR}/build"
-REPORT_JSON="${LIBSCRIPT_ROOT_DIR}/build/sqlite-compiler-comparison.json"
+_SCC_BUILD_DIR="${LIBSCRIPT_BUILD_DIR:-${LIBSCRIPT_ROOT_DIR}/build}"
+mkdir -p "${_SCC_BUILD_DIR}"
+REPORT_JSON="${_SCC_BUILD_DIR}/sqlite-compiler-comparison.json"
 TABLE_FILE="${TMPDIR:-/tmp}/sqlite_cc_table_$$"
 JSON_ENTRIES_FILE="${TMPDIR:-/tmp}/sqlite_cc_json_$$"
 : > "${TABLE_FILE}"

@@ -28,6 +28,18 @@ export STACK="${STACK:-}${THIS_FILE}"':'
 SCRIPT_DIR=$(cd -- "$(dirname -- "${THIS_FILE}")" && pwd)
 : "${LIBSCRIPT_ROOT_DIR:=$(d="$SCRIPT_DIR"; while [ ! -f "$d/libscript.sh" ]; do n="${d%/*}"; [ -z "$n" ] && n="/"; [ "$d" = "$n" ] && break; d="$n"; done; printf '%s\n' "$d")}"
 unset SCRIPT_NAME || true
+_wsa_self_this="${THIS_FILE}"
+_wsa_self_dir="${SCRIPT_DIR}"
+if [ -f "${LIBSCRIPT_ROOT_DIR:-.}/engine/common/priv.sh" ]; then
+  SCRIPT_NAME="${LIBSCRIPT_ROOT_DIR:-.}/engine/common/priv.sh"
+  export SCRIPT_NAME
+  # shellcheck disable=SC1090,SC1091
+  . "${SCRIPT_NAME}"
+  unset SCRIPT_NAME || true
+  THIS_FILE="${_wsa_self_this}"
+  SCRIPT_DIR="${_wsa_self_dir}"
+fi
+unset _wsa_self_this _wsa_self_dir || true
 if [ "$CMD" = "deprovision-db" ]; then
   json_file="${1:-libscript.json}"
   exec "${LIBSCRIPT_ROOT_DIR:-.}/engine/hooks/databases/deprovision_db.sh" "$json_file"
@@ -151,14 +163,14 @@ elif [ "$CMD" = "prepare-storage" ]; then
       _ps_cert_store="${CERT_STORE_DIR:-${_ps_def_mount}/certs}"
     fi
     mkdir -p "${_ps_cert_store}/live" "${_ps_cert_store}/letsencrypt" "${_ps_cert_store}/acme-webroot/.well-known/acme-challenge" 2>/dev/null || \
-      sudo -n mkdir -p "${_ps_cert_store}/live" "${_ps_cert_store}/letsencrypt" "${_ps_cert_store}/acme-webroot/.well-known/acme-challenge" 2>/dev/null || true
-    chmod -R 0755 "${_ps_cert_store}/acme-webroot" 2>/dev/null || sudo -n chmod -R 0755 "${_ps_cert_store}/acme-webroot" 2>/dev/null || true
+      priv mkdir -p "${_ps_cert_store}/live" "${_ps_cert_store}/letsencrypt" "${_ps_cert_store}/acme-webroot/.well-known/acme-challenge" 2>/dev/null || true
+    chmod -R 0755 "${_ps_cert_store}/acme-webroot" 2>/dev/null || priv chmod -R 0755 "${_ps_cert_store}/acme-webroot" 2>/dev/null || true
     _ps_le_etc="${LETSENCRYPT_ETC_DIR:-${LIBSCRIPT_ETC_DIR:-/etc}/letsencrypt}"
     if [ -d "${_ps_cert_store}/letsencrypt" ]; then
       for _ps_le_sub in accounts archive renewal; do
         if [ -d "${_ps_cert_store}/letsencrypt/${_ps_le_sub}" ] && [ ! -d "${_ps_le_etc}/${_ps_le_sub}" ]; then
-          mkdir -p "$_ps_le_etc" 2>/dev/null || sudo -n mkdir -p "$_ps_le_etc" 2>/dev/null || true
-          cp -a "${_ps_cert_store}/letsencrypt/${_ps_le_sub}" "${_ps_le_etc}/" 2>/dev/null || sudo -n cp -a "${_ps_cert_store}/letsencrypt/${_ps_le_sub}" "${_ps_le_etc}/" 2>/dev/null || true
+          mkdir -p "$_ps_le_etc" 2>/dev/null || priv mkdir -p "$_ps_le_etc" 2>/dev/null || true
+          cp -pRP "${_ps_cert_store}/letsencrypt/${_ps_le_sub}" "${_ps_le_etc}/" 2>/dev/null || priv cp -pRP "${_ps_cert_store}/letsencrypt/${_ps_le_sub}" "${_ps_le_etc}/" 2>/dev/null || true
         fi
       done
     fi
@@ -178,18 +190,18 @@ elif [ "$CMD" = "prepare-storage" ]; then
             fi
           fi
           if [ "$_ps_valid" -eq 1 ]; then
-            chmod 0755 "$_ps_dom_dir" 2>/dev/null || sudo -n chmod 0755 "$_ps_dom_dir" 2>/dev/null || true
+            chmod 0755 "$_ps_dom_dir" 2>/dev/null || priv chmod 0755 "$_ps_dom_dir" 2>/dev/null || true
             for _ps_cf in fullchain.pem cert.pem chain.pem; do
               if [ -f "${_ps_dom_dir}/${_ps_cf}" ]; then
-                chmod 0444 "${_ps_dom_dir}/${_ps_cf}" 2>/dev/null || sudo -n chmod 0444 "${_ps_dom_dir}/${_ps_cf}" 2>/dev/null || true
+                chmod 0444 "${_ps_dom_dir}/${_ps_cf}" 2>/dev/null || priv chmod 0444 "${_ps_dom_dir}/${_ps_cf}" 2>/dev/null || true
               fi
             done
-            chmod 0400 "${_ps_dom_dir}/privkey.pem" 2>/dev/null || sudo -n chmod 0400 "${_ps_dom_dir}/privkey.pem" 2>/dev/null || true
-            chmod 0555 "$_ps_dom_dir" 2>/dev/null || sudo -n chmod 0555 "$_ps_dom_dir" 2>/dev/null || true
-            mkdir -p "${_ps_le_etc}/live/${_ps_dom}" 2>/dev/null || sudo -n mkdir -p "${_ps_le_etc}/live/${_ps_dom}" 2>/dev/null || true
+            chmod 0400 "${_ps_dom_dir}/privkey.pem" 2>/dev/null || priv chmod 0400 "${_ps_dom_dir}/privkey.pem" 2>/dev/null || true
+            chmod 0555 "$_ps_dom_dir" 2>/dev/null || priv chmod 0555 "$_ps_dom_dir" 2>/dev/null || true
+            mkdir -p "${_ps_le_etc}/live/${_ps_dom}" 2>/dev/null || priv mkdir -p "${_ps_le_etc}/live/${_ps_dom}" 2>/dev/null || true
             for _ps_cf in fullchain.pem privkey.pem cert.pem chain.pem; do
               if [ -f "${_ps_dom_dir}/${_ps_cf}" ]; then
-                cp -f "${_ps_dom_dir}/${_ps_cf}" "${_ps_le_etc}/live/${_ps_dom}/${_ps_cf}" 2>/dev/null || sudo -n cp -f "${_ps_dom_dir}/${_ps_cf}" "${_ps_le_etc}/live/${_ps_dom}/${_ps_cf}" 2>/dev/null || true
+                cp -f "${_ps_dom_dir}/${_ps_cf}" "${_ps_le_etc}/live/${_ps_dom}/${_ps_cf}" 2>/dev/null || priv cp -f "${_ps_dom_dir}/${_ps_cf}" "${_ps_le_etc}/live/${_ps_dom}/${_ps_cf}" 2>/dev/null || true
               fi
             done
             printf '[STORAGE] [TLS] Restored valid non-expired Let'\''s Encrypt certificate for "%s" from "%s".\n' "$_ps_dom" "$_ps_dom_dir"
@@ -233,7 +245,7 @@ if [ "$CMD" = "start" ] || [ "$CMD" = "stop" ] || [ "$CMD" = "status" ] || [ "$C
             if command -v pg_isready >/dev/null 2>&1; then
               pg_isready >/dev/null 2>&1
             elif command -v psql >/dev/null 2>&1; then
-              psql -U postgres -c 'SELECT 1;' >/dev/null 2>&1 || su - postgres -c "psql -c 'SELECT 1;'" >/dev/null 2>&1
+              psql -U postgres -c 'SELECT 1;' >/dev/null 2>&1 || priv_as postgres psql -c 'SELECT 1;' >/dev/null 2>&1
             fi
             ;;
         mariadb|mysql)
@@ -307,42 +319,42 @@ if [ "$CMD" = "start" ] || [ "$CMD" = "stop" ] || [ "$CMD" = "status" ] || [ "$C
       _nsd_group="${SERVICE_GROUP:-${REMOTE_GROUP:-$_nsd_user}}"
       for _nsd_ef in "${_nsd_dir}/.env.libscript" "${_nsd_dir}/.env" "${_nsd_dir}/.env.secrets"; do
         if [ -f "$_nsd_ef" ]; then
-          chown "${_nsd_user}:${_nsd_group}" "$_nsd_ef" 2>/dev/null || sudo -n chown "${_nsd_user}:${_nsd_group}" "$_nsd_ef" 2>/dev/null || true
-          chmod 0644 "$_nsd_ef" 2>/dev/null || sudo -n chmod 0644 "$_nsd_ef" 2>/dev/null || true
+          chown "${_nsd_user}:${_nsd_group}" "$_nsd_ef" 2>/dev/null || priv chown "${_nsd_user}:${_nsd_group}" "$_nsd_ef" 2>/dev/null || true
+          chmod 0644 "$_nsd_ef" 2>/dev/null || priv chmod 0644 "$_nsd_ef" 2>/dev/null || true
         fi
       done
       for _nsd_target in "${DATA_DISK_MOUNT:-/mnt/data}" "${DATA_MOUNT_DIR:-/mnt/data}" "${TMP_DATA_DIR:-/tmp/data}" "${_nsd_dir}/data"; do
         if [ -n "$_nsd_target" ] && [ -d "$_nsd_target" ]; then
-          chown "${_nsd_user}:${_nsd_group}" "$_nsd_target" 2>/dev/null || sudo -n chown "${_nsd_user}:${_nsd_group}" "$_nsd_target" 2>/dev/null || true
-          chmod 0755 "$_nsd_target" 2>/dev/null || sudo -n chmod 0755 "$_nsd_target" 2>/dev/null || true
+          chown "${_nsd_user}:${_nsd_group}" "$_nsd_target" 2>/dev/null || priv chown "${_nsd_user}:${_nsd_group}" "$_nsd_target" 2>/dev/null || true
+          chmod 0755 "$_nsd_target" 2>/dev/null || priv chmod 0755 "$_nsd_target" 2>/dev/null || true
           set +f
           for _nsd_sub in "${_nsd_target}"/* "${_nsd_target}"/.[!.]* "${_nsd_target}"/..*; do
             [ -e "$_nsd_sub" ] || continue
             case "${_nsd_sub##*/}" in
               ollama_models|postgres|postgresql|valkey|redis|certs|lost+found) continue ;;
             esac
-            chown -R "${_nsd_user}:${_nsd_group}" "$_nsd_sub" 2>/dev/null || sudo -n chown -R "${_nsd_user}:${_nsd_group}" "$_nsd_sub" 2>/dev/null || true
-            chmod -R u+rwX,go+rX "$_nsd_sub" 2>/dev/null || sudo -n chmod -R u+rwX,go+rX "$_nsd_sub" 2>/dev/null || true
+            chown -R "${_nsd_user}:${_nsd_group}" "$_nsd_sub" 2>/dev/null || priv chown -R "${_nsd_user}:${_nsd_group}" "$_nsd_sub" 2>/dev/null || true
+            chmod -R u+rwX,go+rX "$_nsd_sub" 2>/dev/null || priv chmod -R u+rwX,go+rX "$_nsd_sub" 2>/dev/null || true
           done
           set -f
           if id ollama >/dev/null 2>&1 && [ -d "${_nsd_target}/ollama_models" ]; then
-            usermod -aG ollama "$_nsd_user" 2>/dev/null || sudo -n usermod -aG ollama "$_nsd_user" 2>/dev/null || true
-            usermod -aG "$_nsd_group" ollama 2>/dev/null || sudo -n usermod -aG "$_nsd_group" ollama 2>/dev/null || true
-            chown -R ollama:ollama "${_nsd_target}/ollama_models" 2>/dev/null || sudo -n chown -R ollama:ollama "${_nsd_target}/ollama_models" 2>/dev/null || true
-            chmod 02775 "${_nsd_target}/ollama_models" 2>/dev/null || sudo -n chmod 02775 "${_nsd_target}/ollama_models" 2>/dev/null || true
-            chmod -R u+rwX,g+rwXs,o+rX "${_nsd_target}/ollama_models" 2>/dev/null || sudo -n chmod -R u+rwX,g+rwXs,o+rX "${_nsd_target}/ollama_models" 2>/dev/null || true
+            usermod -aG ollama "$_nsd_user" 2>/dev/null || priv usermod -aG ollama "$_nsd_user" 2>/dev/null || true
+            usermod -aG "$_nsd_group" ollama 2>/dev/null || priv usermod -aG "$_nsd_group" ollama 2>/dev/null || true
+            chown -R ollama:ollama "${_nsd_target}/ollama_models" 2>/dev/null || priv chown -R ollama:ollama "${_nsd_target}/ollama_models" 2>/dev/null || true
+            chmod 02775 "${_nsd_target}/ollama_models" 2>/dev/null || priv chmod 02775 "${_nsd_target}/ollama_models" 2>/dev/null || true
+            chmod -R u+rwX,g+rwXs,o+rX "${_nsd_target}/ollama_models" 2>/dev/null || priv chmod -R u+rwX,g+rwXs,o+rX "${_nsd_target}/ollama_models" 2>/dev/null || true
           fi
           if id postgres >/dev/null 2>&1 && [ -d "${_nsd_target}/postgres" ]; then
-            chown -R postgres:postgres "${_nsd_target}/postgres" 2>/dev/null || sudo -n chown -R postgres:postgres "${_nsd_target}/postgres" 2>/dev/null || true
-            chmod 0700 "${_nsd_target}/postgres" 2>/dev/null || sudo -n chmod 0700 "${_nsd_target}/postgres" 2>/dev/null || true
+            chown -R postgres:postgres "${_nsd_target}/postgres" 2>/dev/null || priv chown -R postgres:postgres "${_nsd_target}/postgres" 2>/dev/null || true
+            chmod 0700 "${_nsd_target}/postgres" 2>/dev/null || priv chmod 0700 "${_nsd_target}/postgres" 2>/dev/null || true
           fi
           if [ -d "${_nsd_target}/valkey" ]; then
             if id valkey >/dev/null 2>&1; then
-              chown -R valkey:valkey "${_nsd_target}/valkey" 2>/dev/null || sudo -n chown -R valkey:valkey "${_nsd_target}/valkey" 2>/dev/null || true
+              chown -R valkey:valkey "${_nsd_target}/valkey" 2>/dev/null || priv chown -R valkey:valkey "${_nsd_target}/valkey" 2>/dev/null || true
             elif id redis >/dev/null 2>&1; then
-              chown -R redis:redis "${_nsd_target}/valkey" 2>/dev/null || sudo -n chown -R redis:redis "${_nsd_target}/valkey" 2>/dev/null || true
+              chown -R redis:redis "${_nsd_target}/valkey" 2>/dev/null || priv chown -R redis:redis "${_nsd_target}/valkey" 2>/dev/null || true
             fi
-            chmod 0750 "${_nsd_target}/valkey" 2>/dev/null || sudo -n chmod 0750 "${_nsd_target}/valkey" 2>/dev/null || true
+            chmod 0750 "${_nsd_target}/valkey" 2>/dev/null || priv chmod 0750 "${_nsd_target}/valkey" 2>/dev/null || true
           fi
         fi
       done
@@ -353,10 +365,10 @@ if [ "$CMD" = "start" ] || [ "$CMD" = "stop" ] || [ "$CMD" = "status" ] || [ "$C
             *) continue ;;
           esac
           if [ -d "$_nsd_ol_dir" ]; then
-            mkdir -p "${_nsd_ol_dir}/manifests" "${_nsd_ol_dir}/blobs" 2>/dev/null || sudo -n mkdir -p "${_nsd_ol_dir}/manifests" "${_nsd_ol_dir}/blobs" 2>/dev/null || true
-            chown -R ollama:ollama "$_nsd_ol_dir" 2>/dev/null || sudo -n chown -R ollama:ollama "$_nsd_ol_dir" 2>/dev/null || true
-            chmod 02775 "$_nsd_ol_dir" "${_nsd_ol_dir}/manifests" "${_nsd_ol_dir}/blobs" 2>/dev/null || sudo -n chmod 02775 "$_nsd_ol_dir" "${_nsd_ol_dir}/manifests" "${_nsd_ol_dir}/blobs" 2>/dev/null || true
-            chmod -R u+rwX,g+rwXs,o+rX "$_nsd_ol_dir" 2>/dev/null || sudo -n chmod -R u+rwX,g+rwXs,o+rX "$_nsd_ol_dir" 2>/dev/null || true
+            mkdir -p "${_nsd_ol_dir}/manifests" "${_nsd_ol_dir}/blobs" 2>/dev/null || priv mkdir -p "${_nsd_ol_dir}/manifests" "${_nsd_ol_dir}/blobs" 2>/dev/null || true
+            chown -R ollama:ollama "$_nsd_ol_dir" 2>/dev/null || priv chown -R ollama:ollama "$_nsd_ol_dir" 2>/dev/null || true
+            chmod 02775 "$_nsd_ol_dir" "${_nsd_ol_dir}/manifests" "${_nsd_ol_dir}/blobs" 2>/dev/null || priv chmod 02775 "$_nsd_ol_dir" "${_nsd_ol_dir}/manifests" "${_nsd_ol_dir}/blobs" 2>/dev/null || true
+            chmod -R u+rwX,g+rwXs,o+rX "$_nsd_ol_dir" 2>/dev/null || priv chmod -R u+rwX,g+rwXs,o+rX "$_nsd_ol_dir" 2>/dev/null || true
           fi
         done
       fi
@@ -382,7 +394,10 @@ if [ "$CMD" = "start" ] || [ "$CMD" = "stop" ] || [ "$CMD" = "status" ] || [ "$C
       fi
       _cmh_models="${OLLAMA_MODEL_LIST:-${OLLAMA_DEFAULT_MODEL:-}}"
       if [ -n "$_cmh_models" ] && command -v ollama >/dev/null 2>&1; then
-        _cmh_installed=$(ollama list 2>/dev/null | awk 'NR>1 {print $1}' || true)
+        _cmh_ol_host="${OLLAMA_HOST:-http://127.0.0.1:11434}"
+        _cmh_ol_host="${_cmh_ol_host%/}"
+        _cmh_ol_host="${_cmh_ol_host%/v1}"
+        _cmh_installed=$(OLLAMA_HOST="$_cmh_ol_host" ollama list 2>/dev/null | awk 'NR>1 {print $1}' || true)
         for _cmh_m in $(printf '%s\n' "$_cmh_models" | tr ',' ' '); do
           [ -n "$_cmh_m" ] || continue
           _cmh_alt="$_cmh_m"
@@ -434,9 +449,23 @@ if [ "$CMD" = "start" ] || [ "$CMD" = "stop" ] || [ "$CMD" = "status" ] || [ "$C
       printf '%s\n' "Error: $json_file not found." >&2
       exit 1
     fi
+    if ! command -v jq >/dev/null 2>&1 && [ -f "${LIBSCRIPT_ROOT_DIR:-.}/_lib/utilities/jq/env.sh" ]; then
+      SCRIPT_NAME="${LIBSCRIPT_ROOT_DIR:-.}/_lib/utilities/jq/env.sh"
+      export SCRIPT_NAME
+      # shellcheck disable=SC1090,SC1091
+      . "${LIBSCRIPT_ROOT_DIR:-.}/_lib/utilities/jq/env.sh"
+      unset SCRIPT_NAME || true
+    fi
     if ! command -v jq >/dev/null 2>&1; then
       if [ -f "${LIBSCRIPT_ROOT_DIR:-.}/_lib/utilities/jq/setup.sh" ]; then
         "${LIBSCRIPT_ROOT_DIR:-.}/_lib/utilities/jq/setup.sh"
+        if [ -f "${LIBSCRIPT_ROOT_DIR:-.}/_lib/utilities/jq/env.sh" ]; then
+          SCRIPT_NAME="${LIBSCRIPT_ROOT_DIR:-.}/_lib/utilities/jq/env.sh"
+          export SCRIPT_NAME
+          # shellcheck disable=SC1090,SC1091
+          . "${LIBSCRIPT_ROOT_DIR:-.}/_lib/utilities/jq/env.sh"
+          unset SCRIPT_NAME || true
+        fi
       fi
     fi
     if ! command -v jq >/dev/null 2>&1; then

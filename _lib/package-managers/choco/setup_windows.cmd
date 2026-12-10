@@ -56,7 +56,12 @@ if "%errorlevel%" equ "0" (
 )
 
 echo Installing Chocolatey via official PowerShell bootstrap...
-powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "$ErrorActionPreference='Stop'; [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.ServicePointManager]::SecurityProtocol -bor 3072; $t = Join-Path $env:TEMP 'install_choco.ps1'; (New-Object System.Net.WebClient).DownloadFile('https://community.chocolatey.org/install.ps1', $t); & $t; Remove-Item -Force -ErrorAction SilentlyContinue $t"
+set "_CHOCO_PS1=%TEMP%\install_choco_!RANDOM!.ps1"
+call "!LIBSCRIPT_ROOT_DIR!\engine\common\pkg_mgr.cmd" :libscript_download "https://community.chocolatey.org/install.ps1" "!_CHOCO_PS1!" "SKIP"
+if exist "!_CHOCO_PS1!" (
+    powershell.exe -NoProfile -ExecutionPolicy Bypass -File "!_CHOCO_PS1!"
+    del /f /q "!_CHOCO_PS1!" >nul 2>&1
+)
 
 if exist "%ProgramData%\chocolatey\bin\choco.exe" (
     echo Chocolatey installed successfully.

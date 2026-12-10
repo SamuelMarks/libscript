@@ -28,15 +28,14 @@ esac
 export STACK="${STACK:-}${THIS_FILE}"':'
 SCRIPT_DIR=$(cd -- "$(dirname -- "${THIS_FILE}")" && pwd)
 : "${LIBSCRIPT_ROOT_DIR:=$(d="$SCRIPT_DIR"; while [ ! -f "$d/libscript.sh" ]; do n="${d%/*}"; [ -z "$n" ] && n="/"; [ "$d" = "$n" ] && break; d="$n"; done; printf '%s\n' "$d")}"
-SCRIPT_NAME="${LIBSCRIPT_ROOT_DIR:-$(cd -- "$(dirname "$THIS_FILE")/../../.." && pwd)}/engine/common/pkg_mgr.sh"
-# shellcheck disable=SC1090,SC1091
-. "${SCRIPT_NAME}"
-SCRIPT_NAME="${LIBSCRIPT_ROOT_DIR}/engine/common/versioning.sh"
-# shellcheck disable=SC1090,SC1091
-. "${SCRIPT_NAME}"
-SCRIPT_NAME="${LIBSCRIPT_ROOT_DIR}/engine/common/source_builder.sh"
-# shellcheck disable=SC1090,SC1091
-. "${SCRIPT_NAME}"
+unset SCRIPT_NAME || true
+for _curl_lib in 'engine/common/pkg_mgr.sh' 'engine/common/versioning.sh' 'engine/common/source_builder.sh'; do
+  SCRIPT_NAME="${LIBSCRIPT_ROOT_DIR}/${_curl_lib}"
+  export SCRIPT_NAME
+  # shellcheck disable=SC1090,SC1091
+  . "${SCRIPT_NAME}"
+done
+unset SCRIPT_NAME _curl_lib || true
 
 CURL_INSTALL_METHOD="${CURL_INSTALL_METHOD:-system}"
 CURL_INSTALL_METHOD="$(LIBSCRIPT_DEFAULT_INSTALL_METHOD="$CURL_INSTALL_METHOD" libscript_resolve_install_method "CURL")"

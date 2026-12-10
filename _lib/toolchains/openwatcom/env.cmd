@@ -55,9 +55,21 @@ if "%LIBSCRIPT_HOME%"=="" set "LIBSCRIPT_HOME=%USERPROFILE%\.libscript"
 if "%OPENWATCOM_VERSION%"=="" set "OPENWATCOM_VERSION=2.0"
 set "WATCOM=%OPENWATCOM_ROOT%"
 if "!WATCOM!"=="" set "WATCOM=%LIBSCRIPT_HOME%\openwatcom\%OPENWATCOM_VERSION%"
-set "INCLUDE=!WATCOM!\h;!WATCOM!\h\nt"
-for %%D in ("!WATCOM!\binnt64" "!WATCOM!\binnt" "!WATCOM!\binw" "!WATCOM!\bin") do (
-    if exist "%%~fD" set "PATH=%%~fD;!PATH!"
+for %%I in ("!WATCOM!\h\nt" "!WATCOM!\h") do (
+    echo ";!INCLUDE!;" | findstr /I /C:";%%~I;" >nul 2>&1
+    if errorlevel 1 (
+        if "!INCLUDE!"=="" (
+            set "INCLUDE=%%~I"
+        ) else (
+            set "INCLUDE=%%~I;!INCLUDE!"
+        )
+    )
+)
+for %%D in ("!WATCOM!\bin" "!WATCOM!\binw" "!WATCOM!\binnt" "!WATCOM!\binnt64") do (
+    if exist "%%~fD" (
+        echo ";!PATH!;" | findstr /I /C:";%%~fD;" >nul 2>&1
+        if errorlevel 1 set "PATH=%%~fD;!PATH!"
+    )
 )
 
 endlocal & (

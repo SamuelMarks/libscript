@@ -36,6 +36,5 @@ fi
 rm -rf /var/lib/apt/lists/*
 EOF
 
-CMD "${LIBSCRIPT_ROOT_DIR}"'/_lib/databases/postgres/test.sh'
-
-ENTRYPOINT ["/bin/sh"]
+ENTRYPOINT ["/bin/sh", "-c"]
+CMD ["exec \"${LIBSCRIPT_ROOT_DIR}/_lib/databases/postgres/test.sh\""]

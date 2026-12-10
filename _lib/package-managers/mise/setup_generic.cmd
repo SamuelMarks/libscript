@@ -88,7 +88,6 @@ goto :action_install
 :: ## action_ls
 :: Lists all locally installed versions of the component under LIBSCRIPT_HOME.
 :action_ls
-if "%MISE_INSTALL_METHOD%"=="mise" ( mise ls mise & exit /b 0 )
 if "%MISE_INSTALL_METHOD%"=="asdf" ( asdf list mise & exit /b 0 )
 if "%MISE_INSTALL_METHOD%"=="pkgx" ( echo pkgx does not have a local list command & exit /b 0 )
 if "%MISE_INSTALL_METHOD%"=="vfox" ( vfox ls mise & exit /b 0 )
@@ -99,7 +98,6 @@ exit /b 0
 :: ## action_ls_remote
 :: Lists upstream release versions available for download.
 :action_ls_remote
-if "%MISE_INSTALL_METHOD%"=="mise" ( mise ls-remote mise & exit /b 0 )
 if "%MISE_INSTALL_METHOD%"=="asdf" ( asdf list all mise & exit /b 0 )
 if "%MISE_INSTALL_METHOD%"=="pkgx" ( echo pkgx does not have a local list command & exit /b 0 )
 if "%MISE_INSTALL_METHOD%"=="vfox" ( vfox ls all mise & exit /b 0 )
@@ -107,14 +105,13 @@ if "%MISE_INSTALL_METHOD%"=="system" ( echo System package manager does not supp
 if not "%MISE_RELEASES_URL%"=="" (
     call "!LIBSCRIPT_ROOT_DIR!\engine\common\pkg_mgr.cmd" :libscript_fetch_stdout "%MISE_RELEASES_URL%"
 ) else (
-    git ls-remote --tags "https://github.com/jdx/mise" 2^>nul ^| findstr /R "[0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*"
+    git ls-remote --tags "https://github.com/jdx/mise" 2>nul | findstr /R "[0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*"
 )
 exit /b 0
 
 :: ## action_use
 :: Activates the specified component version by updating the active symlink or junction.
 :action_use
-if "%MISE_INSTALL_METHOD%"=="mise" ( mise use "mise@%MISE_VERSION%" & exit /b 0 )
 if "%MISE_INSTALL_METHOD%"=="asdf" ( asdf global mise "%MISE_VERSION%" & exit /b 0 )
 if "%MISE_INSTALL_METHOD%"=="pkgx" ( echo pkgx does not use explicit versions this way & exit /b 0 )
 if "%MISE_INSTALL_METHOD%"=="vfox" ( vfox use "mise@%MISE_VERSION%" & exit /b 0 )
@@ -161,7 +158,6 @@ if "%MISE_INSTALL_METHOD%"=="system" (
     call "!LIBSCRIPT_ROOT_DIR!\engine\common\pkg_mgr.cmd" :libscript_depends mise
     exit /b !errorlevel!
 )
-if "%MISE_INSTALL_METHOD%"=="mise" ( mise install "mise@%MISE_VERSION%" & exit /b 0 )
 if "%MISE_INSTALL_METHOD%"=="asdf" ( asdf install mise "%MISE_VERSION%" & exit /b 0 )
 if "%MISE_INSTALL_METHOD%"=="pkgx" ( pkgx install "mise@%MISE_VERSION%" & exit /b 0 )
 if "%MISE_INSTALL_METHOD%"=="vfox" ( vfox add mise & vfox install "mise@%MISE_VERSION%" & exit /b 0 )

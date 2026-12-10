@@ -69,7 +69,7 @@ case "$ACTION" in
     if [ -n "${RABBITMQ_RELEASES_URL:-}" ]; then
       libscript_fetch_stdout "${RABBITMQ_RELEASES_URL}" | grep -oE 'v[0-9]+\.[0-9]+\.[0-9]+' | libscript_sort_versions | uniq || printf '%s\n' "No versions found"
     else
-    git ls-remote --tags "https://github.com/wch/r-sourceabbitmq" 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | libscript_sort_versions | uniq || printf '%s\n' "No versions found"
+    git ls-remote --tags "https://github.com/rabbitmq/rabbitmq-server" 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | libscript_sort_versions | uniq || printf '%s\n' "No versions found"
     fi
     exit 0
     ;;

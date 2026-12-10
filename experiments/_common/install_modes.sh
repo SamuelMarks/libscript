@@ -4,14 +4,14 @@
 # ## Usage
 # ./experiments/_common/install_modes.sh <stage|headless|quick|custom|run-trial> [args...]
 set -feu
-_im_caller_this="${THIS_FILE:-}"; _im_caller_dir="${SCRIPT_DIR:-}"
+_im_caller_this="${THIS_FILE:-}"; _im_caller_dir="${SCRIPT_DIR:-}"; _im_was_sourced=0
 if [ "${SCRIPT_NAME-}" ]; then
-  THIS_FILE="${SCRIPT_NAME}"
+  THIS_FILE="${SCRIPT_NAME}"; _im_was_sourced=1
 elif [ "${BASH_SOURCE-}" ]; then
-  THIS_FILE="${BASH_SOURCE}"
+  THIS_FILE="${BASH_SOURCE}"; [ "${THIS_FILE}" != "${0}" ] && _im_was_sourced=1
 elif [ "${ZSH_VERSION-}" ]; then
   # shellcheck disable=SC2296
-  THIS_FILE="${(%):-%x}"
+  THIS_FILE="${(%):-%x}"; [ "${THIS_FILE}" != "${0}" ] && _im_was_sourced=1
 else
   THIS_FILE="${0}"
 fi
@@ -19,12 +19,14 @@ case "${STACK+x}" in
   *':'"${THIS_FILE}"':'*)
     printf '[STOP]     processing "%s"\n' "${THIS_FILE}" >&2
     if [ -n "$_im_caller_this" ]; then THIS_FILE="$_im_caller_this"; fi; if [ -n "$_im_caller_dir" ]; then SCRIPT_DIR="$_im_caller_dir"; fi
-    unset SCRIPT_NAME || true; if (return 0 2>/dev/null); then return; else exit 0; fi ;;
+    unset SCRIPT_NAME _im_caller_this _im_caller_dir _im_was_sourced || true; if (return 0 2>/dev/null); then return; else exit 0; fi ;;
   *) printf '[CONTINUE] processing "%s"\n' "${THIS_FILE}" >&2 ;;
 esac
 export STACK="${STACK:-}${THIS_FILE}"':'
 SCRIPT_DIR=$(cd -- "$(dirname -- "${THIS_FILE}")" && pwd)
 : "${LIBSCRIPT_ROOT_DIR:=$(d="$SCRIPT_DIR"; while [ ! -f "$d/libscript.sh" ]; do n="${d%/*}"; [ -z "$n" ] && n="/"; [ "$d" = "$n" ] && break; d="$n"; done; printf '%s\n' "$d")}"
+_im_self_this="${THIS_FILE}"
+_im_self_dir="${SCRIPT_DIR}"
 
 for _im_lib in 'experiments/_common/vagrant_substrate.sh' 'experiments/_common/guest_ui_verify.sh'; do
   if [ -f "${LIBSCRIPT_ROOT_DIR}/${_im_lib}" ]; then
@@ -35,6 +37,8 @@ for _im_lib in 'experiments/_common/vagrant_substrate.sh' 'experiments/_common/g
   fi
 done
 unset SCRIPT_NAME || true
+THIS_FILE="${_im_self_this}"
+SCRIPT_DIR="${_im_self_dir}"
 
 # ## im_guest_stage_dir
 # Returns the isolated staging directory path inside the guest OS.
@@ -416,12 +420,13 @@ im_cli_main() {
   esac
 }
 
-if (return 0 2>/dev/null); then
-  STACK="${STACK%"${THIS_FILE}":}"
+if [ "${_im_was_sourced}" = '1' ]; then
+  STACK="${STACK%"${_im_self_this}":}"
   export STACK
   if [ -n "$_im_caller_this" ]; then THIS_FILE="$_im_caller_this"; fi
   if [ -n "$_im_caller_dir" ]; then SCRIPT_DIR="$_im_caller_dir"; fi
-  unset _im_caller_this _im_caller_dir || true
+  unset _im_caller_this _im_caller_dir _im_was_sourced _im_self_this _im_self_dir || true
 else
+  unset _im_caller_this _im_caller_dir _im_was_sourced _im_self_this _im_self_dir || true
   im_cli_main "$@"
 fi

@@ -66,14 +66,17 @@ exit /b 0
 :: Bootstraps the LibScript installation after command-line options are parsed.
 :start_install
 
-SET "LIBSCRIPT_ROOT_DIR=%LIBSCRIPT_ROOT_DIR:~0,-1%"
-
 echo ========================================
 echo  LibScript Environment Bootstrap
 echo ========================================
 
-echo To use LibScript, add the following directory to your PATH:
-echo(  !LIBSCRIPT_ROOT_DIR!
-echo.
+where libscript.cmd >nul 2>&1
+if errorlevel 1 (
+    echo To use LibScript, add the following directory to your PATH:
+    echo.  !LIBSCRIPT_ROOT_DIR!
+    echo.
+) else (
+    echo libscript.cmd is already available in your PATH.
+)
 echo Bootstrap complete.
 exit /b 0

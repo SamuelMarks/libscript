@@ -77,7 +77,7 @@ goto :parse_args
 :: ## show_help
 :: Prints usage help for resolve_env.cmd.
 :show_help
-echo Usage: libscript.cmd resolve-env [--dir=^<path^>] [--format=cmd^|ps1^|sh^|json] [--write=^<file^>]
+echo Usage: libscript.cmd resolve-env [--dir=^<path^>] [--format=cmd^|ps1^|sh^|fish^|json] [--write=^<file^>]
 exit /b 0
 
 :: ## args_done
@@ -89,17 +89,28 @@ if "%LIBSCRIPT_HOME%"=="" (
     set "_RES_HOME=%LIBSCRIPT_HOME%"
 )
 if "!RESOLVE_DIR:~-1!"=="\" set "RESOLVE_DIR=!RESOLVE_DIR:~0,-1!"
+if /i "!RESOLVE_FMT!"=="powershell" set "RESOLVE_FMT=ps1"
 
 set "_TMP_OUT=%TEMP%\libscript_resolve_env_%RANDOM%.tmp"
 type nul > "!_TMP_OUT!"
-if /i "!RESOLVE_FMT!"=="cmd" echo @echo off>> "!_TMP_OUT!"
+if /i "!RESOLVE_FMT!"=="cmd" (
+    echo @echo off>> "!_TMP_OUT!"
+    call :emit_dedup_path "!_RES_HOME!\bin"
+) else if /i "!RESOLVE_FMT!"=="ps1" (
+    call :emit_dedup_path "!_RES_HOME!\bin"
+) else if /i "!RESOLVE_FMT!"=="fish" (
+    call :emit_dedup_path "!_RES_HOME!/bin"
+) else if /i not "!RESOLVE_FMT!"=="json" (
+    call :emit_dedup_path "!_RES_HOME!/bin"
+)
 
+set "_JSON_ITEMS="
 set "_CUR_DIR=!RESOLVE_DIR!"
 set "_SEEN= "
 goto :ascend_loop
 
 :: ## ascend_loop
-:: Ascends directory tree collecting .libscript-version key=value pins.
+:: Ascends directory tree collecting .libscript-version and libscript.json key=value pins.
 :ascend_loop
 if exist "!_CUR_DIR!\.libscript-version" (
     for /f "usebackq tokens=1,* delims==:" %%A in ("!_CUR_DIR!\.libscript-version") do (
@@ -116,6 +127,22 @@ if exist "!_CUR_DIR!\.libscript-version" (
         )
     )
 )
+if exist "!_CUR_DIR!\libscript.json" (
+    where jq >nul 2>&1
+    if not errorlevel 1 (
+        for /f "usebackq tokens=1,* delims==" %%A in (`jq -r "((.deps // {}) + (.dependencies // {})) | to_entries[] | (.key | ascii_downcase) + \"=\" + (if (.value | type) == \"object\" then (.value.version // \"latest\") else (.value | tostring) end)" "!_CUR_DIR!\libscript.json" 2^>nul`) do (
+            set "_JK=%%A"
+            set "_JV=%%B"
+            if not "!_JK!"=="" if not "!_JV!"=="" (
+                echo.!_SEEN! | findstr /I /C:" !_JK! " >nul 2>&1
+                if errorlevel 1 (
+                    set "_SEEN=!_SEEN!!_JK! "
+                    call :emit_pin "!_JK!" "!_JV!"
+                )
+            )
+        )
+    )
+)
 for %%P in ("!_CUR_DIR!") do set "_PAR=%%~dpP"
 set "_NEXT=!_PAR:~0,-1!"
 if "!_NEXT!"=="" goto :finish_emit
@@ -123,36 +150,78 @@ if /i "!_NEXT!"=="!_CUR_DIR!" goto :finish_emit
 set "_CUR_DIR=!_NEXT!"
 goto :ascend_loop
 
+:: ## emit_dedup_path
+:: Appends an idempotent deduplicated PATH prepend statement to _TMP_OUT for cmd, ps1, fish, or sh.
+:emit_dedup_path
+set "_EDP_BIN=%~1"
+if "!_EDP_BIN!"=="" exit /b 0
+if /i "!RESOLVE_FMT!"=="cmd" (
+    echo echo ";%%PATH%%;" ^| findstr /i /c:";!_EDP_BIN!;" ^>nul ^|^| SET "PATH=!_EDP_BIN!;%%PATH%%">> "!_TMP_OUT!"
+) else if /i "!RESOLVE_FMT!"=="ps1" (
+    echo if ^(^(";" + $env:PATH + ";"^) -notlike "*;!_EDP_BIN!;*"^) { $env:PATH = "!_EDP_BIN!;" + $env:PATH }>> "!_TMP_OUT!"
+) else if /i "!RESOLVE_FMT!"=="fish" (
+    set "_EDP_FWD=!_EDP_BIN:\=/!"
+    echo if not contains -- "!_EDP_FWD!" $PATH>> "!_TMP_OUT!"
+    echo   set -gx PATH "!_EDP_FWD!" $PATH>> "!_TMP_OUT!"
+    echo end>> "!_TMP_OUT!"
+) else if /i not "!RESOLVE_FMT!"=="json" (
+    set "_EDP_FWD=!_EDP_BIN:\=/!"
+    echo case ":${PATH:-}:" in>> "!_TMP_OUT!"
+    echo   *":!_EDP_FWD!:"*^) ;;>> "!_TMP_OUT!"
+    echo   *^) export PATH="!_EDP_FWD!${PATH:+:${PATH}}" ;;>> "!_TMP_OUT!"
+    echo esac>> "!_TMP_OUT!"
+)
+exit /b 0
+
 :: ## emit_pin
 :: Appends a single component version pin statement to the temporary output buffer.
 :emit_pin
 set "_PK=%~1"
 set "_PV=%~2"
 set "_UP=!_PK:-=_!"
-for %%U in (A B C D E F G H I J K L M N O P Q R S T U V W X Y Z) do set "_UP=!_UP:%%U=%%U!"
+for %%A in ("a=A" "b=B" "c=C" "d=D" "e=E" "f=F" "g=G" "h=H" "i=I" "j=J" "k=K" "l=L" "m=M" "n=N" "o=O" "p=P" "q=Q" "r=R" "s=S" "t=T" "u=U" "v=V" "w=W" "x=X" "y=Y" "z=Z") do set "_UP=!_UP:%%~A!"
 set "_PKG_DIR=!_RES_HOME!\!_PK!\!_PV!"
 if not exist "!_PKG_DIR!\bin" if exist "!_RES_HOME!\!_PK!\v!_PV!\bin" set "_PKG_DIR=!_RES_HOME!\!_PK!\v!_PV!"
+if /i "!RESOLVE_FMT!"=="json" (
+    set _J_PAIR=""
+    set "_J_DQ=!_J_PAIR:~0,1!"
+    set "_J_BIN=!_PKG_DIR!\bin"
+    set "_J_BIN_ESC=!_J_BIN:\=\\!"
+    set "_J_ENTRY=!_J_DQ!!_PK!!_J_DQ!:{!_J_DQ!version!_J_DQ!:!_J_DQ!!_PV!!_J_DQ!,!_J_DQ!bin!_J_DQ!:!_J_DQ!!_J_BIN_ESC!!_J_DQ!}"
+    if "!_JSON_ITEMS!"=="" (
+        set "_JSON_ITEMS=!_J_ENTRY!"
+    ) else (
+        set "_JSON_ITEMS=!_JSON_ITEMS!,!_J_ENTRY!"
+    )
+    exit /b 0
+)
 if /i "!RESOLVE_FMT!"=="cmd" (
     echo SET "!_UP!_VERSION=!_PV!">> "!_TMP_OUT!"
-    echo SET "PATH=!_PKG_DIR!\bin;!_PKG_DIR!;%%PATH%%">> "!_TMP_OUT!"
+    call :emit_dedup_path "!_PKG_DIR!"
+    call :emit_dedup_path "!_PKG_DIR!\bin"
 ) else if /i "!RESOLVE_FMT!"=="ps1" (
     echo $env:!_UP!_VERSION = "!_PV!">> "!_TMP_OUT!"
-    echo $env:PATH = "!_PKG_DIR!\bin;!_PKG_DIR!;" + $env:PATH>> "!_TMP_OUT!"
+    call :emit_dedup_path "!_PKG_DIR!"
+    call :emit_dedup_path "!_PKG_DIR!\bin"
+) else if /i "!RESOLVE_FMT!"=="fish" (
+    echo set -gx !_UP!_VERSION "!_PV!">> "!_TMP_OUT!"
+    call :emit_dedup_path "!_PKG_DIR!/bin"
 ) else (
     echo export !_UP!_VERSION="!_PV!">> "!_TMP_OUT!"
-    echo export PATH="!_PKG_DIR!/bin:${PATH}">> "!_TMP_OUT!"
+    call :emit_dedup_path "!_PKG_DIR!/bin"
 )
 exit /b 0
 
 :: ## finish_emit
-:: Finalizes active bin PATH entry and writes or prints the resolved activation file.
+:: Finalizes JSON output if requested and writes or prints the resolved activation file.
 :finish_emit
-if /i "!RESOLVE_FMT!"=="cmd" (
-    echo SET "PATH=!_RES_HOME!\bin;%%PATH%%">> "!_TMP_OUT!"
-) else if /i "!RESOLVE_FMT!"=="ps1" (
-    echo $env:PATH = "!_RES_HOME!\bin;" + $env:PATH>> "!_TMP_OUT!"
-) else if /i not "!RESOLVE_FMT!"=="json" (
-    echo export PATH="!_RES_HOME!/bin:${PATH}">> "!_TMP_OUT!"
+if /i "!RESOLVE_FMT!"=="json" (
+    set _J_PAIR=""
+    set "_J_DQ=!_J_PAIR:~0,1!"
+    set "_J_HOME_ESC=!_RES_HOME:\=\\!"
+    set "_J_ACT_BIN=!_RES_HOME!\bin"
+    set "_J_ACT_ESC=!_J_ACT_BIN:\=\\!"
+    echo {!_J_DQ!libscript_home!_J_DQ!:!_J_DQ!!_J_HOME_ESC!!_J_DQ!,!_J_DQ!active_bin!_J_DQ!:!_J_DQ!!_J_ACT_ESC!!_J_DQ!,!_J_DQ!pins!_J_DQ!:{!_JSON_ITEMS!}}>> "!_TMP_OUT!"
 )
 
 if not "!RESOLVE_WRITE!"=="" (

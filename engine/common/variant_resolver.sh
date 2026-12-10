@@ -50,6 +50,14 @@ _vr_ensure_jq() {
     _vre_this="${THIS_FILE:-}"
     _vre_dir="${SCRIPT_DIR:-}"
     _vre_st="${STACK:-}"
+    _vre_ec_this="${_env_caller_this-}"
+    _vre_ec_this_set="${_env_caller_this+1}"
+    _vre_ec_dir="${_env_caller_dir-}"
+    _vre_ec_dir_set="${_env_caller_dir+1}"
+    _vre_eb_this="${_EB_CALLER_THIS-}"
+    _vre_eb_this_set="${_EB_CALLER_THIS+1}"
+    _vre_eb_dir="${_EB_CALLER_DIR-}"
+    _vre_eb_dir_set="${_EB_CALLER_DIR+1}"
     SCRIPT_NAME="${LIBSCRIPT_ROOT_DIR}/_lib/utilities/jq/env.sh"
     export SCRIPT_NAME
     # shellcheck disable=SC1090,SC1091
@@ -59,7 +67,11 @@ _vr_ensure_jq() {
     SCRIPT_DIR="${_vre_dir}"
     STACK="${_vre_st}"
     export STACK
-    unset _vre_this _vre_dir _vre_st || true
+    if [ "${_vre_ec_this_set:-}" = '1' ]; then _env_caller_this="${_vre_ec_this}"; else unset _env_caller_this || true; fi
+    if [ "${_vre_ec_dir_set:-}" = '1' ]; then _env_caller_dir="${_vre_ec_dir}"; else unset _env_caller_dir || true; fi
+    if [ "${_vre_eb_this_set:-}" = '1' ]; then _EB_CALLER_THIS="${_vre_eb_this}"; else unset _EB_CALLER_THIS || true; fi
+    if [ "${_vre_eb_dir_set:-}" = '1' ]; then _EB_CALLER_DIR="${_vre_eb_dir}"; else unset _EB_CALLER_DIR || true; fi
+    unset _vre_this _vre_dir _vre_st _vre_ec_this _vre_ec_this_set _vre_ec_dir _vre_ec_dir_set _vre_eb_this _vre_eb_this_set _vre_eb_dir _vre_eb_dir_set || true
   fi
   command -v jq >/dev/null 2>&1
 }
@@ -128,7 +140,7 @@ libscript_normalize_variant_name() {
     from-source|source)
       printf '%s\n' 'from-source'
       ;;
-    pkg_mgr:*|brew|port|winget|choco|scoop|apk|apt|apt-get|dnf|yum|pkg|pkgin)
+    pkg_mgr:*|brew|homebrew|port|macports|winget|choco|chocolatey|scoop|apk|apt|apt-get|dnf|yum|pkg|pkg-ips|pkg-freebsd|pkgin|nix|guix|spack|vcpkg|conan|zypper|pacman|xbps|xbps-install|emerge|rapps)
       printf '%s\n' 'distro'
       ;;
     *)
@@ -211,6 +223,10 @@ libscript_default_pkg_mgr_for_platform() {
       pkgin) printf '%s\n' 'pkgin'; return 0 ;;
       pkg-ips) printf '%s\n' 'pkg-ips'; return 0 ;;
       pkg-freebsd) printf '%s\n' 'pkg-freebsd'; return 0 ;;
+      nix|guix|spack|vcpkg|conan|zypper|pacman|xbps|xbps-install|emerge|rapps)
+        printf '%s\n' "$_vdp_ovr"
+        return 0
+        ;;
       pkg)
         if [ "$_vdp_plat" = 'omnios' ]; then
           printf '%s\n' 'pkg-ips'

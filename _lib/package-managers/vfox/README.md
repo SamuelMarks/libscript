@@ -1,4 +1,4 @@
-# Mise
+# vfox
 
 **Tier**: `T1` (`_lib/package-managers/vfox/`) | **Capabilities**: `userland-package`
 

@@ -27,6 +27,17 @@ esac
 export STACK="${STACK:-}${THIS_FILE}"':'
 SCRIPT_DIR=$(cd -- "$(dirname -- "${THIS_FILE}")" && pwd)
 : "${LIBSCRIPT_ROOT_DIR:=$(d="$SCRIPT_DIR"; while [ ! -f "$d/libscript.sh" ]; do n="${d%/*}"; [ -z "$n" ] && n="/"; [ "$d" = "$n" ] && break; d="$n"; done; printf '%s\n' "$d")}"
+
+if ! command -v find_components >/dev/null 2>&1; then
+  # ## find_components
+  # Lists available component names from _lib/*/*/manifest.json when invoked standalone.
+  find_components() {
+    find "${LIBSCRIPT_ROOT_DIR}/_lib" -mindepth 3 -maxdepth 3 -name 'manifest.json' 2>/dev/null | awk -F'/' '{print $(NF-1)}'
+  }
+fi
+
+: "${pkg_type:=nsis}"
+export pkg_type
   _ls_src_this="${THIS_FILE:-}"; _ls_src_dir="${SCRIPT_DIR:-}"
   SCRIPT_NAME="$LIBSCRIPT_ROOT_DIR/synthesis/formats/_common_installer_args.sh"
   export SCRIPT_NAME
@@ -366,6 +377,12 @@ EOF2
         distro*)
           # shellcheck disable=SC2086
           sh "${LIBSCRIPT_ROOT_DIR}/synthesis/msi/emit_winget_dsc.sh" --app-name "$APP_NAME" --app-version "$APP_VERSION" --out-prefix "$OUT_FILE" $deps_list >/dev/null
+          ;;
+        *)
+          if [ -n "${LIBSCRIPT_DISTRO_COMPONENTS:-}" ]; then
+            # shellcheck disable=SC2086
+            sh "${LIBSCRIPT_ROOT_DIR}/synthesis/msi/emit_winget_dsc.sh" --app-name "$APP_NAME" --app-version "$APP_VERSION" --out-prefix "$OUT_FILE" $deps_list >/dev/null
+          fi
           ;;
       esac
 

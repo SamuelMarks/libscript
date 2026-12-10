@@ -188,7 +188,7 @@ set "_cli_style=%EDG_CPFE_CLI_STYLE%"
 if "!_cli_style!"=="" (
     set "_cli_style=release"
     if exist "!_cpfe_bin!" (
-        "!_cpfe_bin!" --help 2>&1 | findstr /I /C:"--backend=" /C:"--emit-obj" >nul 2>&1
+        "!_cpfe_bin!" --help 2>&1 | findstr /I /C:"--emit-obj" >nul 2>&1
         if not errorlevel 1 set "_cli_style=multibackend"
     )
 )
@@ -233,7 +233,7 @@ if exist "!_cpfe_bin!" (
             "!_cpfe_bin!" !WRAPPER_STD_FLAG! --gnu_version=!_gnu_ver! --no_warnings --no_code_gen "!WRAPPER_SOURCE_FILE!" >"!_fe_err_log!" 2>&1
             set "_cpfe_rc=!errorlevel!"
             if "!EDGCPP_ACTIVE_CODEGEN_BACKEND!"=="gcc_backend" (
-                "!_cpfe_bin!" !WRAPPER_STD_FLAG! --gnu_version=!_gnu_ver! --no_warnings --gcc-be --compile_only -o "!_tmp_nb_obj!" "!WRAPPER_SOURCE_FILE!" >"!_be_err_log!" 2>&1
+                "!_cpfe_bin!" !WRAPPER_STD_FLAG! --gnu_version=!_gnu_ver! --no_warnings --gcc-be -c --compile_only -o "!_tmp_nb_obj!" "!WRAPPER_SOURCE_FILE!" >"!_be_err_log!" 2>&1
                 set "_nb_rc=!errorlevel!"
             ) else if "!EDGCPP_ACTIVE_CODEGEN_BACKEND!"=="llvm_backend" (
                 "!_cpfe_bin!" !WRAPPER_STD_FLAG! --gnu_version=!_gnu_ver! --no_warnings --llvm-be --gen_llvm_file_name="!_tmp_nb_ll!" --gen_obj_file_name="!_tmp_nb_obj!" "!WRAPPER_SOURCE_FILE!" >"!_be_err_log!" 2>&1

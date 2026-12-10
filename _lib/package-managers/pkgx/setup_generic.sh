@@ -63,9 +63,7 @@ resolve_exact_version() {
 
 case "$ACTION" in
   ls)
-    if [ "$PKGX_INSTALL_METHOD" = "mise" ]; then
-      mise ls pkgx || true
-    elif [ "$PKGX_INSTALL_METHOD" = "asdf" ]; then
+    if [ "$PKGX_INSTALL_METHOD" = 'asdf' ]; then
       asdf list pkgx || true
     elif [ "$PKGX_INSTALL_METHOD" = "system" ]; then
       printf '%s\n' 'System packages do not support ls here.'
@@ -75,23 +73,19 @@ case "$ACTION" in
     exit 0
     ;;
   ls-remote)
-    if [ "$PKGX_INSTALL_METHOD" = "mise" ]; then
-      mise ls-remote pkgx || true
-    elif [ "$PKGX_INSTALL_METHOD" = "asdf" ]; then
+    if [ "$PKGX_INSTALL_METHOD" = 'asdf' ]; then
       asdf list all pkgx || true
     else
       if [ -n "${PKGX_RELEASES_URL:-}" ]; then
-        libscript_fetch_stdout "${PKGX_RELEASES_URL}" | grep -oE 'v[0-9]+\.[0-9]+\.[0-9]+' | libscript_sort_versions | uniq || printf '%s\n' "No versions found"
+        libscript_fetch_stdout "${PKGX_RELEASES_URL}" | grep -oE 'v[0-9]+\.[0-9]+\.[0-9]+' | libscript_sort_versions | uniq || printf '%s\n' 'No versions found'
       else
-      git ls-remote --tags "https://github.com/freebsd/pkgx" 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | libscript_sort_versions | uniq || printf '%s\n' "No versions found"
-    fi
+        git ls-remote --tags 'https://github.com/pkgxdev/pkgx' 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | libscript_sort_versions | uniq || printf '%s\n' 'No versions found'
+      fi
     fi
     exit 0
     ;;
   use)
-    if [ "$PKGX_INSTALL_METHOD" = "mise" ]; then
-      mise use "pkgx@${VERSION}"
-    elif [ "$PKGX_INSTALL_METHOD" = "asdf" ]; then
+    if [ "$PKGX_INSTALL_METHOD" = 'asdf' ]; then
       asdf global pkgx "${VERSION}"
     elif [ "$PKGX_INSTALL_METHOD" = "vfox" ]; then
       vfox use "pkgx@${VERSION}"
@@ -128,11 +122,9 @@ case "$ACTION" in
     exit 0
     ;;
   install)
-    if [ "$PKGX_INSTALL_METHOD" = "system" ]; then
+    if [ "$PKGX_INSTALL_METHOD" = 'system' ]; then
       libscript_depends 'pkgx'
-    elif [ "$PKGX_INSTALL_METHOD" = "mise" ]; then
-      mise install "pkgx@${VERSION}"
-    elif [ "$PKGX_INSTALL_METHOD" = "asdf" ]; then
+    elif [ "$PKGX_INSTALL_METHOD" = 'asdf' ]; then
       asdf install pkgx "${VERSION}"
     elif [ "$PKGX_INSTALL_METHOD" = "pkgx" ]; then
       pkgx install "pkgx@${VERSION}"

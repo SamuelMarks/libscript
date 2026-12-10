@@ -81,6 +81,7 @@ SCAF_FORCE=0
 SCAF_DRY_RUN=0
 
 SCAF_NAME=''
+SCAF_TIER='T1'
 SCAF_TITLE=''
 SCAF_CATEGORY=''
 SCAF_DESCRIPTION=''
@@ -269,6 +270,7 @@ parse_json_spec() {
   fi
 
   SCAF_NAME=$(json_extract_scalar "$_spec_file" 'name' "$SCAF_NAME")
+  SCAF_TIER=$(json_extract_scalar "$_spec_file" 'tier' "$SCAF_TIER")
   SCAF_TITLE=$(json_extract_scalar "$_spec_file" 'title' "$SCAF_TITLE")
   SCAF_CATEGORY=$(json_extract_scalar "$_spec_file" 'category' "$SCAF_CATEGORY")
   SCAF_DESCRIPTION=$(json_extract_scalar "$_spec_file" 'description' "$SCAF_DESCRIPTION")
@@ -663,6 +665,7 @@ render_template() {
       line = rep(line, "__SCAF_TAG_PREFIX__", tag_pfx)
       line = rep(line, "__SCAF_VERSION_SCHEME__", vscheme)
       line = rep(line, "__SCAF_SMOKE_CMD__", smoke_cmd)
+      line = rep(line, "__SCAF_TEST_CMD__", smoke_cmd)
       line = rep(line, "__SCAF_VERSION_ALIASES__", aliases)
       print line
     }
@@ -716,7 +719,7 @@ synthesize_manifest_json() {
   _m_cat=$(map_category_manifest_type "$SCAF_CATEGORY")
   _prov_arr=$(csv_to_json_string_array "${SCAF_PROVIDES:-$SCAF_NAME}")
   _os_w_arr=$(csv_to_json_string_array "${SCAF_OS_WHITELIST:-all}")
-  _caps_csv="${SCAF_CAPABILITIES:-versioned-artifact}"
+  _caps_csv="${SCAF_CAPABILITIES:-userland-package}"
   if [ "$SCAF_IS_SERVICE" = 'true' ]; then
     case ",${_caps_csv}," in
       *,service-daemon,*) ;;
@@ -2756,6 +2759,18 @@ while [ $# -gt 0 ]; do
       ;;
     --name=*)
       SCAF_NAME="${1#*=}"
+      shift
+      ;;
+    --tier=*)
+      SCAF_TIER="${1#*=}"
+      shift
+      ;;
+    --provides=*)
+      SCAF_PROVIDES="${1#*=}"
+      shift
+      ;;
+    --conflicts=*)
+      SCAF_CONFLICTS="${1#*=}"
       shift
       ;;
     --title=*)

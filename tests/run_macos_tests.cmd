@@ -124,8 +124,8 @@ if "%TARGETS%"=="all" (
         )
     )
     set "COMPONENTS=!COMPONENTS! bootloaders/grub bootloaders/limine bootloaders/refind bootloaders/systemd-boot storage/provision_disk runtimes/provision_isolated_runtime ml-training"
-    for /d %%T in ("%REPO_ROOT%\topologies\*") do (
-        set "COMPONENTS=!COMPONENTS! topologies/%%~nxT"
+    for /d %%T in ("%REPO_ROOT%\workloads\constellations\*") do (
+        set "COMPONENTS=!COMPONENTS! workloads/constellations/%%~nxT"
     )
     for %%S in ("%REPO_ROOT%\workloads\schedulers\*.sh") do (
         set "COMPONENTS=!COMPONENTS! workloads/schedulers/%%~nS"
@@ -167,7 +167,7 @@ if exist "!failure_file!" del /f /q "!failure_file!"
 if exist "!idempotent_file!" del /f /q "!idempotent_file!"
 
 pushd "%VAGRANT_DIR%"
-set "test_cmd=export PATH=/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin:$PATH LIBSCRIPT_ROOT_DIR=/Users/vagrant/libscript; timeout 600 /Users/vagrant/libscript/libscript.sh install !target! && timeout 120 /Users/vagrant/libscript/libscript.sh test !target! && timeout 600 /Users/vagrant/libscript/libscript.sh install !target! && timeout 120 /Users/vagrant/libscript/libscript.sh test !target!"
+set "test_cmd=export PATH=/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin:$PATH LIBSCRIPT_ROOT_DIR=/Users/vagrant/libscript; _t600=''; _t120=''; if command -v timeout >/dev/null 2>&1; then _t600='timeout 600'; _t120='timeout 120'; fi; $_t600 /Users/vagrant/libscript/libscript.sh install !target! && $_t120 /Users/vagrant/libscript/libscript.sh test !target! && $_t600 /Users/vagrant/libscript/libscript.sh install !target! && $_t120 /Users/vagrant/libscript/libscript.sh test !target!"
 
 vagrant ssh --no-tty -c "!test_cmd!" > "!stdout_file!" 2> "!stderr_file!"
 if errorlevel 1 (

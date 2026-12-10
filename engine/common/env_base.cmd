@@ -93,9 +93,13 @@ if "!_EB_VER!"=="" set "_EB_VER=latest"
 set "_NEW_PATH=!PATH!"
 if not "!_EB_PKG!"=="" if /i not "!_EB_PKG!"=="_common" if /i not "!_EB_PKG!"=="_noop" (
     set "_EB_PREFER_DISTRO=0"
-    if /i "%LIBSCRIPT_CLI_VARIANT%"=="distro" set "_EB_PREFER_DISTRO=1"
-    if /i "%LIBSCRIPT_VARIANT%"=="distro" set "_EB_PREFER_DISTRO=1"
-    for %%V in ("!_EB_PKG_UP!_VARIANT") do if /i "!%%~V!"=="distro" set "_EB_PREFER_DISTRO=1"
+    for %%M in (distro system os-native official) do (
+        if /i "%LIBSCRIPT_CLI_VARIANT%"=="%%M" set "_EB_PREFER_DISTRO=1"
+        if /i "%LIBSCRIPT_VARIANT%"=="%%M" set "_EB_PREFER_DISTRO=1"
+        if /i "%LIBSCRIPT_DEFAULT_INSTALL_METHOD%"=="%%M" set "_EB_PREFER_DISTRO=1"
+        if /i "%LIBSCRIPT_GLOBAL_INSTALL_METHOD%"=="%%M" set "_EB_PREFER_DISTRO=1"
+        for %%V in ("!_EB_PKG_UP!_VARIANT") do if /i "!%%~V!"=="%%M" set "_EB_PREFER_DISTRO=1"
+    )
     set "DOS83_COMP=!_EB_PKG!"
     if exist "!LIBSCRIPT_ROOT_DIR!\engine\common\dos_83.cmd" (
         set "_EB_D83_ST=!STACK!"
@@ -141,9 +145,6 @@ if not "!_EB_PKG!"=="" if /i not "!_EB_PKG!"=="_common" if /i not "!_EB_PKG!"=="
             call :prepend_path "!_EB_FALLBACK!"
             set "_EB_ADDED=1"
         )
-    )
-    if "!_EB_ADDED!"=="0" (
-        call :discover_win_distro_paths "!_EB_PKG!" "!_EB_VER!"
     )
 )
 if not "%~3"=="" (

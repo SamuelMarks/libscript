@@ -204,8 +204,8 @@ for arg in $TARGETS; do
             EXPANDED_TARGETS="$EXPANDED_TARGETS bootloaders/$_bl"
         done
         EXPANDED_TARGETS="$EXPANDED_TARGETS storage/provision_disk runtimes/provision_isolated_runtime ml-training"
-        for dir in "$REPO_ROOT"/topologies/*; do
-            [ -d "$dir" ] && EXPANDED_TARGETS="$EXPANDED_TARGETS topologies/$(basename "$dir")"
+        for dir in "$REPO_ROOT"/workloads/constellations/*; do
+            [ -d "$dir" ] && EXPANDED_TARGETS="$EXPANDED_TARGETS workloads/constellations/$(basename "$dir")"
         done
         for sfile in "$REPO_ROOT"/workloads/schedulers/*.sh; do
             [ -f "$sfile" ] && EXPANDED_TARGETS="$EXPANDED_TARGETS workloads/schedulers/$(basename "$sfile" .sh)"
@@ -217,25 +217,27 @@ for arg in $TARGETS; do
         EXPANDED_TARGETS="$EXPANDED_TARGETS dos/distro"
     elif [ "$arg" = "freebsd/distro" ] || [ "$arg" = "illumos/distro" ] || [ "$arg" = "storage/provision_disk" ] || [ "$arg" = "runtimes/provision_isolated_runtime" ] || [ "$arg" = "ml-training" ]; then
         EXPANDED_TARGETS="$EXPANDED_TARGETS $arg"
-    elif [ "${arg#bootloaders/}" != "$arg" ] || [ "${arg#topologies/}" != "$arg" ] || [ "${arg#workloads/schedulers/}" != "$arg" ] || [ "${arg#traits/}" != "$arg" ]; then
+    elif [ "${arg#bootloaders/}" != "$arg" ] || [ "${arg#workloads/constellations/}" != "$arg" ] || [ "${arg#infrastructure/clusters/}" != "$arg" ] || [ "${arg#workloads/schedulers/}" != "$arg" ] || [ "${arg#traits/}" != "$arg" ]; then
         EXPANDED_TARGETS="$EXPANDED_TARGETS $arg"
     elif [ -d "$REPO_ROOT/_lib/$arg" ]; then
         for dir in "$REPO_ROOT/_lib/$arg"/*; do
             [ -d "$dir" ] && EXPANDED_TARGETS="$EXPANDED_TARGETS $(basename "$dir")"
         done
-    elif [ -d "$REPO_ROOT/topologies/$arg" ]; then
-        EXPANDED_TARGETS="$EXPANDED_TARGETS topologies/$_base_arg"
+    elif [ -d "$REPO_ROOT/workloads/constellations/$arg" ]; then
+        EXPANDED_TARGETS="$EXPANDED_TARGETS workloads/constellations/$_base_arg"
+    elif [ -d "$REPO_ROOT/infrastructure/clusters/$arg" ]; then
+        EXPANDED_TARGETS="$EXPANDED_TARGETS infrastructure/clusters/$_base_arg"
     elif [ -d "$REPO_ROOT/traits/$arg" ]; then
         EXPANDED_TARGETS="$EXPANDED_TARGETS traits/$_base_arg"
-    elif [ -d "$REPO_ROOT/payloads/$arg" ]; then
-        for dir in "$REPO_ROOT/payloads/$arg"/*; do
+    elif [ -d "$REPO_ROOT/workloads/payloads/$arg" ]; then
+        for dir in "$REPO_ROOT/workloads/payloads/$arg"/*; do
             [ -d "$dir" ] && EXPANDED_TARGETS="$EXPANDED_TARGETS $(basename "$dir")"
         done
     elif [ -d "$REPO_ROOT/$arg" ]; then
         EXPANDED_TARGETS="$EXPANDED_TARGETS $_base_arg"
     else
         found=0
-        for cat_dir in "$REPO_ROOT"/_lib/* "$REPO_ROOT"/topologies "$REPO_ROOT"/payloads/*; do
+        for cat_dir in "$REPO_ROOT"/_lib/* "$REPO_ROOT"/workloads/constellations "$REPO_ROOT"/infrastructure/clusters "$REPO_ROOT"/workloads/payloads/*; do
             if [ -d "$cat_dir/$_base_arg" ]; then
                 EXPANDED_TARGETS="$EXPANDED_TARGETS $_base_arg"
                 found=1
@@ -243,7 +245,7 @@ for arg in $TARGETS; do
             fi
         done
         if [ $found -eq 0 ]; then
-            echo "Warning: Target '$arg' not found in _lib/, topologies/, or payloads/."
+            echo "Warning: Target '$arg' not found in _lib/, workloads/constellations/, infrastructure/clusters/, or workloads/payloads/."
         fi
     fi
 done
@@ -346,7 +348,7 @@ while true; do
         elif [ "$target" = "ml-training" ] && [ -f "$REPO_ROOT/workloads/ai/tpu-trainer/manifest.json" ]; then
             MANIFEST_PATH="$REPO_ROOT/workloads/ai/tpu-trainer/manifest.json"
         else
-            for _m in "$REPO_ROOT/_lib"/*/"$target/manifest.json" "$REPO_ROOT/topologies/$_short_target/topology.json" "$REPO_ROOT/payloads"/*/"$_short_target/payload.json"; do
+            for _m in "$REPO_ROOT/_lib"/*/"$target/manifest.json" "$REPO_ROOT/workloads/constellations/$_short_target/topology.json" "$REPO_ROOT/infrastructure/clusters/$_short_target/topology.json" "$REPO_ROOT/workloads/payloads"/*/"$_short_target/payload.json"; do
                 if [ -f "$_m" ]; then
                     MANIFEST_PATH="$_m"
                     break
@@ -463,9 +465,9 @@ while true; do
             infrastructure/clusters/gke-tpu-cluster)
                 test_cmd="export PATH=/usr/local/sbin:/usr/sbin:/sbin:\$PATH LIBSCRIPT_ROOT_DIR=/opt/repos/libscript; sh /opt/repos/libscript/infrastructure/clusters/gke-tpu-cluster/cli.sh --help && sh /opt/repos/libscript/infrastructure/clusters/gke-tpu-cluster/cli.sh --help"
                 ;;
-            topologies/*)
-                _topo_name="${target#topologies/}"
-                test_cmd="export PATH=/usr/local/sbin:/usr/sbin:/sbin:\$PATH LIBSCRIPT_ROOT_DIR=/opt/repos/libscript LIBSCRIPT_TOPOLOGY_STATE_FILE=${_rtmp}/topo-$_topo_name.json; rm -f ${_rtmp}/topo-$_topo_name.json*; sh /opt/repos/libscript/topologies/$_topo_name/cli.sh up && sh /opt/repos/libscript/topologies/$_topo_name/cli.sh status && sh /opt/repos/libscript/topologies/$_topo_name/cli.sh up && sh /opt/repos/libscript/topologies/$_topo_name/cli.sh destroy && rm -f ${_rtmp}/topo-$_topo_name.json*"
+            workloads/constellations/*)
+                _topo_name="${target#workloads/constellations/}"
+                test_cmd="export PATH=/usr/local/sbin:/usr/sbin:/sbin:\$PATH LIBSCRIPT_ROOT_DIR=/opt/repos/libscript LIBSCRIPT_TOPOLOGY_STATE_FILE=${_rtmp}/topo-$_topo_name.json; rm -f ${_rtmp}/topo-$_topo_name.json*; sh /opt/repos/libscript/workloads/constellations/$_topo_name/cli.sh up && sh /opt/repos/libscript/workloads/constellations/$_topo_name/cli.sh status && sh /opt/repos/libscript/workloads/constellations/$_topo_name/cli.sh up && sh /opt/repos/libscript/workloads/constellations/$_topo_name/cli.sh destroy && rm -f ${_rtmp}/topo-$_topo_name.json*"
                 ;;
             workloads/schedulers/*)
                 _sched_name="${target#workloads/schedulers/}"
@@ -476,7 +478,7 @@ while true; do
                 test_cmd="export PATH=/usr/local/sbin:/usr/sbin:/sbin:\$PATH LIBSCRIPT_ROOT_DIR=/opt/repos/libscript LIBSCRIPT_TARGET_SYSROOT=${_rtmp}/trait-sysroot-$_trait_name LIBSCRIPT_OFFLINE=1; rm -rf ${_rtmp}/trait-sysroot-$_trait_name && mkdir -p ${_rtmp}/trait-sysroot-$_trait_name && sh /opt/repos/libscript/traits/engine.sh enable $_trait_name && sh /opt/repos/libscript/traits/engine.sh apply $_trait_name && sh /opt/repos/libscript/traits/engine.sh verify $_trait_name && sh /opt/repos/libscript/traits/engine.sh apply $_trait_name && sh /opt/repos/libscript/traits/engine.sh teardown $_trait_name && rm -rf ${_rtmp}/trait-sysroot-$_trait_name"
                 ;;
             *)
-                test_cmd="export PATH=/usr/local/sbin:/usr/sbin:/sbin:\$PATH LIBSCRIPT_ROOT_DIR=/opt/repos/libscript; timeout 600 /opt/repos/libscript/libscript.sh install $target && timeout 120 /opt/repos/libscript/libscript.sh test $target && (/opt/repos/libscript/libscript.sh env $target latest >/dev/null 2>&1 || true) && timeout 600 /opt/repos/libscript/libscript.sh install $target && timeout 120 /opt/repos/libscript/libscript.sh test $target"
+                test_cmd="export PATH=/usr/local/sbin:/usr/sbin:/sbin:\$PATH LIBSCRIPT_ROOT_DIR=/opt/repos/libscript; _t600=''; _t120=''; if command -v timeout >/dev/null 2>&1; then _t600='timeout 600'; _t120='timeout 120'; fi; \$_t600 /opt/repos/libscript/libscript.sh install $target && \$_t120 /opt/repos/libscript/libscript.sh test $target && (/opt/repos/libscript/libscript.sh env $target latest >/dev/null 2>&1 || true) && \$_t600 /opt/repos/libscript/libscript.sh install $target && \$_t120 /opt/repos/libscript/libscript.sh test $target"
                 ;;
         esac
 

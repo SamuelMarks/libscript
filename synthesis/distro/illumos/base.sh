@@ -80,7 +80,12 @@ if [ "${ILLUMOS_DISTRO_FETCH_BASE:-${LIBSCRIPT_FETCH_ILLUMOS_BASE:-0}}" = "1" ] 
       fi
       ;;
     *)
-      if command -v pkg >/dev/null 2>&1 && [ "$(uname -s 2>/dev/null || printf '')" = "SunOS" ]; then
+      _host_uname="${UNAME:-}"
+      if [ -z "$_host_uname" ]; then
+        # shellcheck disable=SC1090,SC1091
+        _host_uname=$(unset LIBSCRIPT_TARGET_OS STACK; SCRIPT_NAME="${LIBSCRIPT_ROOT_DIR}/engine/common/os_info.sh"; export SCRIPT_NAME; . "${SCRIPT_NAME}"; printf '%s' "${UNAME:-}")
+      fi
+      if command -v pkg >/dev/null 2>&1 && [ "${_host_uname:-}" = 'SunOS' ]; then
         pkg image-create -F -p "omnios=https://pkg.omnios.org/${VERSION}/core" "${SYSROOT}" >/dev/null 2>&1 || true
         pkg -R "${SYSROOT}" install --accept entire >/dev/null 2>&1 || true
       fi

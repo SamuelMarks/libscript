@@ -4,14 +4,14 @@
 # ## Usage
 # ./experiments/_common/pkg_resolver.sh <infer-format|sha256|resolve> [args...]
 set -feu
-_pr_caller_this="${THIS_FILE:-}"; _pr_caller_dir="${SCRIPT_DIR:-}"
+_pr_caller_this="${THIS_FILE:-}"; _pr_caller_dir="${SCRIPT_DIR:-}"; _pr_was_sourced=0
 if [ "${SCRIPT_NAME-}" ]; then
-  THIS_FILE="${SCRIPT_NAME}"
+  THIS_FILE="${SCRIPT_NAME}"; _pr_was_sourced=1
 elif [ "${BASH_SOURCE-}" ]; then
-  THIS_FILE="${BASH_SOURCE}"
+  THIS_FILE="${BASH_SOURCE}"; [ "${THIS_FILE}" != "${0}" ] && _pr_was_sourced=1
 elif [ "${ZSH_VERSION-}" ]; then
   # shellcheck disable=SC2296
-  THIS_FILE="${(%):-%x}"
+  THIS_FILE="${(%):-%x}"; [ "${THIS_FILE}" != "${0}" ] && _pr_was_sourced=1
 else
   THIS_FILE="${0}"
 fi
@@ -19,12 +19,14 @@ case "${STACK+x}" in
   *':'"${THIS_FILE}"':'*)
     printf '[STOP]     processing "%s"\n' "${THIS_FILE}" >&2
     if [ -n "$_pr_caller_this" ]; then THIS_FILE="$_pr_caller_this"; fi; if [ -n "$_pr_caller_dir" ]; then SCRIPT_DIR="$_pr_caller_dir"; fi
-    unset SCRIPT_NAME || true; if (return 0 2>/dev/null); then return; else exit 0; fi ;;
+    unset SCRIPT_NAME _pr_caller_this _pr_caller_dir _pr_was_sourced || true; if (return 0 2>/dev/null); then return; else exit 0; fi ;;
   *) printf '[CONTINUE] processing "%s"\n' "${THIS_FILE}" >&2 ;;
 esac
 export STACK="${STACK:-}${THIS_FILE}"':'
 SCRIPT_DIR=$(cd -- "$(dirname -- "${THIS_FILE}")" && pwd)
 : "${LIBSCRIPT_ROOT_DIR:=$(d="$SCRIPT_DIR"; while [ ! -f "$d/libscript.sh" ]; do n="${d%/*}"; [ -z "$n" ] && n="/"; [ "$d" = "$n" ] && break; d="$n"; done; printf '%s\n' "$d")}"
+_pr_self_this="${THIS_FILE}"
+_pr_self_dir="${SCRIPT_DIR}"
 
 for _pr_lib in 'engine/common/os_info.sh' 'engine/common/pkg_mgr.sh'; do
   SCRIPT_NAME="${LIBSCRIPT_ROOT_DIR}/${_pr_lib}"
@@ -33,6 +35,8 @@ for _pr_lib in 'engine/common/os_info.sh' 'engine/common/pkg_mgr.sh'; do
   . "$SCRIPT_NAME"
 done
 unset SCRIPT_NAME || true
+THIS_FILE="${_pr_self_this}"
+SCRIPT_DIR="${_pr_self_dir}"
 
 # ## pr_compute_sha256
 # Computes the SHA-256 hex digest of a file using portable POSIX utilities.
@@ -342,12 +346,13 @@ pr_cli_main() {
   esac
 }
 
-if (return 0 2>/dev/null); then
-  STACK="${STACK%"${THIS_FILE}":}"
+if [ "${_pr_was_sourced}" = '1' ]; then
+  STACK="${STACK%"${_pr_self_this}":}"
   export STACK
   if [ -n "$_pr_caller_this" ]; then THIS_FILE="$_pr_caller_this"; fi
   if [ -n "$_pr_caller_dir" ]; then SCRIPT_DIR="$_pr_caller_dir"; fi
-  unset _pr_caller_this _pr_caller_dir || true
+  unset _pr_caller_this _pr_caller_dir _pr_was_sourced _pr_self_this _pr_self_dir || true
 else
+  unset _pr_caller_this _pr_caller_dir _pr_was_sourced _pr_self_this _pr_self_dir || true
   pr_cli_main "$@"
 fi

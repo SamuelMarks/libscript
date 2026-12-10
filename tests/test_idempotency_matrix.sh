@@ -32,6 +32,8 @@ export LIBSCRIPT_ROOT_DIR
 
 TEST_DIR="${LIBSCRIPT_ROOT_DIR}/tests_tmp/idempotency_matrix_$$"
 mkdir -p "$TEST_DIR"
+export LIBSCRIPT_TARGET_SYSROOT="$TEST_DIR"
+export LIBSCRIPT_BUILD_DIR="${TEST_DIR}/build"
 trap 'rm -rf "$TEST_DIR"' EXIT INT TERM
 
 printf '=== LibScript 2x Consecutive Run Idempotency Matrix ===\n'

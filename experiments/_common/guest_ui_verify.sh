@@ -4,14 +4,14 @@
 # ## Usage
 # ./experiments/_common/guest_ui_verify.sh <plan|verify> [args...]
 set -feu
-_guv_caller_this="${THIS_FILE:-}"; _guv_caller_dir="${SCRIPT_DIR:-}"
+_guv_caller_this="${THIS_FILE:-}"; _guv_caller_dir="${SCRIPT_DIR:-}"; _guv_was_sourced=0
 if [ "${SCRIPT_NAME-}" ]; then
-  THIS_FILE="${SCRIPT_NAME}"
+  THIS_FILE="${SCRIPT_NAME}"; _guv_was_sourced=1
 elif [ "${BASH_SOURCE-}" ]; then
-  THIS_FILE="${BASH_SOURCE}"
+  THIS_FILE="${BASH_SOURCE}"; [ "${THIS_FILE}" != "${0}" ] && _guv_was_sourced=1
 elif [ "${ZSH_VERSION-}" ]; then
   # shellcheck disable=SC2296
-  THIS_FILE="${(%):-%x}"
+  THIS_FILE="${(%):-%x}"; [ "${THIS_FILE}" != "${0}" ] && _guv_was_sourced=1
 else
   THIS_FILE="${0}"
 fi
@@ -19,18 +19,22 @@ case "${STACK+x}" in
   *':'"${THIS_FILE}"':'*)
     printf '[STOP]     processing "%s"\n' "${THIS_FILE}" >&2
     if [ -n "$_guv_caller_this" ]; then THIS_FILE="$_guv_caller_this"; fi; if [ -n "$_guv_caller_dir" ]; then SCRIPT_DIR="$_guv_caller_dir"; fi
-    unset SCRIPT_NAME || true; if (return 0 2>/dev/null); then return; else exit 0; fi ;;
+    unset SCRIPT_NAME _guv_caller_this _guv_caller_dir _guv_was_sourced || true; if (return 0 2>/dev/null); then return; else exit 0; fi ;;
   *) printf '[CONTINUE] processing "%s"\n' "${THIS_FILE}" >&2 ;;
 esac
 export STACK="${STACK:-}${THIS_FILE}"':'
 SCRIPT_DIR=$(cd -- "$(dirname -- "${THIS_FILE}")" && pwd)
 : "${LIBSCRIPT_ROOT_DIR:=$(d="$SCRIPT_DIR"; while [ ! -f "$d/libscript.sh" ]; do n="${d%/*}"; [ -z "$n" ] && n="/"; [ "$d" = "$n" ] && break; d="$n"; done; printf '%s\n' "$d")}"
+_guv_self_this="${THIS_FILE}"
+_guv_self_dir="${SCRIPT_DIR}"
 
 SCRIPT_NAME="${LIBSCRIPT_ROOT_DIR}/experiments/_common/vagrant_substrate.sh"
 export SCRIPT_NAME
 # shellcheck disable=SC1090,SC1091
 . "$SCRIPT_NAME"
 unset SCRIPT_NAME || true
+THIS_FILE="${_guv_self_this}"
+SCRIPT_DIR="${_guv_self_dir}"
 
 # ## guv_build_ordered_plan
 # Orders verification_screenshots from packaging.json so desktop icons run first, followed by per-service-port (open -> screenshot -> login -> screenshot).
@@ -188,12 +192,13 @@ guv_cli_main() {
   esac
 }
 
-if (return 0 2>/dev/null); then
-  STACK="${STACK%"${THIS_FILE}":}"
+if [ "${_guv_was_sourced}" = '1' ]; then
+  STACK="${STACK%"${_guv_self_this}":}"
   export STACK
   if [ -n "$_guv_caller_this" ]; then THIS_FILE="$_guv_caller_this"; fi
   if [ -n "$_guv_caller_dir" ]; then SCRIPT_DIR="$_guv_caller_dir"; fi
-  unset _guv_caller_this _guv_caller_dir || true
+  unset _guv_caller_this _guv_caller_dir _guv_was_sourced _guv_self_this _guv_self_dir || true
 else
+  unset _guv_caller_this _guv_caller_dir _guv_was_sourced _guv_self_this _guv_self_dir || true
   guv_cli_main "$@"
 fi

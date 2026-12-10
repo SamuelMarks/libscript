@@ -51,6 +51,7 @@ set "BUILD_MSI_ROOT_DIR=!LIBSCRIPT_ROOT_DIR!"
 
 set "TARGET_DIR="
 set "OUT_FILE="
+set "OUT_DIR="
 set "APP_NAME=Open edX Platform"
 set "APP_VERSION=22.1.0.0"
 set "APP_PUBLISHER=LibScript Open Source Project"
@@ -81,47 +82,108 @@ goto :parse_args
 
 :: ## parse_args
 :: Parses command-line arguments and populates configuration variables.
-:: ## Overview
-:: Parses command-line arguments and flags.
 :parse_args
-if "%~1"=="" goto after_args
-if /I "%~1"=="--use-wix" (
+if "%~1"=="" if "%1"=="" goto after_args
+set "_A=%~1"
+if /I "!_A!"=="--use-wix" (
     set "USE_WIX=1"
     shift
     goto parse_args
 )
-if /I "%~1"=="--arch" (
+if /I "!_A!"=="--arch" (
     set "TARGET_ARCH=%~2"
     shift
     shift
     goto parse_args
 )
-if /I "%~1"=="--help" goto show_help
-if /I "%~1"=="-h" goto show_help
-if /I "%~1"=="/?" goto show_help
-if /I "%~1"=="--variant" (
-    set "VARIANT=%~2"
+if /I "!_A:~0,7!"=="--arch=" (
+    set "TARGET_ARCH=!_A:~7!"
+    shift
+    goto parse_args
+)
+if /I "!_A!"=="--help" goto show_help
+if /I "!_A!"=="-h" goto show_help
+if /I "!_A!"=="/?" goto show_help
+if /I "!_A!"=="-?" goto show_help
+if /I "!_A!"=="--variant" (
+    if /I "%~2"=="online" (
+        set "VARIANT=online"
+    ) else if /I "%~2"=="offline" (
+        set "VARIANT=offline"
+    ) else (
+        set "LIBSCRIPT_CLI_VARIANT=%~2"
+        set "LIBSCRIPT_VARIANT=%~2"
+    )
     shift & shift
     goto parse_args
 )
-if /I "%~1"=="--offline" (
+if /I "!_A:~0,10!"=="--variant=" (
+    set "_MV=!_A:~10!"
+    if /I "!_MV!"=="online" (
+        set "VARIANT=online"
+    ) else if /I "!_MV!"=="offline" (
+        set "VARIANT=offline"
+    ) else (
+        set "LIBSCRIPT_CLI_VARIANT=!_MV!"
+        set "LIBSCRIPT_VARIANT=!_MV!"
+    )
+    shift
+    goto parse_args
+)
+if /I "!_A!"=="--prefer-distro" ( set "LIBSCRIPT_CLI_VARIANT=distro" & set "LIBSCRIPT_VARIANT=distro" & shift & goto parse_args )
+if /I "!_A!"=="--choose-official" ( set "LIBSCRIPT_CLI_VARIANT=distro" & set "LIBSCRIPT_VARIANT=distro" & shift & goto parse_args )
+if /I "!_A!"=="--prefer-libscript" ( set "LIBSCRIPT_CLI_VARIANT=libscript" & set "LIBSCRIPT_VARIANT=libscript" & shift & goto parse_args )
+if /I "!_A!"=="--distro-components" ( set "LIBSCRIPT_DISTRO_COMPONENTS=%~2" & shift & shift & goto parse_args )
+if /I "!_A:~0,20!"=="--distro-components=" ( set "LIBSCRIPT_DISTRO_COMPONENTS=!_A:~20!" & shift & goto parse_args )
+if /I "!_A!"=="--libscript-components" ( set "LIBSCRIPT_LIBSCRIPT_COMPONENTS=%~2" & shift & shift & goto parse_args )
+if /I "!_A:~0,23!"=="--libscript-components=" ( set "LIBSCRIPT_LIBSCRIPT_COMPONENTS=!_A:~23!" & shift & goto parse_args )
+if /I "!_A!"=="--pkg-mgr" ( set "LIBSCRIPT_PKG_MGR=%~2" & shift & shift & goto parse_args )
+if /I "!_A:~0,10!"=="--pkg-mgr=" ( set "LIBSCRIPT_PKG_MGR=!_A:~10!" & shift & goto parse_args )
+if /I "!_A!"=="--strict-variant" ( set "LIBSCRIPT_STRICT_VARIANT=1" & shift & goto parse_args )
+if /I "!_A!"=="--no-variant-fallback" ( set "LIBSCRIPT_STRICT_VARIANT=1" & shift & goto parse_args )
+if /I "!_A!"=="--version-policy" ( set "LIBSCRIPT_CLI_VERSION_POLICY=%~2" & set "LIBSCRIPT_VERSION_POLICY=%~2" & shift & shift & goto parse_args )
+if /I "!_A:~0,17!"=="--version-policy=" ( set "LIBSCRIPT_CLI_VERSION_POLICY=!_A:~17!" & set "LIBSCRIPT_VERSION_POLICY=!_A:~17!" & shift & goto parse_args )
+if /I "!_A!"=="--target-distro" ( set "LIBSCRIPT_TARGET_DISTRO=%~2" & shift & shift & goto parse_args )
+if /I "!_A:~0,16!"=="--target-distro=" ( set "LIBSCRIPT_TARGET_DISTRO=!_A:~16!" & shift & goto parse_args )
+if /I "!_A!"=="--offline" (
     set "VARIANT=offline"
     shift
     goto parse_args
 )
-if /I "%~1"=="--online" (
+if /I "!_A!"=="--online" (
     set "VARIANT=online"
     shift
     goto parse_args
 )
-if /I "%~1"=="--cache-dir" (
+if /I "!_A!"=="--cache-dir" (
     set "CACHE_DIR=%~2"
     shift & shift
     goto parse_args
 )
-if /I "%~1"=="--out" (
+if /I "!_A:~0,12!"=="--cache-dir=" (
+    set "CACHE_DIR=!_A:~12!"
+    shift
+    goto parse_args
+)
+if /I "!_A!"=="--out" (
     set "OUT_FILE=%~2"
     shift
+    shift
+    goto parse_args
+)
+if /I "!_A:~0,6!"=="--out=" (
+    set "OUT_FILE=!_A:~6!"
+    shift
+    goto parse_args
+)
+if /I "!_A!"=="--out-dir" (
+    set "OUT_DIR=%~2"
+    shift
+    shift
+    goto parse_args
+)
+if /I "!_A:~0,10!"=="--out-dir=" (
+    set "OUT_DIR=!_A:~10!"
     shift
     goto parse_args
 )
@@ -200,6 +262,11 @@ if /I "%~1"=="--auth-token" (
 if /I "%~1"=="--mode" (
     set "SETUP_MODE=%~2"
     shift
+    shift
+    goto parse_args
+)
+if "!_A:~0,1!"=="-" (
+    echo [WARN] Unknown option: !_A! 1>&2
     shift
     goto parse_args
 )
@@ -354,8 +421,13 @@ if "%CLEAN_BRANCH%"=="" set "CLEAN_BRANCH=%APP_VERSION%"
 if /I "%VARIANT%"=="offline" (
     set "PROP_OPENEDX_OFFLINE=1"
     if "%APP_NAME%"=="Open edX Platform" set "APP_NAME=Open edX Platform (Offline Air-Gapped)"
+    if "%OUT_FILE%"=="" if not "%OUT_DIR%"=="" set "OUT_FILE=%OUT_DIR%\%STACK_NAME%-%CLEAN_BRANCH%-%TARGET_ARCH%-%VARIANT%"
     if "%OUT_FILE%"=="" set "OUT_FILE=!LIBSCRIPT_ROOT_DIR!\build\packages\msi\%STACK_NAME%-%CLEAN_BRANCH%-%TARGET_ARCH%-%VARIANT%"
-    if not exist "!LIBSCRIPT_ROOT_DIR!\build\packages\msi" mkdir "!LIBSCRIPT_ROOT_DIR!\build\packages\msi"
+    for %%O in ("!OUT_FILE!") do (
+        set "_BM_OUT_P=%%~dpO"
+        if "!_BM_OUT_P:~-1!"=="\" set "_BM_OUT_P=!_BM_OUT_P:~0,-1!"
+        if not "!_BM_OUT_P!"=="" if not exist "!_BM_OUT_P!" mkdir "!_BM_OUT_P!" 2>nul
+    )
     set "WELCOME_DESC="
     if not "!JQ_BIN!"=="" if exist "%TARGET_DIR%\packaging.json" (
         for /f "usebackq delims=" %%A in (`""!JQ_BIN!" -r ".wizard_copy.welcome_description_offline // empty" "%TARGET_DIR%\packaging.json"" 2^>nul`) do set "WELCOME_DESC=%%A"
@@ -365,14 +437,37 @@ if /I "%VARIANT%"=="offline" (
 ) else (
     set "PROP_OPENEDX_OFFLINE=0"
     if "%APP_NAME%"=="Open edX Platform" set "APP_NAME=Open edX Platform (Online)"
+    if "%OUT_FILE%"=="" if not "%OUT_DIR%"=="" set "OUT_FILE=%OUT_DIR%\%STACK_NAME%-%CLEAN_BRANCH%-%TARGET_ARCH%-%VARIANT%"
     if "%OUT_FILE%"=="" set "OUT_FILE=!LIBSCRIPT_ROOT_DIR!\build\packages\msi\%STACK_NAME%-%CLEAN_BRANCH%-%TARGET_ARCH%-%VARIANT%"
-    if not exist "!LIBSCRIPT_ROOT_DIR!\build\packages\msi" mkdir "!LIBSCRIPT_ROOT_DIR!\build\packages\msi"
+    for %%O in ("!OUT_FILE!") do (
+        set "_BM_OUT_P=%%~dpO"
+        if "!_BM_OUT_P:~-1!"=="\" set "_BM_OUT_P=!_BM_OUT_P:~0,-1!"
+        if not "!_BM_OUT_P!"=="" if not exist "!_BM_OUT_P!" mkdir "!_BM_OUT_P!" 2>nul
+    )
     set "WELCOME_DESC="
     if not "!JQ_BIN!"=="" if exist "%TARGET_DIR%\packaging.json" (
         for /f "usebackq delims=" %%A in (`""!JQ_BIN!" -r ".wizard_copy.welcome_description_online // empty" "%TARGET_DIR%\packaging.json"" 2^>nul`) do set "WELCOME_DESC=%%A"
     )
     if "!WELCOME_DESC!"=="" set "WELCOME_DESC=The Setup Wizard will download and install %APP_NAME% and required runtimes on your computer."
     set "COMP_TAG="
+)
+
+set "_BMSI_EMIT_DSC=0"
+set "_BMSI_VAR="
+if defined LIBSCRIPT_VARIANT set "_BMSI_VAR=!LIBSCRIPT_VARIANT!"
+if defined LIBSCRIPT_CLI_VARIANT set "_BMSI_VAR=!LIBSCRIPT_CLI_VARIANT!"
+if defined _BMSI_VAR (
+    if /I "!_BMSI_VAR:~0,6!"=="distro" set "_BMSI_EMIT_DSC=1"
+)
+if defined LIBSCRIPT_DISTRO_COMPONENTS set "_BMSI_EMIT_DSC=1"
+if "!_BMSI_EMIT_DSC!"=="1" (
+    if exist "!LIBSCRIPT_ROOT_DIR!\synthesis\msi\emit_winget_dsc.cmd" (
+        if exist "%TARGET_DIR%\packaging.json" (
+            call "!LIBSCRIPT_ROOT_DIR!\synthesis\msi\emit_winget_dsc.cmd" --out "!OUT_FILE!" --app-name "!APP_NAME!" --app-version "!APP_VERSION!" --manifest "%TARGET_DIR%\packaging.json"
+        ) else (
+            call "!LIBSCRIPT_ROOT_DIR!\synthesis\msi\emit_winget_dsc.cmd" --out "!OUT_FILE!" --app-name "!APP_NAME!" --app-version "!APP_VERSION!"
+        )
+    )
 )
 
 set "EXIT_DESC=%APP_NAME% services have been successfully installed and started."
@@ -415,9 +510,12 @@ if /I "%LICENSE_MODE%"=="chained_dialogs" (
         )
     )
     if exist "%HARVESTED_LICENSES_DIR%\licenses_manifest.json" (
-        powershell.exe -NoProfile -ExecutionPolicy Bypass -File "!LIBSCRIPT_ROOT_DIR!\synthesis\msi\generate_multi_license.ps1" "%HARVESTED_LICENSES_DIR%\licenses_manifest.json" "%TMP_WORK_DIR%"
+        call :generate_multi_license_xml "%HARVESTED_LICENSES_DIR%\licenses_manifest.json" "%HARVESTED_LICENSES_DIR%" "%TMP_WORK_DIR%"
         if exist "%TMP_WORK_DIR%\last_license_dlg.txt" set /p LAST_LICENSE_DLG=<"%TMP_WORK_DIR%\last_license_dlg.txt"
     )
+)
+if not exist "%MULTI_LICENSE_EXEC_SEQ_FILE%" (
+    > "%MULTI_LICENSE_EXEC_SEQ_FILE%" echo       ^<Custom Action="CA_AbortNoLicense" Before="InstallInitialize"^>^<^^![CDATA[NOT Installed AND NOT ^(AGREE_ALL_LICENSES="1"^) AND NOT ^(LICENSE_ACCEPTED="1"^)]]^>^</Custom^>
 )
 
 if defined ICON_PATH set "ICON_PATH=!ICON_PATH:/=\!"
@@ -946,6 +1044,7 @@ setlocal DisableDelayedExpansion
     echo         ^<FileCost Sequence="900" /^>
     echo         ^<CostFinalize Sequence="1000" /^>
     echo         ^<Show Dialog="Dlg_Welcome" After="CostFinalize"^>NOT Installed^</Show^>
+    if exist "%MULTI_LICENSE_UISEQ_FILE%" type "%MULTI_LICENSE_UISEQ_FILE%"
     echo         ^<Show Dialog="Dlg_Exit" OnExit="success"^>NOT Installed^</Show^>
     echo       ^</InstallUISequence^>
     echo     ^</UI^>
@@ -1214,10 +1313,84 @@ if exist "!_LS_H!\jq\default\bin\jq.exe" (
     set "JQ_BIN=!_LS_H!\jq\default\bin\jq.exe"
     exit /b 0
 )
-if exist "!LIBSCRIPT_ROOT_DIR!\libscript.cmd" (
-    set "STACK="
-    call "!LIBSCRIPT_ROOT_DIR!\libscript.cmd" depends jq >nul 2>&1
-    if exist "!_LS_H!\jq\default\bin\jq.exe" set "JQ_BIN=!_LS_H!\jq\default\bin\jq.exe"
+    if exist "!LIBSCRIPT_ROOT_DIR!\libscript.cmd" (
+        set "STACK="
+        call "!LIBSCRIPT_ROOT_DIR!\libscript.cmd" depends jq >nul 2>&1
+        if exist "!_LS_H!\jq\default\bin\jq.exe" set "JQ_BIN=!_LS_H!\jq\default\bin\jq.exe"
+    )
+exit /b 0
+
+:: ## generate_multi_license_xml
+:: Synthesizes chained per-component WiX license dialogs, properties, and sequence entries via jq from licenses_manifest.json.
+:generate_multi_license_xml
+set "_GML_MAN=%~1"
+set "_GML_LIC_DIR=%~2"
+set "_GML_WORK=%~3"
+if "!JQ_BIN!"=="" call :resolve_jq_bin
+if "!JQ_BIN!"=="" exit /b 0
+
+set "_GML_RTFS=,"
+for %%R in ("!_GML_LIC_DIR!\*_license.rtf") do (
+    set "_GML_RN=%%~nR"
+    set "_GML_RN=!_GML_RN:~0,-8!"
+    set "_GML_RTFS=!_GML_RTFS!!_GML_RN!,"
 )
+
+set "_GML_JQ=!_GML_WORK!\multi_lic.jq"
+>  "!_GML_JQ!" echo def dq: [34] ^| implode;
+>> "!_GML_JQ!" echo def bg: [33] ^| implode;
+>> "!_GML_JQ!" echo def q2d: gsub^("'"; dq^);
+>> "!_GML_JQ!" echo def xesc: gsub^("&"; "&amp;"^) ^| gsub^("<"; "&lt;"^) ^| gsub^(">"; "&gt;"^) ^| gsub^(dq; "&quot;"^) ^| gsub^("'"; "&apos;"^);
+>> "!_GML_JQ!" echo def items: [.licenses[]? ^| .name as $n ^| select^(^(^($n == "openedx" or $n == "app"^) ^| not^) and ^($rtfs ^| contains^("," + $n + ","^)^)^)];
+>> "!_GML_JQ!" echo if $mode == "props" then
+>> "!_GML_JQ!" echo   items[] ^| ^("      <Property Id='LICENSE_ACCEPTED_" + ^(.name ^| ascii_upcase^) + "' Value='0' Secure='yes' />" ^| q2d^)
+>> "!_GML_JQ!" echo elif $mode == "dlgs" then
+>> "!_GML_JQ!" echo   items[] ^|
+>> "!_GML_JQ!" echo   ^(.title ^| xesc^) as $et ^|
+>> "!_GML_JQ!" echo   ^(.spdx ^| xesc^) as $es ^|
+>> "!_GML_JQ!" echo   ^("LICENSE_ACCEPTED_" + ^(.name ^| ascii_upcase^)^) as $pid ^|
+>> "!_GML_JQ!" echo   ^($dir + "\\" + .name + "_license.rtf"^) as $rtf ^|
+>> "!_GML_JQ!" echo   ^(
+>> "!_GML_JQ!" echo     "      <" + bg + "-- License Agreement Dialog: " + $et + " -->\n" +
+>> "!_GML_JQ!" echo     "      <Dialog Id='Dlg_License_" + .name + "' Width='370' Height='270' Title='[ProductName] Setup - " + $et + " License'>\n" +
+>> "!_GML_JQ!" echo     "        <Control Id='BannerBitmap' Type='Bitmap' X='0' Y='0' Width='370' Height='44' Text='WixUIBannerBmp' />\n" +
+>> "!_GML_JQ!" echo     "        <Control Id='BannerLine' Type='Line' X='0' Y='44' Width='370' Height='0' />\n" +
+>> "!_GML_JQ!" echo     "        <Control Id='BottomLine' Type='Line' X='0' Y='234' Width='370' Height='0' />\n" +
+>> "!_GML_JQ!" echo     "        <Control Id='Title' Type='Text' X='15' Y='6' Width='260' Height='15' Transparent='yes' NoPrefix='yes' Text='" + $et + " License Agreement' />\n" +
+>> "!_GML_JQ!" echo     "        <Control Id='Description' Type='Text' X='25' Y='22' Width='260' Height='20' Transparent='yes' NoPrefix='yes' Text='Please review and accept the terms for " + $et + " [" + $es + "].' />\n" +
+>> "!_GML_JQ!" echo     "        <Control Id='AgreementText' Type='ScrollableText' X='20' Y='48' Width='330' Height='155' Sunken='yes' TabSkip='no'>\n" +
+>> "!_GML_JQ!" echo     "          <Text SourceFile='" + $rtf + "' />\n" +
+>> "!_GML_JQ!" echo     "        </Control>\n" +
+>> "!_GML_JQ!" echo     "        <Control Id='Chk_Accept_" + .name + "' Type='CheckBox' X='20' Y='210' Width='330' Height='18' Property='" + $pid + "' CheckBoxValue='1' Text='I accept the terms in the " + $et + " [" + $es + "] License Agreement' />\n" +
+>> "!_GML_JQ!" echo     "        <Control Id='Back' Type='PushButton' X='180' Y='243' Width='56' Height='17' Text='Back'>\n" +
+>> "!_GML_JQ!" echo     "          <Publish Event='EndDialog' Value='Return'>1</Publish>\n" +
+>> "!_GML_JQ!" echo     "        </Control>\n" +
+>> "!_GML_JQ!" echo     "        <Control Id='Next' Type='PushButton' X='236' Y='243' Width='56' Height='17' Default='yes' Text='I Agree'>\n" +
+>> "!_GML_JQ!" echo     "          <Publish Event='EndDialog' Value='Return'><" + bg + "[CDATA[" + $pid + "='1']]></Publish>\n" +
+>> "!_GML_JQ!" echo     "          <Condition Action='disable'><" + bg + "[CDATA[" + $pid + "<>'1']]></Condition>\n" +
+>> "!_GML_JQ!" echo     "          <Condition Action='enable'><" + bg + "[CDATA[" + $pid + "='1']]></Condition>\n" +
+>> "!_GML_JQ!" echo     "        </Control>\n" +
+>> "!_GML_JQ!" echo     "        <Control Id='Cancel' Type='PushButton' X='304' Y='243' Width='56' Height='17' Cancel='yes' Text='Cancel'>\n" +
+>> "!_GML_JQ!" echo     "          <Publish Event='EndDialog' Value='Exit'>1</Publish>\n" +
+>> "!_GML_JQ!" echo     "        </Control>\n" +
+>> "!_GML_JQ!" echo     "      </Dialog>"
+>> "!_GML_JQ!" echo   ^) ^| q2d
+>> "!_GML_JQ!" echo elif $mode == "uiseq" then
+>> "!_GML_JQ!" echo   items as $arr ^| range^(0; ^($arr ^| length^)^) as $i ^|
+>> "!_GML_JQ!" echo   ^(if $i == 0 then "Dlg_License" else ^("Dlg_License_" + $arr[$i - 1].name^) end^) as $prev ^|
+>> "!_GML_JQ!" echo   ^("        <Show Dialog='Dlg_License_" + $arr[$i].name + "' After='" + $prev + "'>NOT Installed</Show>" ^| q2d^)
+>> "!_GML_JQ!" echo elif $mode == "exec" then
+>> "!_GML_JQ!" echo   ^([34] ^| implode^) as $q ^| ^([40] ^| implode^) as $lp ^| ^([41] ^| implode^) as $rp ^|
+>> "!_GML_JQ!" echo   ^([items[] ^| " AND NOT " + $lp + "LICENSE_ACCEPTED_" + ^(.name ^| ascii_upcase^) + "=" + $q + "1" + $q + $rp] ^| join^(""^)^) as $cond ^|
+>> "!_GML_JQ!" echo   ^("      <Custom Action='CA_AbortNoLicense' Before='InstallInitialize'><" + bg + "[CDATA[NOT Installed AND NOT " + $lp + "AGREE_ALL_LICENSES='1'" + $rp + " AND NOT " + $lp + "LICENSE_ACCEPTED='1'" ^| q2d^) + $cond + $rp + "]]></Custom>"
+>> "!_GML_JQ!" echo elif $mode == "last" then
+>> "!_GML_JQ!" echo   items as $arr ^| if ^($arr ^| length^) ^> 0 then ^("Dlg_License_" + $arr[-1].name^) else "Dlg_License" end
+>> "!_GML_JQ!" echo else empty end
+
+"!JQ_BIN!" -r --arg mode "props" --arg dir "!_GML_LIC_DIR!" --arg rtfs "!_GML_RTFS!" -f "!_GML_JQ!" "!_GML_MAN!" > "!MULTI_LICENSE_PROPS_FILE!"
+"!JQ_BIN!" -r --arg mode "dlgs" --arg dir "!_GML_LIC_DIR!" --arg rtfs "!_GML_RTFS!" -f "!_GML_JQ!" "!_GML_MAN!" > "!MULTI_LICENSE_DLGS_FILE!"
+"!JQ_BIN!" -r --arg mode "uiseq" --arg dir "!_GML_LIC_DIR!" --arg rtfs "!_GML_RTFS!" -f "!_GML_JQ!" "!_GML_MAN!" > "!MULTI_LICENSE_UISEQ_FILE!"
+"!JQ_BIN!" -r --arg mode "exec" --arg dir "!_GML_LIC_DIR!" --arg rtfs "!_GML_RTFS!" -f "!_GML_JQ!" "!_GML_MAN!" > "!MULTI_LICENSE_EXEC_SEQ_FILE!"
+"!JQ_BIN!" -r --arg mode "last" --arg dir "!_GML_LIC_DIR!" --arg rtfs "!_GML_RTFS!" -f "!_GML_JQ!" "!_GML_MAN!" > "!_GML_WORK!\last_license_dlg.txt"
 exit /b 0
 

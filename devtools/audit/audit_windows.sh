@@ -132,11 +132,11 @@ for cat_dir in "$REPO_ROOT"/_lib/*; do
 
             # Run install
             inst_out=$(vagrant ssh -c 'Set-Location C:\libscript; cmd.exe /c "C:\libscript\libscript.cmd install '"$comp_name"'"' -- -T 2>&1) || install_exit=$?
-            install_err=$(printf '%s\n' "$inst_out" | grep -iE "error|cannot|fail|not found|no download|not recognized" | head -n 1 | tr '"' "'" | tr '\r\n' ' ' | head -c 120)
+            install_err=$(printf '%s\n' "$inst_out" | grep -iE "error|cannot|fail|not found|no download|not recognized" | head -n 1 | tr '"' "'" | tr '\r\n' ' ' | awk '{ print substr($0, 1, 120) }')
 
             # Run test
             tst_out=$(vagrant ssh -c 'Set-Location C:\libscript; cmd.exe /c "C:\libscript\libscript.cmd test '"$comp_name"'"' -- -T 2>&1) || test_exit=$?
-            test_err=$(printf '%s\n' "$tst_out" | grep -iE "error|cannot|fail|not found|not recognized" | head -n 1 | tr '"' "'" | tr '\r\n' ' ' | head -c 120)
+            test_err=$(printf '%s\n' "$tst_out" | grep -iE "error|cannot|fail|not found|not recognized" | head -n 1 | tr '"' "'" | tr '\r\n' ' ' | awk '{ print substr($0, 1, 120) }')
 
             # Clean up
             vagrant ssh -c "Remove-Item -Recurse -Force \"\$env:USERPROFILE\\.libscript\\$comp_name\" -ErrorAction SilentlyContinue" -- -T >/dev/null 2>&1 || true

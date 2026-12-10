@@ -7,7 +7,7 @@
 # ## Usage
 # ./workloads/apps/openedx/test_harness.sh
 
-set -feu
+set -feu; _oedx_th_caller_this="${THIS_FILE:-}"; _oedx_th_caller_dir="${SCRIPT_DIR:-}"
 if [ "${SCRIPT_NAME-}" ]; then
   THIS_FILE="${SCRIPT_NAME}"
 elif [ "${BASH_SOURCE-}" ]; then
@@ -18,16 +18,17 @@ elif [ "${ZSH_VERSION-}" ]; then
 else
   THIS_FILE="${0}"
 fi
-
 case "${STACK+x}" in
   *':'"${THIS_FILE}"':'*)
     printf '[STOP]     processing "%s"\n' "${THIS_FILE}" >&2
-    if (return 0 2>/dev/null); then return; else exit 0; fi ;;
+    [ -n "${_oedx_th_caller_dir:-}" ] && SCRIPT_DIR="${_oedx_th_caller_dir}"; [ -n "${_oedx_th_caller_this:-}" ] && THIS_FILE="${_oedx_th_caller_this}"
+    unset SCRIPT_NAME _oedx_th_caller_this _oedx_th_caller_dir || true; if (return 0 2>/dev/null); then return; else exit 0; fi ;;
   *) printf '[CONTINUE] processing "%s"\n' "${THIS_FILE}" >&2 ;;
 esac
 export STACK="${STACK:-}${THIS_FILE}"':'
 SCRIPT_DIR=$(cd -- "$(dirname -- "${THIS_FILE}")" && pwd)
 : "${LIBSCRIPT_ROOT_DIR:=$(d="$SCRIPT_DIR"; while [ ! -f "$d/libscript.sh" ]; do n="${d%/*}"; [ -z "$n" ] && n="/"; [ "$d" = "$n" ] && break; d="$n"; done; printf '%s\n' "$d")}"
+unset SCRIPT_NAME || true
 
 _OPENEDX_THIS_FILE="${THIS_FILE}"
 _OPENEDX_SCRIPT_DIR="${SCRIPT_DIR}"
@@ -70,9 +71,23 @@ cleanup() {
   fi
   rm -rf "$TMP_DIR"
 }
-trap cleanup EXIT INT TERM
+# ## _oedx_th_finish
+# Cleans up test state, pops STACK, and restores caller THIS_FILE and SCRIPT_DIR.
+_oedx_th_finish() {
+  _otf_rc="${1:-0}"
+  cleanup
+  THIS_FILE="${_OPENEDX_THIS_FILE}"
+  STACK="${STACK%"${THIS_FILE}":}"
+  export STACK
+  [ -n "${_oedx_th_caller_dir:-}" ] && SCRIPT_DIR="${_oedx_th_caller_dir}"
+  [ -n "${_oedx_th_caller_this:-}" ] && THIS_FILE="${_oedx_th_caller_this}"
+  unset SCRIPT_NAME _oedx_th_caller_this _oedx_th_caller_dir _OPENEDX_THIS_FILE _OPENEDX_SCRIPT_DIR || true
+  return "${_otf_rc}"
+}
 
 printf '=== Open edX Real Service Coordination & Authentication Test ===\n'
+
+trap cleanup EXIT INT TERM
 
 # 1. Verify Core Infrastructure Services Coordination via Reusable status_databases.sh
 printf '[CHECK 1/6] Verifying backing datastores, production YAML configs, and runtime directories...\n'
@@ -86,13 +101,15 @@ fi
 for _req_cfg in "lms.yml" "cms.yml" "revisions.yml" "Caddyfile"; do
   if [ ! -f "${OPENEDX_INSTALL_DIR}/config/${_req_cfg}" ]; then
     printf '  -> FAILED: Missing generated configuration file %s/config/%s\n' "${OPENEDX_INSTALL_DIR}" "${_req_cfg}" >&2
-    exit 1
+    _oedx_th_finish 1 || true
+    if (return 0 2>/dev/null); then return 1; else exit 1; fi
   fi
 done
 for _req_dir in "config" "data" "data/mako_lms" "data/mako_cms" "data/grades" "data/financial-reports" "data/django-pyfs/static/django-pyfs" "logs" "media" "media-private" "staticfiles" "staticfiles/studio" "course_repos" "export_course_repos"; do
   if [ ! -d "${OPENEDX_INSTALL_DIR}/${_req_dir}" ]; then
     printf '  -> FAILED: Missing runtime directory %s/%s\n' "${OPENEDX_INSTALL_DIR}" "${_req_dir}" >&2
-    exit 1
+    _oedx_th_finish 1 || true
+    if (return 0 2>/dev/null); then return 1; else exit 1; fi
   fi
 done
 printf '  -> PASSED: Production YAML configs (lms.yml, cms.yml, revisions.yml, Caddyfile) and all 14 runtime directories verified.\n'
@@ -152,7 +169,8 @@ if [ "$REG_CODE" = "000" ] || [ "$REG_CODE" = "404" ]; then
 fi
 if [ "$REG_CODE" = "000" ] || [ "$REG_CODE" = "500" ] || [ "$REG_CODE" = "502" ]; then
   printf '  -> FAILED: Registration screen returned HTTP %s\n' "$REG_CODE" >&2
-  exit 1
+  _oedx_th_finish 1 || true
+  if (return 0 2>/dev/null); then return 1; else exit 1; fi
 fi
 printf '  -> PASSED: Registration screen accessible without server error (HTTP %s)\n' "$REG_CODE"
 
@@ -167,7 +185,8 @@ if [ "$LOGIN_CODE" = "000" ] || [ "$LOGIN_CODE" = "404" ]; then
 fi
 if [ "$LOGIN_CODE" = "000" ] || [ "$LOGIN_CODE" = "500" ] || [ "$LOGIN_CODE" = "502" ]; then
   printf '  -> FAILED: Login screen returned HTTP %s\n' "$LOGIN_CODE" >&2
-  exit 1
+  _oedx_th_finish 1 || true
+  if (return 0 2>/dev/null); then return 1; else exit 1; fi
 fi
 printf '  -> PASSED: Login screen accessible without server error (HTTP %s)\n' "$LOGIN_CODE"
 
@@ -181,7 +200,8 @@ if [ -z "$AUTH_CODE" ]; then AUTH_CODE="000"; fi
 
 if [ "$AUTH_CODE" = "000" ] || [ "$AUTH_CODE" = "500" ] || [ "$AUTH_CODE" = "502" ]; then
   printf '  -> FAILED: Authentication POST threw server error (HTTP %s)\n' "$AUTH_CODE" >&2
-  exit 1
+  _oedx_th_finish 1 || true
+  if (return 0 2>/dev/null); then return 1; else exit 1; fi
 fi
 printf '  -> PASSED: Authentication request processed without error (HTTP %s)\n' "$AUTH_CODE"
 
@@ -196,12 +216,13 @@ if [ "$STUDIO_CODE" = "000" ] || [ "$STUDIO_CODE" = "404" ]; then
 fi
 if [ "$STUDIO_CODE" = "000" ] || [ "$STUDIO_CODE" = "500" ] || [ "$STUDIO_CODE" = "502" ]; then
   printf '  -> FAILED: Studio CMS returned HTTP %s\n' "$STUDIO_CODE" >&2
-  exit 1
+  _oedx_th_finish 1 || true
+  if (return 0 2>/dev/null); then return 1; else exit 1; fi
 fi
 printf '  -> PASSED: Studio CMS verified operational without server error (HTTP %s)\n' "$STUDIO_CODE"
 
 printf '\n======================================================================\n'
 printf '[SUCCESS] Real Open edX LMS and Studio/CMS Services Verified Successfully!\n'
 printf '======================================================================\n'
-cleanup
-exit 0
+_oedx_th_finish 0
+if (return 0 2>/dev/null); then return 0; else exit 0; fi

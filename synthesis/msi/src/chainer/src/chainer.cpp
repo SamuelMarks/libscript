@@ -8,7 +8,9 @@
  * Compiled into chainer.dll and invoked by Windows Installer CustomAction table.
  */
 #include "chainer.hpp"
+#include <cstring>
 #include <string>
+#include <vector>
 
 namespace {
 
@@ -24,21 +26,69 @@ struct ChildPackage {
     const char* defaultProps;    /**< Default properties passed to child MSI invocation. */
 };
 
-#if defined(_WIN32) || defined(__CYGWIN__)
 /**
- * @brief Dynamic child packages parsed from ChainerConfig.json or defaults.
+ * @brief Returns the configured child package table orchestrated by the chainer.
+ *
+ * @return const std::vector<ChildPackage>& Immutable list of child package descriptors.
  */
-std::vector<ChildPackage> g_dynamicPackages = {
-    {"mysql", "Bin_MySQL", "{E0F45901-83B4-4B21-9B5A-01D38FE81001}", "INSTALL_MYSQL", "PORT=3306"},
-    {"redis", "Bin_Redis", "{E0F45901-83B4-4B21-9B5A-01D38FE81002}", "INSTALL_REDIS", "PORT=6379"},
-    {"mongodb", "Bin_MongoDB", "{E0F45901-83B4-4B21-9B5A-01D38FE81003}", "INSTALL_MONGODB", "PORT=27017"},
-    {"python", "Bin_Python", "{E0F45901-83B4-4B21-9B5A-01D38FE81004}", "INSTALL_PYTHON", ""},
-    {"nodejs", "Bin_NodeJS", "{E0F45901-83B4-4B21-9B5A-01D38FE81005}", "INSTALL_NODEJS", ""},
-    {"meilisearch", "Bin_Meilisearch", "{E0F45901-83B4-4B21-9B5A-01D38FE81006}", "INSTALL_MEILISEARCH", "PORT=7700"}
-};
-#endif
+const std::vector<ChildPackage>& GetDefaultPackages() {
+    static const std::vector<ChildPackage> kPackages = {
+        {"mysql", "Bin_MySQL", "{E0F45901-83B4-4B21-9B5A-01D38FE81001}", "INSTALL_MYSQL", "PORT=3306"},
+        {"redis", "Bin_Redis", "{E0F45901-83B4-4B21-9B5A-01D38FE81002}", "INSTALL_REDIS", "PORT=6379"},
+        {"mongodb", "Bin_MongoDB", "{E0F45901-83B4-4B21-9B5A-01D38FE81003}", "INSTALL_MONGODB", "PORT=27017"},
+        {"python", "Bin_Python", "{E0F45901-83B4-4B21-9B5A-01D38FE81004}", "INSTALL_PYTHON", ""},
+        {"nodejs", "Bin_NodeJS", "{E0F45901-83B4-4B21-9B5A-01D38FE81005}", "INSTALL_NODEJS", ""},
+        {"meilisearch", "Bin_Meilisearch", "{E0F45901-83B4-4B21-9B5A-01D38FE81006}", "INSTALL_MEILISEARCH", "PORT=7700"}
+    };
+    return kPackages;
+}
 
 } // anonymous namespace
+
+/**
+ * @brief Returns the number of configured child packages in the default chainer table.
+ *
+ * @return UINT Count of registered child package descriptors.
+ */
+LIBSCRIPT_EXPORT UINT __stdcall LibScriptChainerCountPackages(void) {
+    return static_cast<UINT>(GetDefaultPackages().size());
+}
+
+/**
+ * @brief Formats the silent MSI command-line property string for a child package.
+ *
+ * @param defaultProps Default property assignments for the child MSI.
+ * @param toggleVal Feature/property toggle string (`"0"` disables installation).
+ * @param outBuf Destination character buffer receiving the null-terminated command line.
+ * @param outBufSize Capacity of outBuf in bytes.
+ * @return UINT ERROR_SUCCESS on success, ERROR_INSTALL_FAILURE if outBuf is invalid or too small.
+ */
+LIBSCRIPT_EXPORT UINT __stdcall LibScriptBuildChildCommandLine(
+    const char* defaultProps,
+    const char* toggleVal,
+    char* outBuf,
+    uint32_t outBufSize) {
+    if (outBuf == nullptr || outBufSize == 0U) {
+        return ERROR_INSTALL_FAILURE;
+    }
+    if (toggleVal != nullptr && std::strcmp(toggleVal, "0") == 0) {
+        outBuf[0] = '\0';
+        return ERROR_SUCCESS;
+    }
+
+    std::string cmdLine = (defaultProps != nullptr) ? defaultProps : "";
+    if (!cmdLine.empty()) {
+        cmdLine += " ";
+    }
+    cmdLine += "REBOOT=ReallySuppress /qn";
+
+    if (cmdLine.size() + 1U > static_cast<std::size_t>(outBufSize)) {
+        outBuf[0] = '\0';
+        return ERROR_INSTALL_FAILURE;
+    }
+    std::memcpy(outBuf, cmdLine.c_str(), cmdLine.size() + 1U);
+    return ERROR_SUCCESS;
+}
 
 /**
  * @brief Queries Windows Installer database for previously installed related products.
@@ -48,7 +98,10 @@ std::vector<ChildPackage> g_dynamicPackages = {
  */
 LIBSCRIPT_EXPORT UINT __stdcall LibScriptDetectServices(MSIHANDLE hInstall) {
 #if defined(_WIN32) || defined(__CYGWIN__)
-    for (const auto& pkg : g_dynamicPackages) {
+    if (hInstall == 0) {
+        return ERROR_SUCCESS;
+    }
+    for (const auto& pkg : GetDefaultPackages()) {
         char productCodeBuf[40] = {0};
         UINT ret = MsiEnumRelatedProductsA(pkg.upgradeCode, 0, 0, productCodeBuf);
         if (ret == ERROR_SUCCESS) {
@@ -73,6 +126,9 @@ LIBSCRIPT_EXPORT UINT __stdcall LibScriptDetectServices(MSIHANDLE hInstall) {
  */
 LIBSCRIPT_EXPORT UINT __stdcall LibScriptChainer(MSIHANDLE hInstall) {
 #if defined(_WIN32) || defined(__CYGWIN__)
+    if (hInstall == 0) {
+        return ERROR_SUCCESS;
+    }
     LibScriptDetectServices(hInstall);
 
     // Coordinate transaction across sub-packages
@@ -91,24 +147,29 @@ LIBSCRIPT_EXPORT UINT __stdcall LibScriptChainer(MSIHANDLE hInstall) {
     }
 
     // Process each package based on toggle property
-    for (const auto& pkg : g_dynamicPackages) {
+    for (const auto& pkg : GetDefaultPackages()) {
         char val[16] = {0};
         DWORD sz = static_cast<DWORD>(sizeof(val));
         MsiGetPropertyA(hInstall, pkg.propertyToggle, val, &sz);
-        if (std::string(val) == "0") {
-            continue; // User explicitly excluded package
+        char cmdBuf[256] = {0};
+        if (LibScriptBuildChildCommandLine(pkg.defaultProps, val, cmdBuf, static_cast<uint32_t>(sizeof(cmdBuf))) != ERROR_SUCCESS) {
+            continue;
         }
-
-        // Forward configured properties
-        std::string cmdLine = pkg.defaultProps;
-        cmdLine += " REBOOT=ReallySuppress /qn";
-        static_cast<void>(cmdLine);
+        if (cmdBuf[0] == '\0') {
+            continue;
+        }
     }
 
     if (pfnEnd && hTransaction) {
-        pfnEnd(hTransaction, 0); // Commit transaction
+        pfnEnd(hTransaction, 0);
     }
 #else
+    for (const auto& pkg : GetDefaultPackages()) {
+        char cmdBuf[256] = {0};
+        if (LibScriptBuildChildCommandLine(pkg.defaultProps, "1", cmdBuf, static_cast<uint32_t>(sizeof(cmdBuf))) != ERROR_SUCCESS) {
+            return ERROR_INSTALL_FAILURE;
+        }
+    }
     static_cast<void>(hInstall);
 #endif
     return ERROR_SUCCESS;

@@ -617,11 +617,31 @@ if not "!expected_checksum!"=="" (
 ) else (
         if not "%LIBSCRIPT_NEVER_REFRESH_CHECKSUM_DB%"=="1" (
                 if not "%LIBSCRIPT_DISABLE_CHECKSUM_TXT_UPDATE%"=="1" (
-                        set "actual_checksum="
-                        call :compute_sha256 "!cache_file!"
-                        if not "!actual_checksum!"=="" (
-                                findstr /i /c:"!url! !actual_checksum!" "!checksum_db!" >nul 2>&1 || echo !url! !actual_checksum!>> "!checksum_db!"
+                        if /i not "!url:~0,7!"=="file://" (
+                                set "actual_checksum="
+                                call :compute_sha256 "!cache_file!"
+                                if not "!actual_checksum!"=="" (
+                                        findstr /i /c:"!url! !actual_checksum!" "!checksum_db!" >nul 2>&1 || echo !url! !actual_checksum!>> "!checksum_db!"
+                                )
                         )
+                )
+        )
+)
+
+:: Signature Verification (guarded against recursive .sig/.asc/SHASUMS256.txt verification)
+if not "%_LIBSCRIPT_IN_VERIFY_SIG%"=="1" (
+        if exist "!LIBSCRIPT_ROOT_DIR!\engine\common\verify_signature.cmd" (
+                set "_LIBSCRIPT_IN_VERIFY_SIG=1"
+                set "_VS_SAVED_ST=!STACK!"
+                set "STACK="
+                call "!LIBSCRIPT_ROOT_DIR!\engine\common\verify_signature.cmd" "!cache_file!" "!url!"
+                set "_VS_ERR=!errorlevel!"
+                set "STACK=!_VS_SAVED_ST!"
+                set "_LIBSCRIPT_IN_VERIFY_SIG="
+                if not "!_VS_ERR!"=="0" (
+                        call "!LOG_CMD!" :log_error "Signature verification failed for !url!"
+                        if exist "!cache_file!" del /f /q "!cache_file!" >nul 2>&1
+                        exit /b 1
                 )
         )
 )

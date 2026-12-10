@@ -217,7 +217,7 @@ function Audit-File {
                 $allowExtVmNext = ($ln -match 'libscript-allow-ext-vm')
                 $allowUnameNext = ($ln -match 'libscript-allow-raw-uname')
             } else {
-                if (-not $allowFetchNext -and $ln -notmatch 'libscript-allow-raw-(fetch|curl)' -and $ln -match '(^|[\s;|&(])(curl(\.exe)?\s+(--(silent|location|fail|output)|-[a-zA-Z0-9#-]*[sSfLOo])|wget(\.exe)?\s+(--(quiet|output-document)|-[a-zA-Z0-9-]*[qO])|aria2c\s+-[dox])(\s|$)' -and $ln -notmatch '(127\.0\.0\.1|localhost|--unix-socket|--cacert|--connect-timeout|-w\s+"%\{http_code\}")') {
+                if (-not $allowFetchNext -and $ln -notmatch 'libscript-allow-raw-(fetch|curl)' -and $ln -match '(^|[\s;|&(])(curl(\.exe)?\s+(--(silent|location|fail|output)|-[a-zA-Z0-9#-]*[sSfLOo])|wget(\.exe)?\s+(--(quiet|output-document)|-[a-zA-Z0-9-]*[qO])|aria2c\s+-[dox])(\s|$)' -and $ln -notmatch '(127\.0\.0\.1|localhost|--unix-socket|--cacert|-w\s+"%\{http_code\}")' -and ($ln -notmatch '--connect-timeout' -or $ln -match 'https://')) {
                     $rawFetchLines += $lineNum
                 }
                 if (-not $allowPkgNext -and $ln -notmatch 'libscript-allow-raw-pkg' -and $ln -match '(^|[\s;|&])(priv\s+|sudo\s+)?(apt-get\s+(install|remove|purge|update)|apt\s+(install|remove|purge)|apk\s+(add|del|update)|dnf\s+(install|remove|groupinstall)|yum\s+(install|remove|groupinstall)|pacman\s+(-S|-R|-Rns|-Syu)|zypper\s+(install|in|remove|rm)|brew\s+(install|uninstall|tap|services)|port\s+(install|uninstall)|pkg\s+(install|delete|add)|xbps-install|xbps-remove|emerge\s|swupd\s+bundle-add|winget\s+(install|uninstall|upgrade)|choco\s+(install|uninstall|upgrade)|scoop\s+(install|uninstall|update)|vcpkg\s+(install|remove)|conan\s+install|nix\s+profile\s+install|nix-env\s+-i|guix\s+(install|package)|spack\s+(install|uninstall)|npm\s+install\s+-g|composer\s+global\s+require)(\s|$)' -and $ln -notmatch '--root') {
@@ -232,7 +232,7 @@ function Audit-File {
                 if (-not $allowVenvNext -and $ln -notmatch 'libscript-allow-raw-venv' -and $ln -match '(^|[\s;|&(])(priv([_a-z]*)\s+([A-Za-z0-9_$"''-]+\s+)?)?([A-Za-z0-9_$"''/.-]*python[0-9.]*\s+-m\s+venv|uv\s+venv|virtualenv\s+)') {
                     $rawVenvLines += $lineNum
                 }
-                if (-not $allowPrivNext -and $ln -notmatch 'libscript-allow-raw-priv' -and $ln -match '(^|[\s;|&(])sudo\s+(-u\s+[A-Za-z0-9_$-]+\s+|[A-Za-z0-9_/.-]+)' -and $ln -notmatch '(command\s+-v\s+sudo|sudo\s+(-V|--version|-n\s+true)|node\s+exec|vagrant\s+ssh|echo\s|printf\s)') {
+                if (-not $allowPrivNext -and $ln -notmatch 'libscript-allow-raw-priv' -and $ln -match '(^|[\s;|&(])sudo\s+((-n\s+)?-u\s+[A-Za-z0-9_$-]+\s+|-n\s+[A-Za-z0-9_/.-]+|[A-Za-z0-9_/.-]+)' -and $ln -notmatch '(command\s+-v\s+sudo|sudo\s+(-V|--version|-n\s+true)|node\s+exec|vagrant\s+ssh|^\s*(echo|printf)\s)') {
                     $rawPrivLines += $lineNum
                 }
                 if (-not $allowEnvsubstNext -and $ln -notmatch 'libscript-allow-raw-envsubst' -and $ln -match '(^|[\s;|&(])(\$\(command\s+-v\s+envsubst\)|envsubst)([\s<>]|$)' -and $ln -notmatch '(envsubst_safe|command\s+-v\s+envsubst\s+>)') {
@@ -244,10 +244,13 @@ function Audit-File {
                 if (-not $allowHwNext -and $ln -notmatch 'libscript-allow-raw-hw' -and $ln -match '\$\(nproc([\s\)]|$)|\$\(sysctl\s+-n\s+hw\.(ncpu|memsize|physmem)') {
                     $rawHwLines += $lineNum
                 }
-                if (-not $allowExtVmNext -and $ln -notmatch 'libscript-allow-ext-vm' -and $ln -match '(^|[\s;|&(])(rustup\s+toolchain\s+install|nvm\s+install|fnm\s+install|pyenv\s+install|rbenv\s+install|sdk\s+install|volta\s+install)(\s|$)') {
+                if (-not $allowExtVmNext -and $ln -notmatch 'libscript-allow-ext-vm' -and $ln -match '(^|[\s;|&(])(rustup\s+toolchain\s+install|nvm\s+install|pyenv\s+install|rbenv\s+install|sdk\s+install|volta\s+install)(\s|$)') {
                     $extVmLines += $lineNum
                 }
-                if (-not $allowUnameNext -and $ln -notmatch 'libscript-allow-raw-uname' -and $ln -match '(\$\(uname([\s\)]|$)|(^|[\s;|&(])uname(\s+-[a-zA-Z]+)?([\s;|&)]|$))' -and $ln -notmatch '(vagrant\s+ssh|echo\s|printf\s)') {
+                if (-not $allowExtVmNext -and $ln -notmatch 'libscript-allow-ext-vm' -and $ln -match '(^|[\s;|&(])(mise(\.exe)?\s+(install|use|x|exec)|fnm(\.exe)?\s+(install|use|exec))(\s|$)' -and $FilePath -notmatch '(devtools|tests)[\\/]') {
+                    Log-Violation -File $FilePath -Rule "DISALLOWED_VERSION_MANAGER" -Details "Disallowed mise/fnm invocation found at line $lineNum (use LibScript native version management)."
+                }
+                if (-not $allowUnameNext -and $ln -notmatch 'libscript-allow-raw-uname' -and $ln -match '(\$\(uname([\s\)]|$)|(^|[\s;|&(])uname(\s+-[a-zA-Z]+)?([\s;|&)]|$))' -and $ln -notmatch '(vagrant\s+ssh|^\s*(echo|printf)\s|^\s*for\s+[A-Za-z_][A-Za-z0-9_]*\s+in\s)') {
                     $rawUnameLines += $lineNum
                 }
                 if ($ln -match '^\s*(export\s+)?[A-Za-z_][A-Za-z0-9_]*="[A-Za-z0-9_./:@+-]+"\s*$' -or $ln -match '^\s*(log_(info|warn|error)|printf\s+''%s\\n''|echo)\s+"[^$`\\''"]+"(\s*>&2)?\s*$' -or $ln -match '^\s*libscript_depends(\s+"[A-Za-z0-9_.-]+")+(\s*\|\|\s*true)?\s*$') {
@@ -259,7 +262,7 @@ function Audit-File {
                 if ($ln -match '^[ \t]*eval([ \t]|$)' -or $ln -match '(;|\|\||&&|\||\$\()[ \t]*eval([ \t]|$)') {
                     $evalLines += $lineNum
                 }
-                if ($ln -match 'if\s+!\s*\(\s*return\s+0\b') {
+                if ($ln -match 'if\s+!\s*\(\s*return\s+0\b' -or ($lineNum -gt 35 -and $ln -match '^\s*if\s+\(\s*return\s+0\b' -and $ln -notmatch ';\s*then\s+return(\s+\d+)?\s*;\s*else\s+exit(\s+\d+)?\s*;\s*fi')) {
                     $dashReturnProbeLines += $lineNum
                 }
                 $allowFetchNext = $false
@@ -478,6 +481,12 @@ function Audit-File {
             if ($bLine -notmatch '(?i)^\s*(::|rem(\s|$))' -and $bLine -match '(?i)(^|[\s(&])for\s+/r\s+[^%]*![a-z0-9_]+!') {
                 Log-Violation -File $FilePath -Rule "BATCH_FOR_R_DELAYED" -Details "FOR /R root path uses !VAR! delayed expansion at line $lineIdx (parsed before !VAR! in cmd.exe; use pushd + FOR /R + popd)."
             }
+            if ($bLine -notmatch '(?i)^\s*(::|rem(\s|$)|echo([\s.]|$))' -and $bLine -notmatch '(?i)(^|[\s(&])for\s+/f\s' -and $bLine -notmatch '(?i)findstr\s+.*\/c:' -and $bLine.Contains('2^>nul ^|')) {
+                Log-Violation -File $FilePath -Rule "BATCH_ESCAPED_PIPE" -Details "Escaped redirection/pipe (2^>nul ^|) outside FOR /F at line $lineIdx passes literal arguments to command."
+            }
+            if ($bLine -notmatch '(?i)^\s*(::|rem(\s|$)|echo([\s.]|$))' -and $bLine -match '(?i)(^|[\s&(])(call\s+)?(mise(\.exe)?\s+(install|use|x|exec)|fnm(\.exe)?\s+(install|use|exec))(\s|$)' -and $FilePath -notmatch '(devtools|tests)[\\/]') {
+                Log-Violation -File $FilePath -Rule "DISALLOWED_VERSION_MANAGER" -Details "Disallowed mise/fnm invocation found in batch script at line $lineIdx."
+            }
             if ($delExpActive -and $bLine.Contains('^^!') -and $bLine -notmatch '(?i)^\s*(::|rem(\s|$))') {
                 $inQ = $false
                 for ($qi = 0; $qi -lt $bLine.Length; $qi++) {
@@ -606,12 +615,12 @@ function Audit-File {
     # 8g. Raw Network Fetch & Raw Package Manager Audit
     if ($normPath -notmatch '(^|/)(devtools|tests|docker)/') {
         if ($ext -eq "sh") {
-            if ($normPath -notmatch '((engine/common/(pkg_mgr|daemonize)|_lib/utilities/(curl|wget|aria2)/test|workloads/apps/.*/(test_harness|health.*|service))\.sh$|docker)') {
+            if ($normPath -notmatch '((engine/common/(pkg_mgr|daemonize)|_lib/utilities/(curl|wget|aria2)/test|workloads/apps/.*/(test_harness|health.*|service))\.sh$|(^|/)docker/|synthesis/docker/|synthesis/formats/docker)') {
                 if ($rawFetchLines.Count -gt 0) {
                     Log-Violation -File $FilePath -Rule "RAW_NETWORK_FETCH" -Details "Raw curl/wget/aria2c network call found (delegate to libscript_download or libscript_fetch_stdout)."
                 }
             }
-            if ($normPath -notmatch '(engine/common/(pkg_mgr|service)\.sh|_lib/package-managers/|synthesis/distro/linux/|synthesis/linux/|docker)') {
+            if ($normPath -notmatch '(engine/common/(pkg_mgr|service|variant_resolver)\.sh|_lib/package-managers/|synthesis/distro/linux/|synthesis/linux/|(^|/)docker/|synthesis/docker/|synthesis/formats/docker)') {
                 if ($rawPkgLines.Count -gt 0) {
                     Log-Violation -File $FilePath -Rule "RAW_PACKAGE_MANAGER" -Details "Raw package manager usage found (delegate to pkg_mgr.sh / libscript_depends)."
                 }
@@ -631,7 +640,7 @@ function Audit-File {
                     Log-Violation -File $FilePath -Rule "RAW_PYTHON_VENV" -Details "Explicit Python venv creation found (delegate to engine/common/python_env.sh)."
                 }
             }
-            if ($normPath -notmatch '(engine/common/priv\.sh|_lib/base-system/sudo/|vagrant/|synthesis/(msi|macos|linux)/|workloads/services/|infrastructure/cli_actions/|^cli/)') {
+            if ($normPath -notmatch '(engine/common/priv\.sh|_lib/base-system/sudo/|vagrant/|synthesis/(msi|macos|linux)/|infrastructure/cli_actions/|^cli/)') {
                 if ($rawPrivLines.Count -gt 0) {
                     Log-Violation -File $FilePath -Rule "RAW_PRIV_ESCALATION" -Details "Raw sudo invocation found (delegate to priv / priv_as from engine/common/priv.sh)."
                 }
@@ -669,12 +678,12 @@ function Audit-File {
             }
         } elseif ($ext -eq "cmd" -or $ext -eq "bat") {
             if ($normPath -notmatch '(engine/common/(pkg_mgr|daemonize)|_lib/utilities/(curl|wget|aria2)/test|synthesis/formats/docker.*|synthesis/docker/.*)\.cmd$') {
-                $rawFetchCmd = Select-String -Path $FilePath -Pattern '(Invoke-WebRequest|Invoke-RestMethod|[\s"]iwr\s|[\s"]irm\s|certutil\s+-urlcache|curl(\.exe)?\s+(--(silent|location|fail|output)|-[a-zA-Z0-9]*[sSfLOo]))' -Context 1,0 | Where-Object { $_.Line -notmatch '^\s*(::|rem\s|echo\s)' -and $_.Line -notmatch '(127\.0\.0\.1|localhost|--cacert|libscript-allow-raw-(fetch|curl))' -and (($_.Context.PreContext -join '') -notmatch 'libscript-allow-raw-(fetch|curl)') }
+                $rawFetchCmd = Select-String -Path $FilePath -Pattern '(Invoke-WebRequest|Invoke-RestMethod|Net\.WebClient|\.DownloadFile\(|\.DownloadString\(|[\s"]iwr\s|[\s"]irm\s|certutil\s+-urlcache|curl(\.exe)?\s+(--(silent|location|fail|output)|-[a-zA-Z0-9]*[sSfLOo]))' -Context 1,0 | Where-Object { $_.Line -notmatch '^\s*(::|rem\s|echo\s)' -and $_.Line -notmatch '(127\.0\.0\.1|localhost|--cacert|libscript-allow-raw-(fetch|curl))' -and (($_.Context.PreContext -join '') -notmatch 'libscript-allow-raw-(fetch|curl)') }
                 if ($rawFetchCmd) {
                     Log-Violation -File $FilePath -Rule "RAW_NETWORK_FETCH" -Details "Raw network call in batch script (delegate to pkg_mgr.cmd)."
                 }
             }
-            if ($normPath -notmatch '(engine/common/pkg_mgr\.cmd|_lib/package-managers/)') {
+            if ($normPath -notmatch '(engine/common/(pkg_mgr|variant_resolver)\.cmd|_lib/package-managers/|synthesis/linux/)') {
                 $rawPkgCmd = Select-String -Path $FilePath -Pattern '\b(winget\s+(install|uninstall|upgrade)|choco\s+(install|uninstall|upgrade)|scoop\s+(install|uninstall|update))\b' -Context 1,0 | Where-Object { $_.Line -notmatch '^\s*(::|rem\s|echo\s)' -and $_.Line -notmatch 'libscript-allow-raw-pkg' -and (($_.Context.PreContext -join '') -notmatch 'libscript-allow-raw-pkg') }
                 if ($rawPkgCmd) {
                     Log-Violation -File $FilePath -Rule "RAW_PACKAGE_MANAGER" -Details "Raw winget/choco/scoop call in batch script (delegate to pkg_mgr.cmd)."
@@ -705,6 +714,10 @@ function Audit-File {
                 }
             }
         } elseif ($ext -eq "ps1") {
+            $bannedVmPs1 = Select-String -Path $FilePath -Pattern '^\s*[^#]*\b(mise(\.exe)?\s+(install|use|x|exec)|fnm(\.exe)?\s+(install|use|exec))\b'
+            if ($bannedVmPs1) {
+                Log-Violation -File $FilePath -Rule "DISALLOWED_VERSION_MANAGER" -Details "Disallowed mise/fnm invocation found in PowerShell script."
+            }
             if ($normPath -notmatch 'engine/common/pkg_mgr\.ps1$') {
                 $rawFetchPs1 = Select-String -Path $FilePath -Pattern '^\s*[^#]*(Invoke-WebRequest|Invoke-RestMethod|\biwr\b|\birm\b|Start-BitsTransfer|Net\.WebClient)' -Context 1,0 | Where-Object { $_.Line -notmatch '(127\.0\.0\.1|localhost|libscript-allow-raw-(fetch|curl))' -and (($_.Context.PreContext -join '') -notmatch 'libscript-allow-raw-(fetch|curl)') }
                 if ($rawFetchPs1) {

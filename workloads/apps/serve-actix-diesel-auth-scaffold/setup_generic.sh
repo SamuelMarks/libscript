@@ -4,9 +4,7 @@
 # 
 # ## Usage
 # Execute this script to perform generic initialization steps for serve-actix-diesel-auth-scaffold.
-
-
-set -feu
+set -feu; _sad_sg_caller_this="${THIS_FILE:-}"; _sad_sg_caller_dir="${SCRIPT_DIR:-}"
 if [ "${SCRIPT_NAME-}" ]; then
   THIS_FILE="${SCRIPT_NAME}"
 elif [ "${BASH_SOURCE-}" ]; then
@@ -17,32 +15,40 @@ elif [ "${ZSH_VERSION-}" ]; then
 else
   THIS_FILE="${0}"
 fi
-
 case "${STACK+x}" in
   *':'"${THIS_FILE}"':'*)
     printf '[STOP]     processing "%s"\n' "${THIS_FILE}" >&2
-    if (return 0 2>/dev/null); then return; else exit 0; fi ;;
+    [ -n "${_sad_sg_caller_dir:-}" ] && SCRIPT_DIR="${_sad_sg_caller_dir}"; [ -n "${_sad_sg_caller_this:-}" ] && THIS_FILE="${_sad_sg_caller_this}"
+    unset SCRIPT_NAME _sad_sg_caller_this _sad_sg_caller_dir || true; if (return 0 2>/dev/null); then return; else exit 0; fi ;;
   *) printf '[CONTINUE] processing "%s"\n' "${THIS_FILE}" >&2 ;;
 esac
 export STACK="${STACK:-}${THIS_FILE}"':'
 SCRIPT_DIR=$(cd -- "$(dirname -- "${THIS_FILE}")" && pwd)
 : "${LIBSCRIPT_ROOT_DIR:=$(d="$SCRIPT_DIR"; while [ ! -f "$d/libscript.sh" ]; do n="${d%/*}"; [ -z "$n" ] && n="/"; [ "$d" = "$n" ] && break; d="$n"; done; printf '%s\n' "$d")}"
+unset SCRIPT_NAME || true
 export DIR="${SCRIPT_DIR}"
+_sad_self_this="${THIS_FILE}"
+_sad_self_dir="${SCRIPT_DIR}"
 
-for LIB in "engine/common/pkg_mgr.sh" "_lib/git-servers/utils/git.sh" "_lib/languages/rust/setup.sh"; do
+for LIB in 'engine/common/pkg_mgr.sh' '_lib/git-servers/utils/git.sh' '_lib/languages/rust/setup.sh'; do
   SCRIPT_NAME="${LIBSCRIPT_ROOT_DIR}"'/'"${LIB}"
   export SCRIPT_NAME
-  # shellcheck disable=SC1090
-  # shellcheck source=/dev/null
-# shellcheck disable=SC1090,SC1091
+  # shellcheck disable=SC1090,SC1091
   . "${SCRIPT_NAME}"
+  unset SCRIPT_NAME || true
+  THIS_FILE="${_sad_self_this}"
+  SCRIPT_DIR="${_sad_self_dir}"
 done
+export DIR="${SCRIPT_DIR}"
 
 if [ -f "${SCRIPT_DIR}/env.sh" ]; then
   SCRIPT_NAME="${SCRIPT_DIR}/env.sh"
   export SCRIPT_NAME
   # shellcheck disable=SC1090,SC1091
   . "${SCRIPT_NAME}"
+  unset SCRIPT_NAME || true
+  THIS_FILE="${_sad_self_this}"
+  SCRIPT_DIR="${_sad_self_dir}"
 fi
 
 libscript_depends 'git' || true
@@ -64,3 +70,10 @@ if [ ! "${SERVE_ACTIX_DIESEL_AUTH_SCAFFOLD_DEST}" = "${SERVE_ACTIX_DIESEL_AUTH_S
   mkdir -p -- "${SERVE_ACTIX_DIESEL_AUTH_SCAFFOLD_BUILD_DIR}"
   cp -R -- "${SERVE_ACTIX_DIESEL_AUTH_SCAFFOLD_DEST}/target" "${SERVE_ACTIX_DIESEL_AUTH_SCAFFOLD_BUILD_DIR}/" || true
 fi
+
+THIS_FILE="${_sad_self_this}"
+STACK="${STACK%"${THIS_FILE}":}"
+export STACK
+[ -n "${_sad_sg_caller_dir:-}" ] && SCRIPT_DIR="${_sad_sg_caller_dir}"
+[ -n "${_sad_sg_caller_this:-}" ] && THIS_FILE="${_sad_sg_caller_this}"
+unset SCRIPT_NAME _sad_sg_caller_this _sad_sg_caller_dir _sad_self_this _sad_self_dir || true

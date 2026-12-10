@@ -78,6 +78,7 @@ show_help() {
 
 TARGET_DIR=""
 OUT_FILE=""
+OUT_DIR=""
 APP_VERSION=""
 UPGRADE_CODE=""
 ICON_PATH=""
@@ -166,6 +167,18 @@ while [ $# -gt 0 ]; do
     --out)
       OUT_FILE="$2"
       shift 2
+      ;;
+    --out=*)
+      OUT_FILE="${1#*=}"
+      shift
+      ;;
+    --out-dir)
+      OUT_DIR="$2"
+      shift 2
+      ;;
+    --out-dir=*)
+      OUT_DIR="${1#*=}"
+      shift
       ;;
     --version)
       APP_VERSION="$2"
@@ -329,6 +342,9 @@ if [ "$VARIANT" = "offline" ]; then
     *"(Offline"*) ;;
     *) APP_NAME="${APP_NAME} (Offline Air-Gapped)" ;;
   esac
+  if [ -z "$OUT_FILE" ] && [ -n "$OUT_DIR" ]; then
+    OUT_FILE="${OUT_DIR%/}/${APP_IDENTIFIER}-${_clean_branch}-${TARGET_ARCH}-${VARIANT}"
+  fi
   : "${OUT_FILE:=${LIBSCRIPT_ROOT_DIR}/build/packages/msi/${APP_IDENTIFIER}-${_clean_branch}-${TARGET_ARCH}-${VARIANT}}"
   mkdir -p "${OUT_FILE%/*}" 2>/dev/null || true
   if [ -f "$PACKAGING_JSON" ]; then
@@ -346,6 +362,9 @@ else
     *"(Online)"*) ;;
     *) APP_NAME="${APP_NAME} (Online)" ;;
   esac
+  if [ -z "$OUT_FILE" ] && [ -n "$OUT_DIR" ]; then
+    OUT_FILE="${OUT_DIR%/}/${APP_IDENTIFIER}-${_clean_branch}-${TARGET_ARCH}-${VARIANT}"
+  fi
   : "${OUT_FILE:=${LIBSCRIPT_ROOT_DIR}/build/packages/msi/${APP_IDENTIFIER}-${_clean_branch}-${TARGET_ARCH}-${VARIANT}}"
   mkdir -p "${OUT_FILE%/*}" 2>/dev/null || true
   if [ -f "$PACKAGING_JSON" ]; then

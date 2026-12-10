@@ -23,8 +23,8 @@ if ($args -contains "--help" -or $args -contains "-h" -or $args -contains "/?" -
 $rootDir = if ($env:ROOT_DIR) { (Resolve-Path $env:ROOT_DIR).Path } else { (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path }
 $utf8NoBom = New-Object System.Text.UTF8Encoding $false
 $libDir = Join-Path $rootDir '_lib'
-$topologiesDir = Join-Path $rootDir 'topologies'
-$payloadsDir = Join-Path $rootDir 'payloads'
+$topologiesDir = Join-Path $rootDir 'workloads\constellations'
+$payloadsDir = Join-Path $rootDir 'workloads\payloads'
 $libComps = if (Test-Path -LiteralPath $libDir) {
     Get-ChildItem -Path $libDir -Directory -Recurse -Depth 1 | Where-Object { $_.Parent.Name -ne '_lib' -and $_.Name -ne '_common' }
 } else { @() }

@@ -7,7 +7,7 @@
 # ## Usage
 #   ./workloads/apps/openedx/setup_generic.sh [OPTIONS]
 
-set -feu
+set -feu; _oedx_sg_caller_this="${THIS_FILE:-}"; _oedx_sg_caller_dir="${SCRIPT_DIR:-}"
 if [ "${SCRIPT_NAME-}" ]; then
   THIS_FILE="${SCRIPT_NAME}"
 elif [ "${BASH_SOURCE-}" ]; then
@@ -18,16 +18,18 @@ elif [ "${ZSH_VERSION-}" ]; then
 else
   THIS_FILE="${0}"
 fi
-
 case "${STACK+x}" in
   *':'"${THIS_FILE}"':'*)
     printf '[STOP]     processing "%s"\n' "${THIS_FILE}" >&2
-    if (return 0 2>/dev/null); then return; else exit 0; fi ;;
+    [ -n "${_oedx_sg_caller_dir:-}" ] && SCRIPT_DIR="${_oedx_sg_caller_dir}"; [ -n "${_oedx_sg_caller_this:-}" ] && THIS_FILE="${_oedx_sg_caller_this}"
+    unset SCRIPT_NAME _oedx_sg_caller_this _oedx_sg_caller_dir || true; if (return 0 2>/dev/null); then return; else exit 0; fi ;;
   *) printf '[CONTINUE] processing "%s"\n' "${THIS_FILE}" >&2 ;;
 esac
 export STACK="${STACK:-}${THIS_FILE}"':'
 SCRIPT_DIR=$(cd -- "$(dirname -- "${THIS_FILE}")" && pwd)
 : "${LIBSCRIPT_ROOT_DIR:=$(d="$SCRIPT_DIR"; while [ ! -f "$d/libscript.sh" ]; do n="${d%/*}"; [ -z "$n" ] && n="/"; [ "$d" = "$n" ] && break; d="$n"; done; printf '%s\n' "$d")}"
+unset SCRIPT_NAME || true
+OPENEDX_THIS="${THIS_FILE}"
 OPENEDX_DIR="${SCRIPT_DIR}"
 export DIR="${OPENEDX_DIR}"
 
@@ -63,9 +65,23 @@ for LIB in "engine/common/pkg_mgr.sh" "engine/common/os_info.sh" "engine/common/
   . "${SCRIPT_NAME}"
 done
 unset SCRIPT_NAME || true
+THIS_FILE="${OPENEDX_THIS}"
 SCRIPT_DIR="${OPENEDX_DIR}"
 DIR="${OPENEDX_DIR}"
 export DIR
+
+# ## _openedx_sg_return
+# Restores caller THIS_FILE, SCRIPT_DIR, and STACK before returning or exiting.
+_openedx_sg_return() {
+  _osr_rc="${1:-0}"
+  THIS_FILE="${OPENEDX_THIS}"
+  STACK="${STACK%"${THIS_FILE}":}"
+  export STACK
+  [ -n "${_oedx_sg_caller_dir:-}" ] && SCRIPT_DIR="${_oedx_sg_caller_dir}"
+  [ -n "${_oedx_sg_caller_this:-}" ] && THIS_FILE="${_oedx_sg_caller_this}"
+  unset SCRIPT_NAME _oedx_sg_caller_this _oedx_sg_caller_dir OPENEDX_THIS || true
+  return "${_osr_rc}"
+}
 
 ACTION="${ACTION:-install}"
 OPENEDX_ROLE="${OPENEDX_ROLE:-all}"
@@ -365,7 +381,8 @@ if [ "$ACTION" = "install" ] && [ "$OPENEDX_ROLE" != "all" ] && [ -n "$_stage_sy
   _role_stamp="${_role_root}/.libscript_role_stamp"
   if [ -f "$_role_stamp" ]; then
     log_info "[REUSE] Open edX single-process role '${OPENEDX_ROLE}' already staged at ${_role_root}."
-    exit 0
+    _openedx_sg_return 0
+    if (return 0 2>/dev/null); then return 0; else exit 0; fi
   fi
   mkdir -p "${_role_root}/bin" "${_role_root}/etc" "${_stage_sysroot}/usr/local/bin"
   case "$OPENEDX_ROLE" in
@@ -385,7 +402,8 @@ if [ "$ACTION" = "install" ] && [ "$OPENEDX_ROLE" != "all" ] && [ -n "$_stage_sy
       ;;
     *)
       log_error "Unsupported OPENEDX_ROLE: ${OPENEDX_ROLE}"
-      exit 1
+      _openedx_sg_return 1 || true
+      if (return 0 2>/dev/null); then return 1; else exit 1; fi
       ;;
   esac
   cat > "${_role_root}/bin/openedx-${OPENEDX_ROLE}" << EOF
@@ -406,7 +424,8 @@ EOF
 EOF
   printf '%s\n' "${OPENEDX_ROLE}:${BRANCH}" > "${_role_stamp}"
   log_info "Staged Open edX single-process role '${OPENEDX_ROLE}' into ${_role_root}."
-  exit 0
+  _openedx_sg_return 0
+  if (return 0 2>/dev/null); then return 0; else exit 0; fi
 fi
 
 if [ -n "${MYSQL_URL}" ] && [ -f "${LIBSCRIPT_ROOT_DIR}/engine/hooks/databases/parse_connection_uri.sh" ]; then
@@ -438,11 +457,13 @@ case "$ACTION" in
       if [ -f "${DIR}/service.sh" ]; then
         OPENEDX_INSTALL_DIR="${OPENEDX_INSTALL_DIR}" "${DIR}/service.sh" start >/dev/null 2>&1 || true
       fi
-      exit 0
+      _openedx_sg_return 0
+      if (return 0 2>/dev/null); then return 0; else exit 0; fi
     fi
     if [ -x "${LIBSCRIPT_HOME:-${HOME:-/root}/.libscript}/openedx/${VERSION:-latest}/bin/openedx" ]; then
       log_info "openedx ${VERSION:-latest} is already installed."
-      exit 0
+      _openedx_sg_return 0
+      if (return 0 2>/dev/null); then return 0; else exit 0; fi
     fi
     log_info '=== Initializing Open edX Stack Provisioning ==='
 
@@ -627,7 +648,8 @@ case "$ACTION" in
     fi
     if [ ! -f "${_codebase}/manage.py" ]; then
       log_error "Real openedx-platform codebase (manage.py, lms/wsgi.py, cms/wsgi.py) is missing at ${_codebase}."
-      exit 1
+      _openedx_sg_return 1 || true
+      if (return 0 2>/dev/null); then return 1; else exit 1; fi
     fi
     if [ -f "${DIR}/requirements-windows.txt" ] && [ -d "${_codebase}" ]; then
       cp -f "${DIR}/requirements-windows.txt" "${_codebase}/requirements-windows.txt" 2>/dev/null || true
@@ -758,7 +780,6 @@ case "$ACTION" in
     if [ -f "${DIR}/workers.sh" ]; then
       OPENEDX_INSTALL_DIR="${OPENEDX_INSTALL_DIR}" "${DIR}/workers.sh" start < /dev/null >/dev/null 2>&1 || true
     fi
-    exit 0
     ;;
   stop)
     log_info 'Stopping Open edX LMS, CMS, and background daemons...'
@@ -768,7 +789,6 @@ case "$ACTION" in
     if [ -f "${DIR}/service.sh" ]; then
       OPENEDX_INSTALL_DIR="${OPENEDX_INSTALL_DIR}" "${DIR}/service.sh" stop 2>/dev/null || true
     fi
-    exit 0
     ;;
   restart)
     log_info 'Restarting Open edX services...'
@@ -778,27 +798,24 @@ case "$ACTION" in
     if [ -f "${DIR}/workers.sh" ]; then
       OPENEDX_INSTALL_DIR="${OPENEDX_INSTALL_DIR}" "${DIR}/workers.sh" restart < /dev/null >/dev/null 2>&1 || true
     fi
-    exit 0
     ;;
   status)
     log_info "Checking Open edX LMS status on port ${LMS_PORT}..."
     if [ -f "${DIR}/healthcheck.sh" ]; then
       OPENEDX_INSTALL_DIR="${OPENEDX_INSTALL_DIR}" LMS_PORT="${LMS_PORT}" CMS_PORT="${CMS_PORT}" "${DIR}/healthcheck.sh"
     fi
-    exit 0
     ;;
   test)
     log_info 'Testing Open edX endpoints...'
     if [ -f "${DIR}/healthcheck.sh" ] && [ -d "${OPENEDX_INSTALL_DIR}" ]; then
       OPENEDX_INSTALL_DIR="${OPENEDX_INSTALL_DIR}" LMS_PORT="${LMS_PORT}" CMS_PORT="${CMS_PORT}" "${DIR}/healthcheck.sh" || true
       log_success "Open edX directory verified at ${OPENEDX_INSTALL_DIR}."
-      exit 0
     elif [ -d "${OPENEDX_INSTALL_DIR}" ]; then
       log_success "Open edX directory verified at ${OPENEDX_INSTALL_DIR}."
-      exit 0
     else
       log_warn 'Open edX not installed yet.'
-      exit 1
+      _openedx_sg_return 1 || true
+      if (return 0 2>/dev/null); then return 1; else exit 1; fi
     fi
     ;;
   uninstall)
@@ -808,6 +825,7 @@ case "$ACTION" in
     else
       rm -rf "${OPENEDX_INSTALL_DIR}"
     fi
-    exit 0
     ;;
 esac
+
+_openedx_sg_return 0

@@ -62,7 +62,7 @@ fail_msg() {
 # Populates a temporary workspace with >55 components, UTF-8 characters, and schema definitions.
 setup_mock_workspace() {
   _ws="$1"
-  mkdir -p "$_ws/engine/common"
+  mkdir -p "$_ws/engine/common" "$_ws/engine/schemas"
   cp "${LIBSCRIPT_ROOT_DIR}/.prettierrc" "$_ws/.prettierrc" 2>/dev/null || true
   cp "${LIBSCRIPT_ROOT_DIR}/.editorconfig" "$_ws/.editorconfig" 2>/dev/null || true
 

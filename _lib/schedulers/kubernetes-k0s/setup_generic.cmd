@@ -99,7 +99,7 @@ if "%KUBERNETES_K0S_INSTALL_METHOD%"=="system" ( echo System package manager doe
 if not "%KUBERNETES_K0S_RELEASES_URL%"=="" (
     call "!LIBSCRIPT_ROOT_DIR!\engine\common\pkg_mgr.cmd" :libscript_fetch_stdout "%KUBERNETES_K0S_RELEASES_URL%"
 ) else (
-    git ls-remote --tags "https://github.com/k0sproject/k0s" 2^>nul ^| findstr /R "[0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*"
+    git ls-remote --tags "https://github.com/k0sproject/k0s" 2>nul | findstr /R "[0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*"
 )
 exit /b 0
 

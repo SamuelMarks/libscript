@@ -6,8 +6,7 @@
 # ## Usage
 #   ./workloads/apps/wordpress/setup_generic.sh [OPTIONS]
 
-set -feu
-
+set -feu; _wp_sg_caller_this="${THIS_FILE:-}"; _wp_sg_caller_dir="${SCRIPT_DIR:-}"
 if [ "${SCRIPT_NAME-}" ]; then
   THIS_FILE="${SCRIPT_NAME}"
 elif [ "${BASH_SOURCE-}" ]; then
@@ -18,16 +17,17 @@ elif [ "${ZSH_VERSION-}" ]; then
 else
   THIS_FILE="${0}"
 fi
-
 case "${STACK+x}" in
   *':'"${THIS_FILE}"':'*)
     printf '[STOP]     processing "%s"\n' "${THIS_FILE}" >&2
-    if (return 0 2>/dev/null); then return; else exit 0; fi ;;
+    [ -n "${_wp_sg_caller_dir:-}" ] && SCRIPT_DIR="${_wp_sg_caller_dir}"; [ -n "${_wp_sg_caller_this:-}" ] && THIS_FILE="${_wp_sg_caller_this}"
+    unset SCRIPT_NAME _wp_sg_caller_this _wp_sg_caller_dir || true; if (return 0 2>/dev/null); then return; else exit 0; fi ;;
   *) printf '[CONTINUE] processing "%s"\n' "${THIS_FILE}" >&2 ;;
 esac
 export STACK="${STACK:-}${THIS_FILE}"':'
 SCRIPT_DIR=$(cd -- "$(dirname -- "${THIS_FILE}")" && pwd)
 : "${LIBSCRIPT_ROOT_DIR:=$(d="$SCRIPT_DIR"; while [ ! -f "$d/libscript.sh" ]; do n="${d%/*}"; [ -z "$n" ] && n="/"; [ "$d" = "$n" ] && break; d="$n"; done; printf '%s\n' "$d")}"
+unset SCRIPT_NAME || true
 export DIR="${SCRIPT_DIR}"
 
 # ## Options
@@ -57,6 +57,7 @@ for LIB in "engine/common/pkg_mgr.sh" "engine/common/os_info.sh" "engine/common/
   # shellcheck disable=SC1090,SC1091
   . "${SCRIPT_NAME}"
 done
+unset SCRIPT_NAME || true
 THIS_FILE="${_wp_sg_this}"
 SCRIPT_DIR="${_wp_sg_dir}"
 export DIR="${SCRIPT_DIR}"
@@ -223,9 +224,9 @@ fi
 # Generates a cryptographically strong 64-character random string.
 generate_salt() {
   if [ -c /dev/urandom ]; then
-    LC_ALL=C tr -dc 'a-zA-Z0-9!@#$%&*()-_=+' < /dev/urandom 2>/dev/null | head -c 64 || true
+    LC_ALL=C tr -dc 'a-zA-Z0-9!@#$%&*()-_=+' < /dev/urandom 2>/dev/null | dd bs=1 count=64 2>/dev/null || true
   elif command -v openssl >/dev/null 2>&1; then
-    openssl rand -base64 48 2>/dev/null | head -c 64 || true
+    openssl rand -base64 48 2>/dev/null | dd bs=1 count=64 2>/dev/null || true
   else
     printf 'libscript_wp712_salt_%s_%s' "$(date +%s)" "$$"
   fi
@@ -260,7 +261,12 @@ if [ ! -d "${WORDPRESS_WWWROOT}/wp-admin" ]; then
   # Ensure authentic core structure exists
   if [ ! -f "${WORDPRESS_WWWROOT}/index.php" ]; then
     printf '[ERROR] Failed to download or locate WordPress core at %s.\n' "${WORDPRESS_WWWROOT}" >&2
-    exit 1
+    STACK="${STACK%"${THIS_FILE}":}"
+    export STACK
+    [ -n "${_wp_sg_caller_dir:-}" ] && SCRIPT_DIR="${_wp_sg_caller_dir}"
+    [ -n "${_wp_sg_caller_this:-}" ] && THIS_FILE="${_wp_sg_caller_this}"
+    unset SCRIPT_NAME _wp_sg_caller_this _wp_sg_caller_dir || true
+    if (return 0 2>/dev/null); then return 1; else exit 1; fi
   fi
 fi
 
@@ -667,3 +673,6 @@ fi
 printf '[OK] WordPress 7.1.2 stack setup completed successfully on %s\n' "${WORDPRESS_SITE_URL}"
 STACK="${STACK%"${THIS_FILE}":}"
 export STACK
+[ -n "${_wp_sg_caller_dir:-}" ] && SCRIPT_DIR="${_wp_sg_caller_dir}"
+[ -n "${_wp_sg_caller_this:-}" ] && THIS_FILE="${_wp_sg_caller_this}"
+unset SCRIPT_NAME _wp_sg_caller_this _wp_sg_caller_dir || true

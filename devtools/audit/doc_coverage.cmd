@@ -58,11 +58,12 @@ goto :main
 :: ## show_help
 :: Displays command-line usage instructions and available options.
 :show_help
-echo Usage: %~nx0 [--strict] [--update-readme [README_PATH]] [--repo-root REPO_ROOT] [--help]
+echo Usage: %~nx0 [--strict] [--staged] [--update-readme [README_PATH]] [--repo-root REPO_ROOT] [--help]
 echo Audits documentation coverage and updates the %% doc coverage shield in README.md.
 echo.
 echo Options:
 echo   --strict                       Fail with exit code 1 if coverage is below 100%%.
+echo   --staged                       Audit only git-staged files and components.
 echo   --update-readme [README_PATH]  Update the Doc Coverage shield in README.md.
 echo   --repo-root REPO_ROOT          Override repository root directory.
 echo   --help, -h, /?, -?             Show this help message.

@@ -311,7 +311,7 @@ function Test-RootSchemasAndProfiles {
 
     Test-SchemaRefs
 
-    $profilesDir = Join-Path $repoRoot "profiles"
+    $profilesDir = Join-Path $repoRoot "synthesis\profiles"
     if (-not (Test-Path -LiteralPath $profilesDir)) { return }
     $osSchema = if (Test-Path -LiteralPath $osConfigSchemaPath) { Get-Content -LiteralPath $osConfigSchemaPath -Raw -Encoding UTF8 | ConvertFrom-Json } else { $null }
     $fbSchema = if (Test-Path -LiteralPath $freebsdSchemaPath) { Get-Content -LiteralPath $freebsdSchemaPath -Raw -Encoding UTF8 | ConvertFrom-Json } else { $null }

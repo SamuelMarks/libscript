@@ -64,7 +64,7 @@ libscript_sync_active_bin() {
   _sab_def_bin="${_sab_home}/${_sab_comp}/default/bin"
   if [ ! -d "${_sab_def_bin}" ] && [ -f "${_sab_home}/${_sab_comp}/ACTIVE.VER" ]; then
     _sab_act_v=$(head -n 1 "${_sab_home}/${_sab_comp}/ACTIVE.VER" | tr -d '\r\n')
-    [ -n "${_sab_act_v}" ] && _sab_def_bin="${_sab_home}/${_sab_comp}/${_sab_act_v}/bin"
+    if [ -n "${_sab_act_v}" ]; then _sab_def_bin="${_sab_home}/${_sab_comp}/${_sab_act_v}/bin"; fi
   fi
   _sab_bin_dir="${_sab_home}/bin"
   if libscript_dos83_enabled; then

@@ -3,14 +3,14 @@
 # Top-level generic orchestrator composing Steps 0-5 (Bento/Vagrant, package resolution, 3x clean-snapshot installs, and guest UI/browser login verification).
 # ## Usage
 # ./experiments/_common/pkg_ui_runner.sh --suite-dir=<dir> [--phase=run|provision|sync|collect|teardown] [--target-os=<os>] [--pkg-format=<fmt>] [--pkg-source=github-release|build] [--install-modes=headless,quick,custom] [--dry-run=1]
-set -feu; _pur_caller_this="${THIS_FILE:-}"; _pur_caller_dir="${SCRIPT_DIR:-}"
+set -feu; _pur_caller_this="${THIS_FILE:-}"; _pur_caller_dir="${SCRIPT_DIR:-}"; _pur_was_sourced=0
 if [ "${SCRIPT_NAME-}" ]; then
-  THIS_FILE="${SCRIPT_NAME}"
+  THIS_FILE="${SCRIPT_NAME}"; _pur_was_sourced=1
 elif [ "${BASH_SOURCE-}" ]; then
-  THIS_FILE="${BASH_SOURCE}"
+  THIS_FILE="${BASH_SOURCE}"; [ "${THIS_FILE}" != "${0}" ] && _pur_was_sourced=1
 elif [ "${ZSH_VERSION-}" ]; then
   # shellcheck disable=SC2296
-  THIS_FILE="${(%):-%x}"
+  THIS_FILE="${(%):-%x}"; [ "${THIS_FILE}" != "${0}" ] && _pur_was_sourced=1
 else
   THIS_FILE="${0}"
 fi
@@ -19,13 +19,15 @@ case "${STACK+x}" in
     printf '[STOP]     processing "%s"\n' "${THIS_FILE}" >&2
     [ -n "${_pur_caller_dir:-}" ] && SCRIPT_DIR="${_pur_caller_dir}"
     [ -n "${_pur_caller_this:-}" ] && THIS_FILE="${_pur_caller_this}"
-    unset SCRIPT_NAME _pur_caller_this _pur_caller_dir || true
+    unset SCRIPT_NAME _pur_caller_this _pur_caller_dir _pur_was_sourced || true
     if (return 0 2>/dev/null); then return; else exit 0; fi ;;
   *) printf '[CONTINUE] processing "%s"\n' "${THIS_FILE}" >&2 ;;
 esac
 export STACK="${STACK:-}${THIS_FILE}"':'
 SCRIPT_DIR=$(cd -- "$(dirname -- "${THIS_FILE}")" && pwd)
 : "${LIBSCRIPT_ROOT_DIR:=$(d="$SCRIPT_DIR"; while [ ! -f "$d/libscript.sh" ]; do n="${d%/*}"; [ -z "$n" ] && n="/"; [ "$d" = "$n" ] && break; d="$n"; done; printf '%s\n' "$d")}"
+_pur_self_this="${THIS_FILE}"
+_pur_self_dir="${SCRIPT_DIR}"
 
 for _pur_lib in \
   'engine/common/os_info.sh' \
@@ -39,6 +41,8 @@ for _pur_lib in \
   . "$SCRIPT_NAME"
 done
 unset SCRIPT_NAME || true
+THIS_FILE="${_pur_self_this}"
+SCRIPT_DIR="${_pur_self_dir}"
 
 # ## pur_show_help
 # Prints CLI options for pkg_ui_runner.sh.
@@ -296,11 +300,10 @@ case "$PUR_PHASE" in
     ;;
 esac
 
-if (return 0 2>/dev/null); then
-  STACK="${STACK%"${THIS_FILE}":}"
+if [ "${_pur_was_sourced}" = '1' ]; then
+  STACK="${STACK%"${_pur_self_this}":}"
   export STACK
   [ -n "${_pur_caller_dir:-}" ] && SCRIPT_DIR="${_pur_caller_dir}"
   [ -n "${_pur_caller_this:-}" ] && THIS_FILE="${_pur_caller_this}"
-  unset SCRIPT_NAME _pur_caller_this _pur_caller_dir || true
-  return 0
 fi
+unset SCRIPT_NAME _pur_caller_this _pur_caller_dir _pur_was_sourced _pur_self_this _pur_self_dir || true

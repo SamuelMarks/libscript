@@ -64,10 +64,19 @@ unset LIBSCRIPT_EXPERIMENTS_DIR
 
 printf '%s\n' '=== 3. 7-OS Matrix Regeneration Without TODO_PLAN.md Side-Effect ==='
 cp "${LIBSCRIPT_ROOT_DIR}/README.md" "${TEST_TMP}/README.copy.md"
-TODO_SHA_BEFORE=$(cksum "${LIBSCRIPT_ROOT_DIR}/TODO_PLAN.md" | awk '{print $1}')
+_had_todo_plan=0
+TODO_SHA_BEFORE=''
+if [ -f "${LIBSCRIPT_ROOT_DIR}/TODO_PLAN.md" ]; then
+  _had_todo_plan=1
+  TODO_SHA_BEFORE=$(cksum "${LIBSCRIPT_ROOT_DIR}/TODO_PLAN.md" | awk '{print $1}')
+fi
 "${LIBSCRIPT_ROOT_DIR}/libscript.sh" experiment run os-component-matrix --results-dir="${TEST_TMP}/os_mat" --readme-out="${TEST_TMP}/README.copy.md" >/dev/null
-TODO_SHA_AFTER=$(cksum "${LIBSCRIPT_ROOT_DIR}/TODO_PLAN.md" | awk '{print $1}')
-[ "$TODO_SHA_BEFORE" = "$TODO_SHA_AFTER" ] || fail_exp 'update_results mutated TODO_PLAN.md without --sync-plan-checkboxes!'
+if [ "$_had_todo_plan" -eq 1 ]; then
+  TODO_SHA_AFTER=$(cksum "${LIBSCRIPT_ROOT_DIR}/TODO_PLAN.md" | awk '{print $1}')
+  [ "$TODO_SHA_BEFORE" = "$TODO_SHA_AFTER" ] || fail_exp 'update_results mutated TODO_PLAN.md without --sync-plan-checkboxes!'
+else
+  [ ! -e "${LIBSCRIPT_ROOT_DIR}/TODO_PLAN.md" ] || fail_exp 'update_results unexpectedly created TODO_PLAN.md!'
+fi
 jq -e '(.generated_at | length > 0) and (.components | type == "array")' "${TEST_TMP}/os_mat/matrix_results.json" >/dev/null || fail_exp 'Invalid matrix_results.json'
 
 rm -rf "${TEST_TMP}"

@@ -172,29 +172,10 @@ if not "!VERSION!"=="" (
 :parse_loop
 set "arg=%~1"
 if "!arg!"=="" goto :resolve_deps
-
-if /i "!ACTION!"=="start"             goto :routing
-if /i "!ACTION!"=="stop"              goto :routing
-if /i "!ACTION!"=="restart"           goto :routing
-if /i "!ACTION!"=="status"            goto :routing
-if /i "!ACTION!"=="health"            goto :routing
-if /i "!ACTION!"=="logs"              goto :routing
-if /i "!ACTION!"=="up"                goto :routing
-if /i "!ACTION!"=="down"              goto :routing
-if /i "!ACTION!"=="install-service"   goto :routing
-if /i "!ACTION!"=="uninstall-service" goto :routing
-if /i "!ACTION!"=="run"               goto :routing
-if /i "!ACTION!"=="env"               goto :routing
-if /i "!ACTION!"=="exec"              goto :routing
-if /i "!ACTION!"=="network"           goto :routing
-if /i "!ACTION!"=="firewall"          goto :routing
-if /i "!ACTION!"=="node"              goto :routing
-if /i "!ACTION!"=="dns"               goto :routing
-if /i "!ACTION!"=="ssh"               goto :routing
-if /i "!ACTION!"=="cleanup"           goto :routing
-if /i "!ACTION!"=="backup"            goto :routing
-if /i "!ACTION!"=="restore"           goto :routing
-if /i "!ACTION!"=="diff"              goto :routing
+if "!arg!"=="--" (
+    shift
+    goto :resolve_deps
+)
 
 if /i "!arg!"=="--offline" (
     set "_next_off=%~2"
@@ -238,7 +219,7 @@ if /i "!arg!"=="--online" (
     shift
     goto :parse_loop
 )
-if "!arg:~0,12!"=="--cache-dir=" (
+if /i "!arg:~0,12!"=="--cache-dir=" (
     set "LIBSCRIPT_CACHE_DIR=!arg:~12!"
     shift
     goto :parse_loop
@@ -253,19 +234,19 @@ if /i "!arg!"=="--use" (
     shift
     goto :parse_loop
 )
-if "!arg:~0,10!"=="--targets=" (
+if /i "!arg:~0,10!"=="--targets=" (
     set "SUB_TARGETS=!arg:~10!"
     if not "!pkg_up!"=="" set "!pkg_up!_TARGETS=!arg:~10!"
     shift
     goto :parse_loop
 )
-if "!arg:~0,13!"=="--components=" (
+if /i "!arg:~0,13!"=="--components=" (
     set "SUB_COMPONENTS=!arg:~13!"
     if not "!pkg_up!"=="" set "!pkg_up!_COMPONENTS=!arg:~13!"
     shift
     goto :parse_loop
 )
-if "!arg:~0,15!"=="--download-dir=" (
+if /i "!arg:~0,15!"=="--download-dir=" (
     set "DOWNLOAD_DIR=!arg:~15!"
     set "LIBSCRIPT_DOWNLOAD_DIR=!arg:~15!"
     shift
@@ -277,12 +258,17 @@ if /i "!arg!"=="--download-dir" (
     shift & shift
     goto :parse_loop
 )
-if "!arg:~0,9!"=="--prefix=" (
+if /i "!arg:~0,9!"=="--prefix=" (
     set "PREFIX=!arg:~9!"
     shift
     goto :parse_loop
 )
-if "!arg:~0,17!"=="--install-method=" (
+if /i "!arg!"=="--prefix" (
+    set "PREFIX=%~2"
+    shift & shift
+    goto :parse_loop
+)
+if /i "!arg:~0,17!"=="--install-method=" (
     set "_im_val=!arg:~17!"
     set "LIBSCRIPT_DEFAULT_INSTALL_METHOD=!_im_val!"
     if not "!pkg_up!"=="" set "!pkg_up!_INSTALL_METHOD=!_im_val!"
@@ -295,7 +281,7 @@ if /i "!arg!"=="--from-source" (
     shift
     goto :parse_loop
 )
-if "!arg:~0,10!"=="--pkg-mgr=" (
+if /i "!arg:~0,10!"=="--pkg-mgr=" (
     set "_pm_val=!arg:~10!"
     set "LIBSCRIPT_PKG_MGR=!_pm_val!"
     if not "!pkg_up!"=="" (
@@ -305,7 +291,7 @@ if "!arg:~0,10!"=="--pkg-mgr=" (
     shift
     goto :parse_loop
 )
-if "!arg:~0,12!"=="--toolchain=" (
+if /i "!arg:~0,12!"=="--toolchain=" (
     set "_tc_val=!arg:~12!"
     set "LIBSCRIPT_BUILD_TOOLCHAIN=!_tc_val!"
     if not "!pkg_up!"=="" (
@@ -315,7 +301,7 @@ if "!arg:~0,12!"=="--toolchain=" (
     shift
     goto :parse_loop
 )
-if "!arg:~0,16!"=="--with-compiler=" (
+if /i "!arg:~0,16!"=="--with-compiler=" (
     set "_tc_val=!arg:~16!"
     set "LIBSCRIPT_BUILD_TOOLCHAIN=!_tc_val!"
     if not "!pkg_up!"=="" (
@@ -325,7 +311,7 @@ if "!arg:~0,16!"=="--with-compiler=" (
     shift
     goto :parse_loop
 )
-if "!arg:~0,12!"=="--custom-cc=" (
+if /i "!arg:~0,12!"=="--custom-cc=" (
     set "_cc_val=!arg:~12!"
     set "CUSTOM_CC_BIN=!_cc_val!"
     set "LIBSCRIPT_CUSTOM_CC_BIN=!_cc_val!"
@@ -339,12 +325,51 @@ if "!arg:~0,12!"=="--custom-cc=" (
     shift
     goto :parse_loop
 )
-if "!arg:~0,15!"=="--service-name=" (
+if /i "!arg:~0,15!"=="--service-name=" (
     set "LIBSCRIPT_SERVICE_NAME=!arg:~15!"
     shift
     goto :parse_loop
 )
-if "!arg:~0,10!"=="--variant=" (
+if /i "!arg!"=="--service-name" (
+    set "LIBSCRIPT_SERVICE_NAME=%~2"
+    shift & shift
+    goto :parse_loop
+)
+if /i "!arg:~0,9!"=="--format=" (
+    set "FORMAT=!arg:~9!"
+    set "LIBSCRIPT_OUTPUT_FORMAT=!arg:~9!"
+    shift
+    goto :parse_loop
+)
+if /i "!arg!"=="--format" (
+    set "FORMAT=%~2"
+    set "LIBSCRIPT_OUTPUT_FORMAT=%~2"
+    shift & shift
+    goto :parse_loop
+)
+if /i "!arg:~0,16!"=="--output-format=" (
+    set "FORMAT=!arg:~16!"
+    set "LIBSCRIPT_OUTPUT_FORMAT=!arg:~16!"
+    shift
+    goto :parse_loop
+)
+if /i "!arg!"=="--output-format" (
+    set "FORMAT=%~2"
+    set "LIBSCRIPT_OUTPUT_FORMAT=%~2"
+    shift & shift
+    goto :parse_loop
+)
+if /i "!arg:~0,10!"=="--log-cmd=" (
+    set "LIBSCRIPT_LOG_CMD=!arg:~10!"
+    shift
+    goto :parse_loop
+)
+if /i "!arg:~0,10!"=="--secrets=" (
+    set "LIBSCRIPT_SECRETS=!arg:~10!"
+    shift
+    goto :parse_loop
+)
+if /i "!arg:~0,10!"=="--variant=" (
     set "_vr_val=!arg:~10!"
     set "LIBSCRIPT_CLI_VARIANT=!_vr_val!"
     set "LIBSCRIPT_VARIANT=!_vr_val!"
@@ -396,27 +421,43 @@ if /i "!arg!"=="--prefer-libscript" (
     shift
     goto :parse_loop
 )
-if "!arg:~0,20!"=="--distro-components=" (
-    set "LIBSCRIPT_DISTRO_COMPONENTS=!arg:~20!"
+if /i "!arg:~0,20!"=="--distro-components=" (
+    if defined LIBSCRIPT_DISTRO_COMPONENTS (
+        set "LIBSCRIPT_DISTRO_COMPONENTS=!LIBSCRIPT_DISTRO_COMPONENTS!,!arg:~20!"
+    ) else (
+        set "LIBSCRIPT_DISTRO_COMPONENTS=!arg:~20!"
+    )
     shift
     goto :parse_loop
 )
 if /i "!arg!"=="--distro-components" (
-    set "LIBSCRIPT_DISTRO_COMPONENTS=%~2"
+    if defined LIBSCRIPT_DISTRO_COMPONENTS (
+        set "LIBSCRIPT_DISTRO_COMPONENTS=!LIBSCRIPT_DISTRO_COMPONENTS!,%~2"
+    ) else (
+        set "LIBSCRIPT_DISTRO_COMPONENTS=%~2"
+    )
     shift & shift
     goto :parse_loop
 )
-if "!arg:~0,23!"=="--libscript-components=" (
-    set "LIBSCRIPT_LIBSCRIPT_COMPONENTS=!arg:~23!"
+if /i "!arg:~0,23!"=="--libscript-components=" (
+    if defined LIBSCRIPT_LIBSCRIPT_COMPONENTS (
+        set "LIBSCRIPT_LIBSCRIPT_COMPONENTS=!LIBSCRIPT_LIBSCRIPT_COMPONENTS!,!arg:~23!"
+    ) else (
+        set "LIBSCRIPT_LIBSCRIPT_COMPONENTS=!arg:~23!"
+    )
     shift
     goto :parse_loop
 )
 if /i "!arg!"=="--libscript-components" (
-    set "LIBSCRIPT_LIBSCRIPT_COMPONENTS=%~2"
+    if defined LIBSCRIPT_LIBSCRIPT_COMPONENTS (
+        set "LIBSCRIPT_LIBSCRIPT_COMPONENTS=!LIBSCRIPT_LIBSCRIPT_COMPONENTS!,%~2"
+    ) else (
+        set "LIBSCRIPT_LIBSCRIPT_COMPONENTS=%~2"
+    )
     shift & shift
     goto :parse_loop
 )
-if "!arg:~0,17!"=="--version-policy=" (
+if /i "!arg:~0,17!"=="--version-policy=" (
     set "_vp_val=!arg:~17!"
     set "LIBSCRIPT_CLI_VERSION_POLICY=!_vp_val!"
     set "LIBSCRIPT_VERSION_POLICY=!_vp_val!"
@@ -447,8 +488,43 @@ if /i "!arg!"=="--no-variant-fallback" (
     goto :parse_loop
 )
 
+if /i "!ACTION!"=="start"             goto :routing
+if /i "!ACTION!"=="stop"              goto :routing
+if /i "!ACTION!"=="restart"           goto :routing
+if /i "!ACTION!"=="status"            goto :routing
+if /i "!ACTION!"=="health"            goto :routing
+if /i "!ACTION!"=="logs"              goto :routing
+if /i "!ACTION!"=="up"                goto :routing
+if /i "!ACTION!"=="down"              goto :routing
+if /i "!ACTION!"=="install-service"   goto :routing
+if /i "!ACTION!"=="uninstall-service" goto :routing
+if /i "!ACTION!"=="run"               goto :routing
+if /i "!ACTION!"=="exec"              goto :routing
+if /i "!ACTION!"=="network"           goto :routing
+if /i "!ACTION!"=="firewall"          goto :routing
+if /i "!ACTION!"=="node"              goto :routing
+if /i "!ACTION!"=="dns"               goto :routing
+if /i "!ACTION!"=="ssh"               goto :routing
+if /i "!ACTION!"=="cleanup"           goto :routing
+if /i "!ACTION!"=="backup"            goto :routing
+if /i "!ACTION!"=="restore"           goto :routing
+if /i "!ACTION!"=="diff"              goto :routing
+
+if /i "!ACTION!"=="env" (
+    for %%F in (sh bash zsh fish cmd powershell ps1 docker dockerfile docker_compose dotenv envfile systemd json) do (
+        if /i "!arg!"=="%%F" (
+            set "FORMAT=!arg!"
+            set "LIBSCRIPT_OUTPUT_FORMAT=!arg!"
+            shift
+            goto :parse_loop
+        )
+    )
+)
+
 if "!arg:~0,2!"=="--" (
     set "key_val=!arg:~2!"
+    set "key="
+    set "val="
     for /f "tokens=1* delims==" %%A in ("!key_val!") do (
         set "key=%%A"
         set "val=%%B"
@@ -466,8 +542,8 @@ if "!arg:~0,2!"=="--" (
             set "val=true"
         )
     )
-    set "key=!key:-=_!"
-    set "!key!=!val!"
+    for %%A in ("a=A" "b=B" "c=C" "d=D" "e=E" "f=F" "g=G" "h=H" "i=I" "j=J" "k=K" "l=L" "m=M" "n=N" "o=O" "p=P" "q=Q" "r=R" "s=S" "t=T" "u=U" "v=V" "w=W" "x=X" "y=Y" "z=Z" "-=_") do set "key=!key:%%~A!"
+    if not "!key!"=="" set "!key!=!val!"
 )
 
 shift
@@ -514,12 +590,15 @@ if /i "!ACTION!"=="ls" (
 )
 
 if /i "!ACTION!"=="ls-remote" (
-    if exist "%MANIFEST_FILE%" (
-        where jq >nul 2>&1
-        if "!errorlevel!" equ "0" (
-            jq -r ".versions[]? // empty" "%MANIFEST_FILE%" 2>nul
-            exit /b 0
-        )
+    set "ACTION=ls-remote"
+    set "STACK="
+    if exist "!COMP_DIR!\ls-remote.cmd" (
+        call "!COMP_DIR!\ls-remote.cmd" %1 %2 %3 %4 %5 %6 %7 %8 %9
+        exit /b !errorlevel!
+    )
+    if exist "!COMP_DIR!\setup.cmd" (
+        call "!COMP_DIR!\setup.cmd" "ls-remote" "!PACKAGE_NAME!" "!VERSION!"
+        exit /b !errorlevel!
     )
     echo latest
     exit /b 0
@@ -536,12 +615,46 @@ if /i "!ACTION!"=="use" (
             )
         )
     )
-    if exist "!INSTALLED_DIR!\bin" (
+    set "_CC_USE_DISTRO=0"
+    if /i "!EFFECTIVE_VARIANT!"=="distro" set "_CC_USE_DISTRO=1"
+    if /i "!LIBSCRIPT_CLI_VARIANT!"=="distro" set "_CC_USE_DISTRO=1"
+    if /i "!LIBSCRIPT_VARIANT!"=="distro" set "_CC_USE_DISTRO=1"
+    if exist "!LIBSCRIPT_ROOT_DIR!\engine\common\variant_resolver.cmd" (
+        set "_CC_ST=!STACK!"
+        set "STACK="
+        call "!LIBSCRIPT_ROOT_DIR!\engine\common\variant_resolver.cmd" :libscript_resolve_variant "!PACKAGE_NAME!" "!VERSION!" "use" >nul 2>&1
+        if /i "!LIBSCRIPT_WINNING_VARIANT!"=="distro" set "_CC_USE_DISTRO=1"
+        call "!LIBSCRIPT_ROOT_DIR!\engine\common\variant_resolver.cmd" :libscript_read_receipt_field "!PACKAGE_NAME!" "variant" >nul 2>&1
+        if /i "!RECEIPT_FIELD_VALUE!"=="distro" if not "!LIBSCRIPT_CLI_VARIANT!"=="libscript" if not "!LIBSCRIPT_VARIANT!"=="libscript" set "_CC_USE_DISTRO=1"
+        set "STACK=!_CC_ST!"
+    )
+    if "!_CC_USE_DISTRO!"=="1" (
+        set "EFFECTIVE_VARIANT=distro"
+        set "ACTION=use"
+        set "STACK="
+        if exist "!COMP_DIR!\setup.cmd" (
+            call "!COMP_DIR!\setup.cmd" "use" "!PACKAGE_NAME!" "!VERSION!"
+            exit /b !errorlevel!
+        )
+        if exist "!LIBSCRIPT_ROOT_DIR!\engine\common\variant_resolver.cmd" (
+            call "!LIBSCRIPT_ROOT_DIR!\engine\common\variant_resolver.cmd" :libscript_distro_use "!PACKAGE_NAME!" "!VERSION!"
+            exit /b !errorlevel!
+        )
+    )
+    set "_CC_IS_ALIAS=0"
+    for %%L in (latest lts stable) do if /i "!VERSION!"=="%%L" set "_CC_IS_ALIAS=1"
+    if "!_CC_IS_ALIAS!"=="0" if exist "!INSTALLED_DIR!\bin" (
         set "STACK="
         call "!LIBSCRIPT_ROOT_DIR!\engine\common\versioning.cmd" :libscript_symlink_alias "!PACKAGE_NAME!" "default" "!VERSION!"
         set "PATH=!INSTALLED_DIR!\bin;!PATH!"
         echo Using !PACKAGE_NAME! !VERSION! at !INSTALLED_DIR!
         exit /b 0
+    )
+    if exist "!COMP_DIR!\setup.cmd" (
+        set "ACTION=use"
+        set "STACK="
+        call "!COMP_DIR!\setup.cmd" "use" "!PACKAGE_NAME!" "!VERSION!"
+        exit /b !errorlevel!
     )
     if exist "!COMP_DIR!\env.cmd" (
         call "!COMP_DIR!\env.cmd"
@@ -553,7 +666,11 @@ if /i "!ACTION!"=="use" (
 if /i "!ACTION!"=="which" (
     for %%X in (exe cmd bat) do (
         if exist "!INSTALLED_DIR!\bin\!PACKAGE_NAME!.%%X" (
-            echo !INSTALLED_DIR!\bin\!PACKAGE_NAME!.%%X
+            echo.!INSTALLED_DIR!\bin\!PACKAGE_NAME!.%%X
+            exit /b 0
+        )
+        if exist "!INSTALLED_DIR!\!PACKAGE_NAME!.%%X" (
+            echo.!INSTALLED_DIR!\!PACKAGE_NAME!.%%X
             exit /b 0
         )
     )
@@ -562,6 +679,35 @@ if /i "!ACTION!"=="which" (
             echo.%%~fF
             exit /b 0
         )
+    )
+    if exist "!LIBSCRIPT_ROOT_DIR!\engine\common\variant_resolver.cmd" (
+        set "_CC_W_ST=!STACK!"
+        set "STACK="
+        call "!LIBSCRIPT_ROOT_DIR!\engine\common\variant_resolver.cmd" :libscript_read_receipt_field "!PACKAGE_NAME!" "variant" >nul 2>&1
+        set "_CC_W_DISTRO=0"
+        if /i "!RECEIPT_FIELD_VALUE!"=="distro" set "_CC_W_DISTRO=1"
+        if /i "!LIBSCRIPT_CLI_VARIANT!"=="distro" set "_CC_W_DISTRO=1"
+        if /i "!LIBSCRIPT_VARIANT!"=="distro" set "_CC_W_DISTRO=1"
+        if "!_CC_W_DISTRO!"=="1" (
+            call "!LIBSCRIPT_ROOT_DIR!\engine\common\variant_resolver.cmd" :libscript_resolve_distro_paths "!PACKAGE_NAME!" "" "" "!VERSION!" >nul 2>&1
+            if not "!DISTRO_BIN_DIR!"=="" (
+                for %%B in ("!PACKAGE_NAME!" node python python3 psql postgres redis-server valkey-server mysqld mariadbd nginx caddy httpd) do (
+                    for %%X in (exe cmd bat) do (
+                        if exist "!DISTRO_BIN_DIR!\%%~B.%%X" (
+                            set "STACK=!_CC_W_ST!"
+                            echo.!DISTRO_BIN_DIR!\%%~B.%%X
+                            exit /b 0
+                        )
+                    )
+                    if exist "!DISTRO_BIN_DIR!\%%~B" if not exist "!DISTRO_BIN_DIR!\%%~B\*" (
+                        set "STACK=!_CC_W_ST!"
+                        echo.!DISTRO_BIN_DIR!\%%~B
+                        exit /b 0
+                    )
+                )
+            )
+        )
+        set "STACK=!_CC_W_ST!"
     )
     where "!PACKAGE_NAME!" 2>nul
     exit /b !errorlevel!

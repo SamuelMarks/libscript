@@ -1,6 +1,10 @@
 /**
- * @file stl_suite.cpp
- * @brief C++20 STL header and explicit template instantiation benchmark workload (Experiment 1).
+ * ## Overview
+ * C++20 STL header, explicit template instantiation, and coroutine frontend
+ * compilation benchmark workload (Experiment 1).
+ *
+ * ## Usage
+ * Compiled by the edgcpp-backends benchmark harness (`c++ -std=c++20 stl_suite.cpp`).
  */
 
 #include <algorithm>
@@ -26,11 +30,19 @@ struct MinimalTask {
   };
 };
 
+/**
+ * ## run_minimal_coro
+ * @brief Sorts an integer vector inside a minimal C++20 coroutine frame.
+ */
 static MinimalTask run_minimal_coro(std::vector<int> &v) {
   std::sort(v.begin(), v.end());
   co_return;
 }
 
+/**
+ * ## main
+ * @brief Exercises instantiated STL containers and minimal C++20 coroutine lowering.
+ */
 int main(int argc, char **argv) {
   (void)argv;
   std::vector<int> vals = {9, 4, 7, 1, argc};

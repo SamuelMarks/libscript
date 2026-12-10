@@ -51,8 +51,14 @@ for arg in "$@"; do
 done
 
 LFS_ROOT="${LIBSCRIPT_ROOT_DIR}/build/lfs"
-ROOTFS="${LFS_ROOT}/rootfs"
-STAMPS_DIR="${LIBSCRIPT_ROOT_DIR}/build/stamps"
+if [ -n "${LIBSCRIPT_TARGET_SYSROOT:-}" ]; then
+  ROOTFS="${LIBSCRIPT_TARGET_SYSROOT%/}"
+  [ -z "$ROOTFS" ] && ROOTFS='/'
+  STAMPS_DIR="${LIBSCRIPT_TARGET_SYSROOT%/}/var/lib/libscript/stamps"
+else
+  ROOTFS="${LFS_ROOT}/rootfs"
+  STAMPS_DIR="${LIBSCRIPT_ROOT_DIR}/build/stamps"
+fi
 
 mkdir -p "$STAMPS_DIR"
 STAMP_BASE="${STAMPS_DIR}/.stamp.lfs_base_system"

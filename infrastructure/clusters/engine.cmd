@@ -202,23 +202,25 @@ if exist "!STATE_FILE!" (
 
 set "_JQ_UP=%TEMP%\ls_topo_up_%RANDOM%_%RANDOM%.jq"
 (
+    echo ^[
+    echo   .node_groups[] as $g ^|
+    echo   range^(0; ^($g.count // $g.replicas // 1^)^) as $i ^|
+    echo   {
+    echo     id: "\($g.name)-\($i|tostring)",
+    echo     group: $g.name,
+    echo     role: ^($g.role // ^(if ^($g.roles // ^[^] ^| index^("leader"^)^) and $i == 0 then "leader" else ^($g.roles[1] // $g.roles[0] // "worker"^) end^)^),
+    echo     state: "HEALTHY",
+    echo     updated_at: $ts
+    echo   }
+    echo ^] as $nodes ^|
     echo {
     echo   topology: .name,
     echo   status: "HEALTHY",
+    echo   active_leader_id: ^(^([ $nodes[] ^| select^(.role == "leader" or .role == "control-plane"^) ][0].id^) // ^($nodes[0].id // null^)^),
     echo   live_mode: ^($live == "1"^),
     echo   updated_at: $ts,
     echo   completed_hooks: ^(["pre_provision","substrate_prep","leader_bootstrap","follower_join","post_cluster"]^),
-    echo   nodes: ^[
-    echo     .node_groups[] as $g ^|
-    echo     range^(0; ^($g.count // $g.replicas // 1^)^) as $i ^|
-    echo     {
-    echo       id: "\($g.name)-\($i|tostring)",
-    echo       group: $g.name,
-    echo       role: ^($g.role // ^(if ^($g.roles // ^[^] ^| index^("leader"^)^) and $i == 0 then "leader" else ^($g.roles[1] // $g.roles[0] // "worker"^) end^)^),
-    echo       state: "HEALTHY",
-    echo       updated_at: $ts
-    echo     }
-    echo   ^]
+    echo   nodes: $nodes
     echo }
 ) > "!_JQ_UP!"
 jq --arg ts "!NOW_UTC!" --arg live "!LIVE_MODE!" -f "!_JQ_UP!" "!TOPO_FILE!" > "!STATE_FILE!.tmp"
@@ -309,19 +311,21 @@ exit /b 0
 :cmd_failover
 call :acquire_lock
 if errorlevel 1 exit /b 1
-set "DEAD_LEADER=!EXTRA_ARG!"
-call "!LIBSCRIPT_ROOT_DIR!\engine\consensus\fence.cmd" "!DEAD_LEADER!" "cloud-api-poweroff" "!STATE_FILE!" >nul
+set "TARGET_NODE=!EXTRA_ARG!"
 set "_JQ_FO=%TEMP%\ls_topo_fo_%RANDOM%_%RANDOM%.jq"
 (
-    echo ^([.nodes[] ^| select^(.id ^^!= $dead and .state == "HEALTHY"^)][0].id // ""^) as $cand ^|
+    echo ^(^(.nodes ^| map^(select^(.id == $target^)^)[0]^) // {}^) as $target_node ^|
+    echo ^(if ^($target_node.role == "leader" or ^($target ^| endswith^("-0"^)^)^) then $target else ^(^([.nodes[] ^| select^(.group == ^($target_node.group // ""^) and .id ^^!= $target and ^(.role == "leader" or ^(.id ^| endswith^("-0"^)^)^)^)][0].id^) // ^(^(.active_leader_id // ""^) ^| select^(. ^^!= "" and . ^^!= $target^)^) // ^([.nodes[] ^| select^(.role == "leader"^)][0].id^) // ""^) end^) as $dead ^|
+    echo ^(if ^($target == $dead^) then ^([.nodes[] ^| select^(.id ^^!= $dead and .state == "HEALTHY" and ^(.role == "follower" or .role == "control-plane" or .group == ^($target_node.group // ""^)^)^)][0].id // [.nodes[] ^| select^(.id ^^!= $dead and .state == "HEALTHY"^)][0].id // ""^) else $target end^) as $cand ^|
     REM wincheck disable=CMD1003
     echo .nodes = ^(.nodes ^| map^(
-    echo   if .id == $cand then .role = "leader" ^| .updated_at = $ts
-    echo   elif .id == $dead then .state = "FENCED" ^| .role = "fenced" ^| .updated_at = $ts
+    echo   if .id == $cand and $cand ^^!= "" then .role = "leader" ^| .state = "HEALTHY" ^| .updated_at = $ts
+    echo   elif .id == $dead and $dead ^^!= "" then .state = "FENCED" ^| .role = "fenced" ^| .updated_at = $ts
     echo   else . end
-    echo ^)^) ^| .updated_at = $ts
+    echo ^)^) ^| ^(if $cand ^^!= "" then .active_leader_id = $cand else . end^) ^| .updated_at = $ts
 ) > "!_JQ_FO!"
-jq --arg dead "!DEAD_LEADER!" --arg ts "!NOW_UTC!" -f "!_JQ_FO!" "!STATE_FILE!" > "!STATE_FILE!.tmp"
+call "!LIBSCRIPT_ROOT_DIR!\engine\consensus\fence.cmd" "!TARGET_NODE!" "cloud-api-poweroff" "!STATE_FILE!" >nul
+jq --arg target "!TARGET_NODE!" --arg ts "!NOW_UTC!" -f "!_JQ_FO!" "!STATE_FILE!" > "!STATE_FILE!.tmp"
 set "_FO_RC=!ERRORLEVEL!"
 del /f /q "!_JQ_FO!" >nul 2>&1
 if "!_FO_RC!" equ "0" move /y "!STATE_FILE!.tmp" "!STATE_FILE!" >nul

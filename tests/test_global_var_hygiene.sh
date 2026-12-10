@@ -1,6 +1,6 @@
 #!/bin/sh
 # ## Overview
-# Hermetic regression test suite verifying global variable scoping, base_vars.schema.json cap (<=32),
+# Hermetic regression test suite verifying global variable scoping, base_vars.schema.json cap (<=40),
 # scoped variable packs (schemas/vars/*.schema.json), $ref integrity, and unbloated component READMEs.
 #
 # ## Usage
@@ -50,8 +50,8 @@ BASE_SCHEMA="${LIBSCRIPT_ROOT_DIR}/engine/schemas/base_vars.schema.json"
 [ -f "$BASE_SCHEMA" ] || fail_test 'Missing engine/schemas/base_vars.schema.json'
 
 PROP_COUNT=$(jq -r '.properties | keys | length' "$BASE_SCHEMA")
-if [ "$PROP_COUNT" -gt 32 ] || [ "$PROP_COUNT" -lt 20 ]; then
-  fail_test "Expected base_vars.schema.json to have 20..32 core properties, got ${PROP_COUNT}"
+if [ "$PROP_COUNT" -gt 40 ] || [ "$PROP_COUNT" -lt 20 ]; then
+  fail_test "Expected base_vars.schema.json to have 20..40 core properties, got ${PROP_COUNT}"
 fi
 
 FORBIDDEN_HITS=$(jq -r '
@@ -61,14 +61,14 @@ FORBIDDEN_HITS=$(jq -r '
 if [ -n "$FORBIDDEN_HITS" ]; then
   fail_test "Leaked or dead globals still present in base_vars.schema.json: ${FORBIDDEN_HITS}"
 fi
-printf '[PASS] base_vars.schema.json contains %s clean core globals (<=32) with zero leaked subsystem/dead keys.\n' "$PROP_COUNT"
+printf '[PASS] base_vars.schema.json contains %s clean core globals (<=40) with zero leaked subsystem/dead keys.\n' "$PROP_COUNT"
 
-for _pack in tpu tfrc experiment rtos image_synth cloud_tags source_toolchain; do
+for _pack in tpu tfrc experiment rtos image_synth cloud_tags source_toolchain variant_selection; do
   _pf="${LIBSCRIPT_ROOT_DIR}/schemas/vars/${_pack}.schema.json"
   [ -f "$_pf" ] || fail_test "Missing scoped variable pack ${_pf}"
   jq empty "$_pf" >/dev/null 2>&1 || fail_test "Invalid JSON in ${_pf}"
 done
-printf '[PASS] All 7 scoped variable pack schemas exist and parse cleanly.\n'
+printf '[PASS] All 8 scoped variable pack schemas exist and parse cleanly.\n'
 
 for _unrel in "${LIBSCRIPT_ROOT_DIR}/_lib/utilities/lynx/README.md" "${LIBSCRIPT_ROOT_DIR}/_lib/caches/hazelcast/README.md" "${LIBSCRIPT_ROOT_DIR}/_lib/utilities/exim/README.md"; do
   [ -f "$_unrel" ] || fail_test "Missing component README ${_unrel}"

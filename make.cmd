@@ -171,12 +171,18 @@ exit /b %ERRORLEVEL%
 :: Runs the 10 canary components across all 6 Vagrant OS VMs.
 :test_canary_6os
 call "%LIBSCRIPT_ROOT_DIR%\tests\run_omnios_tests.cmd" jq curl sqlite c cmake nodejs python rust postgres nginx
+if errorlevel 1 exit /b 1
 call "%LIBSCRIPT_ROOT_DIR%\tests\run_alpine_tests.cmd" jq curl sqlite c cmake nodejs python rust postgres nginx
+if errorlevel 1 exit /b 1
 call "%LIBSCRIPT_ROOT_DIR%\tests\run_debian_tests.cmd" jq curl sqlite c cmake nodejs python rust postgres nginx
+if errorlevel 1 exit /b 1
 call "%LIBSCRIPT_ROOT_DIR%\tests\run_rockylinux_tests.cmd" jq curl sqlite c cmake nodejs python rust postgres nginx
+if errorlevel 1 exit /b 1
 call "%LIBSCRIPT_ROOT_DIR%\tests\run_freebsd_tests.cmd" jq curl sqlite c cmake nodejs python rust postgres nginx
+if errorlevel 1 exit /b 1
 call "%LIBSCRIPT_ROOT_DIR%\tests\run_windows_tests.cmd" jq curl sqlite c cmake nodejs python rust postgres nginx
-exit /b %ERRORLEVEL%
+if errorlevel 1 exit /b 1
+exit /b 0
 
 :: ## test_matrix_6os
 :: Runs the full Vagrant 6-OS test matrix.

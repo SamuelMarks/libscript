@@ -4,14 +4,14 @@
 # ## Usage
 # ./experiments/_common/vagrant_substrate.sh <resolve-os|resolve-provider|provision|boot|snapshot-ensure|snapshot-restore|assert-clean|exec|upload|download|teardown> [args...]
 set -feu
-_vs_caller_this="${THIS_FILE:-}"; _vs_caller_dir="${SCRIPT_DIR:-}"
+_vs_caller_this="${THIS_FILE:-}"; _vs_caller_dir="${SCRIPT_DIR:-}"; _vs_was_sourced=0
 if [ "${SCRIPT_NAME-}" ]; then
-  THIS_FILE="${SCRIPT_NAME}"
+  THIS_FILE="${SCRIPT_NAME}"; _vs_was_sourced=1
 elif [ "${BASH_SOURCE-}" ]; then
-  THIS_FILE="${BASH_SOURCE}"
+  THIS_FILE="${BASH_SOURCE}"; [ "${THIS_FILE}" != "${0}" ] && _vs_was_sourced=1
 elif [ "${ZSH_VERSION-}" ]; then
   # shellcheck disable=SC2296
-  THIS_FILE="${(%):-%x}"
+  THIS_FILE="${(%):-%x}"; [ "${THIS_FILE}" != "${0}" ] && _vs_was_sourced=1
 else
   THIS_FILE="${0}"
 fi
@@ -19,12 +19,14 @@ case "${STACK+x}" in
   *':'"${THIS_FILE}"':'*)
     printf '[STOP]     processing "%s"\n' "${THIS_FILE}" >&2
     if [ -n "$_vs_caller_this" ]; then THIS_FILE="$_vs_caller_this"; fi; if [ -n "$_vs_caller_dir" ]; then SCRIPT_DIR="$_vs_caller_dir"; fi
-    unset SCRIPT_NAME || true; if (return 0 2>/dev/null); then return; else exit 0; fi ;;
+    unset SCRIPT_NAME _vs_caller_this _vs_caller_dir _vs_was_sourced || true; if (return 0 2>/dev/null); then return; else exit 0; fi ;;
   *) printf '[CONTINUE] processing "%s"\n' "${THIS_FILE}" >&2 ;;
 esac
 export STACK="${STACK:-}${THIS_FILE}"':'
 SCRIPT_DIR=$(cd -- "$(dirname -- "${THIS_FILE}")" && pwd)
 : "${LIBSCRIPT_ROOT_DIR:=$(d="$SCRIPT_DIR"; while [ ! -f "$d/libscript.sh" ]; do n="${d%/*}"; [ -z "$n" ] && n="/"; [ "$d" = "$n" ] && break; d="$n"; done; printf '%s\n' "$d")}"
+_vs_self_this="${THIS_FILE}"
+_vs_self_dir="${SCRIPT_DIR}"
 
 for _vs_lib in 'engine/common/os_info.sh' 'engine/common/pkg_mgr.sh'; do
   SCRIPT_NAME="${LIBSCRIPT_ROOT_DIR}/${_vs_lib}"
@@ -33,6 +35,8 @@ for _vs_lib in 'engine/common/os_info.sh' 'engine/common/pkg_mgr.sh'; do
   . "$SCRIPT_NAME"
 done
 unset SCRIPT_NAME || true
+THIS_FILE="${_vs_self_this}"
+SCRIPT_DIR="${_vs_self_dir}"
 
 # ## vs_resolve_target_os
 # Normalizes shorthand OS names into canonical Bento box OS slugs while preserving explicit slugs.
@@ -456,12 +460,13 @@ vs_cli_main() {
   esac
 }
 
-if (return 0 2>/dev/null); then
-  STACK="${STACK%"${THIS_FILE}":}"
+if [ "${_vs_was_sourced}" = '1' ]; then
+  STACK="${STACK%"${_vs_self_this}":}"
   export STACK
   if [ -n "$_vs_caller_this" ]; then THIS_FILE="$_vs_caller_this"; fi
   if [ -n "$_vs_caller_dir" ]; then SCRIPT_DIR="$_vs_caller_dir"; fi
-  unset _vs_caller_this _vs_caller_dir || true
+  unset _vs_caller_this _vs_caller_dir _vs_was_sourced _vs_self_this _vs_self_dir || true
 else
+  unset _vs_caller_this _vs_caller_dir _vs_was_sourced _vs_self_this _vs_self_dir || true
   vs_cli_main "$@"
 fi

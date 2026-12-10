@@ -75,7 +75,7 @@ exit /b 0
 :: ## action_ls_remote
 :: Lists upstream release versions available for download.
 :action_ls_remote
-git ls-remote --tags "https://github.com/linode/linode-cli" 2^>nul ^| findstr /R "[0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*"
+git ls-remote --tags "https://github.com/linode/linode-cli" 2>nul | findstr /R "[0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*"
 exit /b 0
 
 :: ## action_use

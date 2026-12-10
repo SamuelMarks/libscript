@@ -50,8 +50,11 @@ VERSION="${EDGCPP_VERSION:-${VERSION:-7.0.2}}"
 # ## resolve_latest_edgcpp_release
 # Queries the GitHub Releases API for the latest SamuelMarks/edgcpp-compiler tag when EDGCPP_CHECK_LATEST=1 and LIBSCRIPT_OFFLINE!=1, falling back to 7.0.2.
 resolve_latest_edgcpp_release() {
-  if [ "${EDGCPP_CHECK_LATEST:-0}" = "1" ] && [ "${LIBSCRIPT_OFFLINE:-0}" != "1" ] && command -v curl >/dev/null 2>&1; then
-    _api_tag="$(curl -fsSL --connect-timeout 5 "https://api.github.com/repos/SamuelMarks/edgcpp-compiler/releases/latest" 2>/dev/null | grep '"tag_name"' | head -n 1 | sed 's/.*"tag_name"[[:space:]]*:[[:space:]]*"v\{0,1\}\([^"]*\)".*/\1/' || true)"
+  if [ "${EDGCPP_CHECK_LATEST:-0}" = '1' ] && [ "${LIBSCRIPT_OFFLINE:-0}" != '1' ]; then
+    _api_tag="$(libscript_fetch_stdout 'https://api.github.com/repos/SamuelMarks/edgcpp-compiler/releases/latest' | grep '"tag_name"' | head -n 1 | sed 's/.*"tag_name"[[:space:]]*:[[:space:]]*"v\{0,1\}\([^"]*\)".*/\1/' || true)"
+    if [ -z "${_api_tag}" ]; then
+      _api_tag="$(libscript_resolve_github_latest 'SamuelMarks/edgcpp-compiler' 'v7.0.2' | sed 's/^v//')"
+    fi
     if [ -n "${_api_tag}" ]; then
       printf '%s\n' "${_api_tag}"
       return 0

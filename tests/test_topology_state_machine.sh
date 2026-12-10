@@ -40,7 +40,11 @@ trap cleanup_tsm_test EXIT INT TERM
 
 for TOPO_NAME in valkey-cluster postgres-ha redis-cluster k0s-ha minio-distributed mesos-marathon-ha k8s-marathon-paas; do
   export LIBSCRIPT_TOPOLOGY_STATE_FILE="${TSM_TMP}/${TOPO_NAME}.state.json"
-  TOPO_CLI="${LIBSCRIPT_ROOT_DIR}/topologies/${TOPO_NAME}/cli.sh"
+  if [ -f "${LIBSCRIPT_ROOT_DIR}/workloads/constellations/${TOPO_NAME}/cli.sh" ]; then
+    TOPO_CLI="${LIBSCRIPT_ROOT_DIR}/workloads/constellations/${TOPO_NAME}/cli.sh"
+  else
+    TOPO_CLI="${LIBSCRIPT_ROOT_DIR}/infrastructure/clusters/${TOPO_NAME}/cli.sh"
+  fi
   unset SCRIPT_NAME || true
   sh "$TOPO_CLI" up >/dev/null
   unset SCRIPT_NAME || true

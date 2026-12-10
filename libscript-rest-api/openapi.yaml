@@ -98,6 +98,33 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthorized"
 
+  /api/v1/health:
+    get:
+      tags:
+        - System
+      summary: Unauthenticated daemon liveness and OpenAPI contract version check
+      operationId: getHealth
+      security: []
+      responses:
+        "200":
+          description: Daemon liveness confirmation
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, service, openapi]
+                properties:
+                  status:
+                    type: string
+                    enum: [ok]
+                    description: Health probe state
+                  service:
+                    type: string
+                    description: Canonical service name (libscript-rest-api)
+                  openapi:
+                    type: string
+                    description: Supported OpenAPI specification version (3.2.0)
+
   /api/v1/status:
     get:
       tags:
@@ -2033,6 +2060,41 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/JobReference"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+
+  /api/v1/infrastructure:
+    post:
+      tags:
+        - Resources
+      summary:
+        Dispatch T4 cloud IaaS, marketplace, or cluster substrate action (versioned /api/v1 alias)
+      operationId: dispatchApiV1Infrastructure
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action, target]
+              properties:
+                action:
+                  type: string
+                  description: Infrastructure action verb
+                target:
+                  type: string
+                  description: Target topology or substrate manifest identifier
+      responses:
+        "202":
+          description: Infrastructure job dispatched
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JobReference"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
 
   /v1/workloads:
     post:
@@ -2059,6 +2121,42 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/JobReference"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+
+  /api/v1/workloads:
+    post:
+      tags:
+        - Stack
+      summary:
+        Dispatch T5 workload payload, multi-service stack, or HA constellation action (versioned
+        /api/v1 alias)
+      operationId: dispatchApiV1Workloads
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action, target]
+              properties:
+                action:
+                  type: string
+                  description: Workload lifecycle action verb
+                target:
+                  type: string
+                  description: Target workload or stack manifest identifier
+      responses:
+        "202":
+          description: Workload job dispatched
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JobReference"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
 
   /v1/traits:
     post:
@@ -2180,7 +2278,7 @@ components:
           description: The generated bearer token
         token_type:
           type: string
-          example: Bearer
+          examples: [Bearer]
         expires_in:
           type: integer
           description: Expiry time in seconds
@@ -2250,12 +2348,14 @@ components:
         job_id:
           type: string
           format: uuid
+        endpoint:
+          type: string
+          description: Originating API endpoint that queued the job
         status:
           type: string
-          enum: [pending, running, completed, failed, terminated]
+          enum: [queued, pending, running, succeeded, completed, failed, terminated]
         exit_code:
-          type: integer
-          nullable: true
+          type: [integer, "null"]
         stdout_tail:
           type: array
           items:
@@ -2268,9 +2368,8 @@ components:
           type: string
           format: date-time
         finished_at:
-          type: string
+          type: [string, "null"]
           format: date-time
-          nullable: true
 
     Component:
       type: object
@@ -2445,8 +2544,7 @@ components:
           enum: [active, inactive, failed, unknown]
           description: Status according to the OS init system (systemd/Windows Services)
         pid:
-          type: integer
-          nullable: true
+          type: [integer, "null"]
 
     ServiceActionRequest:
       type: object

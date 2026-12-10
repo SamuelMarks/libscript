@@ -54,6 +54,54 @@ set "ACTION=%~2"
 if "%COMP%"=="" exit /b 1
 if "%ACTION%"=="" exit /b 1
 
+set "HOOK_TEMPLATE="
+set "HOOK_OUTPUT="
+set "HOOK_TENANT=%LIBSCRIPT_TENANT_ID%"
+if "!HOOK_TENANT!"=="" set "HOOK_TENANT=default"
+set "HOOK_DB_NAME="
+set "HOOK_DB_USER="
+set "HOOK_SECRETS_FILE="
+set "HOOK_SYSROOT=%LIBSCRIPT_TARGET_SYSROOT%"
+set "HOOK_ROLE=standalone"
+set "HOOK_REMOTE_HOST="
+set "HOOK_POS1="
+
+shift
+shift
+goto :parse_hook_args
+
+:: ## parse_hook_args
+:: Parses optional hook flags (--template, --output, --tenant, --db-name, --db-user, --secrets-file, --sysroot, --role) and positional arguments.
+:parse_hook_args
+if "%~1"=="" goto :dispatch_hook
+set "_HA=%~1"
+if /i "!_HA:~0,11!"=="--template=" ( set "HOOK_TEMPLATE=!_HA:~11!" & shift & goto :parse_hook_args )
+if /i "!_HA!"=="--template" ( set "HOOK_TEMPLATE=%~2" & shift & shift & goto :parse_hook_args )
+if /i "!_HA:~0,9!"=="--output=" ( set "HOOK_OUTPUT=!_HA:~9!" & shift & goto :parse_hook_args )
+if /i "!_HA!"=="--output" ( set "HOOK_OUTPUT=%~2" & shift & shift & goto :parse_hook_args )
+if /i "!_HA:~0,9!"=="--tenant=" ( set "HOOK_TENANT=!_HA:~9!" & shift & goto :parse_hook_args )
+if /i "!_HA!"=="--tenant" ( set "HOOK_TENANT=%~2" & shift & shift & goto :parse_hook_args )
+if /i "!_HA:~0,10!"=="--db-name=" ( set "HOOK_DB_NAME=!_HA:~10!" & shift & goto :parse_hook_args )
+if /i "!_HA!"=="--db-name" ( set "HOOK_DB_NAME=%~2" & shift & shift & goto :parse_hook_args )
+if /i "!_HA:~0,10!"=="--db-user=" ( set "HOOK_DB_USER=!_HA:~10!" & shift & goto :parse_hook_args )
+if /i "!_HA!"=="--db-user" ( set "HOOK_DB_USER=%~2" & shift & shift & goto :parse_hook_args )
+if /i "!_HA:~0,15!"=="--secrets-file=" ( set "HOOK_SECRETS_FILE=!_HA:~15!" & shift & goto :parse_hook_args )
+if /i "!_HA!"=="--secrets-file" ( set "HOOK_SECRETS_FILE=%~2" & shift & shift & goto :parse_hook_args )
+if /i "!_HA:~0,10!"=="--sysroot=" ( set "HOOK_SYSROOT=!_HA:~10!" & shift & goto :parse_hook_args )
+if /i "!_HA!"=="--sysroot" ( set "HOOK_SYSROOT=%~2" & shift & shift & goto :parse_hook_args )
+if /i "!_HA:~0,7!"=="--role=" ( set "HOOK_ROLE=!_HA:~7!" & shift & goto :parse_hook_args )
+if /i "!_HA!"=="--role" ( set "HOOK_ROLE=%~2" & shift & shift & goto :parse_hook_args )
+if /i "!_HA:~0,14!"=="--remote-host=" ( set "HOOK_REMOTE_HOST=!_HA:~14!" & shift & goto :parse_hook_args )
+if /i "!_HA!"=="--remote-host" ( set "HOOK_REMOTE_HOST=%~2" & shift & shift & goto :parse_hook_args )
+if not "!_HA:~0,1!"=="-" (
+    if "!HOOK_POS1!"=="" set "HOOK_POS1=!_HA!"
+)
+shift
+goto :parse_hook_args
+
+:: ## dispatch_hook
+:: Dispatches the parsed hook invocation to the matching handler label.
+:dispatch_hook
 if "%ACTION%"=="configure" goto :hook_configure
 if "%ACTION%"=="probe" goto :hook_probe
 if "%ACTION%"=="announce" goto :hook_announce
@@ -73,29 +121,55 @@ echo [ERROR] Unknown hook action: %ACTION% 1>&2
 exit /b 1
 
 :: ## hook_configure
-:: Renders component configuration templates using envsubst_safe.cmd.
+:: Renders component configuration templates using envsubst_safe.cmd and records sysroot role metadata.
 :hook_configure
-if exist "!LIBSCRIPT_ROOT_DIR!\engine\common\hw_tune.cmd" (
-    call "!LIBSCRIPT_ROOT_DIR!\engine\common\hw_tune.cmd" :libscript_apply_hardware_tuning "%COMP%"
+if not "!HOOK_SECRETS_FILE!"=="" if exist "!HOOK_SECRETS_FILE!" (
+    for /f "usebackq tokens=1* delims==" %%A in ("!HOOK_SECRETS_FILE!") do (
+        set "_HS_K=%%A"
+        if not "!_HS_K!"=="" if not "!_HS_K:~0,1!"=="#" (
+            if not defined %%A set "%%A=%%~B"
+        )
+    )
 )
-echo {"component":"%COMP%","action":"configure","status":"configured"}
+if not "!HOOK_TEMPLATE!"=="" if not "!HOOK_OUTPUT!"=="" if exist "!HOOK_TEMPLATE!" (
+    for %%O in ("!HOOK_OUTPUT!") do if not "%%~dpO"=="" if not exist "%%~dpO" mkdir "%%~dpO"
+    set "STACK="
+    call "!LIBSCRIPT_ROOT_DIR!\engine\common\envsubst_safe.cmd" "!HOOK_TEMPLATE!" "!HOOK_OUTPUT!"
+)
+if not "!HOOK_SYSROOT!"=="" if not "!HOOK_SYSROOT!"=="/" if not "!HOOK_SYSROOT!"=="\" (
+    set "_HC_STATE_DIR=!HOOK_SYSROOT!\etc\libscript\!COMP!"
+    if not exist "!_HC_STATE_DIR!" mkdir "!_HC_STATE_DIR!"
+    (
+        echo # BEGIN libscript-managed: !COMP!
+        echo ROLE=!HOOK_ROLE!
+        echo COMPONENT=!COMP!
+        echo # END libscript-managed: !COMP!
+    ) > "!_HC_STATE_DIR!\role.conf"
+)
+if exist "!LIBSCRIPT_ROOT_DIR!\engine\common\hw_tune.cmd" (
+    set "STACK="
+    call "!LIBSCRIPT_ROOT_DIR!\engine\common\hw_tune.cmd" :libscript_apply_hardware_tuning "%COMP%" "!HOOK_SYSROOT!"
+)
+echo {"component":"%COMP%","action":"configure","role":"!HOOK_ROLE!","status":"configured"}
 exit /b 0
 
 :: ## hook_probe
 :: Executes startup, liveness, or readiness probes with deterministic exit codes.
 :hook_probe
-set "SUBCMD=%~3"
-if "%SUBCMD%"=="" set "SUBCMD=readiness"
+set "SUBCMD=!HOOK_POS1!"
+if "!SUBCMD!"=="" set "SUBCMD=readiness"
 if not "%LIBSCRIPT_PROBE_FORCE_CODE%"=="" exit /b %LIBSCRIPT_PROBE_FORCE_CODE%
-if "%SUBCMD%"=="startup" goto :probe_ok
-if "%SUBCMD%"=="liveness" goto :probe_ok
-if "%SUBCMD%"=="readiness" goto :probe_ok
+if "!SUBCMD!"=="startup" goto :probe_ok
+if "!SUBCMD!"=="liveness" goto :probe_ok
+if "!SUBCMD!"=="readiness" goto :probe_ok
 exit /b 2
 
 :: ## probe_ok
 :: Emits healthy probe JSON and exits 0.
 :probe_ok
-echo {"component":"%COMP%","probe":"%SUBCMD%","status":"healthy"}
+set "_HP_HOST=!HOOK_REMOTE_HOST!"
+if "!_HP_HOST!"=="" set "_HP_HOST=local"
+echo {"component":"%COMP%","probe":"!SUBCMD!","status":"healthy","remote_host":"!_HP_HOST!"}
 exit /b 0
 
 :: ## hook_announce
@@ -114,13 +188,19 @@ if "%COMP%"=="nginx" (set "PORT=80" & set "PROTO=http" & set "VIS=public")
 if "%COMP%"=="caddy" (set "PORT=80" & set "PROTO=http" & set "VIS=public")
 if "%COMP%"=="httpd" (set "PORT=80" & set "PROTO=http" & set "VIS=public")
 if "%COMP%"=="iis" (set "PORT=80" & set "PROTO=http" & set "VIS=public")
+if "%COMP%"=="sqlite" (set "PORT=0" & set "PROTO=local")
+if "%COMP%"=="duckdb" (set "PORT=0" & set "PROTO=local")
 echo {"component":"%COMP%","interface":"0.0.0.0","port":!PORT!,"protocol":"!PROTO!","visibility":"!VIS!","health_probe":"probe://%COMP%/readiness"}
 exit /b 0
 
 :: ## hook_log_stream
-:: Emits structured JSON listing active log files and EventLog identifiers.
+:: Emits structured JSON listing active log files and EventLog identifiers with escaped backslashes.
 :hook_log_stream
-echo {"component":"%COMP%","log_files":["C:\ProgramData\libscript\%COMP%\%COMP%.log"],"event_log":"LibScript-%COMP%","format":"json"}
+set "_HLS_BASE=C:\ProgramData\libscript"
+if not "!HOOK_SYSROOT!"=="" if not "!HOOK_SYSROOT!"=="/" if not "!HOOK_SYSROOT!"=="\" set "_HLS_BASE=!HOOK_SYSROOT!\ProgramData\libscript"
+set "_HLS_PATH=!_HLS_BASE!\%COMP%\%COMP%.log"
+set "_HLS_ESC=!_HLS_PATH:\=\\!"
+echo {"component":"%COMP%","log_files":["!_HLS_ESC!"],"event_log":"LibScript-%COMP%","format":"json"}
 exit /b 0
 
 :: ## hook_metrics
@@ -163,30 +243,50 @@ exit /b 0
 :: Idempotently provisions a logical multi-tenant schema or virtual host.
 :hook_provision_tenant
 if "%LIBSCRIPT_REMOTE_STRATEGY%"=="remote" (
-    echo {"component":"%COMP%","action":"provision_tenant","strategy":"remote","status":"bypassed_local_ddl"}
+    echo {"component":"%COMP%","tenant":"!HOOK_TENANT!","action":"provision_tenant","strategy":"remote","status":"bypassed_local_ddl"}
     exit /b 0
 )
-echo {"component":"%COMP%","action":"provision_tenant","status":"provisioned"}
+set "_HPT_DB=!HOOK_DB_NAME!"
+if "!_HPT_DB!"=="" set "_HPT_DB=!HOOK_TENANT!_db"
+set "_HPT_USER=!HOOK_DB_USER!"
+if "!_HPT_USER!"=="" set "_HPT_USER=!HOOK_TENANT!_user"
+if not "!HOOK_SYSROOT!"=="" if not "!HOOK_SYSROOT!"=="/" if not "!HOOK_SYSROOT!"=="\" (
+    set "_HPT_DIR=!HOOK_SYSROOT!\etc\libscript\tenants\!COMP!"
+    if not exist "!_HPT_DIR!" mkdir "!_HPT_DIR!"
+    set "_HPT_FILE=!_HPT_DIR!\tenants.conf"
+    if not exist "!_HPT_FILE!" type nul > "!_HPT_FILE!"
+    findstr /B /C:"# BEGIN libscript-managed: !HOOK_TENANT!" "!_HPT_FILE!" >nul 2>&1
+    if errorlevel 1 (
+        (
+            echo # BEGIN libscript-managed: !HOOK_TENANT!
+            echo TENANT_ID=!HOOK_TENANT!
+            echo DB_NAME=!_HPT_DB!
+            echo DB_USER=!_HPT_USER!
+            echo # END libscript-managed: !HOOK_TENANT!
+        ) >> "!_HPT_FILE!"
+    )
+)
+echo {"component":"%COMP%","tenant":"!HOOK_TENANT!","db_name":"!_HPT_DB!","db_user":"!_HPT_USER!","action":"provision_tenant","status":"provisioned"}
 exit /b 0
 
 :: ## hook_deprovision_tenant
 :: Idempotently removes a single tenant's schema or virtual host while preserving peer tenants.
 :hook_deprovision_tenant
 if "%LIBSCRIPT_REMOTE_STRATEGY%"=="remote" (
-    echo {"component":"%COMP%","action":"deprovision_tenant","strategy":"remote","status":"bypassed_local_ddl"}
+    echo {"component":"%COMP%","tenant":"!HOOK_TENANT!","action":"deprovision_tenant","strategy":"remote","status":"bypassed_local_ddl"}
     exit /b 0
 )
-echo {"component":"%COMP%","action":"deprovision_tenant","status":"deprovisioned"}
+echo {"component":"%COMP%","tenant":"!HOOK_TENANT!","action":"deprovision_tenant","status":"deprovisioned"}
 exit /b 0
 
 :: ## hook_backup_tenant
 :: Exports a logical tenant-scoped dump.
 :hook_backup_tenant
-echo {"component":"%COMP%","action":"backup_tenant","status":"ok"}
+echo {"component":"%COMP%","tenant":"!HOOK_TENANT!","action":"backup_tenant","status":"ok"}
 exit /b 0
 
 :: ## hook_restore_tenant
 :: Restores a logical tenant-scoped dump.
 :hook_restore_tenant
-echo {"component":"%COMP%","action":"restore_tenant","status":"ok"}
+echo {"component":"%COMP%","tenant":"!HOOK_TENANT!","action":"restore_tenant","status":"ok"}
 exit /b 0

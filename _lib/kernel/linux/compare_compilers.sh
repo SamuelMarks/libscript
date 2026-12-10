@@ -143,8 +143,9 @@ evaluate_kernel_compiler() {
   unset SCRIPT_NAME || true
   EDGCPP_BACKEND_MODE="${_eval_be}" LINUX_VERSION="${_eval_kver}" LINUX_CONFIG_TARGET="${KCONFIG_TARGET}" LINUX_BUILD_TOOLCHAIN="${_cc_id}" LINUX_COMPILER="${_cc_id}" "${KERNEL_COMP_DIR}/setup.sh" compile || _build_rc=$?
 
-  _kdir="${LIBSCRIPT_ROOT_DIR}/build/kernel/${_safe_cc_id}-${_eval_kver}-${KCONFIG_TARGET}"
-  _logdir="${LIBSCRIPT_ROOT_DIR}/build/kernel/logs/${_safe_cc_id}-${_eval_kver}-${KCONFIG_TARGET}"
+  _kcc_build="${LIBSCRIPT_BUILD_DIR:-${LIBSCRIPT_ROOT_DIR}/build}"
+  _kdir="${_kcc_build}/kernel/${_safe_cc_id}-${_eval_kver}-${KCONFIG_TARGET}"
+  _logdir="${_kcc_build}/kernel/logs/${_safe_cc_id}-${_eval_kver}-${KCONFIG_TARGET}"
   _metrics="${_kdir}/build-metrics.json"
   _smap="${_kdir}/System.map"
   _kcfg="${_kdir}/.config"
@@ -226,8 +227,9 @@ evaluate_kernel_compiler() {
 EOF
 }
 
-mkdir -p "${LIBSCRIPT_ROOT_DIR}/build"
-REPORT_JSON="${LIBSCRIPT_ROOT_DIR}/build/kernel-compiler-comparison.json"
+_KCC_BUILD_DIR="${LIBSCRIPT_BUILD_DIR:-${LIBSCRIPT_ROOT_DIR}/build}"
+mkdir -p "${_KCC_BUILD_DIR}"
+REPORT_JSON="${_KCC_BUILD_DIR}/kernel-compiler-comparison.json"
 K_TABLE_FILE="${TMPDIR:-/tmp}/kernel_cc_table_$$"
 K_JSON_FILE="${TMPDIR:-/tmp}/kernel_cc_json_$$"
 : > "${K_TABLE_FILE}"
@@ -273,8 +275,8 @@ rm -f "${K_TABLE_FILE}" "${K_JSON_FILE}"
 
 if [ "${UNEXPECTED_FAILURES}" -gt 0 ]; then
   printf '\n=== ACTIONABLE EDGCPP / KERNEL COMPILER FAILURE REPORT (%s unexpected failure(s)) ===\n' "${UNEXPECTED_FAILURES}" >&2
-  if [ -s "${LIBSCRIPT_ROOT_DIR}/build/kernel/logs/edgcpp-failures.log" ]; then
-    cat "${LIBSCRIPT_ROOT_DIR}/build/kernel/logs/edgcpp-failures.log" >&2
+  if [ -s "${_KCC_BUILD_DIR}/kernel/logs/edgcpp-failures.log" ]; then
+    cat "${_KCC_BUILD_DIR}/kernel/logs/edgcpp-failures.log" >&2
   fi
   exit 1
 fi

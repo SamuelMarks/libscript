@@ -111,7 +111,13 @@ if /i "!_RSU_BARE!"=="mariadb" (
     if not errorlevel 1 ( set "_SVC_NAME=MariaDB" & exit /b 0 )
 )
 if /i "!_RSU_BARE!"=="redis" (
-    for %%S in (Redis Memurai) do (
+    for %%S in (Redis Memurai Valkey) do (
+        sc.exe query "%%S" >nul 2>&1
+        if not errorlevel 1 ( set "_SVC_NAME=%%S" & exit /b 0 )
+    )
+)
+if /i "!_RSU_BARE!"=="valkey" (
+    for %%S in (Valkey valkey-server Redis Memurai) do (
         sc.exe query "%%S" >nul 2>&1
         if not errorlevel 1 ( set "_SVC_NAME=%%S" & exit /b 0 )
     )
@@ -121,8 +127,22 @@ if /i "!_RSU_BARE!"=="rabbitmq" (
     if not errorlevel 1 ( set "_SVC_NAME=RabbitMQ" & exit /b 0 )
 )
 if /i "!_RSU_BARE!"=="httpd" (
-    sc.exe query "Apache2.4" >nul 2>&1
-    if not errorlevel 1 ( set "_SVC_NAME=Apache2.4" & exit /b 0 )
+    for %%S in (Apache2.4 Apache2 Apache httpd) do (
+        sc.exe query "%%S" >nul 2>&1
+        if not errorlevel 1 ( set "_SVC_NAME=%%S" & exit /b 0 )
+    )
+)
+if /i "!_RSU_BARE!"=="apache" (
+    for %%S in (Apache2.4 Apache2 Apache httpd) do (
+        sc.exe query "%%S" >nul 2>&1
+        if not errorlevel 1 ( set "_SVC_NAME=%%S" & exit /b 0 )
+    )
+)
+if /i "!_RSU_BARE!"=="apache2" (
+    for %%S in (Apache2.4 Apache2 Apache httpd) do (
+        sc.exe query "%%S" >nul 2>&1
+        if not errorlevel 1 ( set "_SVC_NAME=%%S" & exit /b 0 )
+    )
 )
 exit /b 0
 

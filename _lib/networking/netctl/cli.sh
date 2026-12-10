@@ -123,7 +123,7 @@ netctl_restore_persisted_cert() {
     for _rpc_sub in accounts archive renewal; do
       if [ -d "${_rpc_store}/letsencrypt/${_rpc_sub}" ] && [ ! -d "${_le_etc}/${_rpc_sub}" ]; then
         mkdir -p "${_le_etc}" 2>/dev/null || priv mkdir -p "${_le_etc}" 2>/dev/null || true
-        cp -a "${_rpc_store}/letsencrypt/${_rpc_sub}" "${_le_etc}/" 2>/dev/null || priv cp -a "${_rpc_store}/letsencrypt/${_rpc_sub}" "${_le_etc}/" 2>/dev/null || true
+        cp -pRP "${_rpc_store}/letsencrypt/${_rpc_sub}" "${_le_etc}/" 2>/dev/null || priv cp -pRP "${_rpc_store}/letsencrypt/${_rpc_sub}" "${_le_etc}/" 2>/dev/null || true
       fi
     done
   fi
@@ -180,7 +180,7 @@ netctl_persist_cert_readonly() {
     mkdir -p "${_pcr_store}/letsencrypt" 2>/dev/null || priv mkdir -p "${_pcr_store}/letsencrypt" 2>/dev/null || true
     for _pcr_sub in accounts archive renewal; do
       if [ -d "${_pcr_le_etc}/${_pcr_sub}" ]; then
-        cp -a "${_pcr_le_etc}/${_pcr_sub}" "${_pcr_store}/letsencrypt/" 2>/dev/null || priv cp -a "${_pcr_le_etc}/${_pcr_sub}" "${_pcr_store}/letsencrypt/" 2>/dev/null || true
+        cp -pRP "${_pcr_le_etc}/${_pcr_sub}" "${_pcr_store}/letsencrypt/" 2>/dev/null || priv cp -pRP "${_pcr_le_etc}/${_pcr_sub}" "${_pcr_store}/letsencrypt/" 2>/dev/null || true
       fi
     done
   fi

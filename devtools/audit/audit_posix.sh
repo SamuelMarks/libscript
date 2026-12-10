@@ -139,7 +139,7 @@ _audit_posix_sh_chunk() {
         errs++
       }
       if (has_nonposix_flag && prev_f !~ /(audit_posix\.sh|audit_standards\.sh|\.tpl)$/) {
-        print "[FAIL] [" prev_f "] Non-POSIX GNU flag (`ps -q`, `sed -r`, `grep -P`, `find -executable`, or `find -quit`) detected"
+        print "[FAIL] [" prev_f "] Non-POSIX GNU flag (`ps -q`, `sed -r`, `grep -P`, `cp -a`, `head -c`, `test -nt`, `find -executable`, or `find -quit`) detected"
         errs++
       }
       if (has_crlf) {
@@ -231,7 +231,8 @@ _audit_posix_sh_chunk() {
         }
         if (is_env_sh && $0 ~ /\$HOME([^A-Za-z0-9_]|$)|(\$\{HOME\})/) has_unguarded_home = 1
         if ($0 !~ /(jq[[:space:]]|awk[[:space:]])/ && $0 ~ /(^|[[:space:];|&(])\[[[:space:]]+(!?[[:space:]]*)?["\x27$A-Za-z0-9_.\/:-]+[[:space:]]+==[[:space:]]/) has_test_eqeq = 1
-        if ($0 ~ /(^|[[:space:];|&(])(ps[[:space:]]+-q|sed[[:space:]]+-r|grep[[:space:]]+-[a-zA-Z]*P)([[:space:]]|$)/ ||
+        if ($0 ~ /(^|[[:space:];|&(])(ps[[:space:]]+-q|sed[[:space:]]+-r|grep[[:space:]]+-[a-zA-Z]*P|(priv[[:space:]]+)?cp[[:space:]]+-a|head[[:space:]]+-c)([[:space:]]|$)/ ||
+            ($0 !~ /(jq[[:space:]]|awk[[:space:]])/ && $0 ~ /(^|[[:space:];|&(])\[[[:space:]][^]]+[[:space:]]-nt[[:space:]]/) ||
             $0 ~ /(^|[[:space:];|&(])find[[:space:]][^|#;]*[[:space:]]-(executable|quit)([[:space:];|)]|$)/) has_nonposix_flag = 1
         if ($0 !~ /\([[:space:]]*set[[:space:]]+\+[a-zA-Z]*f/) {
           if ($0 ~ /(^|[[:space:];&(])set[[:space:]]+-[a-zA-Z]*f/) noglob_state = 1

@@ -227,8 +227,8 @@ for arg in $TARGETS; do
             EXPANDED_TARGETS="$EXPANDED_TARGETS bootloaders/$_bl"
         done
         EXPANDED_TARGETS="$EXPANDED_TARGETS storage/provision_disk runtimes/provision_isolated_runtime ml-training"
-        for dir in "$REPO_ROOT"/topologies/*; do
-            [ -d "$dir" ] && EXPANDED_TARGETS="$EXPANDED_TARGETS topologies/$(basename "$dir")"
+        for dir in "$REPO_ROOT"/workloads/constellations/*; do
+            [ -d "$dir" ] && EXPANDED_TARGETS="$EXPANDED_TARGETS workloads/constellations/$(basename "$dir")"
         done
         for sfile in "$REPO_ROOT"/workloads/schedulers/*.sh; do
             [ -f "$sfile" ] && EXPANDED_TARGETS="$EXPANDED_TARGETS workloads/schedulers/$(basename "$sfile" .sh)"
@@ -242,29 +242,31 @@ for arg in $TARGETS; do
         EXPANDED_TARGETS="$EXPANDED_TARGETS $arg"
     elif [ "$arg" = "orchestration/cloud" ] || [ "$arg" = "cloud" ]; then
         EXPANDED_TARGETS="$EXPANDED_TARGETS cloud"
-    elif [ "${arg#bootloaders/}" != "$arg" ] || [ "${arg#topologies/}" != "$arg" ] || [ "${arg#workloads/schedulers/}" != "$arg" ] || [ "${arg#traits/}" != "$arg" ]; then
+    elif [ "${arg#bootloaders/}" != "$arg" ] || [ "${arg#workloads/constellations/}" != "$arg" ] || [ "${arg#infrastructure/clusters/}" != "$arg" ] || [ "${arg#workloads/schedulers/}" != "$arg" ] || [ "${arg#traits/}" != "$arg" ]; then
         EXPANDED_TARGETS="$EXPANDED_TARGETS $arg"
     elif [ -f "$REPO_ROOT/_lib/$arg/manifest.json" ] || [ -f "$REPO_ROOT/_lib/$arg/cli.sh" ]; then
         EXPANDED_TARGETS="$EXPANDED_TARGETS $_base_arg"
-    elif [ -f "$REPO_ROOT/topologies/$arg/topology.json" ] || [ -f "$REPO_ROOT/topologies/$arg/cli.sh" ]; then
-        EXPANDED_TARGETS="$EXPANDED_TARGETS topologies/$_base_arg"
+    elif [ -f "$REPO_ROOT/workloads/constellations/$arg/topology.json" ] || [ -f "$REPO_ROOT/workloads/constellations/$arg/cli.sh" ]; then
+        EXPANDED_TARGETS="$EXPANDED_TARGETS workloads/constellations/$_base_arg"
     elif [ -d "$REPO_ROOT/_lib/$arg" ] && [ ! -f "$REPO_ROOT/_lib/$arg/manifest.json" ]; then
         for dir in "$REPO_ROOT/_lib/$arg"/*; do
             [ -d "$dir" ] && EXPANDED_TARGETS="$EXPANDED_TARGETS $(basename "$dir")"
         done
-    elif [ -d "$REPO_ROOT/topologies/$arg" ]; then
-        EXPANDED_TARGETS="$EXPANDED_TARGETS topologies/$_base_arg"
+    elif [ -d "$REPO_ROOT/workloads/constellations/$arg" ]; then
+        EXPANDED_TARGETS="$EXPANDED_TARGETS workloads/constellations/$_base_arg"
+    elif [ -d "$REPO_ROOT/infrastructure/clusters/$arg" ]; then
+        EXPANDED_TARGETS="$EXPANDED_TARGETS infrastructure/clusters/$_base_arg"
     elif [ -d "$REPO_ROOT/traits/$arg" ]; then
         EXPANDED_TARGETS="$EXPANDED_TARGETS traits/$_base_arg"
-    elif [ -d "$REPO_ROOT/payloads/$arg" ] && [ ! -f "$REPO_ROOT/payloads/$arg/payload.json" ]; then
-        for dir in "$REPO_ROOT/payloads/$arg"/*; do
+    elif [ -d "$REPO_ROOT/workloads/payloads/$arg" ] && [ ! -f "$REPO_ROOT/workloads/payloads/$arg/payload.json" ]; then
+        for dir in "$REPO_ROOT/workloads/payloads/$arg"/*; do
             [ -d "$dir" ] && EXPANDED_TARGETS="$EXPANDED_TARGETS $(basename "$dir")"
         done
     elif [ -d "$REPO_ROOT/$arg" ]; then
         EXPANDED_TARGETS="$EXPANDED_TARGETS $_base_arg"
     else
         found=0
-        for cat_dir in "$REPO_ROOT"/_lib/* "$REPO_ROOT"/topologies "$REPO_ROOT"/payloads/*; do
+        for cat_dir in "$REPO_ROOT"/_lib/* "$REPO_ROOT"/workloads/constellations "$REPO_ROOT"/infrastructure/clusters "$REPO_ROOT"/workloads/payloads/*; do
             if [ -d "$cat_dir/$_base_arg" ] && { [ -f "$cat_dir/$_base_arg/manifest.json" ] || [ -f "$cat_dir/$_base_arg/cli.sh" ] || [ -f "$cat_dir/$_base_arg/topology.json" ] || [ -f "$cat_dir/$_base_arg/payload.json" ]; }; then
                 EXPANDED_TARGETS="$EXPANDED_TARGETS $_base_arg"
                 found=1
@@ -272,7 +274,7 @@ for arg in $TARGETS; do
             fi
         done
         if [ $found -eq 0 ]; then
-            echo "Warning: Target '$arg' not found in _lib/, topologies/, traits/, or payloads/."
+            echo "Warning: Target '$arg' not found in _lib/, workloads/constellations/, infrastructure/clusters/, traits/, or workloads/payloads/."
         fi
     fi
 done
@@ -378,7 +380,7 @@ while true; do
         elif [ "$target" = "ml-training" ] && [ -f "$REPO_ROOT/workloads/ai/tpu-trainer/manifest.json" ]; then
             MANIFEST_PATH="$REPO_ROOT/workloads/ai/tpu-trainer/manifest.json"
         else
-            for _m in "$REPO_ROOT/_lib"/*/"$target/manifest.json" "$REPO_ROOT/topologies/$_short_target/topology.json" "$REPO_ROOT/payloads"/*/"$_short_target/payload.json"; do
+            for _m in "$REPO_ROOT/_lib"/*/"$target/manifest.json" "$REPO_ROOT/workloads/constellations/$_short_target/topology.json" "$REPO_ROOT/infrastructure/clusters/$_short_target/topology.json" "$REPO_ROOT/workloads/payloads"/*/"$_short_target/payload.json"; do
                 if [ -f "$_m" ]; then
                     MANIFEST_PATH="$_m"
                     break
@@ -504,9 +506,9 @@ while true; do
             infrastructure/clusters/gke-tpu-cluster)
                 test_cmd="export PATH=/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin:\$PATH LIBSCRIPT_ROOT_DIR=$_exec_root; sh $_exec_root/infrastructure/clusters/gke-tpu-cluster/cli.sh --help && sh $_exec_root/infrastructure/clusters/gke-tpu-cluster/cli.sh --help"
                 ;;
-            topologies/*)
-                _topo_name="${target#topologies/}"
-                test_cmd="export PATH=/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin:\$PATH LIBSCRIPT_ROOT_DIR=$_exec_root LIBSCRIPT_TOPOLOGY_STATE_FILE=${_rtmp}/topo-$_topo_name.json; rm -f ${_rtmp}/topo-$_topo_name.json*; sh $_exec_root/topologies/$_topo_name/cli.sh up && sh $_exec_root/topologies/$_topo_name/cli.sh status && sh $_exec_root/topologies/$_topo_name/cli.sh up && sh $_exec_root/topologies/$_topo_name/cli.sh destroy && rm -f ${_rtmp}/topo-$_topo_name.json*"
+            workloads/constellations/*)
+                _topo_name="${target#workloads/constellations/}"
+                test_cmd="export PATH=/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin:\$PATH LIBSCRIPT_ROOT_DIR=$_exec_root LIBSCRIPT_TOPOLOGY_STATE_FILE=${_rtmp}/topo-$_topo_name.json; rm -f ${_rtmp}/topo-$_topo_name.json*; sh $_exec_root/workloads/constellations/$_topo_name/cli.sh up && sh $_exec_root/workloads/constellations/$_topo_name/cli.sh status && sh $_exec_root/workloads/constellations/$_topo_name/cli.sh up && sh $_exec_root/workloads/constellations/$_topo_name/cli.sh destroy && rm -f ${_rtmp}/topo-$_topo_name.json*"
                 ;;
             workloads/schedulers/*)
                 _sched_name="${target#workloads/schedulers/}"

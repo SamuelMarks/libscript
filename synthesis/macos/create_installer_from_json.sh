@@ -97,6 +97,7 @@ jq -n \
   }' > "${OUTPUT_FOLDER}/packaging.json"
 
 BUILD_MAC_SH="${OUTPUT_FOLDER}/build_macos_${SLUG}.sh"
+BUILD_MAC_CMD="${OUTPUT_FOLDER}/build_macos_${SLUG}.cmd"
 cat << EOF_BSH > "$BUILD_MAC_SH"
 #!/bin/sh
 # ## Overview
@@ -125,9 +126,67 @@ esac
 export STACK="\${STACK:-}\${THIS_FILE}"':'
 SCRIPT_DIR=\$(cd -- "\$(dirname -- "\${THIS_FILE}")" && pwd)
 : "\${LIBSCRIPT_ROOT_DIR:=${LIBSCRIPT_ROOT_DIR}}"
+unset SCRIPT_NAME || true
 exec "\${LIBSCRIPT_ROOT_DIR}/synthesis/macos/build_pkg.sh" "\${SCRIPT_DIR}/packaging.json" --out-dir "\$SCRIPT_DIR" "\$@"
 EOF_BSH
 chmod 0755 "$BUILD_MAC_SH"
+
+cat << GEN_CMD | awk '{ printf "%s\r\n", $0 }' > "$BUILD_MAC_CMD"
+@echo off
+:: # build_macos_${SLUG}.cmd
+::
+:: ## Overview
+:: Generated Windows Batch companion macOS .pkg & .dmg builder for ${APP_NAME}.
+::
+:: ## Usage
+:: build_macos_${SLUG}.cmd [--online|--offline] [--format pkg|dmg]
+
+setlocal EnableDelayedExpansion
+set "THIS_FILE=%~f0"
+
+if defined STACK (
+    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    if not errorlevel 1 (
+        echo [STOP] processing "!THIS_FILE!" >&2
+        exit /b 0
+    )
+)
+set "STACK=%STACK%:!THIS_FILE!:"
+
+set "SCRIPT_DIR=%~dp0"
+if "%SCRIPT_DIR:~-1%"=="\" set "SCRIPT_DIR=%SCRIPT_DIR:~0,-1%"
+
+if not defined LIBSCRIPT_ROOT_DIR (
+    set "d=!SCRIPT_DIR!"
+    call :find_root
+)
+goto :root_found
+
+:: ## find_root
+:: Ascends the directory tree looking for ROOT or libscript.cmd.
+:find_root
+if exist "!d!\libscript.cmd" (
+    set "LIBSCRIPT_ROOT_DIR=!d!"
+    exit /b 0
+)
+if exist "!d!\ROOT" (
+    set "LIBSCRIPT_ROOT_DIR=!d!"
+    exit /b 0
+)
+for %%P in ("!d!") do set "parent=%%~dpP"
+set "d=!parent:~0,-1!"
+if "!d!"=="" (
+    set "LIBSCRIPT_ROOT_DIR=${LIBSCRIPT_ROOT_DIR}"
+    exit /b 0
+)
+goto :find_root
+
+:: ## root_found
+:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+:root_found
+call "!LIBSCRIPT_ROOT_DIR!\synthesis\macos\build_pkg.cmd" "!SCRIPT_DIR!\packaging.json" --out-dir "!SCRIPT_DIR!" %*
+exit /b !ERRORLEVEL!
+GEN_CMD
 
 if [ "$BUILD_PKG" -eq 1 ]; then
   "${SCRIPT_DIR}/build_pkg.sh" "${OUTPUT_FOLDER}/packaging.json" --out "${OUTPUT_FOLDER}/${SLUG}-${APP_VER}.pkg"

@@ -52,7 +52,7 @@ EOF
       ;;
     cmd)
       cat <<EOF
-echo %PATH% | findstr /i /c:"${_ep_dir}" >nul || SET "PATH=${_ep_dir};%PATH%"
+echo ";%PATH%;" | findstr /i /c:";${_ep_dir};" >nul || SET "PATH=${_ep_dir};%PATH%"
 EOF
       ;;
     fish)
@@ -316,7 +316,7 @@ libscript_print_env() {
                   docker)         printf 'ENV PATH="%s:$PATH"\n' "$_p" ;;
                   docker_compose) printf 'PATH=%s:$PATH\n' "$_p" ;;
                   powershell)     printf 'if ($env:PATH -notlike \047*%s*\047) {\n  $env:PATH = "%s;" + $env:PATH\n}\n' "$_p" "$_p" ;;
-                  cmd)            printf 'echo %%PATH%% | findstr /i /c:"%s" >nul || SET "PATH=%s;%%PATH%%"\n' "$_p" "$_p" ;;
+                  cmd)            printf 'echo ";%%PATH%%;" | findstr /i /c:";%s;" >nul || SET "PATH=%s;%%PATH%%"\n' "$_p" "$_p" ;;
                   fish)           printf 'if not contains "%s" $PATH\n  set -gx PATH "%s" $PATH\nend\n' "$_p" "$_p" ;;
                   *)              printf 'if case ":${PATH:-}:" in *":%s:"*) false;; *) true;; esac; then\n  export PATH="%s:$PATH"\nfi\n' "$_p" "$_p" ;;
                 esac
@@ -410,12 +410,29 @@ libscript_hydrate_manifest_env() {
 
   if [ -d "${_hm_dir}/.venv" ]; then
     [ -z "${PYTHON_VENV:-}" ] && export PYTHON_VENV="${_hm_dir}/.venv"
-    [ -z "${VIRTUAL_ENV:-}" ] && export VIRTUAL_ENV="${_hm_dir}/.venv"
+    if [ -z "${VIRTUAL_ENV:-}" ]; then export VIRTUAL_ENV="${_hm_dir}/.venv"; fi
   fi
 
   libscript_ensure_default_env_vars "$_hm_dir"
 
   command -v jq >/dev/null 2>&1 || return 0
+
+  _hm_vars_tmp=$(mktemp 2>/dev/null || printf '%s' "${TMPDIR:-/tmp}/libscript_hm_vars.$$")
+  jq -r '((.vars // {}) * (.env // {})) | to_entries[]? | select((.value | type) == "string" or (.value | type) == "number") | "\(.key)=\(.value)"' "$_hm_json" > "$_hm_vars_tmp" 2>/dev/null || true
+  if [ -s "$_hm_vars_tmp" ]; then
+    while IFS='=' read -r _hm_vk _hm_vv; do
+      case "$_hm_vk" in
+        [A-Za-z_][A-Za-z0-9_]*)
+          _hm_cur=$(printenv "$_hm_vk" 2>/dev/null || true)
+          if [ -z "$_hm_cur" ]; then
+            _hm_exp=$(libscript_expand_manifest_vars "$_hm_vv")
+            export "${_hm_vk}=${_hm_exp}"
+          fi
+          ;;
+      esac
+    done < "$_hm_vars_tmp"
+  fi
+  rm -f "$_hm_vars_tmp"
 
   _hm_tmp=$(mktemp 2>/dev/null || printf '%s' "${TMPDIR:-/tmp}/libscript_hm_deps.$$")
   if [ -f "${LIBSCRIPT_ROOT_DIR}/engine/solver/resolve_stack.sh" ]; then
@@ -447,6 +464,7 @@ libscript_hydrate_manifest_env() {
       if [ -f "${_cat_dir}/${_dep_pkg}/env.sh" ]; then
         STACK=""
         SCRIPT_NAME="${_cat_dir}/${_dep_pkg}/env.sh"
+        export SCRIPT_NAME
         # shellcheck disable=SC1090
         . "${SCRIPT_NAME}" </dev/null || true
         unset SCRIPT_NAME || true

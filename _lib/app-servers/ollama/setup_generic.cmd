@@ -132,14 +132,52 @@ if "%OLLAMA_INSTALL_METHOD%"=="system" ( echo System package manager does not su
 if exist "%LIBSCRIPT_HOME%\ollama" ( dir /b "%LIBSCRIPT_HOME%\ollama" )
 exit /b 0
 
+:: ## resolve_ollama_win_url
+:: Resolves the exact Ollama version, Windows architecture (amd64 or arm64), and default GitHub release archive URL.
+:resolve_ollama_win_url
+set "_ARCH=amd64"
+if /i "%PROCESSOR_ARCHITECTURE%"=="ARM64" set "_ARCH=arm64"
+set "_VER=%OLLAMA_VERSION%"
+if /i "!_VER!"=="latest" set "_VER="
+if /i "!_VER!"=="lts" set "_VER="
+if /i "!_VER!"=="stable" set "_VER="
+if "!_VER!"=="" (
+    for /f "delims=" %%T in ('call "!LIBSCRIPT_ROOT_DIR!\engine\common\pkg_mgr.cmd" :libscript_resolve_github_tag "https://api.github.com/repos/ollama/ollama/releases/latest" 2^>nul') do if "!_VER!"=="" set "_VER=%%T"
+)
+if "!_VER!"=="" set "_VER=0.21.0"
+if /i "!_VER:~0,1!"=="v" set "_VER=!_VER:~1!"
+set "_OL_WIN_URL=%OLLAMA_DOWNLOAD_URL%"
+if "!_OL_WIN_URL!"=="" set "_OL_WIN_URL=https://github.com/ollama/ollama/releases/download/v!_VER!/ollama-windows-!_ARCH!.zip"
+exit /b 0
+
 :: ## action_ls_remote
 :: Lists upstream release versions available for download.
 :action_ls_remote
 if "%OLLAMA_INSTALL_METHOD%"=="system" ( echo System package manager does not support ls-remote directly here. & exit /b 0 )
 if not "%OLLAMA_RELEASES_URL%"=="" (
     call "!LIBSCRIPT_ROOT_DIR!\engine\common\pkg_mgr.cmd" :libscript_fetch_stdout "%OLLAMA_RELEASES_URL%"
-) else (
-    git ls-remote --tags "https://github.com/ollama/ollama" 2^>nul ^| findstr /R "[0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*"
+    exit /b 0
+)
+set "_OL_LS_OK=0"
+where git >nul 2>&1
+if not errorlevel 1 (
+    for /f "tokens=2" %%R in ('git ls-remote --tags --refs "https://github.com/ollama/ollama.git" 2^>nul') do (
+        set "_OL_REF=%%~nxR"
+        echo.!_OL_REF! | findstr /R "^v[0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*$" >nul 2>&1
+        if not errorlevel 1 (
+            echo.!_OL_REF!
+            set "_OL_LS_OK=1"
+        )
+    )
+)
+if "!_OL_LS_OK!"=="0" (
+    set "_OL_TAG="
+    for /f "delims=" %%T in ('call "!LIBSCRIPT_ROOT_DIR!\engine\common\pkg_mgr.cmd" :libscript_resolve_github_tag "https://api.github.com/repos/ollama/ollama/releases/latest" 2^>nul') do if "!_OL_TAG!"=="" set "_OL_TAG=%%T"
+    if not "!_OL_TAG!"=="" (
+        echo.v!_OL_TAG!
+    ) else (
+        echo.v0.21.0
+    )
 )
 exit /b 0
 
@@ -179,13 +217,10 @@ if "%OLLAMA_INSTALL_METHOD%"=="libscript_native" (
             exit /b 0
         )
     )
-    echo Downloading ollama %OLLAMA_VERSION% to %DOWNLOAD_DIR%\ollama...
+    call :resolve_ollama_win_url
+    echo Downloading ollama !_VER! from !_OL_WIN_URL! to %DOWNLOAD_DIR%\ollama...
     if not exist "%DOWNLOAD_DIR%\ollama" mkdir "%DOWNLOAD_DIR%\ollama"
-    if not "%OLLAMA_DOWNLOAD_URL%"=="" (
-        call "!LIBSCRIPT_ROOT_DIR!\engine\common\pkg_mgr.cmd" :libscript_download "%OLLAMA_DOWNLOAD_URL%" "%DOWNLOAD_DIR%\ollama\ollama-%OLLAMA_VERSION%.zip"
-    ) else (
-        echo OLLAMA_DOWNLOAD_URL is not defined. Skipping.
-    )
+    call "!LIBSCRIPT_ROOT_DIR!\engine\common\pkg_mgr.cmd" :libscript_download "!_OL_WIN_URL!" "%DOWNLOAD_DIR%\ollama\ollama-%OLLAMA_VERSION%.zip"
 )
 exit /b 0
 
@@ -217,13 +252,19 @@ if not exist "%TARGET_DIR%\bin" (
     ) else if exist "%DOWNLOAD_DIR%\ollama\ollama-%OLLAMA_VERSION%.tar.gz" (
         echo Extracting from cache...
         tar -xf "%DOWNLOAD_DIR%\ollama\ollama-%OLLAMA_VERSION%.tar.gz" -C "%TARGET_DIR%"
-    ) else if not "%OLLAMA_DOWNLOAD_URL%"=="" (
-        echo Downloading and extracting...
-        call "!LIBSCRIPT_ROOT_DIR!\engine\common\pkg_mgr.cmd" :libscript_download "%OLLAMA_DOWNLOAD_URL%" "%TEMP%\ollama.zip"
-        tar -xf "%TEMP%\ollama.zip" -C "%TARGET_DIR%"
     ) else (
-        echo No download URL or cache available for ollama.
-        exit /b 1
+        call :resolve_ollama_win_url
+        echo Downloading ollama !_VER! from !_OL_WIN_URL!...
+        call "!LIBSCRIPT_ROOT_DIR!\engine\common\pkg_mgr.cmd" :libscript_download "!_OL_WIN_URL!" "%TEMP%\ollama.zip"
+        if not exist "%TEMP%\ollama.zip" (
+            echo Failed to download ollama from !_OL_WIN_URL!. 1>&2
+            exit /b 1
+        )
+        tar -xf "%TEMP%\ollama.zip" -C "%TARGET_DIR%"
+        if exist "%TARGET_DIR%\ollama.exe" if not exist "%TARGET_DIR%\bin\ollama.exe" (
+            copy /y "%TARGET_DIR%\ollama.exe" "%TARGET_DIR%\bin\ollama.exe" >nul 2>&1
+        )
+        del /f /q "%TEMP%\ollama.zip" >nul 2>&1
     )
 ) else (
     echo ollama %OLLAMA_VERSION% is already installed.

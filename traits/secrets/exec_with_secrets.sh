@@ -29,8 +29,9 @@ export STACK="${STACK:-}${THIS_FILE}"':'
 SCRIPT_DIR=$(cd -- "$(dirname -- "${THIS_FILE}")" && pwd)
 : "${LIBSCRIPT_ROOT_DIR:=$(d="$SCRIPT_DIR"; while [ ! -f "$d/libscript.sh" ]; do n="${d%/*}"; [ -z "$n" ] && n="/"; [ "$d" = "$n" ] && break; d="$n"; done; printf '%s\n' "$d")}"
 export LIBSCRIPT_ROOT_DIR
+unset SCRIPT_NAME || true
 
-if [ -d "/dev/shm" ] && [ -w "/dev/shm" ]; then
+if [ -d '/dev/shm' ] && [ -w '/dev/shm' ]; then
   RAM_BASE='/dev/shm'
 else
   RAM_BASE="${TMPDIR:-/tmp}"
@@ -47,15 +48,18 @@ cleanup_secret_pipe() {
 }
 trap cleanup_secret_pipe EXIT INT TERM
 
-SOURCE_FILE=""
-TPL_FILE=""
-OUT_FILE=""
+SOURCE_FILE=''
+TPL_FILE=''
+OUT_FILE=''
 
 while [ $# -gt 0 ]; do
   case "$1" in
     --source) SOURCE_FILE="$2"; shift 2 ;;
+    --source=*) SOURCE_FILE="${1#*=}"; shift ;;
     --template) TPL_FILE="$2"; shift 2 ;;
-    --output) OUT_FILE="$2"; shift 2 ;;
+    --template=*) TPL_FILE="${1#*=}"; shift ;;
+    --output|--out) OUT_FILE="$2"; shift 2 ;;
+    --output=*|--out=*) OUT_FILE="${1#*=}"; shift ;;
     --) shift; break ;;
     --help|-h)
       printf '%s\n' "Usage: ${THIS_FILE} --source <secrets_file> [--template <tpl> --output <out>] [-- <cmd> [args...]]"
@@ -75,12 +79,11 @@ fi
 chmod 0600 "$STAGE_FILE"
 
 if [ -n "$TPL_FILE" ] && [ -n "$OUT_FILE" ]; then
-  SCRIPT_NAME="${SCRIPT_DIR}/render.sh"
-  export SCRIPT_NAME
   sh "${SCRIPT_DIR}/render.sh" "$TPL_FILE" "$OUT_FILE" "$STAGE_FILE"
 fi
 
 if [ $# -gt 0 ]; then
+  unset SCRIPT_NAME || true
   mkfifo -m 0600 "$FIFO_PATH" 2>/dev/null || cp -f "$STAGE_FILE" "$FIFO_PATH"
   if [ -p "$FIFO_PATH" ]; then
     cat "$STAGE_FILE" > "$FIFO_PATH" &

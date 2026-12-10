@@ -62,9 +62,7 @@ resolve_exact_version() {
 
 case "$ACTION" in
   ls)
-    if [ "$ASDF_INSTALL_METHOD" = "mise" ]; then
-      mise ls asdf || true
-    elif [ "$ASDF_INSTALL_METHOD" = "asdf" ]; then
+    if [ "$ASDF_INSTALL_METHOD" = 'asdf' ]; then
       asdf list asdf || true
     elif [ "$ASDF_INSTALL_METHOD" = "pkgx" ]; then
       printf '%s\n' 'pkgx does not have a local list command'
@@ -78,9 +76,7 @@ case "$ACTION" in
     exit 0
     ;;
   ls-remote)
-    if [ "$ASDF_INSTALL_METHOD" = "mise" ]; then
-      mise ls-remote asdf || true
-    elif [ "$ASDF_INSTALL_METHOD" = "asdf" ]; then
+    if [ "$ASDF_INSTALL_METHOD" = 'asdf' ]; then
       asdf list all asdf || true
     elif [ "$ASDF_INSTALL_METHOD" = "pkgx" ]; then
       printf '%s\n' 'pkgx does not have a local list command'
@@ -96,17 +92,13 @@ case "$ACTION" in
     exit 0
     ;;
   use)
-    if [ "$ASDF_INSTALL_METHOD" = "mise" ]; then
-      mise use "asdf@${VERSION}"
-    elif [ "$ASDF_INSTALL_METHOD" = "asdf" ]; then
+    if [ "$ASDF_INSTALL_METHOD" = 'asdf' ]; then
       asdf global asdf "${VERSION}"
-    elif [ "$ASDF_INSTALL_METHOD" = "pkgx" ]; then
+    elif [ "$ASDF_INSTALL_METHOD" = 'pkgx' ]; then
       printf '%s\n' 'pkgx does not use explicit versions this way'
-    elif [ "$ASDF_INSTALL_METHOD" = "vfox" ]; then
+    elif [ "$ASDF_INSTALL_METHOD" = 'vfox' ]; then
       vfox use "asdf@${VERSION}"
-    elif [ "$ASDF_INSTALL_METHOD" = "vfox" ]; then
-      vfox use "asdf@${VERSION}"
-    elif [ "$ASDF_INSTALL_METHOD" = "system" ]; then
+    elif [ "$ASDF_INSTALL_METHOD" = 'system' ]; then
       printf '%s\n' 'System packages do not support use here.'
     else
       resolve_exact_version
@@ -148,11 +140,9 @@ case "$ACTION" in
       log_info "asdf ${VERSION:-latest} is already installed."
       exit 0
     fi
-    if [ "$ASDF_INSTALL_METHOD" = "system" ]; then
+    if [ "$ASDF_INSTALL_METHOD" = 'system' ]; then
       libscript_depends 'asdf'
-    elif [ "$ASDF_INSTALL_METHOD" = "mise" ]; then
-      mise install "asdf@${VERSION}"
-    elif [ "$ASDF_INSTALL_METHOD" = "asdf" ]; then
+    elif [ "$ASDF_INSTALL_METHOD" = 'asdf' ]; then
       asdf install asdf "${VERSION}"
     elif [ "$ASDF_INSTALL_METHOD" = "pkgx" ]; then
       pkgx install "asdf@${VERSION}"

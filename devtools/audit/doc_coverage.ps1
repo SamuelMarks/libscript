@@ -26,6 +26,7 @@ function Show-Help {
 }
 
 $updateReadme = $false
+$stagedOnly = $false
 $readmeFile = ""
 $repoRoot = if ($env:LIBSCRIPT_ROOT_DIR) { $env:LIBSCRIPT_ROOT_DIR } else { "" }
 
@@ -36,6 +37,8 @@ for ($i = 0; $i -lt $args.Count; $i++) {
         exit 0
     } elseif ($arg -eq "--strict") {
         # Strict mode is enabled by default
+    } elseif ($arg -eq "--staged") {
+        $stagedOnly = $true
     } elseif ($arg -eq "--update-readme") {
         $updateReadme = $true
         if ($i + 1 -lt $args.Count -and -not ([string]$args[$i + 1]).StartsWith("--")) {
@@ -62,7 +65,30 @@ Write-Host "==> Auditing Component README.md Coverage..."
 $totalComps = 0
 $missingCompReadmes = 0
 $libDir = Join-Path $repoRoot "_lib"
-if (Test-Path -LiteralPath $libDir) {
+if ($stagedOnly -and (Get-Command git -ErrorAction SilentlyContinue) -and (Test-Path -LiteralPath (Join-Path $repoRoot ".git"))) {
+    Push-Location $repoRoot
+    try {
+        $stagedPaths = git diff --no-ext-diff --no-renames --cached --name-only --diff-filter=ACM 2>$null
+        $stagedComps = @($stagedPaths | ForEach-Object {
+            $parts = ([string]$_).Replace([char]92, [char]47).Split('/')
+            if ($parts.Length -ge 3 -and $parts[0] -eq "_lib" -and $parts[1] -ne "_common") {
+                "$($parts[0])/$($parts[1])/$($parts[2])"
+            }
+        } | Select-Object -Unique)
+        foreach ($scRel in $stagedComps) {
+            $compPath = Join-Path $repoRoot $scRel
+            if (Test-Path -LiteralPath $compPath -PathType Container) {
+                $totalComps++
+                if (-not (Test-Path -LiteralPath (Join-Path $compPath "README.md") -PathType Leaf)) {
+                    Write-Warning "Component $scRel is missing README.md"
+                    $missingCompReadmes++
+                }
+            }
+        }
+    } finally {
+        Pop-Location
+    }
+} elseif (Test-Path -LiteralPath $libDir) {
     $catDirs = Get-ChildItem -LiteralPath $libDir -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -ne "_common" }
     foreach ($cat in $catDirs) {
         $compDirs = Get-ChildItem -LiteralPath $cat.FullName -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -ne "_common" }
@@ -86,9 +112,13 @@ Push-Location $repoRoot
 try {
     $trackedScripts = $null
     if ((Get-Command git -ErrorAction SilentlyContinue) -and (Test-Path -LiteralPath (Join-Path $repoRoot ".git"))) {
-        $trackedScripts = git ls-files --cached --others --exclude-standard "*.sh" "*.cmd" "*.bat" "*.ps1" ".githooks/pre-commit" 2>$null
+        if ($stagedOnly) {
+            $trackedScripts = @(git diff --no-ext-diff --no-renames --cached --name-only --diff-filter=ACM -- "*.sh" "*.cmd" "*.bat" "*.ps1" ".githooks/pre-commit" 2>$null)
+        } else {
+            $trackedScripts = git ls-files --cached --others --exclude-standard "*.sh" "*.cmd" "*.bat" "*.ps1" ".githooks/pre-commit" 2>$null
+        }
     }
-    if (-not $trackedScripts) {
+    if ($null -eq $trackedScripts -and -not $stagedOnly) {
         $trackedScripts = Get-ChildItem -Path $repoRoot -Include "*.sh", "*.cmd", "*.bat", "*.ps1" -Recurse -File -ErrorAction SilentlyContinue | ForEach-Object {
             $_.FullName.Substring($repoRoot.Length).TrimStart([char]92, [char]47)
         }
@@ -116,7 +146,24 @@ try {
 
 Write-Host "==> Auditing Schema Description Coverage..."
 $missingSchema = 0
-Get-ChildItem -Path $repoRoot -Filter "*.schema.json" -Recurse -File -ErrorAction SilentlyContinue | ForEach-Object {
+$schemaFilesToCheck = @()
+if ($stagedOnly -and (Get-Command git -ErrorAction SilentlyContinue) -and (Test-Path -LiteralPath (Join-Path $repoRoot ".git"))) {
+    Push-Location $repoRoot
+    try {
+        $stSchemas = @(git diff --no-ext-diff --no-renames --cached --name-only --diff-filter=ACM -- "*.schema.json" 2>$null)
+        foreach ($ss in $stSchemas) {
+            $fp = Join-Path $repoRoot $ss
+            if (Test-Path -LiteralPath $fp -PathType Leaf) {
+                $schemaFilesToCheck += Get-Item -LiteralPath $fp
+            }
+        }
+    } finally {
+        Pop-Location
+    }
+} else {
+    $schemaFilesToCheck = Get-ChildItem -Path $repoRoot -Filter "*.schema.json" -Recurse -File -ErrorAction SilentlyContinue
+}
+$schemaFilesToCheck | ForEach-Object {
     $c = Get-Content -LiteralPath $_.FullName -Raw -ErrorAction SilentlyContinue
     if ($c -match '"type":' -and $c -notmatch '"description":') {
         Write-Warning "Schema file $($_.FullName) might be missing descriptions."

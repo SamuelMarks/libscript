@@ -88,7 +88,6 @@ goto :action_install
 :: ## action_ls
 :: Lists all locally installed versions of the component under LIBSCRIPT_HOME.
 :action_ls
-if "%ASDF_INSTALL_METHOD%"=="mise" ( mise ls asdf & exit /b 0 )
 if "%ASDF_INSTALL_METHOD%"=="asdf" ( asdf list asdf & exit /b 0 )
 if "%ASDF_INSTALL_METHOD%"=="pkgx" ( echo pkgx does not have a local list command & exit /b 0 )
 if "%ASDF_INSTALL_METHOD%"=="vfox" ( vfox ls asdf & exit /b 0 )
@@ -99,7 +98,6 @@ exit /b 0
 :: ## action_ls_remote
 :: Lists upstream release versions available for download.
 :action_ls_remote
-if "%ASDF_INSTALL_METHOD%"=="mise" ( mise ls-remote asdf & exit /b 0 )
 if "%ASDF_INSTALL_METHOD%"=="asdf" ( asdf list all asdf & exit /b 0 )
 if "%ASDF_INSTALL_METHOD%"=="pkgx" ( echo pkgx does not have a local list command & exit /b 0 )
 if "%ASDF_INSTALL_METHOD%"=="vfox" ( vfox ls all asdf & exit /b 0 )
@@ -107,14 +105,13 @@ if "%ASDF_INSTALL_METHOD%"=="system" ( echo System package manager does not supp
 if not "%ASDF_RELEASES_URL%"=="" (
     call "!LIBSCRIPT_ROOT_DIR!\engine\common\pkg_mgr.cmd" :libscript_fetch_stdout "%ASDF_RELEASES_URL%"
 ) else (
-    git ls-remote --tags "https://github.com/asdf-vm/asdf" 2^>nul ^| findstr /R "[0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*"
+    git ls-remote --tags "https://github.com/asdf-vm/asdf" 2>nul | findstr /R "[0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*"
 )
 exit /b 0
 
 :: ## action_use
 :: Activates the specified component version by updating the active symlink or junction.
 :action_use
-if "%ASDF_INSTALL_METHOD%"=="mise" ( mise use "asdf@%ASDF_VERSION%" & exit /b 0 )
 if "%ASDF_INSTALL_METHOD%"=="asdf" ( asdf global asdf "%ASDF_VERSION%" & exit /b 0 )
 if "%ASDF_INSTALL_METHOD%"=="pkgx" ( echo pkgx does not use explicit versions this way & exit /b 0 )
 if "%ASDF_INSTALL_METHOD%"=="vfox" ( vfox use "asdf@%ASDF_VERSION%" & exit /b 0 )
@@ -161,7 +158,6 @@ if "%ASDF_INSTALL_METHOD%"=="system" (
     call "!LIBSCRIPT_ROOT_DIR!\engine\common\pkg_mgr.cmd" :libscript_depends asdf
     exit /b !errorlevel!
 )
-if "%ASDF_INSTALL_METHOD%"=="mise" ( mise install "asdf@%ASDF_VERSION%" & exit /b 0 )
 if "%ASDF_INSTALL_METHOD%"=="asdf" ( asdf install asdf "%ASDF_VERSION%" & exit /b 0 )
 if "%ASDF_INSTALL_METHOD%"=="pkgx" ( pkgx install "asdf@%ASDF_VERSION%" & exit /b 0 )
 if "%ASDF_INSTALL_METHOD%"=="vfox" ( vfox add asdf & vfox install "asdf@%ASDF_VERSION%" & exit /b 0 )

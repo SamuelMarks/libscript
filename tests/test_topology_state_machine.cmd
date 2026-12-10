@@ -50,11 +50,16 @@ goto :find_root
 :root_found
 
 for %%T in (valkey-cluster postgres-ha redis-cluster k0s-ha minio-distributed mesos-marathon-ha k8s-marathon-paas) do (
-    call "%LIBSCRIPT_ROOT_DIR%\topologies\%%T\cli.cmd" up >nul
+    if exist "%LIBSCRIPT_ROOT_DIR%\workloads\constellations\%%T\cli.cmd" (
+        set "_TOPO_CLI=%LIBSCRIPT_ROOT_DIR%\workloads\constellations\%%T\cli.cmd"
+    ) else (
+        set "_TOPO_CLI=%LIBSCRIPT_ROOT_DIR%\infrastructure\clusters\%%T\cli.cmd"
+    )
+    call "!_TOPO_CLI!" up >nul
     if errorlevel 1 exit /b 1
-    call "%LIBSCRIPT_ROOT_DIR%\topologies\%%T\cli.cmd" status >nul
+    call "!_TOPO_CLI!" status >nul
     if errorlevel 1 exit /b 1
-    call "%LIBSCRIPT_ROOT_DIR%\topologies\%%T\cli.cmd" down >nul
+    call "!_TOPO_CLI!" down >nul
     if errorlevel 1 exit /b 1
 )
 call "%LIBSCRIPT_ROOT_DIR%\infrastructure\clusters\gke-tpu-cluster\cli.cmd" --help >nul

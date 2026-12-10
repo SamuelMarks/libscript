@@ -4,9 +4,7 @@
 # 
 # ## Usage
 # Execute this script to perform generic initialization steps for woocommerce.
-
-
-set -feu
+set -feu; _woo_sg_caller_this="${THIS_FILE:-}"; _woo_sg_caller_dir="${SCRIPT_DIR:-}"
 if [ "${SCRIPT_NAME-}" ]; then
   THIS_FILE="${SCRIPT_NAME}"
 elif [ "${BASH_SOURCE-}" ]; then
@@ -17,18 +15,18 @@ elif [ "${ZSH_VERSION-}" ]; then
 else
   THIS_FILE="${0}"
 fi
-
 case "${STACK+x}" in
   *':'"${THIS_FILE}"':'*)
     printf '[STOP]     processing "%s"\n' "${THIS_FILE}" >&2
-    if (return 0 2>/dev/null); then return; else exit 0; fi ;;
+    [ -n "${_woo_sg_caller_dir:-}" ] && SCRIPT_DIR="${_woo_sg_caller_dir}"; [ -n "${_woo_sg_caller_this:-}" ] && THIS_FILE="${_woo_sg_caller_this}"
+    unset SCRIPT_NAME _woo_sg_caller_this _woo_sg_caller_dir || true; if (return 0 2>/dev/null); then return; else exit 0; fi ;;
   *) printf '[CONTINUE] processing "%s"\n' "${THIS_FILE}" >&2 ;;
 esac
 export STACK="${STACK:-}${THIS_FILE}"':'
 SCRIPT_DIR=$(cd -- "$(dirname -- "${THIS_FILE}")" && pwd)
 : "${LIBSCRIPT_ROOT_DIR:=$(d="$SCRIPT_DIR"; while [ ! -f "$d/libscript.sh" ]; do n="${d%/*}"; [ -z "$n" ] && n="/"; [ "$d" = "$n" ] && break; d="$n"; done; printf '%s\n' "$d")}"
+unset SCRIPT_NAME || true
 export DIR="${SCRIPT_DIR}"
-
 _woo_sg_this="${THIS_FILE}"
 _woo_sg_dir="${SCRIPT_DIR}"
 # Delegate core WP setup
@@ -38,6 +36,7 @@ for LIB in "workloads/apps/wordpress/setup_generic.sh" ${_LIBSCRIPT_DUMMY_NO_RUN
   # shellcheck disable=SC1090
   . "${SCRIPT_NAME}"
 done
+unset SCRIPT_NAME || true
 THIS_FILE="${_woo_sg_this}"
 SCRIPT_DIR="${_woo_sg_dir}"
 export DIR="${SCRIPT_DIR}"
@@ -69,3 +68,8 @@ if [ ! -d "${PLUGIN_DIR}" ]; then
 fi
 
 printf '%s\n' "WooCommerce setup complete on ${WOOCOMMERCE_SERVER_NAME:-localhost}"
+STACK="${STACK%"${THIS_FILE}":}"
+export STACK
+[ -n "${_woo_sg_caller_dir:-}" ] && SCRIPT_DIR="${_woo_sg_caller_dir}"
+[ -n "${_woo_sg_caller_this:-}" ] && THIS_FILE="${_woo_sg_caller_this}"
+unset SCRIPT_NAME _woo_sg_caller_this _woo_sg_caller_dir || true

@@ -32,7 +32,7 @@ export LIBSCRIPT_ROOT_DIR
 
 SERVER='headless'
 ACTION='install'
-ROOTFS="${LIBSCRIPT_ROOT_DIR}/build/lfs/rootfs"
+ROOTFS="${LIBSCRIPT_TARGET_SYSROOT:-${LIBSCRIPT_ROOT_DIR}/build/lfs/rootfs}"
 
 if [ $# -gt 0 ]; then
   SERVER="$1"
@@ -49,7 +49,11 @@ if [ $# -gt 0 ]; then
   shift
 fi
 
-STAMPS_DIR="${LIBSCRIPT_ROOT_DIR}/build/stamps"
+if [ -n "${LIBSCRIPT_TARGET_SYSROOT:-}" ]; then
+  STAMPS_DIR="${LIBSCRIPT_TARGET_SYSROOT%/}/var/lib/libscript/stamps"
+else
+  STAMPS_DIR="${LIBSCRIPT_ROOT_DIR}/build/stamps"
+fi
 mkdir -p "$STAMPS_DIR"
 STAMP_DISPLAY="${STAMPS_DIR}/.stamp.lfs_display_${SERVER}"
 

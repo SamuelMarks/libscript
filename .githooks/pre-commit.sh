@@ -260,7 +260,7 @@ else
           ;;
         *)
           case "$ext" in
-            sh|awk|jq|conf|service|tpl|txt|md|json|yml|yaml|py|ps1)
+            sh|awk|jq|conf|service|tpl|txt|md|json|yml|yaml|py|ps1|c|h|cpp|hpp)
               printf '%s\n' "$file" >> "$_tmp_lf"
               ;;
             *)
@@ -501,7 +501,7 @@ if [ "$AUDIT_MODE" = '--all' ]; then
   NEED_GMD=1
   NEED_UR=1
 elif [ -s "$CHECK_LIST" ]; then
-  if grep -qE '(^|/)(vars\.schema\.json|base_vars\.schema\.json|schemas/vars/.*\.schema\.json|devtools/docs-gen/.*|(_lib|workloads|topologies|payloads)/.*README\.md|engine/common/README\.md)$' "$CHECK_LIST"; then
+  if grep -qE '(^|/)(vars\.schema\.json|base_vars\.schema\.json|schemas/vars/.*\.schema\.json|devtools/docs-gen/.*|(_lib|workloads|synthesis|infrastructure|traits|experiments)/.*README\.md|engine/common/README\.md)$' "$CHECK_LIST"; then
     NEED_GMD=1
   fi
   if grep -qE '(^|/)(manifest\.json|README\.md|TODO_PLAN\.md|TESTING_TODO_PLAN\.md|tests/update_results\.(sh|cmd|ps1))$' "$CHECK_LIST"; then

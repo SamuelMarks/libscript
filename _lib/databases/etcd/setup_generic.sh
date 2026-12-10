@@ -141,7 +141,7 @@ case "$ACTION" in
             _actual_version="${EXACT_VERSION}"
             if [ "${_actual_version}" = "latest" ] || [ "${_actual_version}" = "" ]; then
               _actual_version=$(libscript_fetch_stdout "https://api.github.com/repos/etcd-io/etcd/releases/latest" | grep -oE '"tag_name":[[:space:]]*"v[^"]+"' | sed -E 's/.*"v([^"]+)".*/v\1/' | head -n 1)
-              [ -z "$_actual_version" ] && _actual_version="v3.5.17"
+              if [ -z "$_actual_version" ]; then _actual_version="v3.5.17"; fi
             fi
             # etcd naming: etcd-v3.5.17-linux-arm64.tar.gz
             if [ "$OS_ARCH" = "aarch64" ]; then

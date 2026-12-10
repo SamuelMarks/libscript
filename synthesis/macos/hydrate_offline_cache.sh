@@ -49,8 +49,18 @@ else
   log_error() { printf '[ERROR] %s\n' "$*" >&2; }
 fi
 
-_uname_m=$(uname -m 2>/dev/null || printf 'arm64')
-case "$_uname_m" in
+_hoc_this="$THIS_FILE"
+_hoc_dir="$SCRIPT_DIR"
+SCRIPT_NAME="${LIBSCRIPT_ROOT_DIR}/engine/common/os_info.sh"
+export SCRIPT_NAME
+# shellcheck disable=SC1090,SC1091
+. "${SCRIPT_NAME}"
+unset SCRIPT_NAME || true
+THIS_FILE="$_hoc_this"
+SCRIPT_DIR="$_hoc_dir"
+unset _hoc_this _hoc_dir || true
+
+case "${ARCH:-arm64}" in
   x86_64|amd64) TARGET_PLATFORM='darwin-x64'; _arch_short='x64' ;;
   *) TARGET_PLATFORM='darwin-arm64'; _arch_short='arm64' ;;
 esac

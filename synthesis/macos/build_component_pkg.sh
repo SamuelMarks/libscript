@@ -103,8 +103,18 @@ if [ -z "$VERSION" ] && [ -f "$BUNDLE_MAC" ]; then
 fi
 [ -z "$VERSION" ] && VERSION='1.0.0'
 
-_uname_m=$(uname -m 2>/dev/null || printf 'arm64')
-case "$_uname_m" in
+_bcp_this="$THIS_FILE"
+_bcp_dir="$SCRIPT_DIR"
+SCRIPT_NAME="${LIBSCRIPT_ROOT_DIR}/engine/common/os_info.sh"
+export SCRIPT_NAME
+# shellcheck disable=SC1090,SC1091
+. "${SCRIPT_NAME}"
+unset SCRIPT_NAME || true
+THIS_FILE="$_bcp_this"
+SCRIPT_DIR="$_bcp_dir"
+unset _bcp_this _bcp_dir || true
+
+case "${ARCH:-arm64}" in
   x86_64|amd64) _arch_short='x64' ;;
   *) _arch_short='arm64' ;;
 esac

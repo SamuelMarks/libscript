@@ -240,11 +240,17 @@ ensure_cli() {
     done
     for _ec_cat in $(ls -1 "${LIBSCRIPT_ROOT_DIR}/_lib" 2>/dev/null || true); do
       if [ -f "${LIBSCRIPT_ROOT_DIR}/_lib/${_ec_cat}/${pkg}/env.sh" ]; then
-        STACK=""
+        _dc_env_this="${THIS_FILE}"
+        _dc_env_dir="${SCRIPT_DIR}"
+        STACK=''
         SCRIPT_NAME="${LIBSCRIPT_ROOT_DIR}/_lib/${_ec_cat}/${pkg}/env.sh"
+        export SCRIPT_NAME
         # shellcheck disable=SC1090
-        . "$SCRIPT_NAME" || true
+        . "${SCRIPT_NAME}" || true
         unset SCRIPT_NAME || true
+        THIS_FILE="${_dc_env_this}"
+        SCRIPT_DIR="${_dc_env_dir}"
+        unset _dc_env_this _dc_env_dir || true
       fi
     done
   fi

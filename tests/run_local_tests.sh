@@ -203,15 +203,15 @@ for raw_arg in $TARGETS; do
         for dir in "$REPO_ROOT/_lib/$arg"/*; do
             [ -d "$dir" ] && EXPANDED_TARGETS="$EXPANDED_TARGETS $(basename "$dir")"
         done
-    elif [ -d "$REPO_ROOT/topologies/$arg" ]; then
+    elif [ -d "$REPO_ROOT/workloads/constellations/$arg" ] || [ -d "$REPO_ROOT/infrastructure/clusters/$arg" ]; then
         EXPANDED_TARGETS="$EXPANDED_TARGETS $arg"
-    elif [ -d "$REPO_ROOT/payloads/$arg" ]; then
-        for dir in "$REPO_ROOT/payloads/$arg"/*; do
+    elif [ -d "$REPO_ROOT/workloads/payloads/$arg" ]; then
+        for dir in "$REPO_ROOT/workloads/payloads/$arg"/*; do
             [ -d "$dir" ] && EXPANDED_TARGETS="$EXPANDED_TARGETS $(basename "$dir")"
         done
     else
         found=0
-        for cat_dir in "$REPO_ROOT"/_lib/* "$REPO_ROOT"/topologies "$REPO_ROOT"/payloads/*; do
+        for cat_dir in "$REPO_ROOT"/_lib/* "$REPO_ROOT"/workloads/constellations "$REPO_ROOT"/infrastructure/clusters "$REPO_ROOT"/workloads/payloads/*; do
             if [ -d "$cat_dir/$arg" ]; then
                 EXPANDED_TARGETS="$EXPANDED_TARGETS $arg"
                 found=1
@@ -289,11 +289,14 @@ for target in $UNIQUE_TARGETS; do
     if [ -d "$REPO_ROOT/_lib" ]; then
         MANIFEST_PATH=$(find "$REPO_ROOT/_lib" -maxdepth 3 -type d -name "$target" -exec echo "{}/manifest.json" \; 2>/dev/null | head -n 1)
     fi
-    if [ -z "$MANIFEST_PATH" ] && [ -d "$REPO_ROOT/topologies/$target" ]; then
-        MANIFEST_PATH="$REPO_ROOT/topologies/$target/topology.json"
+    if [ -z "$MANIFEST_PATH" ] && [ -d "$REPO_ROOT/workloads/constellations/$target" ]; then
+        MANIFEST_PATH="$REPO_ROOT/workloads/constellations/$target/topology.json"
     fi
-    if [ -z "$MANIFEST_PATH" ] && [ -d "$REPO_ROOT/payloads" ]; then
-        MANIFEST_PATH=$(find "$REPO_ROOT/payloads" -maxdepth 3 -type d -name "$target" -exec echo "{}/payload.json" \; 2>/dev/null | head -n 1)
+    if [ -z "$MANIFEST_PATH" ] && [ -d "$REPO_ROOT/infrastructure/clusters/$target" ]; then
+        MANIFEST_PATH="$REPO_ROOT/infrastructure/clusters/$target/topology.json"
+    fi
+    if [ -z "$MANIFEST_PATH" ] && [ -d "$REPO_ROOT/workloads/payloads" ]; then
+        MANIFEST_PATH=$(find "$REPO_ROOT/workloads/payloads" -maxdepth 3 -type d -name "$target" -exec echo "{}/payload.json" \; 2>/dev/null | head -n 1)
     fi
     if [ -f "$MANIFEST_PATH" ]; then
         SUPPORTED=$(awk -v os="$OS_ID" -v family="$OS_FAMILY" -v arch="$TARGET_ARCH" '
@@ -421,7 +424,7 @@ for target in $UNIQUE_TARGETS; do
             cleanup_cmd="cd C:\libscript; & C:\libscript\libscript.cmd uninstall $target *>&1 | Out-Null; Remove-Item -Recurse -Force \"\$env:USERPROFILE\.libscript\\$target\" -ErrorAction SilentlyContinue"
             vagrant ssh --no-tty -c "powershell -Command \"$cleanup_cmd\"" >/dev/null 2>&1 || true
         else
-            single_pass="timeout 300 /opt/repos/libscript/libscript.sh install $target $COMPONENT_VERSION $_cli_overrides && timeout 120 /opt/repos/libscript/libscript.sh test $target"
+            single_pass="_t300=''; _t120=''; if command -v timeout >/dev/null 2>&1; then _t300='timeout 300'; _t120='timeout 120'; fi; \$_t300 /opt/repos/libscript/libscript.sh install $target $COMPONENT_VERSION $_cli_overrides && \$_t120 /opt/repos/libscript/libscript.sh test $target"
             test_cmd="export DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a $_env_overrides; $single_pass"
             if [ "${IDEMPOTENCY_RUNS:-1}" -ge 2 ] 2>/dev/null; then
                 test_cmd="export DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a $_env_overrides; $single_pass && $single_pass"

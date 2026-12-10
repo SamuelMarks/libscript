@@ -36,8 +36,13 @@ done
 unset SCRIPT_NAME || true
 
 if [ -z "${ENV_SCRIPT_FILE+x}" ]; then
-  >&2 printf 'ENV_SCRIPT_FILE must be set'
-  exit 3
+  >&2 printf 'ENV_SCRIPT_FILE must be set\n'
+  STACK="${STACK%"${THIS_FILE}":}"
+  export STACK
+  [ -n "${_csb_caller_this:-}" ] && THIS_FILE="${_csb_caller_this}"
+  [ -n "${_csb_caller_dir:-}" ] && SCRIPT_DIR="${_csb_caller_dir}"
+  unset SCRIPT_NAME _csb_caller_this _csb_caller_dir || true
+  if (return 0 2>/dev/null); then return 3; else exit 3; fi
 fi
 
 _ws_saved_this="${THIS_FILE}"

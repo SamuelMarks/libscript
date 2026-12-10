@@ -99,7 +99,7 @@ if "%REBAR3_INSTALL_METHOD%"=="system" ( echo System package manager does not su
 if not "%REBAR3_RELEASES_URL%"=="" (
     call "!LIBSCRIPT_ROOT_DIR!\engine\common\pkg_mgr.cmd" :libscript_fetch_stdout "%REBAR3_RELEASES_URL%"
 ) else (
-    git ls-remote --tags "https://github.com/wch/r-sourceebar3" 2^>nul ^| findstr /R "[0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*"
+    git ls-remote --tags "https://github.com/erlang/rebar3" 2>nul | findstr /R "[0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*"
 )
 exit /b 0
 

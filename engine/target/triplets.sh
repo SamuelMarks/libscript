@@ -29,6 +29,19 @@ export STACK="${STACK:-}${THIS_FILE}"':'
 SCRIPT_DIR=$(cd -- "$(dirname -- "${THIS_FILE}")" && pwd)
 : "${LIBSCRIPT_ROOT_DIR:=$(d="$SCRIPT_DIR"; while [ ! -f "$d/libscript.sh" ]; do n="${d%/*}"; [ -z "$n" ] && n="/"; [ "$d" = "$n" ] && break; d="$n"; done; printf '%s\n' "$d")}"
 
+if [ -z "${UNAME:-}" ] || [ -z "${ARCH:-}" ]; then
+  _tr_oi_this="${THIS_FILE}"
+  _tr_oi_dir="${SCRIPT_DIR}"
+  SCRIPT_NAME="${LIBSCRIPT_ROOT_DIR}/engine/common/os_info.sh"
+  export SCRIPT_NAME
+  # shellcheck disable=SC1090,SC1091
+  . "${SCRIPT_NAME}"
+  unset SCRIPT_NAME || true
+  THIS_FILE="${_tr_oi_this}"
+  SCRIPT_DIR="${_tr_oi_dir}"
+  unset _tr_oi_this _tr_oi_dir || true
+fi
+
 TARGET_ARCH="${1:-${LIBSCRIPT_TARGET_ARCH:-x86_64}}"
 TARGET_LIBC="${2:-${LIBSCRIPT_TARGET_LIBC:-glibc}}"
 TARGET_OS="${3:-${LIBSCRIPT_TARGET_OS:-linux}}"
@@ -36,8 +49,8 @@ RTOS_BOARD="${LIBSCRIPT_RTOS_BOARD:-}"
 
 case "$RTOS_BOARD" in
   native_sim*|posix_gcc|win32_sim|msvc_ming_win32)
-    _host_m=$(uname -m 2>/dev/null || printf 'x86_64')
-    _host_s=$(uname -s 2>/dev/null || printf 'Linux')
+    _host_m="${ARCH:-x86_64}"
+    _host_s="${UNAME:-Linux}"
     case "$_host_s" in
       Darwin*) LIBSCRIPT_TARGET_TRIPLET="${_host_m}-apple-darwin" ;;
       FreeBSD*) LIBSCRIPT_TARGET_TRIPLET="${_host_m}-unknown-freebsd" ;;

@@ -496,4 +496,95 @@ fi
 
 STACK="${STACK%"${THIS_FILE}":}"
 export STACK
+printf '==> [12/12] Testing dockerfile format git-tracking, mise/fnm ban, escaped batch pipe, non-POSIX cp -a/head -c/-nt, semver CLI, msi VBS hygiene, and secrets render...\n'
+if git -C "${LIBSCRIPT_ROOT_DIR}" check-ignore -q synthesis/formats/dockerfile.sh synthesis/formats/dockerfile.cmd 2>/dev/null; then
+  printf '[FAIL] synthesis/formats/dockerfile.{sh,cmd} must not be gitignored!\n' >&2
+  exit 1
+fi
+
+_bad_vm="${TEST_TMP}/bad_vm.sh"
+cat <<'EOF_BVM' > "${_bad_vm}"
+#!/bin/sh
+# ## Overview
+# Synthetic fixture verifying DISALLOWED_VERSION_MANAGER and RAW_UNAME detection.
+# ## Usage
+# ./bad_vm.sh
+set -feu
+if [ "${SCRIPT_NAME-}" ]; then
+  THIS_FILE="${SCRIPT_NAME}"
+elif [ "${ZSH_VERSION-}" ]; then
+  # shellcheck disable=SC2296
+  THIS_FILE="${(%):-%x}"
+else
+  THIS_FILE="${0}"
+fi
+case "${STACK+x}" in *':'"${THIS_FILE}"':'*) exit 0 ;; esac
+export STACK="${STACK:-}${THIS_FILE}"':'
+SCRIPT_DIR=$(cd -- "$(dirname -- "${THIS_FILE}")" && pwd)
+: "${LIBSCRIPT_ROOT_DIR:=${SCRIPT_DIR}}"
+EOF_BVM
+{
+  printf '%s install node@22\n' 'mise'
+  # shellcheck disable=SC2016
+  printf '_arch=$(%s -m 2>/dev/null || printf x86_64)\n' 'uname'
+  printf 'if (return 0 2>/dev/null); then\n  return 0\nfi\n'
+} >> "${_bad_vm}"
+printf '@echo off\r\n:: # bad_vm.cmd\r\n:: ## Overview\r\n:: Fixture.\r\n:: ## Usage\r\n:: bad_vm.cmd\r\nsetlocal EnableDelayedExpansion\r\nset "THIS_FILE=%%~f0"\r\nif defined STACK (\r\n  echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1\r\n  if not errorlevel 1 exit /b 0\r\n)\r\nset "LIBSCRIPT_ROOT_DIR=."\r\ngit ls-remote --tags "https://example.invalid/repo" 2^>nul ^| findstr /R "[0-9]"\r\nexit /b 0\r\n' > "${TEST_TMP}/bad_vm.cmd"
+_bvm_out=$(STACK='' "${LIBSCRIPT_ROOT_DIR}/devtools/audit/audit_standards.sh" "${_bad_vm}" "${TEST_TMP}/bad_vm.cmd" 2>&1 || true)
+for _req_rule in DISALLOWED_VERSION_MANAGER RAW_UNAME DASH_UNSAFE_RETURN_PROBE BATCH_ESCAPED_PIPE; do
+  case "${_bvm_out}" in
+    *"${_req_rule}"*) ;;
+    *) printf '[FAIL] audit_standards.sh failed to detect %s! Output: %s\n' "${_req_rule}" "${_bvm_out}" >&2; exit 1 ;;
+  esac
+done
+
+_bad_np="${TEST_TMP}/bad_np.sh"
+cat <<'EOF_BNP' > "${_bad_np}"
+#!/bin/sh
+# ## Overview
+# Synthetic fixture verifying cp -a, head -c, and test -nt rejection.
+# ## Usage
+# ./bad_np.sh
+set -feu
+if [ "${SCRIPT_NAME-}" ]; then THIS_FILE="${SCRIPT_NAME}"; else THIS_FILE="${0}"; fi
+case "${STACK+x}" in *':'"${THIS_FILE}"':'*) exit 0 ;; esac
+export STACK="${STACK:-}${THIS_FILE}"':'
+SCRIPT_DIR=$(cd -- "$(dirname -- "${THIS_FILE}")" && pwd)
+: "${LIBSCRIPT_ROOT_DIR:=${SCRIPT_DIR}}"
+EOF_BNP
+printf '%s -a src dst\n' 'cp' >> "${_bad_np}"
+printf '@echo off\r\n' > "${TEST_TMP}/bad_np.cmd"
+if STACK='' "${LIBSCRIPT_ROOT_DIR}/devtools/audit/audit_posix.sh" "${_bad_np}" >/dev/null 2>&1; then
+  printf '[FAIL] audit_posix.sh failed to reject non-POSIX cp -a!\n' >&2
+  exit 1
+fi
+
+if STACK='' /bin/sh "${LIBSCRIPT_ROOT_DIR}/engine/common/semver.sh" '1.0.0' '>=2.0.0' >/dev/null 2>&1; then
+  printf '[FAIL] semver.sh direct CLI returned 0 for non-matching 1.0.0 >=2.0.0!\n' >&2
+  exit 1
+fi
+STACK='' /bin/sh "${LIBSCRIPT_ROOT_DIR}/engine/common/semver.sh" '2.1.0' '>=2.0.0' >/dev/null 2>&1
+
+_msi_cwd="${TEST_TMP}/msi_cwd_clean"
+_msi_out="${TEST_TMP}/msi_out_dir/pkg_test"
+mkdir -p "${_msi_cwd}" "${TEST_TMP}/msi_out_dir"
+(
+  cd "${_msi_cwd}"
+  STACK='' "${LIBSCRIPT_ROOT_DIR}/libscript.sh" package-as msi --out-file "${_msi_out}" jq latest >/dev/null 2>&1 || true
+)
+if [ -e "${_msi_cwd}/generate_stack.vbs" ] || [ -e "${_msi_cwd}/validate_jq.vbs" ]; then
+  printf '[FAIL] package-as msi leaked .vbs files into caller CWD!\n' >&2
+  exit 1
+fi
+if [ -f "${TEST_TMP}/msi_out_dir/generate_stack.vbs" ]; then
+  grep -q 'CreateObject("WScript.Shell")' "${TEST_TMP}/msi_out_dir/generate_stack.vbs"
+fi
+
+_sec_tpl="${TEST_TMP}/secret.tpl"
+_sec_out="${TEST_TMP}/secret.out"
+# shellcheck disable=SC2016
+printf 'TOKEN=${DEMO_SECRET_VAL}\n' > "${_sec_tpl}"
+DEMO_SECRET_VAL='s3cr3t_ok' STACK='' "${LIBSCRIPT_ROOT_DIR}/traits/secrets/render.sh" --template "${_sec_tpl}" --out "${_sec_out}" >/dev/null
+assert_eq 'TOKEN=s3cr3t_ok' "$(cat "${_sec_out}")" 'traits/secrets/render.sh renders envsubst_safe template'
+
 printf '[PASS] All standards remediation regression checks passed!\n'

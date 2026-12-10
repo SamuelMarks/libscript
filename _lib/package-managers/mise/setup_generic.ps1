@@ -68,7 +68,6 @@ if ($Action -eq "ls-remote") {
 }
 
 if ($Action -eq "use") {
-    if ($InstallMethod -eq "mise") { mise use "mise@$CompVersion"; exit 0 }
     if ($InstallMethod -eq "asdf") { asdf global mise "$CompVersion"; exit 0 }
     if ($InstallMethod -eq "pkgx") { Write-Output "pkgx does not use explicit versions this way"; exit 0 }
     if ($InstallMethod -eq "vfox") { vfox use "mise@$CompVersion"; exit 0 }
@@ -109,7 +108,6 @@ if ($Action -eq "download") {
 
 if ($Action -eq "install") {
     if ($InstallMethod -eq "system") { Write-Output "System package manager installation not implemented natively in ps1 yet."; exit 0 }
-    if ($InstallMethod -eq "mise") { mise install "mise@$CompVersion"; exit 0 }
     if ($InstallMethod -eq "asdf") { asdf install mise "$CompVersion"; exit 0 }
     if ($InstallMethod -eq "pkgx") { pkgx install "mise@$CompVersion"; exit 0 }
     if ($InstallMethod -eq "vfox") { vfox add mise; vfox install "mise@$CompVersion"; exit 0 }

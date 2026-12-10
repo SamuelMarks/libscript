@@ -123,8 +123,8 @@ if "%TARGETS%"=="all" (
         )
     )
     set "COMPONENTS=!COMPONENTS! bootloaders/grub bootloaders/limine bootloaders/refind bootloaders/systemd-boot storage/provision_disk runtimes/provision_isolated_runtime ml-training"
-    for /d %%T in ("%REPO_ROOT%\topologies\*") do (
-        set "COMPONENTS=!COMPONENTS! topologies/%%~nxT"
+    for /d %%T in ("%REPO_ROOT%\workloads\constellations\*") do (
+        set "COMPONENTS=!COMPONENTS! workloads/constellations/%%~nxT"
     )
     for %%S in ("%REPO_ROOT%\workloads\schedulers\*.sh") do (
         set "COMPONENTS=!COMPONENTS! workloads/schedulers/%%~nS"

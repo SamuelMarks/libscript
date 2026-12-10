@@ -6,8 +6,7 @@
 # ## Usage
 # Execute this script to run the tests for the `_noop` component.
 
-
-set -feu
+set -feu; _ntst_caller_this="${THIS_FILE:-}"; _ntst_caller_dir="${SCRIPT_DIR:-}"
 if [ "${SCRIPT_NAME-}" ]; then
   THIS_FILE="${SCRIPT_NAME}"
 elif [ "${BASH_SOURCE-}" ]; then
@@ -22,6 +21,7 @@ fi
 case "${STACK+x}" in
   *':'"${THIS_FILE}"':'*)
     if [ "${LIBSCRIPT_DEBUG:-0}" = '1' ]; then printf '[STOP]     processing "%s"\n' "${THIS_FILE}" >&2; fi
+    [ -n "${_ntst_caller_dir:-}" ] && SCRIPT_DIR="${_ntst_caller_dir}"; [ -n "${_ntst_caller_this:-}" ] && THIS_FILE="${_ntst_caller_this}"; unset SCRIPT_NAME _ntst_caller_this _ntst_caller_dir || true
     if (return 0 2>/dev/null); then return; else exit 0; fi ;;
   *) if [ "${LIBSCRIPT_DEBUG:-0}" = '1' ]; then printf '[CONTINUE] processing "%s"\n' "${THIS_FILE}" >&2; fi ;;
 esac
@@ -49,7 +49,12 @@ export PATH
 [ -d "${LIBSCRIPT_DATA_DIR}" ] || mkdir -p -- "${LIBSCRIPT_DATA_DIR}"
 
 if command -v _noop >/dev/null 2>&1; then
-  _noop --version || printf '%s\n' "_noop found"
+  _noop --version || printf '%s\n' '_noop found'
 else
   printf '%s\n' '_noop skipped (not found)'
 fi
+STACK="${STACK%"${THIS_FILE}":}"
+export STACK
+[ -n "${_ntst_caller_dir:-}" ] && SCRIPT_DIR="${_ntst_caller_dir}"
+[ -n "${_ntst_caller_this:-}" ] && THIS_FILE="${_ntst_caller_this}"
+unset SCRIPT_NAME _ntst_caller_this _ntst_caller_dir || true

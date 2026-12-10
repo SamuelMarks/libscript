@@ -78,7 +78,7 @@ libscript_build_dos32_tool() {
 
   if [ "${_target}" = 'dos32' ]; then
     [ -z "${_out}" ] && _out="${_cache_dir}/${_dos_name}"
-    if [ -s "${_out}" ] && [ "${_out}" -nt "${_src}" ]; then
+    if [ -s "${_out}" ] && [ -n "$(find "${_out}" -prune -newer "${_src}" 2>/dev/null)" ]; then
       printf '%s\n' "${_out}"
       return 0
     fi
@@ -105,7 +105,7 @@ libscript_build_dos32_tool() {
   fi
 
   [ -z "${_out}" ] && _out="${_cache_dir}/${_host_name}"
-  if [ -x "${_out}" ] && [ "${_out}" -nt "${_src}" ]; then
+  if [ -x "${_out}" ] && [ -n "$(find "${_out}" -prune -newer "${_src}" 2>/dev/null)" ]; then
     printf '%s\n' "${_out}"
     return 0
   fi

@@ -64,32 +64,36 @@ if "%~1"=="-h" (
 set "REPO_ROOT=!LIBSCRIPT_ROOT_DIR!"
 
 set "SYSROOT=%~1"
-if "%SYSROOT%"=="" set "SYSROOT=%REPO_ROOT%\build\freebsd-sysroot"
+if "!SYSROOT!"=="" if defined LIBSCRIPT_TARGET_SYSROOT set "SYSROOT=!LIBSCRIPT_TARGET_SYSROOT!"
+if "!SYSROOT!"=="" set "SYSROOT=!REPO_ROOT!\build\freebsd-sysroot"
 set "SUBSYSTEM=%~2"
-if "%SUBSYSTEM%"=="" set "SUBSYSTEM=oss"
+if "!SUBSYSTEM!"=="" set "SUBSYSTEM=oss"
 
-set "STAMP_DIR=%SYSROOT%\.libscript_stamps"
-set "STAMP_FILE=%STAMP_DIR%\audio_%SUBSYSTEM%.stamp"
+set "STAMP_DIR=!SYSROOT!\.libscript_stamps"
+set "STAMP_FILE=!STAMP_DIR!\audio_!SUBSYSTEM!.stamp"
 
-if not exist "%STAMP_DIR%" mkdir "%STAMP_DIR%"
-if not exist "%SYSROOT%\boot" mkdir "%SYSROOT%\boot"
-if not exist "%SYSROOT%\etc" mkdir "%SYSROOT%\etc"
+if not exist "!STAMP_DIR!" mkdir "!STAMP_DIR!"
+if not exist "!SYSROOT!\boot" mkdir "!SYSROOT!\boot"
+if not exist "!SYSROOT!\etc" mkdir "!SYSROOT!\etc"
 
-if exist "%STAMP_FILE%" (
-    echo [SKIP]     FreeBSD audio subsystem %SUBSYSTEM% already configured in %SYSROOT%
+if exist "!STAMP_FILE!" (
+    echo [SKIP]     FreeBSD audio subsystem !SUBSYSTEM! already configured in !SYSROOT!
     exit /b 0
 )
 
-echo [AUDIO]    Configuring audio subsystem: %SUBSYSTEM%...
+echo [AUDIO]    Configuring audio subsystem: !SUBSYSTEM!...
 
-if "%SUBSYSTEM%"=="oss" (
-    echo snd_driver_load="YES">> "%SYSROOT%\boot\loader.conf"
-    echo add path 'dsp*' mode 0666 group audio>> "%SYSROOT%\etc\devfs.rules"
+if "!SUBSYSTEM!"=="oss" (
+    findstr /C:"snd_driver_load=" "!SYSROOT!\boot\loader.conf" >nul 2>&1 || echo snd_driver_load="YES">> "!SYSROOT!\boot\loader.conf"
+    findstr /C:"[localrules=10]" "!SYSROOT!\etc\devfs.rules" >nul 2>&1 || echo [localrules=10]>> "!SYSROOT!\etc\devfs.rules"
+    findstr /C:"add path 'dsp*'" "!SYSROOT!\etc\devfs.rules" >nul 2>&1 || echo add path 'dsp*' mode 0666 group audio>> "!SYSROOT!\etc\devfs.rules"
+    findstr /C:"add path 'audio*'" "!SYSROOT!\etc\devfs.rules" >nul 2>&1 || echo add path 'audio*' mode 0666 group audio>> "!SYSROOT!\etc\devfs.rules"
 )
-if "%SUBSYSTEM%"=="pipewire" (
-    echo snd_driver_load="YES">> "%SYSROOT%\boot\loader.conf"
+if "!SUBSYSTEM!"=="pipewire" (
+    findstr /C:"snd_driver_load=" "!SYSROOT!\boot\loader.conf" >nul 2>&1 || echo snd_driver_load="YES">> "!SYSROOT!\boot\loader.conf"
+    if not exist "!SYSROOT!\usr\local\etc\pipewire" mkdir "!SYSROOT!\usr\local\etc\pipewire"
 )
 
-echo %DATE% %TIME%> "%STAMP_FILE%"
-echo [OK]       Audio subsystem %SUBSYSTEM% configured.
+echo !DATE! !TIME!> "!STAMP_FILE!"
+echo [OK]       Audio subsystem !SUBSYSTEM! configured.
 exit /b 0

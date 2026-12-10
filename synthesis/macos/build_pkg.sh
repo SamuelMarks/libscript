@@ -169,8 +169,18 @@ REQ_LICENSES=$(jq -r 'if .branding.require_all_accepted == false then "0" else "
 PRIMARY_PORT=$(jq -r '.services[0].port_binding // .wizard_copy.port_1_default // "8000"' "$PKG_JSON")
 CHAINED_CSV=$(jq -r '([.chained_packages[]? | (.id // (.component | split("/") | last))] | join(",")) // ""' "$PKG_JSON")
 
-_uname_m=$(uname -m 2>/dev/null || printf 'arm64')
-case "$_uname_m" in
+_bpkg_this="$THIS_FILE"
+_bpkg_dir="$SCRIPT_DIR"
+SCRIPT_NAME="${LIBSCRIPT_ROOT_DIR}/engine/common/os_info.sh"
+export SCRIPT_NAME
+# shellcheck disable=SC1090,SC1091
+. "${SCRIPT_NAME}"
+unset SCRIPT_NAME || true
+THIS_FILE="$_bpkg_this"
+SCRIPT_DIR="$_bpkg_dir"
+unset _bpkg_this _bpkg_dir || true
+
+case "${ARCH:-arm64}" in
   x86_64|amd64) _arch_short='x64' ;;
   *) _arch_short='arm64' ;;
 esac
@@ -429,7 +439,7 @@ if [ "\$LAUNCH_PORTAL" = '1' ] && [ "\${COMMAND_LINE_INSTALL:-0}" != '1' ] && [ 
 fi
 
 # Final pass ensuring any stray credential patterns are scrubbed from install.log
-sed 's/\(PASSWORD\|SECRET\|TOKEN\|API_KEY\)=[^[:space:]]*/\1=********/g' "\$INSTALL_LOG" > "\${INSTALL_LOG}.clean" && mv "\${INSTALL_LOG}.clean" "\$INSTALL_LOG"
+sed -e 's/PASSWORD=[^[:space:]]*/PASSWORD=********/g' -e 's/SECRET=[^[:space:]]*/SECRET=********/g' -e 's/TOKEN=[^[:space:]]*/TOKEN=********/g' -e 's/API_KEY=[^[:space:]]*/API_KEY=********/g' "\$INSTALL_LOG" > "\${INSTALL_LOG}.clean" && mv "\${INSTALL_LOG}.clean" "\$INSTALL_LOG"
 chmod 0600 "\$INSTALL_LOG" 2>/dev/null || true
 exit 0
 EOF_POST

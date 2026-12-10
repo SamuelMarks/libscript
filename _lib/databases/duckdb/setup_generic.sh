@@ -151,7 +151,7 @@ extract_duckdb_archive() {
       gzip -dc "$_eda_src" > "${_eda_target}/bin/duckdb" || return 1
       ;;
     *)
-      if head -c 2 "$_eda_src" 2>/dev/null | grep -q "PK"; then
+      if dd if="$_eda_src" bs=1 count=2 2>/dev/null | grep -q 'PK'; then
         unzip -qo "$_eda_src" -d "${_eda_target}/bin" || return 1
       else
         cp "$_eda_src" "${_eda_target}/bin/duckdb" || return 1

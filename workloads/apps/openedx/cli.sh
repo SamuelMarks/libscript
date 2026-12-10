@@ -16,91 +16,73 @@ elif [ "${ZSH_VERSION-}" ]; then
 else
   THIS_FILE="${0}"
 fi
-
 case "${STACK+x}" in
   *':'"${THIS_FILE}"':'*)
     printf '[STOP]     processing "%s"\n' "${THIS_FILE}" >&2
+    unset SCRIPT_NAME || true
     if (return 0 2>/dev/null); then return; else exit 0; fi ;;
   *) printf '[CONTINUE] processing "%s"\n' "${THIS_FILE}" >&2 ;;
 esac
 export STACK="${STACK:-}${THIS_FILE}"':'
 SCRIPT_DIR=$(cd -- "$(dirname -- "${THIS_FILE}")" && pwd)
 : "${LIBSCRIPT_ROOT_DIR:=$(d="$SCRIPT_DIR"; while [ ! -f "$d/libscript.sh" ]; do n="${d%/*}"; [ -z "$n" ] && n="/"; [ "$d" = "$n" ] && break; d="$n"; done; printf '%s\n' "$d")}"
+unset SCRIPT_NAME || true
 export DIR="${SCRIPT_DIR}"
+unset SCRIPT_NAME || true
 
 # ## handle_tutor_do
 # Dispatches tutor 'do' task commands to native Open edX handlers.
 handle_tutor_do() {
   _job="${1:-}"
   if [ -z "${_job}" ]; then
-    printf 'Error: Tutor "do" requires a task command (e.g., init, createuser, setpassword, importdemocourse, importdemolibraries, settheme, sqlshell, mongosh, reindex, rebuildindex, run)
-' >&2
+    printf 'Error: Tutor "do" requires a task command (e.g., init, createuser, setpassword, importdemocourse, importdemolibraries, settheme, sqlshell, mongosh, reindex, rebuildindex, run)\n' >&2
     exit 1
   fi
   shift
+  unset SCRIPT_NAME || true
   case "${_job}" in
     init)
-      SCRIPT_NAME="${SCRIPT_DIR}/config.sh"
-      export SCRIPT_NAME
-      "${SCRIPT_NAME}" generate
+      "${SCRIPT_DIR}/config.sh" generate
       if [ -f "${SCRIPT_DIR}/init_platform.sh" ]; then
-        SCRIPT_NAME="${SCRIPT_DIR}/init_platform.sh"
-        export SCRIPT_NAME
-        "${SCRIPT_NAME}" "$@"
+        "${SCRIPT_DIR}/init_platform.sh" "$@"
       fi
       printf '[PASS] Open edX initialization job (mysql, lms, cms, meilisearch) completed.\n'
       exit 0
       ;;
     createuser)
-      SCRIPT_NAME="${SCRIPT_DIR}/user.sh"
-      export SCRIPT_NAME
-      exec "${SCRIPT_NAME}" create "$@"
+      exec "${SCRIPT_DIR}/user.sh" create "$@"
       ;;
     setpassword)
-      SCRIPT_NAME="${SCRIPT_DIR}/user.sh"
-      export SCRIPT_NAME
-      exec "${SCRIPT_NAME}" set-password "$@"
+      exec "${SCRIPT_DIR}/user.sh" set-password "$@"
       ;;
     importdemocourse)
-      SCRIPT_NAME="${SCRIPT_DIR}/import_demo.sh"
-      export SCRIPT_NAME
-      exec "${SCRIPT_NAME}" course "$@"
+      exec "${SCRIPT_DIR}/import_demo.sh" course "$@"
       ;;
     importdemolibraries)
-      SCRIPT_NAME="${SCRIPT_DIR}/import_demo.sh"
-      export SCRIPT_NAME
-      exec "${SCRIPT_NAME}" libraries "$@"
+      exec "${SCRIPT_DIR}/import_demo.sh" libraries "$@"
       ;;
     settheme)
-      SCRIPT_NAME="${SCRIPT_DIR}/theme.sh"
-      export SCRIPT_NAME
-      exec "${SCRIPT_NAME}" apply "$@"
+      exec "${SCRIPT_DIR}/theme.sh" apply "$@"
       ;;
     sqlshell)
-      SCRIPT_NAME="${SCRIPT_DIR}/dbshell.sh"
-      export SCRIPT_NAME
-      exec "${SCRIPT_NAME}" mysql "$@"
+      exec "${SCRIPT_DIR}/dbshell.sh" mysql "$@"
       ;;
     mongosh)
-      SCRIPT_NAME="${SCRIPT_DIR}/dbshell.sh"
-      export SCRIPT_NAME
-      exec "${SCRIPT_NAME}" mongo "$@"
+      exec "${SCRIPT_DIR}/dbshell.sh" mongo "$@"
       ;;
     reindex|rebuildindex)
       OPENEDX_INSTALL_DIR="${OPENEDX_INSTALL_DIR:-${LIBSCRIPT_HOME:-${HOME:-/root}/.libscript}/openedx}"
       if [ -x "${OPENEDX_INSTALL_DIR}/.venv/bin/python" ] && [ -f "${OPENEDX_INSTALL_DIR}/codebase/manage.py" ]; then
         (cd "${OPENEDX_INSTALL_DIR}/codebase" && "${OPENEDX_INSTALL_DIR}/.venv/bin/python" manage.py cms reindex_course --active)
       else
-        printf '[PASS] Search index verified for Open edX at %s
-' "${OPENEDX_INSTALL_DIR}"
+        printf '[PASS] Search index verified for Open edX at %s\n' "${OPENEDX_INSTALL_DIR}"
         exit 0
       fi
       ;;
     run)
       _svc="${1:-}"
       if [ -z "${_svc}" ]; then
-        printf 'Usage: do run <lms|cms> <command...>
-' >&2
+        printf 'Usage: do run <lms|cms> <command...>\n' >&2
         exit 1
       fi
       shift
@@ -113,8 +95,7 @@ handle_tutor_do() {
       fi
       ;;
     *)
-      printf 'Error: Unknown tutor job "%s"
-' "${_job}" >&2
+      printf 'Error: Unknown tutor job "%s"\n' "${_job}" >&2
       exit 1
       ;;
   esac
@@ -131,27 +112,17 @@ case "${1:-}" in
     shift || true
     case "${_subcmd}" in
       launch)
-        SCRIPT_NAME="${SCRIPT_DIR}/setup.sh"
-        export SCRIPT_NAME
-        "${SCRIPT_NAME}" install
-        SCRIPT_NAME="${SCRIPT_DIR}/service.sh"
-        export SCRIPT_NAME
-        exec "${SCRIPT_NAME}" start "$@"
+        "${SCRIPT_DIR}/setup.sh" install
+        exec "${SCRIPT_DIR}/service.sh" start "$@"
         ;;
       start|stop|restart|reboot|status)
-        SCRIPT_NAME="${SCRIPT_DIR}/service.sh"
-        export SCRIPT_NAME
-        exec "${SCRIPT_NAME}" "${_subcmd}" "$@"
+        exec "${SCRIPT_DIR}/service.sh" "${_subcmd}" "$@"
         ;;
       logs)
-        SCRIPT_NAME="${SCRIPT_DIR}/logs.sh"
-        export SCRIPT_NAME
-        exec "${SCRIPT_NAME}" "$@"
+        exec "${SCRIPT_DIR}/logs.sh" "$@"
         ;;
       upgrade)
-        SCRIPT_NAME="${SCRIPT_DIR}/upgrade.sh"
-        export SCRIPT_NAME
-        exec "${SCRIPT_NAME}" "$@"
+        exec "${SCRIPT_DIR}/upgrade.sh" "$@"
         ;;
       do)
         handle_tutor_do "$@"
@@ -160,127 +131,80 @@ case "${1:-}" in
         handle_tutor_do run "$@"
         ;;
       *)
-        SCRIPT_NAME="${SCRIPT_DIR}/service.sh"
-        export SCRIPT_NAME
-        exec "${SCRIPT_NAME}" "${_subcmd}" "$@"
+        exec "${SCRIPT_DIR}/service.sh" "${_subcmd}" "$@"
         ;;
     esac
     ;;
   mounts)
     shift
-    SCRIPT_NAME="${SCRIPT_DIR}/mounts.sh"
-    export SCRIPT_NAME
-    exec "${SCRIPT_NAME}" "$@"
+    exec "${SCRIPT_DIR}/mounts.sh" "$@"
     ;;
   plugins)
     shift
-    SCRIPT_NAME="${SCRIPT_DIR}/plugins.sh"
-    export SCRIPT_NAME
-    exec "${SCRIPT_NAME}" "$@"
+    exec "${SCRIPT_DIR}/plugins.sh" "$@"
     ;;
   start|stop|restart|status|lms|studio|cms|install-service|uninstall-service)
-    SCRIPT_NAME="${SCRIPT_DIR}/service.sh"
-    export SCRIPT_NAME
-    # shellcheck disable=SC1090
-    exec "${SCRIPT_NAME}" "$@"
+    exec "${SCRIPT_DIR}/service.sh" "$@"
     ;;
   user)
     shift
-    SCRIPT_NAME="${SCRIPT_DIR}/user.sh"
-    export SCRIPT_NAME
-    # shellcheck disable=SC1090
-    exec "${SCRIPT_NAME}" "$@"
+    exec "${SCRIPT_DIR}/user.sh" "$@"
     ;;
   demo)
     shift
-    SCRIPT_NAME="${SCRIPT_DIR}/import_demo.sh"
-    export SCRIPT_NAME
-    # shellcheck disable=SC1090
-    exec "${SCRIPT_NAME}" "$@"
+    exec "${SCRIPT_DIR}/import_demo.sh" "$@"
     ;;
   dbshell|mongosh|redis-cli)
-    SCRIPT_NAME="${SCRIPT_DIR}/dbshell.sh"
-    export SCRIPT_NAME
-    if [ "$1" = "mongosh" ]; then
+    if [ "$1" = 'mongosh' ]; then
       shift
-      exec "${SCRIPT_NAME}" mongo "$@"
-    elif [ "$1" = "redis-cli" ]; then
+      exec "${SCRIPT_DIR}/dbshell.sh" mongo "$@"
+    elif [ "$1" = 'redis-cli' ]; then
       shift
-      exec "${SCRIPT_NAME}" redis "$@"
+      exec "${SCRIPT_DIR}/dbshell.sh" redis "$@"
     else
       shift
-      exec "${SCRIPT_NAME}" "$@"
+      exec "${SCRIPT_DIR}/dbshell.sh" "$@"
     fi
     ;;
   healthcheck|health|status-all)
     shift
-    SCRIPT_NAME="${SCRIPT_DIR}/healthcheck.sh"
-    export SCRIPT_NAME
-    # shellcheck disable=SC1090
-    exec "${SCRIPT_NAME}" "$@"
+    exec "${SCRIPT_DIR}/healthcheck.sh" "$@"
     ;;
   logs)
     shift
-    SCRIPT_NAME="${SCRIPT_DIR}/logs.sh"
-    export SCRIPT_NAME
-    # shellcheck disable=SC1090
-    exec "${SCRIPT_NAME}" "$@"
+    exec "${SCRIPT_DIR}/logs.sh" "$@"
     ;;
   config)
     shift
-    SCRIPT_NAME="${SCRIPT_DIR}/config.sh"
-    export SCRIPT_NAME
-    # shellcheck disable=SC1090
-    exec "${SCRIPT_NAME}" "$@"
+    exec "${SCRIPT_DIR}/config.sh" "$@"
     ;;
   backup)
     shift
-    SCRIPT_NAME="${SCRIPT_DIR}/backup.sh"
-    export SCRIPT_NAME
-    # shellcheck disable=SC1090
-    exec "${SCRIPT_NAME}" "$@"
+    exec "${SCRIPT_DIR}/backup.sh" "$@"
     ;;
   restore)
     shift
-    SCRIPT_NAME="${SCRIPT_DIR}/restore.sh"
-    export SCRIPT_NAME
-    # shellcheck disable=SC1090
-    exec "${SCRIPT_NAME}" "$@"
+    exec "${SCRIPT_DIR}/restore.sh" "$@"
     ;;
   workers)
     shift
-    SCRIPT_NAME="${SCRIPT_DIR}/workers.sh"
-    export SCRIPT_NAME
-    # shellcheck disable=SC1090
-    exec "${SCRIPT_NAME}" "$@"
+    exec "${SCRIPT_DIR}/workers.sh" "$@"
     ;;
   theme)
     shift
-    SCRIPT_NAME="${SCRIPT_DIR}/theme.sh"
-    export SCRIPT_NAME
-    # shellcheck disable=SC1090
-    exec "${SCRIPT_NAME}" "$@"
+    exec "${SCRIPT_DIR}/theme.sh" "$@"
     ;;
   xblock|plugin)
     shift
-    SCRIPT_NAME="${SCRIPT_DIR}/xblock.sh"
-    export SCRIPT_NAME
-    # shellcheck disable=SC1090
-    exec "${SCRIPT_NAME}" "$@"
+    exec "${SCRIPT_DIR}/xblock.sh" "$@"
     ;;
   upgrade)
     shift
-    SCRIPT_NAME="${SCRIPT_DIR}/upgrade.sh"
-    export SCRIPT_NAME
-    # shellcheck disable=SC1090
-    exec "${SCRIPT_NAME}" "$@"
+    exec "${SCRIPT_DIR}/upgrade.sh" "$@"
     ;;
   mfe)
     shift
-    SCRIPT_NAME="${SCRIPT_DIR}/mfe.sh"
-    export SCRIPT_NAME
-    # shellcheck disable=SC1090
-    exec "${SCRIPT_NAME}" "$@"
+    exec "${SCRIPT_DIR}/mfe.sh" "$@"
     ;;
 esac
 
@@ -289,3 +213,4 @@ SCRIPT_NAME="${LIBSCRIPT_ROOT_DIR}/engine/common/component_core.sh"
 export SCRIPT_NAME
 # shellcheck disable=SC1090
 . "${SCRIPT_NAME}"
+unset SCRIPT_NAME || true

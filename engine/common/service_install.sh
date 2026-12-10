@@ -693,30 +693,38 @@ export PATH="\${SERVICE_PATH:-${PATH}}"
 PIDFILE="${_si_run_dir}/${_service_name}.pid"
 LOGFILE="${_si_log_dir}/${_service_name}.log"
 
+_svc_start() {
+  if [ -f "\$PIDFILE" ] && kill -0 "\$(cat "\$PIDFILE")" 2>/dev/null; then
+    return 0
+  fi
+  nohup /bin/sh "${_runner_script}" >> "\$LOGFILE" 2>&1 &
+  printf '%s\n' "\$!" > "\$PIDFILE"
+}
+
+_svc_stop() {
+  if [ -f "\$PIDFILE" ]; then
+    kill "\$(cat "\$PIDFILE")" 2>/dev/null || true
+    rm -f "\$PIDFILE"
+  fi
+}
+
 case "\$1" in
   start)
-    if [ -f "\$PIDFILE" ] && kill -0 "\$(cat "\$PIDFILE")" 2>/dev/null; then
-      exit 0
-    fi
-    nohup /bin/sh "${_runner_script}" >> "\$LOGFILE" 2>&1 &
-    printf '%s\n' "\$!" > "\$PIDFILE"
+    _svc_start
     ;;
   stop)
-    if [ -f "\$PIDFILE" ]; then
-      kill "\$(cat "\$PIDFILE")" 2>/dev/null || true
-      rm -f "\$PIDFILE"
-    fi
+    _svc_stop
     ;;
   restart|reload)
-    "\$0" stop
+    _svc_stop
     sleep 1
-    "\$0" start
+    _svc_start
     ;;
   status)
     [ -f "\$PIDFILE" ] && kill -0 "\$(cat "\$PIDFILE")" 2>/dev/null
     ;;
   *)
-    printf 'Usage: %s {start|stop|restart|reload|status}\n' "\$0" >&2
+    printf 'Usage: %s {start|stop|restart|reload|status}\n' "${_si_initd_dir}/${_service_name}" >&2
     exit 1
     ;;
 esac

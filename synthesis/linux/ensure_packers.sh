@@ -102,7 +102,7 @@ build_one_packer() {
   _src="$1"
   _bin_name="$2"
   _out="${BIN_DIR}/${_bin_name}"
-  if [ "$FORCE_REBUILD" -eq 0 ] && [ -x "$_out" ] && [ ! "$_src" -nt "$_out" ]; then
+  if [ "$FORCE_REBUILD" -eq 0 ] && [ -x "$_out" ] && [ -z "$(find "$_src" -newer "$_out" 2>/dev/null)" ]; then
     return 0
   fi
   _cc=$(resolve_c_compiler || true)

@@ -1608,19 +1608,24 @@ libscript_download() {
     esac
   fi
 
-  # Auto-populate DB with dynamically fetched checksum if we didn't have it in DB
+  # Auto-populate DB with dynamically fetched checksum if we didn't have it in DB (excluding local file:// fixtures)
   if [ "$checksum_from_db" -eq 0 ] && [ -n "$expected_checksum" ] && [ "$expected_checksum" != "SKIP" ]; then
-    if [ "${LIBSCRIPT_DISABLE_CHECKSUM_TXT_UPDATE:-0}" != '1' ] && [ "${LIBSCRIPT_NEVER_REFRESH_CHECKSUM_DB:-0}" != '1' ]; then
-       if ! grep -qF "$url ${expected_checksum#sha-256=}" "$checksum_db" 2>/dev/null; then
-         log_info "Updating _lib/checksums.txt with fetched checksum for $url"
-         printf '%s\n' "$url ${expected_checksum#sha-256=}" >> "$checksum_db"
-       fi
-    fi
+    case "$url" in
+      file://*) ;;
+      *)
+        if [ "${LIBSCRIPT_DISABLE_CHECKSUM_TXT_UPDATE:-0}" != '1' ] && [ "${LIBSCRIPT_NEVER_REFRESH_CHECKSUM_DB:-0}" != '1' ]; then
+          if ! grep -qF "$url ${expected_checksum#sha-256=}" "$checksum_db" 2>/dev/null; then
+            log_info "Updating _lib/checksums.txt with fetched checksum for $url"
+            printf '%s\n' "$url ${expected_checksum#sha-256=}" >> "$checksum_db"
+          fi
+        fi
+        ;;
+    esac
   fi
 
-  # Signature Verification
-  if [ -f "${LIBSCRIPT_ROOT_DIR}/engine/common/verify_signature.sh" ]; then
-      if ! "${LIBSCRIPT_ROOT_DIR}/engine/common/verify_signature.sh" "$cache_file" "$url"; then
+  # Signature Verification (guarded against recursive .sig/.asc verification)
+  if [ "${_LIBSCRIPT_IN_VERIFY_SIG:-0}" != "1" ] && [ -f "${LIBSCRIPT_ROOT_DIR}/engine/common/verify_signature.sh" ]; then
+      if ! _LIBSCRIPT_IN_VERIFY_SIG=1 "${LIBSCRIPT_ROOT_DIR}/engine/common/verify_signature.sh" "$cache_file" "$url"; then
           log_error "Signature verification failed for ${url}"
           rm -f "$cache_file"
           return 1

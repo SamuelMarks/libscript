@@ -157,7 +157,7 @@ resolve_exact_version() {
       EXACT_VERSION='3.12.8'
     else
       EXACT_VERSION=$(libscript_fetch_stdout "https://www.python.org/downloads/" | grep -o 'Python 3\.[0-9]*\.[0-9]*' | libscript_sort_versions | tail -n 1 | awk '{print $2}')
-      [ -z "$EXACT_VERSION" ] && EXACT_VERSION="3.12.8"
+      if [ -z "$EXACT_VERSION" ]; then EXACT_VERSION="3.12.8"; fi
     fi
   elif ! printf '%s' "$PYTHON_VERSION" | grep -q '\.[0-9]*\.'; then
     EXACT_VERSION="${PYTHON_VERSION}.8"

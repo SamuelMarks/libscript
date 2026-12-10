@@ -86,28 +86,14 @@ set "BUILDER_PAR_SH=docker_builder_parallel.sh"
 set "BUILDER_CMD=docker_builder.cmd"
 set "BUILDER_PAR_CMD=docker_builder_parallel.cmd"
 
-(
-    echo #^^!/bin/sh
-    echo set -feu
-    echo.
-) > "!BUILDER_SH!"
-(
-    echo #^^!/bin/sh
-    echo set -feu
-    echo.
-) > "!BUILDER_PAR_SH!"
-(
-    echo @echo off
-    echo :: Auto-generated docker build script
-    echo.
-) > "!BUILDER_CMD!"
-(
-    echo @echo off
-    echo :: Auto-generated parallel docker build script
-    echo.
-) > "!BUILDER_PAR_CMD!"
+call :emit_sh_header "!BUILDER_SH!.crlf" "docker_builder.sh" "Auto-generated serial Docker image build script."
+call :emit_sh_header "!BUILDER_PAR_SH!.crlf" "docker_builder_parallel.sh" "Auto-generated parallel Docker image build script."
+call :emit_cmd_header "!BUILDER_CMD!" "docker_builder.cmd" "Auto-generated serial Docker image build script."
+call :emit_cmd_header "!BUILDER_PAR_CMD!" "docker_builder_parallel.cmd" "Auto-generated parallel Docker image build script."
 
-for %%F in (docker\*Dockerfile) do (
+set "_DF_GLOB=docker\*Dockerfile"
+if not exist docker set "_DF_GLOB=*Dockerfile"
+for %%F in (!_DF_GLOB!) do (
     if exist "%%~F" (
         set "_df_win=%%~F"
         set "_df_sh=!_df_win:\=/!"
@@ -121,16 +107,149 @@ for %%F in (docker\*Dockerfile) do (
             set "_name="
             set "_tag="
         )
-        >> "!BUILDER_SH!" echo docker build --file '!_df_sh!' !DOCKER_BUILD_ARGS_VAL! --tag '!PREFIX!!_name!':'!_tag!!SUFFIX!' .
-        >> "!BUILDER_PAR_SH!" echo docker build --file '!_df_sh!' !DOCKER_BUILD_ARGS_VAL! --tag '!PREFIX!!_name!':'!_tag!!SUFFIX!' . ^&
+        >> "!BUILDER_SH!.crlf" echo docker build --file '!_df_sh!' !DOCKER_BUILD_ARGS_VAL! --tag '!PREFIX!!_name!':'!_tag!!SUFFIX!' .
+        >> "!BUILDER_PAR_SH!.crlf" echo docker build --file '!_df_sh!' !DOCKER_BUILD_ARGS_VAL! --tag '!PREFIX!!_name!':'!_tag!!SUFFIX!' . ^&
         >> "!BUILDER_CMD!" echo docker build --file "!_df_win!" !DOCKER_BUILD_ARGS_VAL! --tag "!PREFIX!!_name!":"!_tag!!SUFFIX!" .
         >> "!BUILDER_PAR_CMD!" echo start "" /b docker build --file "!_df_win!" !DOCKER_BUILD_ARGS_VAL! --tag "!PREFIX!!_name!":"!_tag!!SUFFIX!" .
     )
 )
->> "!BUILDER_PAR_SH!" echo wait
+>> "!BUILDER_PAR_SH!.crlf" echo wait
+
+call :normalize_lf "!BUILDER_SH!.crlf" "!BUILDER_SH!"
+call :normalize_lf "!BUILDER_PAR_SH!.crlf" "!BUILDER_PAR_SH!"
 
 if not "!INPUT_DIRECTORY!"=="" popd
 if "!VERBOSE!" GEQ "1" echo Generated !BUILDER_CMD!, !BUILDER_PAR_CMD!, !BUILDER_SH!, and !BUILDER_PAR_SH!.
+exit /b 0
+
+:: ## emit_sh_header
+:: Writes a compliant POSIX /bin/sh header (%1=out, %2=name, %3=description) prior to LF normalization.
+:emit_sh_header
+set "_ESH_OUT=%~1"
+set "_ESH_NAME=%~2"
+set "_ESH_DESC=%~3"
+setlocal DisableDelayedExpansion
+(
+    echo #!/bin/sh
+    echo # ## Overview
+    echo # %_ESH_DESC%
+    echo #
+    echo # ## Usage
+    echo # ./%_ESH_NAME%
+    echo.
+    echo set -feu
+    echo if [ "${SCRIPT_NAME-}" ]; then
+    echo   THIS_FILE="${SCRIPT_NAME}"
+    echo elif [ "${BASH_SOURCE-}" ]; then
+    echo   THIS_FILE="${BASH_SOURCE}"
+    echo elif [ "${ZSH_VERSION-}" ]; then
+    echo   # shellcheck disable=SC2296
+    echo   THIS_FILE="${(%%):-%%x}"
+    echo else
+    echo   THIS_FILE="${0}"
+    echo fi
+    echo case "${STACK+x}" in
+    echo   *':'"${THIS_FILE}"':'*^)
+    echo     printf '[STOP]     processing "%%s"\n' "${THIS_FILE}" ^>^&2
+    echo     if ^(return 0 2^>/dev/null^); then return; else exit 0; fi ;;
+    echo   *^) printf '[CONTINUE] processing "%%s"\n' "${THIS_FILE}" ^>^&2 ;;
+    echo esac
+    echo export STACK="${STACK:-}${THIS_FILE}":
+    echo SCRIPT_DIR=$^(cd -- "$(dirname -- "${THIS_FILE}")" ^&^& pwd^)
+    echo : "${LIBSCRIPT_ROOT_DIR:=$(d="$SCRIPT_DIR"; while [ ! -f "$d/libscript.sh" ]; do n="${d%%/*}"; [ -z "$n" ] && n="/"; [ "$d" = "$n" ] && break; d="$n"; done; printf '%%s\n' "$d")}"
+    echo.
+) > "%_ESH_OUT%"
+endlocal
+exit /b 0
+
+:: ## emit_cmd_header
+:: Writes a compliant Windows Batch header with STACK guard and :find_root (%1=out, %2=name, %3=description).
+:emit_cmd_header
+set "_ECH_OUT=%~1"
+set "_ECH_NAME=%~2"
+set "_ECH_DESC=%~3"
+set "_B=!"
+set "_SD=SCRIPT_DIR"
+setlocal DisableDelayedExpansion
+>  "%_ECH_OUT%" echo @echo off
+>> "%_ECH_OUT%" echo :: # %_ECH_NAME%
+>> "%_ECH_OUT%" echo :: ## Overview
+>> "%_ECH_OUT%" echo :: %_ECH_DESC%
+>> "%_ECH_OUT%" echo :: ## Usage
+>> "%_ECH_OUT%" echo :: %_ECH_NAME%
+>> "%_ECH_OUT%" echo.
+>> "%_ECH_OUT%" echo setlocal EnableDelayedExpansion
+>> "%_ECH_OUT%" echo set "THIS_FILE=%%~f0"
+>> "%_ECH_OUT%" echo if defined STACK ^(
+>> "%_ECH_OUT%" echo     echo "%_B%STACK%_B%" ^| findstr /I /C:":%_B%THIS_FILE%_B%:" ^>nul 2^>^&1
+>> "%_ECH_OUT%" echo     if not errorlevel 1 ^(
+>> "%_ECH_OUT%" echo         echo [STOP] processing "%_B%THIS_FILE%_B%" ^>^&2
+>> "%_ECH_OUT%" echo         exit /b 0
+>> "%_ECH_OUT%" echo     ^)
+>> "%_ECH_OUT%" echo ^)
+>> "%_ECH_OUT%" echo set "STACK=%%STACK%%:%_B%THIS_FILE%_B%:"
+>> "%_ECH_OUT%" echo set "SCRIPT_DIR=%%~dp0"
+>> "%_ECH_OUT%" echo if "%%SCRIPT_DIR:~-1%%"=="\" set "SCRIPT_DIR=%%SCRIPT_DIR:~0,-1%%"
+>> "%_ECH_OUT%" echo if not defined LIBSCRIPT_ROOT_DIR ^(
+>> "%_ECH_OUT%" echo     set "d=%_B%%_SD%%_B%"
+>> "%_ECH_OUT%" echo     call :find_root
+>> "%_ECH_OUT%" echo ^)
+>> "%_ECH_OUT%" echo goto :root_found
+>> "%_ECH_OUT%" echo.
+>> "%_ECH_OUT%" echo :: ## find_root
+>> "%_ECH_OUT%" echo :: Ascends the directory tree looking for ROOT or libscript.cmd.
+>> "%_ECH_OUT%" echo :find_root
+>> "%_ECH_OUT%" echo if exist "%_B%d%_B%\libscript.cmd" ^(
+>> "%_ECH_OUT%" echo     set "LIBSCRIPT_ROOT_DIR=%_B%d%_B%"
+>> "%_ECH_OUT%" echo     exit /b 0
+>> "%_ECH_OUT%" echo ^)
+>> "%_ECH_OUT%" echo if exist "%_B%d%_B%\ROOT" ^(
+>> "%_ECH_OUT%" echo     set "LIBSCRIPT_ROOT_DIR=%_B%d%_B%"
+>> "%_ECH_OUT%" echo     exit /b 0
+>> "%_ECH_OUT%" echo ^)
+>> "%_ECH_OUT%" echo for %%%%P in ^("%_B%d%_B%"^) do set "parent=%%%%~dpP"
+>> "%_ECH_OUT%" echo set "d=%_B%parent:~0,-1%_B%"
+>> "%_ECH_OUT%" echo if "%_B%d%_B%"=="" ^(
+>> "%_ECH_OUT%" echo     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1^>^&2
+>> "%_ECH_OUT%" echo     exit /b 1
+>> "%_ECH_OUT%" echo ^)
+>> "%_ECH_OUT%" echo goto :find_root
+>> "%_ECH_OUT%" echo.
+>> "%_ECH_OUT%" echo :: ## root_found
+>> "%_ECH_OUT%" echo :: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+>> "%_ECH_OUT%" echo :root_found
+>> "%_ECH_OUT%" echo.
+endlocal
+exit /b 0
+
+:: ## normalize_lf
+:: Converts a temporary CRLF file (%1) into a strict LF-only POSIX shell script (%2).
+:normalize_lf
+setlocal EnableDelayedExpansion
+set "_LF_SRC=%~1"
+set "_LF_DST=%~2"
+where jq >nul 2>&1
+if not errorlevel 1 (
+    jq -b -Rjs "gsub(\"\r\"; \"\")" "!_LF_SRC!" > "!_LF_DST!"
+    if not errorlevel 1 (
+        del /f /q "!_LF_SRC!" >nul 2>&1
+        exit /b 0
+    )
+)
+where gawk >nul 2>&1
+if not errorlevel 1 (
+    gawk "{ sub(/\r$/, \"\", $0); printf \"%%s\n\", $0 }" "!_LF_SRC!" > "!_LF_DST!"
+    del /f /q "!_LF_SRC!" >nul 2>&1
+    exit /b 0
+)
+where tr >nul 2>&1
+if not errorlevel 1 (
+    tr -d "\r" < "!_LF_SRC!" > "!_LF_DST!"
+    del /f /q "!_LF_SRC!" >nul 2>&1
+    exit /b 0
+)
+powershell.exe -NoProfile -Command "$s = $env:_LF_SRC; $d = $env:_LF_DST; [IO.File]::WriteAllText($d, ([IO.File]::ReadAllText($s) -replace \"`r`n\", \"`n\"), (New-Object Text.UTF8Encoding $false))"
+del /f /q "!_LF_SRC!" >nul 2>&1
 exit /b 0
 
 :: ## show_help_ok

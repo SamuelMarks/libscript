@@ -184,8 +184,18 @@ DMG_LAYOUT="${DMG_LAYOUT_OVR:-$(jq -r '.dmg.layout // "pkg-suite"' "$PKG_JSON")}
 DMG_FORMAT=$(jq -r '.dmg.format // "UDZO"' "$PKG_JSON")
 PRIMARY_PORT=$(jq -r '.services[0].port_binding // .wizard_copy.port_1_default // "8000"' "$PKG_JSON")
 
-_uname_m=$(uname -m 2>/dev/null || printf 'arm64')
-case "$_uname_m" in
+_bdmg_this="$THIS_FILE"
+_bdmg_dir="$SCRIPT_DIR"
+SCRIPT_NAME="${LIBSCRIPT_ROOT_DIR}/engine/common/os_info.sh"
+export SCRIPT_NAME
+# shellcheck disable=SC1090,SC1091
+. "${SCRIPT_NAME}"
+unset SCRIPT_NAME || true
+THIS_FILE="$_bdmg_this"
+SCRIPT_DIR="$_bdmg_dir"
+unset _bdmg_this _bdmg_dir || true
+
+case "${ARCH:-arm64}" in
   x86_64|amd64) _arch_short='x64' ;;
   *) _arch_short='arm64' ;;
 esac
@@ -233,6 +243,7 @@ if [ -x '/usr/bin/SetFile' ]; then
   /usr/bin/SetFile -a C "$VOL_STAGE" 2>/dev/null || true
 fi
 
+rm -f "${VOL_STAGE}/Applications"
 ln -sf '/Applications' "${VOL_STAGE}/Applications"
 
 for _lf in consolidated_license.html consolidated_license.rtf consolidated_license.txt licenses_manifest.json; do

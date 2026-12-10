@@ -36,8 +36,7 @@ SUBSYSTEM="${2:-oss}"
 STAMP_DIR="${SYSROOT}/.libscript_stamps"
 STAMP_FILE="${STAMP_DIR}/audio_${SUBSYSTEM}.stamp"
 
-mkdir -p "${STAMP_DIR}"
-mkdir -p "${SYSROOT}/etc"
+mkdir -p "${STAMP_DIR}" "${SYSROOT}/boot" "${SYSROOT}/etc"
 
 if [ -f "${STAMP_FILE}" ]; then
   printf '[SKIP]     FreeBSD audio subsystem %s already configured in %s\n' "${SUBSYSTEM}" "${SYSROOT}"
@@ -56,13 +55,18 @@ case "${SUBSYSTEM}" in
     if ! grep -q 'snd_driver_load="YES"' "${SYSROOT}/boot/loader.conf" 2>/dev/null; then
       printf 'snd_driver_load="YES"\n' >> "${SYSROOT}/boot/loader.conf"
     fi
-    # Ensure syscons / devfs permissions for /dev/dsp*
-    if ! grep -q "group audio" "${SYSROOT}/etc/devfs.rules" 2>/dev/null; then
-      cat << 'EOF' >> "${SYSROOT}/etc/devfs.rules"
-add path 'dsp*' mode 0666 group audio
-add path 'audio*' mode 0666 group audio
-EOF
+    # Ensure syscons / devfs permissions for /dev/dsp* without clobbering peer rulesets
+    if ! grep -Fq '[localrules=10]' "${SYSROOT}/etc/devfs.rules" 2>/dev/null; then
+      printf '[localrules=10]\n' >> "${SYSROOT}/etc/devfs.rules"
     fi
+    for _audio_rule in \
+      "add path 'dsp*' mode 0666 group audio" \
+      "add path 'audio*' mode 0666 group audio"
+    do
+      if ! grep -Fq "$_audio_rule" "${SYSROOT}/etc/devfs.rules" 2>/dev/null; then
+        printf '%s\n' "$_audio_rule" >> "${SYSROOT}/etc/devfs.rules"
+      fi
+    done
     ;;
 
   pipewire)

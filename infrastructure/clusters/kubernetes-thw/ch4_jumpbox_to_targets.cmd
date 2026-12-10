@@ -52,17 +52,20 @@ set "DIR=!SCRIPT_DIR!"
 
 call "!LIBSCRIPT_ROOT_DIR!\engine\common\pkg_mgr.cmd" :libscript_depends openssl
 
-set CA_CONF=%DIR%\\kubernetes-the-hard-way\ca.conf
+set "CA_CONF=%DIR%\kubernetes-the-hard-way\ca.conf"
 if not exist "%CA_CONF%" (
   echo Error: %CA_CONF% not found
   exit /b 1
 )
 
-set MACHINES_TXT=%DIR%\\kubernetes-the-hard-way\machines.txt
+set "MACHINES_TXT=%DIR%\kubernetes-the-hard-way\machines.txt"
 if not exist "%MACHINES_TXT%" (
   echo Error: %MACHINES_TXT% not found
   exit /b 1
 )
+
+if "%LIBSCRIPT_DATA_DIR%"=="" set "LIBSCRIPT_DATA_DIR=%TEMP%\libscript_data"
+if not exist "%LIBSCRIPT_DATA_DIR%" mkdir "%LIBSCRIPT_DATA_DIR%"
 
 set NODES=
 for /f "tokens=3" %%a in ('type "%MACHINES_TXT%" ^| findstr "node-"') do (
@@ -70,29 +73,33 @@ for /f "tokens=3" %%a in ('type "%MACHINES_TXT%" ^| findstr "node-"') do (
 )
 if "!NODES!"=="" set NODES=node-0 node-1
 for %%i in (%NODES%) do (
-  findstr /c:"[%%i]" "%CA_CONF%" >nul
+  findstr /b /e /c:"[%%i]" "%CA_CONF%" >nul 2>&1
   if errorlevel 1 (
-    echo.>>"%CA_CONF%"
-    echo [%%i]>>"%CA_CONF%"
-    echo distinguished_name = %%i_distinguished_name>>"%CA_CONF%"
-    echo prompt             = no>>"%CA_CONF%"
-    echo req_extensions     = %%i_req_extensions>>"%CA_CONF%"
-    echo.>>"%CA_CONF%"
-    echo [%%i_req_extensions]>>"%CA_CONF%"
-    echo basicConstraints     = CA:FALSE>>"%CA_CONF%"
-    echo extendedKeyUsage     = clientAuth, serverAuth>>"%CA_CONF%"
-    echo keyUsage             = critical, digitalSignature, keyEncipherment>>"%CA_CONF%"
-    echo nsCertType           = client>>"%CA_CONF%"
-    echo nsComment            = "%%i Certificate">>"%CA_CONF%"
-    echo subjectAltName       = DNS:%%i, IP:127.0.0.1>>"%CA_CONF%"
-    echo subjectKeyIdentifier = hash>>"%CA_CONF%"
-    echo.>>"%CA_CONF%"
-    echo [%%i_distinguished_name]>>"%CA_CONF%"
-    echo CN = system:node:%%i>>"%CA_CONF%"
-    echo O  = system:nodes>>"%CA_CONF%"
-    echo C  = US>>"%CA_CONF%"
-    echo ST = Washington>>"%CA_CONF%"
-    echo L  = Seattle>>"%CA_CONF%"
+    (
+      echo.
+      echo [%%i]
+      echo distinguished_name = %%i_distinguished_name
+      echo prompt             = no
+      echo req_extensions     = %%i_req_extensions
+      echo.
+      echo [%%i_req_extensions]
+      echo basicConstraints     = CA:FALSE
+      echo extendedKeyUsage     = clientAuth, serverAuth
+      echo keyUsage             = critical, digitalSignature, keyEncipherment
+      echo nsCertType           = client
+      echo nsComment            = "%%i Certificate"
+      echo subjectAltName       = DNS:%%i, IP:127.0.0.1
+      echo subjectKeyIdentifier = hash
+      echo.
+      echo [%%i_distinguished_name]
+      echo CN = system:node:%%i
+      echo O  = system:nodes
+      echo C  = US
+      echo ST = Washington
+      echo L  = Seattle
+    ) > "%CA_CONF%.tmp"
+    type "%CA_CONF%.tmp" >> "%CA_CONF%"
+    del /f /q "%CA_CONF%.tmp" >nul 2>&1
   )
 )
 

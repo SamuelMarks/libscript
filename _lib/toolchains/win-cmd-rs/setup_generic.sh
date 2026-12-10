@@ -56,7 +56,7 @@ resolve_effective_os() {
   elif [ -n "${UNAME_LOWER:-}" ]; then
     printf '%s\n' "${UNAME_LOWER}"
   else
-    uname -s 2>/dev/null | tr '[:upper:]' '[:lower:]' || printf '%s\n' 'linux'
+    printf '%s\n' "${UNAME_LOWER:-$(printf '%s' "${UNAME:-Linux}" | tr '[:upper:]' '[:lower:]')}"
   fi
 }
 
@@ -111,7 +111,7 @@ resolve_exact_version() {
 # Maps the target or host OS and CPU architecture to the upstream SamuelMarks/win-cmd-rs release archive URL.
 resolve_platform_artifact() {
   _t_os=$(resolve_effective_os)
-  _t_arch="${LIBSCRIPT_TARGET_ARCH:-${ARCH:-$(uname -m 2>/dev/null || printf 'x86_64')}}"
+  _t_arch="${LIBSCRIPT_TARGET_ARCH:-${ARCH:-x86_64}}"
 
   _norm_arch='x86_64'
   case "${_t_arch}" in

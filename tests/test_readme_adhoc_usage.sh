@@ -32,6 +32,7 @@ export LIBSCRIPT_ROOT_DIR
 
 TMP_DIR="${LIBSCRIPT_ROOT_DIR}/tests_tmp/readme_adhoc_$$"
 mkdir -p "$TMP_DIR"
+cd "$TMP_DIR"
 
 # ## cleanup
 # Removes temporary artifacts created during README ad-hoc usage verification.

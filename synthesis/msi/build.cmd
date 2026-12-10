@@ -51,7 +51,8 @@ goto :find_root
 :: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
 
-set "OUT_DIR=!SCRIPT_DIR!"
+set "OUT_DIR=!LIBSCRIPT_BUILD_DIR!"
+if "!OUT_DIR!"=="" set "OUT_DIR=!LIBSCRIPT_ROOT_DIR!\build\msi"
 set "MODE=all"
 goto :parse_args
 
@@ -59,13 +60,19 @@ goto :parse_args
 :: Parses CLI flags for MSI compilation.
 :parse_args
 if "%~1"=="" goto :args_done
-if /I "%~1"=="--help" goto :show_help
-if /I "%~1"=="-h" goto :show_help
-if /I "%~1"=="/?" goto :show_help
-if /I "%~1"=="-?" goto :show_help
-if /I "%~1"=="--out-dir" (
+set "_BA=%~1"
+if /I "!_BA!"=="--help" goto :show_help
+if /I "!_BA!"=="-h" goto :show_help
+if /I "!_BA!"=="/?" goto :show_help
+if /I "!_BA!"=="-?" goto :show_help
+if /I "!_BA!"=="--out-dir" (
     set "OUT_DIR=%~2"
     shift
+    shift
+    goto :parse_args
+)
+if /I "!_BA:~0,10!"=="--out-dir=" (
+    set "OUT_DIR=!_BA:~10!"
     shift
     goto :parse_args
 )
@@ -110,6 +117,7 @@ if errorlevel 1 if exist "!LIBSCRIPT_ROOT_DIR!\libscript.cmd" (
 )
 
 if not exist "!OUT_DIR!" mkdir "!OUT_DIR!"
+for %%D in ("!OUT_DIR!") do set "OUT_DIR=%%~fD"
 
 if /I "!MODE!"=="all" (
     call :compile_wxs_pair "OpenEdX-Setup" || exit /b 1
@@ -130,14 +138,16 @@ set "BASE_NAME=%~1"
 set "MAIN_WXS=!SCRIPT_DIR!\!BASE_NAME!.wxs"
 set "PAYLOAD_WXS=!SCRIPT_DIR!\!BASE_NAME!_payload.wxs"
 set "OUT_MSI=!OUT_DIR!\!BASE_NAME!.msi"
+set "MAIN_WIXOBJ=!OUT_DIR!\!BASE_NAME!.wixobj"
+set "PAYLOAD_WIXOBJ=!OUT_DIR!\!BASE_NAME!_payload.wixobj"
 
 if not exist "!MAIN_WXS!" (
     echo [INFO] Source !MAIN_WXS! not present; delegating to build_msi.cmd...
     if /I "!BASE_NAME!"=="OpenEdX-Setup-Offline" (
-        call "!SCRIPT_DIR!\build_msi.cmd" --offline --out-dir "!OUT_DIR!"
+        call "!SCRIPT_DIR!\build_msi.cmd" --offline --out "!OUT_DIR!\!BASE_NAME!"
         exit /b !ERRORLEVEL!
     ) else (
-        call "!SCRIPT_DIR!\build_msi.cmd" --online --out-dir "!OUT_DIR!"
+        call "!SCRIPT_DIR!\build_msi.cmd" --online --out "!OUT_DIR!\!BASE_NAME!"
         exit /b !ERRORLEVEL!
     )
 )
@@ -163,20 +173,20 @@ if errorlevel 1 (
 
 pushd "!SCRIPT_DIR!"
 echo [INFO] Building !OUT_MSI!...
-candle.exe -nologo -out "!BASE_NAME!.wixobj" "!BASE_NAME!.wxs"
+candle.exe -nologo -out "!MAIN_WIXOBJ!" "!BASE_NAME!.wxs"
 if errorlevel 1 (
     popd
     exit /b 1
 )
 if exist "!PAYLOAD_WXS!" (
-    candle.exe -nologo -out "!BASE_NAME!_payload.wixobj" "!BASE_NAME!_payload.wxs"
+    candle.exe -nologo -out "!PAYLOAD_WIXOBJ!" "!BASE_NAME!_payload.wxs"
     if errorlevel 1 (
         popd
         exit /b 1
     )
-    light.exe -nologo -sval -ext WixUIExtension -out "!OUT_MSI!" "!BASE_NAME!.wixobj" "!BASE_NAME!_payload.wixobj"
+    light.exe -nologo -sval -ext WixUIExtension -out "!OUT_MSI!" "!MAIN_WIXOBJ!" "!PAYLOAD_WIXOBJ!"
 ) else (
-    light.exe -nologo -sval -ext WixUIExtension -out "!OUT_MSI!" "!BASE_NAME!.wixobj"
+    light.exe -nologo -sval -ext WixUIExtension -out "!OUT_MSI!" "!MAIN_WIXOBJ!"
 )
 set "BUILD_RC=!ERRORLEVEL!"
 popd

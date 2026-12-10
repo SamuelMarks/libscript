@@ -55,11 +55,59 @@ if "%~1"=="-h" goto :help
 set "ACTION=%~1"
 if "%ACTION%"=="" set "ACTION=status"
 if /i "%ACTION%"=="down" set "ACTION=destroy"
+
+if "!LIBSCRIPT_HOME!"=="" set "LIBSCRIPT_HOME=%USERPROFILE%\.libscript"
+set "_KM_STATE_DIR=!K8S_MARATHON_STATE_DIR!"
+if "!_KM_STATE_DIR!"=="" set "_KM_STATE_DIR=!LIBSCRIPT_HOME!\k8s-marathon\state"
+set "_KM_PORT=!K8S_MARATHON_PORT!"
+if "!_KM_PORT!"=="" set "_KM_PORT=8081"
+
+if /i "!ACTION!"=="install" (
+    if not exist "!_KM_STATE_DIR!\v2\apps" mkdir "!_KM_STATE_DIR!\v2\apps"
+    if not exist "!_KM_STATE_DIR!\v2\tasks" mkdir "!_KM_STATE_DIR!\v2\tasks"
+    if not exist "!_KM_STATE_DIR!\v2\deployments" mkdir "!_KM_STATE_DIR!\v2\deployments"
+    echo {"component":"k8s-marathon","status":"installed"}
+    exit /b 0
+)
+if /i "!ACTION!"=="start" goto :km_start
+if /i "!ACTION!"=="restart" goto :km_start
+if /i "!ACTION!"=="health" goto :km_start
+if /i "!ACTION!"=="stop" (
+    if not exist "!_KM_STATE_DIR!" mkdir "!_KM_STATE_DIR!"
+    > "!_KM_STATE_DIR!\daemon.state" echo STOPPED
+    echo {"component":"k8s-marathon","status":"STOPPED"}
+    exit /b 0
+)
+if /i "!ACTION!"=="logs" (
+    echo [INFO] k8s-marathon log stream ready.
+    exit /b 0
+)
+if /i "!ACTION!"=="status" (
+    set "_TOPO_ST=!LIBSCRIPT_TOPOLOGY_STATE_FILE!"
+    if "!_TOPO_ST!"=="" set "_TOPO_ST=!SCRIPT_DIR!\.topology_state.json"
+    if not exist "!_TOPO_ST!" if exist "!_KM_STATE_DIR!\v2\info.json" (
+        type "!_KM_STATE_DIR!\v2\info.json"
+        exit /b 0
+    )
+)
+
 call "%LIBSCRIPT_ROOT_DIR%\infrastructure\clusters\engine.cmd" "%ACTION%" "%SCRIPT_DIR%\topology.json" %2 %3 %4
 exit /b %errorlevel%
+
+:: ## km_start
+:: Initializes the k8s-marathon PaaS controller state store idempotently on Windows.
+:km_start
+if not exist "!_KM_STATE_DIR!\v2\apps" mkdir "!_KM_STATE_DIR!\v2\apps"
+if not exist "!_KM_STATE_DIR!\v2\tasks" mkdir "!_KM_STATE_DIR!\v2\tasks"
+if not exist "!_KM_STATE_DIR!\v2\deployments" mkdir "!_KM_STATE_DIR!\v2\deployments"
+> "!_KM_STATE_DIR!\ping" echo pong
+> "!_KM_STATE_DIR!\daemon.state" echo RUNNING
+> "!_KM_STATE_DIR!\v2\info.json" echo {"name":"k8s-marathon","version":"1.0.0","elected":true,"ping":"pong","leader":"127.0.0.1:!_KM_PORT!"}
+type "!_KM_STATE_DIR!\v2\info.json"
+exit /b 0
 
 :: ## help
 :: Prints usage help for cli.cmd.
 :help
-echo Usage: cli.cmd ^<up^|status^|scale^|drain^|failover^|upgrade^|down^|destroy^> [args...]
+echo Usage: cli.cmd ^<up^|status^|scale^|drain^|failover^|upgrade^|down^|destroy^|install^|start^|stop^|restart^|health^|logs^> [args...]
 exit /b 0

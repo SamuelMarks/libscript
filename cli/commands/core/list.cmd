@@ -50,31 +50,47 @@ goto :find_root
 :: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
 
+set "_HAS_JQ=0"
+where jq >nul 2>&1
+if not errorlevel 1 set "_HAS_JQ=1"
+if "!_HAS_JQ!"=="0" (
+    if exist "!LIBSCRIPT_ROOT_DIR!\_lib\utilities\jq\env.cmd" (
+        call "!LIBSCRIPT_ROOT_DIR!\_lib\utilities\jq\env.cmd" >nul 2>&1
+        where jq >nul 2>&1
+        if not errorlevel 1 set "_HAS_JQ=1"
+    )
+)
+
 echo Available components:
-for /f "delims=" %%f in ('dir /s /b /a:-d "!SCRIPT_DIR!\cli.cmd" 2^>nul') do (
+for /f "delims=" %%f in ('dir /s /b /a:-d "!LIBSCRIPT_ROOT_DIR!\cli.cmd" 2^>nul') do (
     set "dir_path=%%~dpf"
     set "dir_path=!dir_path:~0,-1!"
-    set "schema_file="
-    if exist "!dir_path!\vars.schema.json" set "schema_file=!dir_path!\vars.schema.json"
-    if "!schema_file!"=="" if exist "!dir_path!\topology.json" set "schema_file=!dir_path!\topology.json"
-    if "!schema_file!"=="" if exist "!dir_path!\payload.json" set "schema_file=!dir_path!\payload.json"
-    if not "!schema_file!"=="" (
-        set "rel_dir=!dir_path:!SCRIPT_DIR!\=!"
-        if "!rel_dir!" neq "" (
-            set "desc="
-            jq -r "if .description then .description else \"\" end" "!schema_file!" > "%temp%\desc.txt" 2^>nul
-            if not errorlevel 1 (
-                set /p desc=^<"%temp%\desc.txt"
-            )
-            if "!desc!" neq "" (
-                echo   !rel_dir! - !desc!
-            ) else (
-                REM wincheck disable=CMD1003
-                echo(  !rel_dir!
+    if /i not "!dir_path!"=="!LIBSCRIPT_ROOT_DIR!" (
+        set "rel_dir=!dir_path!"
+        for %%R in ("!LIBSCRIPT_ROOT_DIR!\") do set "rel_dir=!dir_path:%%~R=!"
+        set "_chk=\!rel_dir!\"
+        set "_skip=0"
+        if not "!_chk:\tmp\=!"=="!_chk!" set "_skip=1"
+        if not "!_chk:\.=!"=="!_chk!" set "_skip=1"
+        if "!_skip!"=="0" (
+            set "schema_file="
+            if exist "!dir_path!\vars.schema.json" set "schema_file=!dir_path!\vars.schema.json"
+            if "!schema_file!"=="" if exist "!dir_path!\topology.json" set "schema_file=!dir_path!\topology.json"
+            if "!schema_file!"=="" if exist "!dir_path!\payload.json" set "schema_file=!dir_path!\payload.json"
+            if not "!schema_file!"=="" (
+                set "rel_disp=!rel_dir:\=/!"
+                set "desc="
+                if "!_HAS_JQ!"=="1" (
+                    for /f "usebackq delims=" %%D in (`jq -r "def aliases: [ .properties[]? | select(.version_aliases) | .version_aliases[] ] | unique | join(\", \"); if .description then (if (aliases | length > 0) then .description + \" [version aliases: \" + aliases + \"]\" else .description end) else empty end" "!schema_file!" 2^>nul`) do set "desc=%%D"
+                )
+                if not "!desc!"=="" (
+                    echo   !rel_disp! - !desc!
+                ) else (
+                    echo.  !rel_disp!
+                )
             )
         )
     )
 )
-if exist "%temp%\desc.txt" del "%temp%\desc.txt"
 exit /b 0
 

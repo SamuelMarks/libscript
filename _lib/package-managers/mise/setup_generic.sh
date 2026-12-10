@@ -97,17 +97,13 @@ case "$ACTION" in
     exit 0
     ;;
   use)
-    if [ "$MISE_INSTALL_METHOD" = "mise" ]; then
-      mise use "mise@${VERSION}"
-    elif [ "$MISE_INSTALL_METHOD" = "asdf" ]; then
+    if [ "$MISE_INSTALL_METHOD" = 'asdf' ]; then
       asdf global mise "${VERSION}"
-    elif [ "$MISE_INSTALL_METHOD" = "pkgx" ]; then
+    elif [ "$MISE_INSTALL_METHOD" = 'pkgx' ]; then
       printf '%s\n' 'pkgx does not use explicit versions this way'
-    elif [ "$MISE_INSTALL_METHOD" = "vfox" ]; then
+    elif [ "$MISE_INSTALL_METHOD" = 'vfox' ]; then
       vfox use "mise@${VERSION}"
-    elif [ "$MISE_INSTALL_METHOD" = "vfox" ]; then
-      vfox use "mise@${VERSION}"
-    elif [ "$MISE_INSTALL_METHOD" = "system" ]; then
+    elif [ "$MISE_INSTALL_METHOD" = 'system' ]; then
       printf '%s\n' 'System packages do not support use here.'
     else
       resolve_exact_version
@@ -141,15 +137,13 @@ case "$ACTION" in
     exit 0
     ;;
   install)
-    if [ "$MISE_INSTALL_METHOD" = "system" ]; then
+    if [ "$MISE_INSTALL_METHOD" = 'system' ]; then
       libscript_depends 'mise'
-    elif [ "$MISE_INSTALL_METHOD" = "mise" ]; then
-      mise install "mise@${VERSION}"
-    elif [ "$MISE_INSTALL_METHOD" = "asdf" ]; then
+    elif [ "$MISE_INSTALL_METHOD" = 'asdf' ]; then
       asdf install mise "${VERSION}"
-    elif [ "$MISE_INSTALL_METHOD" = "pkgx" ]; then
+    elif [ "$MISE_INSTALL_METHOD" = 'pkgx' ]; then
       pkgx install "mise@${VERSION}"
-    elif [ "$MISE_INSTALL_METHOD" = "vfox" ]; then
+    elif [ "$MISE_INSTALL_METHOD" = 'vfox' ]; then
       vfox add mise || true
       vfox install "mise@${VERSION}"
     else

@@ -118,7 +118,7 @@ case "$ACTION" in
       resolve_exact_version
       if [ "${EXACT_VERSION}" = "latest" ]; then
          EXACT_VERSION=$(libscript_fetch_stdout "https://api.github.com/repos/openbao/openbao/releases/latest" | grep -oE "\"tag_name\": *\"v[^\"]+\"" | sed -E "s/.*\"v([^\"]+)\".*/\1/" | head -n 1)
-         [ -z "$EXACT_VERSION" ] && EXACT_VERSION="2.1.0"
+         if [ -z "$EXACT_VERSION" ]; then EXACT_VERSION="2.1.0"; fi
       fi
       TARGET_DIR="${LIBSCRIPT_HOME:-${HOME:-/root}/.libscript}/openbao/${EXACT_VERSION}"
       if [ ! -d "${TARGET_DIR}" ]; then

@@ -59,6 +59,7 @@ fi
 
 if [ -f "${LIBSCRIPT_ROOT_DIR}/engine/common/env_printer.sh" ]; then
   SCRIPT_NAME="${LIBSCRIPT_ROOT_DIR}/engine/common/env_printer.sh"
+  export SCRIPT_NAME
   # shellcheck disable=SC1090
   . "$SCRIPT_NAME"
   unset SCRIPT_NAME || true

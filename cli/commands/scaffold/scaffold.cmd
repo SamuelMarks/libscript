@@ -56,10 +56,12 @@ set "SCAF_FORCE=0"
 set "SCAF_DRY_RUN=0"
 
 set "SCAF_NAME="
+set "SCAF_TIER=T1"
 set "SCAF_TITLE="
 set "SCAF_CATEGORY="
 set "SCAF_DESCRIPTION="
 set "SCAF_PROVIDES="
+set "SCAF_CONFLICTS="
 set "SCAF_BINARY_NAME="
 set "SCAF_INSTALL_METHOD=libscript_native"
 set "SCAF_VERSION_SCHEME=github-release"
@@ -77,11 +79,13 @@ set "SCAF_STRIP_COMPONENTS=1"
 set "SCAF_SRC_LANG=c"
 set "SCAF_SRC_BUILD_SYS=autotools"
 set "SCAF_SRC_FALLBACK_VER=1.0.0"
+set "SCAF_SRC_URL_TPL="
 set "SCAF_OS_WHITELIST=all"
 set "SCAF_OS_BLACKLIST="
 set "SCAF_ARCH_WHITELIST=all"
-set "SCAF_TIER=T1"
-set "SCAF_CAPABILITIES=userland-package"
+set "SCAF_ARCH_BLACKLIST="
+set "SCAF_OS_SCRIPTS="
+set "SCAF_CAPABILITIES="
 set "SCAF_IS_SERVICE=false"
 set "SCAF_PORTS="
 set "SCAF_ENABLE_HOOKS=false"
@@ -136,12 +140,16 @@ if /i "!arg!"=="--export-json" (
     goto :parse_args
 )
 if /i "!arg:~0,7!"=="--name=" ( set "SCAF_NAME=!arg:~7!" & shift & goto :parse_args )
+if /i "!arg:~0,7!"=="--tier=" ( set "SCAF_TIER=!arg:~7!" & shift & goto :parse_args )
 if /i "!arg:~0,8!"=="--title=" ( set "SCAF_TITLE=!arg:~8!" & shift & goto :parse_args )
 if /i "!arg:~0,11!"=="--category=" ( set "SCAF_CATEGORY=!arg:~11!" & shift & goto :parse_args )
 if /i "!arg:~0,14!"=="--description=" ( set "SCAF_DESCRIPTION=!arg:~14!" & shift & goto :parse_args )
+if /i "!arg:~0,11!"=="--provides=" ( set "SCAF_PROVIDES=!arg:~11!" & shift & goto :parse_args )
+if /i "!arg:~0,12!"=="--conflicts=" ( set "SCAF_CONFLICTS=!arg:~12!" & shift & goto :parse_args )
 if /i "!arg:~0,14!"=="--binary-name=" ( set "SCAF_BINARY_NAME=!arg:~14!" & shift & goto :parse_args )
 if /i "!arg:~0,17!"=="--install-method=" ( set "SCAF_INSTALL_METHOD=!arg:~17!" & shift & goto :parse_args )
 if /i "!arg:~0,17!"=="--version-scheme=" ( set "SCAF_VERSION_SCHEME=!arg:~17!" & shift & goto :parse_args )
+if /i "!arg:~0,18!"=="--version-aliases=" ( set "SCAF_VERSION_ALIASES=!arg:~18!" & shift & goto :parse_args )
 if /i "!arg:~0,14!"=="--github-repo=" ( set "SCAF_GITHUB_REPO=!arg:~14!" & shift & goto :parse_args )
 if /i "!arg:~0,13!"=="--tag-prefix=" ( set "SCAF_TAG_PREFIX=!arg:~13!" & shift & goto :parse_args )
 if /i "!arg:~0,6!"=="--url=" ( set "SCAF_URL_UNIX=!arg:~6!" & shift & goto :parse_args )
@@ -158,7 +166,10 @@ if /i "!arg:~0,9!"=="--binary=" ( set "SCAF_BINARY_NAME=!arg:~9!" & shift & goto
 if /i "!arg:~0,18!"=="--default-version=" ( set "SCAF_DEFAULT_VERSION=!arg:~18!" & shift & goto :parse_args )
 if /i "!arg:~0,15!"=="--default-port=" ( set "SCAF_PORTS=!arg:~15!" & shift & goto :parse_args )
 if /i "!arg:~0,5!"=="--os=" ( set "SCAF_OS_WHITELIST=!arg:~5!" & shift & goto :parse_args )
+if /i "!arg:~0,15!"=="--os-blacklist=" ( set "SCAF_OS_BLACKLIST=!arg:~15!" & shift & goto :parse_args )
 if /i "!arg:~0,7!"=="--arch=" ( set "SCAF_ARCH_WHITELIST=!arg:~7!" & shift & goto :parse_args )
+if /i "!arg:~0,17!"=="--arch-blacklist=" ( set "SCAF_ARCH_BLACKLIST=!arg:~17!" & shift & goto :parse_args )
+if /i "!arg:~0,13!"=="--os-scripts=" ( set "SCAF_OS_SCRIPTS=!arg:~13!" & shift & goto :parse_args )
 if /i "!arg:~0,8!"=="--ports=" ( set "SCAF_PORTS=!arg:~8!" & shift & goto :parse_args )
 if /i "!arg:~0,11!"=="--test-cmd=" ( set "SCAF_TEST_CMD=!arg:~11!" & shift & goto :parse_args )
 shift
@@ -180,10 +191,22 @@ if "!SCAF_NAME!"=="" (
     echo [ERROR] Component name is required. >&2
     exit /b 1
 )
+if "!SCAF_TIER!"=="" set "SCAF_TIER=T1"
 if "!SCAF_CATEGORY!"=="" set "SCAF_CATEGORY=utilities"
 if "!SCAF_TITLE!"=="" set "SCAF_TITLE=!SCAF_NAME!"
 if "!SCAF_DESCRIPTION!"=="" set "SCAF_DESCRIPTION=Installs and manages !SCAF_TITLE! across supported platforms."
+if "!SCAF_PROVIDES!"=="" set "SCAF_PROVIDES=!SCAF_NAME!"
 if "!SCAF_BINARY_NAME!"=="" set "SCAF_BINARY_NAME=!SCAF_NAME!"
+if /i "!SCAF_INSTALL_METHOD!"=="prebuilt-archive" set "SCAF_INSTALL_METHOD=libscript_native"
+if /i "!SCAF_INSTALL_METHOD!"=="system-package-manager" set "SCAF_INSTALL_METHOD=system"
+if "!SCAF_CAPABILITIES!"=="" (
+    if /i "!SCAF_TIER!"=="T2" (
+        set "SCAF_CAPABILITIES=sysroot-package"
+    ) else (
+        set "SCAF_CAPABILITIES=userland-package"
+    )
+)
+echo ,!SCAF_CAPABILITIES!, | findstr /I /C:",service-daemon," >nul 2>&1 && set "SCAF_IS_SERVICE=true"
 if /i "!SCAF_IS_SERVICE!"=="true" (
     echo ,!SCAF_CAPABILITIES!, | findstr /I /C:",service-daemon," >nul 2>&1 || set "SCAF_CAPABILITIES=!SCAF_CAPABILITIES!,service-daemon"
 )
@@ -234,21 +257,51 @@ if errorlevel 1 (
 )
 where jq >nul 2>&1
 if not errorlevel 1 (
+    jq empty "!_SPEC_FILE!" >nul 2>&1
+    if errorlevel 1 (
+        echo [ERROR] Invalid JSON syntax in specification file: !_SPEC_FILE! >&2
+        exit /b 1
+    )
     for /f "usebackq delims=" %%V in (`jq -r ".name // empty" "!_SPEC_FILE!"`) do set "SCAF_NAME=%%V"
+    for /f "usebackq delims=" %%V in (`jq -r ".tier // empty" "!_SPEC_FILE!"`) do set "SCAF_TIER=%%V"
     for /f "usebackq delims=" %%V in (`jq -r ".title // empty" "!_SPEC_FILE!"`) do set "SCAF_TITLE=%%V"
     for /f "usebackq delims=" %%V in (`jq -r ".category // empty" "!_SPEC_FILE!"`) do set "SCAF_CATEGORY=%%V"
     for /f "usebackq delims=" %%V in (`jq -r ".description // empty" "!_SPEC_FILE!"`) do set "SCAF_DESCRIPTION=%%V"
+    for /f "usebackq delims=" %%V in (`jq -r "if (.provides | type) == \"array\" then (.provides | map(tostring) | join(\",\")) else empty end" "!_SPEC_FILE!"`) do set "SCAF_PROVIDES=%%V"
+    for /f "usebackq delims=" %%V in (`jq -r "if (.conflicts | type) == \"array\" then (.conflicts | map(tostring) | join(\",\")) else empty end" "!_SPEC_FILE!"`) do set "SCAF_CONFLICTS=%%V"
     for /f "usebackq delims=" %%V in (`jq -r ".binary_name // empty" "!_SPEC_FILE!"`) do set "SCAF_BINARY_NAME=%%V"
     for /f "usebackq delims=" %%V in (`jq -r ".default_install_method // empty" "!_SPEC_FILE!"`) do set "SCAF_INSTALL_METHOD=%%V"
-    for /f "usebackq delims=" %%V in (`jq -r ".version_scheme // empty" "!_SPEC_FILE!"`) do set "SCAF_VERSION_SCHEME=%%V"
+    for /f "usebackq delims=" %%V in (`jq -r ".version_scheme // .versioning_scheme // empty" "!_SPEC_FILE!"`) do set "SCAF_VERSION_SCHEME=%%V"
+    for /f "usebackq delims=" %%V in (`jq -r ".default_version // empty" "!_SPEC_FILE!"`) do set "SCAF_DEFAULT_VERSION=%%V"
+    for /f "usebackq delims=" %%V in (`jq -r "if (.version_aliases | type) == \"array\" then (.version_aliases | map(tostring) | join(\",\")) else empty end" "!_SPEC_FILE!"`) do set "SCAF_VERSION_ALIASES=%%V"
+    for /f "usebackq delims=" %%V in (`jq -r ".repository // empty" "!_SPEC_FILE!"`) do set "SCAF_REPOSITORY=%%V"
     for /f "usebackq delims=" %%V in (`jq -r ".github_repo // empty" "!_SPEC_FILE!"`) do set "SCAF_GITHUB_REPO=%%V"
+    for /f "usebackq delims=" %%V in (`jq -r "if has(\"tag_prefix\") and .tag_prefix != null then (.tag_prefix | tostring) elif has(\"release_tag_prefix\") and .release_tag_prefix != null then (.release_tag_prefix | tostring) else empty end" "!_SPEC_FILE!"`) do set "SCAF_TAG_PREFIX=%%V"
     for /f "usebackq delims=" %%V in (`jq -r ".download_url_template_unix // empty" "!_SPEC_FILE!"`) do set "SCAF_URL_UNIX=%%V"
     for /f "usebackq delims=" %%V in (`jq -r ".download_url_template_windows // empty" "!_SPEC_FILE!"`) do set "SCAF_URL_WINDOWS=%%V"
     for /f "usebackq delims=" %%V in (`jq -r ".releases_url // empty" "!_SPEC_FILE!"`) do set "SCAF_RELEASES_URL=%%V"
+    for /f "usebackq delims=" %%V in (`jq -r ".archive_format_unix // empty" "!_SPEC_FILE!"`) do set "SCAF_ARCHIVE_UNIX=%%V"
+    for /f "usebackq delims=" %%V in (`jq -r ".archive_format_windows // empty" "!_SPEC_FILE!"`) do set "SCAF_ARCHIVE_WINDOWS=%%V"
+    for /f "usebackq delims=" %%V in (`jq -r "if .strip_components != null then (.strip_components | tostring) else empty end" "!_SPEC_FILE!"`) do set "SCAF_STRIP_COMPONENTS=%%V"
+    for /f "usebackq delims=" %%V in (`jq -r "if (.os_whitelist | type) == \"array\" then (.os_whitelist | map(tostring) | join(\",\")) else empty end" "!_SPEC_FILE!"`) do set "SCAF_OS_WHITELIST=%%V"
+    for /f "usebackq delims=" %%V in (`jq -r "if (.os_blacklist | type) == \"array\" then (.os_blacklist | map(tostring) | join(\",\")) else empty end" "!_SPEC_FILE!"`) do set "SCAF_OS_BLACKLIST=%%V"
+    for /f "usebackq delims=" %%V in (`jq -r "if (.arch_whitelist | type) == \"array\" then (.arch_whitelist | map(tostring) | join(\",\")) else empty end" "!_SPEC_FILE!"`) do set "SCAF_ARCH_WHITELIST=%%V"
+    for /f "usebackq delims=" %%V in (`jq -r "if (.arch_blacklist | type) == \"array\" then (.arch_blacklist | map(tostring) | join(\",\")) else empty end" "!_SPEC_FILE!"`) do set "SCAF_ARCH_BLACKLIST=%%V"
+    for /f "usebackq delims=" %%V in (`jq -r "if (.os_specific_scripts | type) == \"array\" then (.os_specific_scripts | map(tostring) | join(\",\")) else empty end" "!_SPEC_FILE!"`) do set "SCAF_OS_SCRIPTS=%%V"
+    for /f "usebackq delims=" %%V in (`jq -r "if (.capabilities | type) == \"array\" then (.capabilities | map(tostring) | join(\",\")) else empty end" "!_SPEC_FILE!"`) do set "SCAF_CAPABILITIES=%%V"
+    for /f "usebackq delims=" %%V in (`jq -r "if .is_service != null then (.is_service | tostring) elif .ProvidesService != null then (.ProvidesService | tostring) else empty end" "!_SPEC_FILE!"`) do set "SCAF_IS_SERVICE=%%V"
+    for /f "usebackq delims=" %%V in (`jq -r "if (.ports | type) == \"array\" then (.ports | map(tostring) | join(\",\")) else empty end" "!_SPEC_FILE!"`) do set "SCAF_PORTS=%%V"
+    for /f "usebackq delims=" %%V in (`jq -r "if .enable_hooks != null then (.enable_hooks | tostring) else empty end" "!_SPEC_FILE!"`) do set "SCAF_ENABLE_HOOKS=%%V"
+    for /f "usebackq delims=" %%V in (`jq -r "if .multitenant != null then (.multitenant | tostring) else empty end" "!_SPEC_FILE!"`) do set "SCAF_MULTITENANT=%%V"
+    for /f "usebackq delims=" %%V in (`jq -r ".test_command // empty" "!_SPEC_FILE!"`) do set "SCAF_TEST_CMD=%%V"
+    for /f "usebackq delims=" %%V in (`jq -r ".source_build.language // empty" "!_SPEC_FILE!"`) do set "SCAF_SRC_LANG=%%V"
+    for /f "usebackq delims=" %%V in (`jq -r ".source_build.build_system // empty" "!_SPEC_FILE!"`) do set "SCAF_SRC_BUILD_SYS=%%V"
+    for /f "usebackq delims=" %%V in (`jq -r ".source_build.fallback_version // empty" "!_SPEC_FILE!"`) do set "SCAF_SRC_FALLBACK_VER=%%V"
+    for /f "usebackq delims=" %%V in (`jq -r ".source_build.source_url_template // empty" "!_SPEC_FILE!"`) do set "SCAF_SRC_URL_TPL=%%V"
     for /f "usebackq delims=" %%V in (`jq -r ".pkg_mappings.rapps // empty" "!_SPEC_FILE!"`) do set "SCAF_PKG_RAPPS=%%V"
     exit /b 0
 )
-for /f "usebackq tokens=1,* delims==" %%K in (`powershell -NoProfile -Command "$j = Get-Content -Raw '!_SPEC_FILE!' | ConvertFrom-Json; if ($j.name) { 'SCAF_NAME=' + $j.name }; if ($j.title) { 'SCAF_TITLE=' + $j.title }; if ($j.category) { 'SCAF_CATEGORY=' + $j.category }; if ($j.description) { 'SCAF_DESCRIPTION=' + $j.description }; if ($j.binary_name) { 'SCAF_BINARY_NAME=' + $j.binary_name }; if ($j.default_install_method) { 'SCAF_INSTALL_METHOD=' + $j.default_install_method }; if ($j.version_scheme) { 'SCAF_VERSION_SCHEME=' + $j.version_scheme }; if ($j.github_repo) { 'SCAF_GITHUB_REPO=' + $j.github_repo }; if ($j.download_url_template_unix) { 'SCAF_URL_UNIX=' + $j.download_url_template_unix }; if ($j.download_url_template_windows) { 'SCAF_URL_WINDOWS=' + $j.download_url_template_windows }; if ($j.releases_url) { 'SCAF_RELEASES_URL=' + $j.releases_url }; if ($j.pkg_mappings -and $j.pkg_mappings.rapps) { 'SCAF_PKG_RAPPS=' + $j.pkg_mappings.rapps }"`) do set "%%K=%%L"
+for /f "usebackq tokens=1,* delims==" %%K in (`powershell -NoProfile -Command "$j = Get-Content -Raw '!_SPEC_FILE!' | ConvertFrom-Json; if ($j.name) { 'SCAF_NAME=' + $j.name }; if ($j.tier) { 'SCAF_TIER=' + $j.tier }; if ($j.title) { 'SCAF_TITLE=' + $j.title }; if ($j.category) { 'SCAF_CATEGORY=' + $j.category }; if ($j.description) { 'SCAF_DESCRIPTION=' + $j.description }; if ($j.provides) { 'SCAF_PROVIDES=' + ($j.provides -join ',') }; if ($j.binary_name) { 'SCAF_BINARY_NAME=' + $j.binary_name }; if ($j.default_install_method) { 'SCAF_INSTALL_METHOD=' + $j.default_install_method }; if ($j.version_scheme) { 'SCAF_VERSION_SCHEME=' + $j.version_scheme }; if ($j.default_version) { 'SCAF_DEFAULT_VERSION=' + $j.default_version }; if ($j.version_aliases) { 'SCAF_VERSION_ALIASES=' + ($j.version_aliases -join ',') }; if ($j.repository) { 'SCAF_REPOSITORY=' + $j.repository }; if ($j.github_repo) { 'SCAF_GITHUB_REPO=' + $j.github_repo }; if ($null -ne $j.tag_prefix) { 'SCAF_TAG_PREFIX=' + $j.tag_prefix }; if ($j.download_url_template_unix) { 'SCAF_URL_UNIX=' + $j.download_url_template_unix }; if ($j.download_url_template_windows) { 'SCAF_URL_WINDOWS=' + $j.download_url_template_windows }; if ($j.releases_url) { 'SCAF_RELEASES_URL=' + $j.releases_url }; if ($j.os_whitelist) { 'SCAF_OS_WHITELIST=' + ($j.os_whitelist -join ',') }; if ($j.os_blacklist) { 'SCAF_OS_BLACKLIST=' + ($j.os_blacklist -join ',') }; if ($j.os_specific_scripts) { 'SCAF_OS_SCRIPTS=' + ($j.os_specific_scripts -join ',') }; if ($j.capabilities) { 'SCAF_CAPABILITIES=' + ($j.capabilities -join ',') }; if ($null -ne $j.is_service) { 'SCAF_IS_SERVICE=' + ([string]$j.is_service).ToLower() }; if ($j.ports) { 'SCAF_PORTS=' + ($j.ports -join ',') }; if ($null -ne $j.enable_hooks) { 'SCAF_ENABLE_HOOKS=' + ([string]$j.enable_hooks).ToLower() }; if ($null -ne $j.multitenant) { 'SCAF_MULTITENANT=' + ([string]$j.multitenant).ToLower() }; if ($j.test_command) { 'SCAF_TEST_CMD=' + $j.test_command }; if ($j.pkg_mappings -and $j.pkg_mappings.rapps) { 'SCAF_PKG_RAPPS=' + $j.pkg_mappings.rapps }"`) do set "%%K=%%L"
 exit /b 0
 
 :: ## run_interactive_prompter
@@ -283,33 +336,80 @@ if "!SCAF_EXPORT_JSON!"=="" (
 )
 exit /b 0
 
+:: ## csv_to_json_str_array
+:: Converts a comma-separated string in %~1 into a JSON string array in _CSV_JSON.
+:csv_to_json_str_array
+set "_CSV_REM=%~1"
+set "_CSV_JSON=["
+set "_CSV_FIRST=1"
+set _CSV_PAIR=""
+set "_CSV_DQ=!_CSV_PAIR:~0,1!"
+goto :csv_str_loop
+
+:: ## csv_str_loop
+:: Iterates through comma-delimited tokens in _CSV_REM to assemble _CSV_JSON.
+:csv_str_loop
+if "!_CSV_REM!"=="" (
+    set "_CSV_JSON=!_CSV_JSON!]"
+    exit /b 0
+)
+set "_CSV_HEAD="
+set "_CSV_TAIL="
+for /f "tokens=1* delims=," %%A in ("!_CSV_REM!") do (
+    set "_CSV_HEAD=%%A"
+    set "_CSV_TAIL=%%B"
+)
+set "_CSV_REM=!_CSV_TAIL!"
+for /f "tokens=* delims= " %%T in ("!_CSV_HEAD!") do set "_CSV_HEAD=%%T"
+if "!_CSV_HEAD!"=="" goto :csv_str_loop
+if "!_CSV_FIRST!"=="1" (
+    set "_CSV_JSON=!_CSV_JSON!!_CSV_DQ!!_CSV_HEAD!!_CSV_DQ!"
+    set "_CSV_FIRST=0"
+) else (
+    set "_CSV_JSON=!_CSV_JSON!, !_CSV_DQ!!_CSV_HEAD!!_CSV_DQ!"
+)
+goto :csv_str_loop
+
 :: ## export_spec_to_json
 :: Writes the collected specification to a JSON file.
 :export_spec_to_json
 set "_OUT_JSON=%~1"
+call :csv_to_json_str_array "!SCAF_PROVIDES!"
+set "_EXP_PROV=!_CSV_JSON!"
+call :csv_to_json_str_array "!SCAF_OS_WHITELIST!"
+set "_EXP_OSW=!_CSV_JSON!"
+call :csv_to_json_str_array "!SCAF_OS_BLACKLIST!"
+set "_EXP_OSB=!_CSV_JSON!"
+call :csv_to_json_str_array "!SCAF_VERSION_ALIASES!"
+set "_EXP_ALIASES=!_CSV_JSON!"
 (
     echo {
     echo   "$schema": "./component-scaffold.schema.json",
     echo   "name": "!SCAF_NAME!",
+    echo   "tier": "!SCAF_TIER!",
     echo   "title": "!SCAF_TITLE!",
     echo   "category": "!SCAF_CATEGORY!",
     echo   "description": "!SCAF_DESCRIPTION!",
+    echo   "provides": !_EXP_PROV!,
     echo   "binary_name": "!SCAF_BINARY_NAME!",
     echo   "default_install_method": "!SCAF_INSTALL_METHOD!",
     echo   "version_scheme": "!SCAF_VERSION_SCHEME!",
+    echo   "default_version": "!SCAF_DEFAULT_VERSION!",
+    echo   "version_aliases": !_EXP_ALIASES!,
     echo   "github_repo": "!SCAF_GITHUB_REPO!",
     echo   "tag_prefix": "!SCAF_TAG_PREFIX!",
     echo   "download_url_template_unix": "!SCAF_URL_UNIX!",
     echo   "download_url_template_windows": "!SCAF_URL_WINDOWS!",
     echo   "releases_url": "!SCAF_RELEASES_URL!",
-    echo   "os_whitelist": ["!SCAF_OS_WHITELIST!"]
+    echo   "os_whitelist": !_EXP_OSW!,
+    echo   "os_blacklist": !_EXP_OSB!
     echo }
 ) > "!_OUT_JSON!"
 echo [OK] Exported component scaffold JSON spec to !_OUT_JSON!
 exit /b 0
 
 :: ## compute_comp_prefix
-:: Converts component name to uppercase and maps non-alphanumeric characters to underscores in pure Batch.
+:: Converts component name to uppercase and maps leading digits 0-9 to ZERO..NINE in pure Batch.
 :compute_comp_prefix
 set "_CP_IN=%~1"
 set "COMP_PREFIX="
@@ -318,7 +418,19 @@ goto :cp_loop
 :: ## cp_loop
 :: Iterates character-by-character through _CP_IN to synthesize COMP_PREFIX.
 :cp_loop
-if "!_CP_IN!"=="" exit /b 0
+if "!_CP_IN!"=="" (
+    if "!COMP_PREFIX:~0,1!"=="0" set "COMP_PREFIX=ZERO!COMP_PREFIX:~1!"
+    if "!COMP_PREFIX:~0,1!"=="1" set "COMP_PREFIX=ONE!COMP_PREFIX:~1!"
+    if "!COMP_PREFIX:~0,1!"=="2" set "COMP_PREFIX=TWO!COMP_PREFIX:~1!"
+    if "!COMP_PREFIX:~0,1!"=="3" set "COMP_PREFIX=THREE!COMP_PREFIX:~1!"
+    if "!COMP_PREFIX:~0,1!"=="4" set "COMP_PREFIX=FOUR!COMP_PREFIX:~1!"
+    if "!COMP_PREFIX:~0,1!"=="5" set "COMP_PREFIX=FIVE!COMP_PREFIX:~1!"
+    if "!COMP_PREFIX:~0,1!"=="6" set "COMP_PREFIX=SIX!COMP_PREFIX:~1!"
+    if "!COMP_PREFIX:~0,1!"=="7" set "COMP_PREFIX=SEVEN!COMP_PREFIX:~1!"
+    if "!COMP_PREFIX:~0,1!"=="8" set "COMP_PREFIX=EIGHT!COMP_PREFIX:~1!"
+    if "!COMP_PREFIX:~0,1!"=="9" set "COMP_PREFIX=NINE!COMP_PREFIX:~1!"
+    exit /b 0
+)
 set "_CP_CH=!_CP_IN:~0,1!"
 set "_CP_IN=!_CP_IN:~1!"
 set "_CP_OUT=_"
@@ -370,11 +482,31 @@ exit /b 1
 :synthesize_component_batch
 set "_CDIR=%~1"
 call :compute_comp_prefix "!SCAF_NAME!"
-set "_BASE_CAP=userland-package"
-if /i "!SCAF_TIER!"=="T2" set "_BASE_CAP=sysroot-package"
-set "_CAPS_JSON=[\"!_BASE_CAP!\"]"
-if /i "!SCAF_IS_SERVICE!"=="true" set "_CAPS_JSON=[\"!_BASE_CAP!\", \"service-daemon\"]"
-if not exist "!_CDIR!\manifest.json" (
+call :csv_to_json_str_array "!SCAF_PROVIDES!"
+set "_PROV_JSON=!_CSV_JSON!"
+call :csv_to_json_str_array "!SCAF_CAPABILITIES!"
+set "_CAPS_JSON=!_CSV_JSON!"
+call :csv_to_json_str_array "!SCAF_OS_WHITELIST!"
+set "_OSW_JSON=!_CSV_JSON!"
+call :csv_to_json_str_array "!SCAF_VERSION_ALIASES!"
+set "_ALIASES_JSON=!_CSV_JSON!"
+set "_OSB_JSON="
+if not "!SCAF_OS_BLACKLIST!"=="" (
+    call :csv_to_json_str_array "!SCAF_OS_BLACKLIST!"
+    set "_OSB_JSON=!_CSV_JSON!"
+)
+
+if /i "!SCAF_ENABLE_HOOKS!"=="true" (
+    if not exist "!_CDIR!\hooks" mkdir "!_CDIR!\hooks"
+)
+if /i "!SCAF_MULTITENANT!"=="true" (
+    if not exist "!_CDIR!\hooks" mkdir "!_CDIR!\hooks"
+)
+
+set "_WRITE_MANIFEST=0"
+if not exist "!_CDIR!\manifest.json" set "_WRITE_MANIFEST=1"
+if "!SCAF_FORCE!"=="1" set "_WRITE_MANIFEST=1"
+if "!_WRITE_MANIFEST!"=="1" (
     (
         echo {
         echo   "$schema": "../../../engine/schemas/manifest.schema.json",
@@ -383,31 +515,40 @@ if not exist "!_CDIR!\manifest.json" (
         echo   "title": "!SCAF_TITLE!",
         echo   "description": "!SCAF_DESCRIPTION!",
         echo   "category": "!SCAF_CATEGORY!",
-        echo   "provides": ["!SCAF_NAME!"],
+        echo   "provides": !_PROV_JSON!,
         echo   "capabilities": !_CAPS_JSON!,
-        echo   "os_whitelist": ["all"]
+        if not "!_OSB_JSON!"=="" (
+            echo   "os_whitelist": !_OSW_JSON!,
+            echo   "os_blacklist": !_OSB_JSON!
+        ) else (
+            echo   "os_whitelist": !_OSW_JSON!
+        )
         echo }
     ) > "!_CDIR!\manifest.json"
 )
-if not exist "!_CDIR!\vars.schema.json" (
+set "_WRITE_SCHEMA=0"
+if not exist "!_CDIR!\vars.schema.json" set "_WRITE_SCHEMA=1"
+if "!SCAF_FORCE!"=="1" set "_WRITE_SCHEMA=1"
+if "!_WRITE_SCHEMA!"=="1" (
     (
         echo {
         echo   "$schema": "https://json-schema.org/draft/2020-12/schema",
         echo   "$id": "/_lib/!SCAF_CATEGORY!/!SCAF_NAME!/vars.schema.json",
-        echo   "title": "!SCAF_TITLE! variables",
+        echo   "title": "!SCAF_NAME! variables",
         echo   "description": "Configuration variables for !SCAF_NAME!",
         echo   "type": "object",
         echo   "properties": {
         echo     "!COMP_PREFIX!_INSTALL_METHOD": {
-        echo       "description": "How to install !SCAF_NAME!.",
+        echo       "description": "How to install !SCAF_NAME!. 'libscript_native' uses isolated version dirs, 'system' uses OS package manager, and 'from-source' compiles from source.",
         echo       "type": "string",
-        echo       "enum": ["system", "libscript_native", "from-source"],
+        echo       "enum": ["libscript_native", "system", "from-source"],
         echo       "default": "!SCAF_INSTALL_METHOD!"
         echo     },
         echo     "!COMP_PREFIX!_VERSION": {
         echo       "description": "Specific version of !SCAF_NAME! to install.",
         echo       "type": "string",
-        echo       "default": "!SCAF_DEFAULT_VERSION!"
+        echo       "default": "!SCAF_DEFAULT_VERSION!",
+        echo       "version_aliases": !_ALIASES_JSON!
         echo     },
         echo     "!COMP_PREFIX!_DOWNLOAD_URL": {
         echo       "description": "Override URL for downloading !SCAF_NAME! binary or archive artifacts.",
@@ -420,38 +561,6 @@ if not exist "!_CDIR!\vars.schema.json" (
         echo   }
         echo }
     ) > "!_CDIR!\vars.schema.json"
-)
-if not exist "!_CDIR!\README.md" (
-    (
-        echo # !SCAF_NAME!
-        echo.
-        echo ## Purpose ^& Current State
-        echo.
-        echo **Purpose**: !SCAF_DESCRIPTION!
-        echo.
-        echo ## Usage
-        echo.
-        echo ```sh
-        echo libscript install !SCAF_NAME!
-        echo ```
-        echo.
-        echo ## Configuration Options
-        echo.
-        echo ^<^^!-- BEGIN_VARS --^>
-        echo ^| Variable ^| Description ^| Default ^|
-        echo ^|---^|---^|---^|
-        echo ^| `!COMP_PREFIX!_INSTALL_METHOD` ^| How to install !SCAF_NAME!. ^| `!SCAF_INSTALL_METHOD!` ^|
-        echo ^| `!COMP_PREFIX!_VERSION` ^| Specific version of !SCAF_NAME! to install. ^| `!SCAF_DEFAULT_VERSION!` ^|
-        echo ^<^^!-- END_VARS --^>
-        echo.
-        echo ## Platform Support
-        echo.
-        echo ^<^^!-- BEGIN_PLATFORMS --^>
-        echo - Linux
-        echo - macOS
-        echo - Windows
-        echo ^<^^!-- END_PLATFORMS --^>
-    ) > "!_CDIR!\README.md"
 )
 call :resolve_scaffold_awk
 if not errorlevel 1 (
@@ -474,6 +583,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -Command ^
     "  '__SCAF_BINARY_NAME__' = '!SCAF_BINARY_NAME!'; " ^
     "  '__SCAF_INSTALL_METHOD__' = '!SCAF_INSTALL_METHOD!'; " ^
     "  '__SCAF_DEFAULT_VERSION__' = if ('!SCAF_DEFAULT_VERSION!') { '!SCAF_DEFAULT_VERSION!' } else { 'latest' }; " ^
+    "  '__SCAF_VERSION_ALIASES__' = if ('!SCAF_VERSION_ALIASES!') { '!SCAF_VERSION_ALIASES!' } else { 'latest,lts' }; " ^
     "  '__SCAF_VERSION_SCHEME__' = '!SCAF_VERSION_SCHEME!'; " ^
     "  '__SCAF_GITHUB_REPO__' = '!SCAF_GITHUB_REPO!'; " ^
     "  '__SCAF_TAG_PREFIX__' = '!SCAF_TAG_PREFIX!'; " ^
@@ -485,6 +595,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -Command ^
     "  '__SCAF_SRC_LANG__' = '!SCAF_SRC_LANG!'; " ^
     "  '__SCAF_SRC_BUILD_SYS__' = '!SCAF_SRC_BUILD_SYS!'; " ^
     "  '__SCAF_SRC_FALLBACK_VER__' = '!SCAF_SRC_FALLBACK_VER!'; " ^
+    "  '__SCAF_SMOKE_CMD__' = '!SCAF_TEST_CMD!'; " ^
     "  '__SCAF_TEST_CMD__' = '!SCAF_TEST_CMD!'; " ^
     "  '__COMP_PREFIX__' = '!COMP_PREFIX!' " ^
     "}; " ^

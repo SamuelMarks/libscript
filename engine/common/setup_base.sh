@@ -293,6 +293,18 @@ if [ "$EFFECTIVE_VARIANT" = 'distro' ]; then
         EFFECTIVE_PKG_MGR='libscript'
         EFFECTIVE_DISTRO_PKGS=''
       fi
+    elif [ "$EFFECTIVE_PKG_MGR" = "apt-get" ] || [ "$EFFECTIVE_PKG_MGR" = "apt" ] || [ "$EFFECTIVE_PKG_MGR" = "apk" ] || [ "$EFFECTIVE_PKG_MGR" = "dnf" ] || [ "$EFFECTIVE_PKG_MGR" = "yum" ]; then
+      if [ "${LIBSCRIPT_FORCE_OFFLINE:-0}" != "1" ] && [ "${LIBSCRIPT_DRY_RUN_PKG_MGR:-0}" != "1" ]; then
+        _sb_pol_rc=0
+        libscript_check_version_policy "$_sb_raw_comp" "$_sb_ver" "__UNSUPPORTED__" || _sb_pol_rc=$?
+        if [ "$_sb_pol_rc" -eq 65 ]; then
+          exit 65
+        fi
+        log_warn "Distro package(s) [${EFFECTIVE_DISTRO_PKGS}] not found in ${EFFECTIVE_PKG_MGR} repositories for ${_sb_raw_comp}; falling back to libscript variant."
+        EFFECTIVE_VARIANT='libscript'
+        EFFECTIVE_PKG_MGR='libscript'
+        EFFECTIVE_DISTRO_PKGS=''
+      fi
     fi
   fi
 fi

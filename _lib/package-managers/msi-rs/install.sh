@@ -27,8 +27,7 @@ case "${STACK+x}" in
 esac
 export STACK="${STACK:-}${THIS_FILE}"':'
 SCRIPT_DIR=$(cd -- "$(dirname -- "${THIS_FILE}")" && pwd)
-: "${LIBSCRIPT_ROOT_DIR:=$(d="$SCRIPT_DIR"; while [ ! -f "$d/libscript.sh" ]; do n="${d%/*}"; [ -z "$n" ] && n="/"; [ "$d" = "$n" ] && break; d="$n"; done; printf "%s
-" "$d")}"
+: "${LIBSCRIPT_ROOT_DIR:=$(d="$SCRIPT_DIR"; while [ ! -f "$d/libscript.sh" ]; do n="${d%/*}"; [ -z "$n" ] && n="/"; [ "$d" = "$n" ] && break; d="$n"; done; printf '%s\n' "$d")}"
 export DIR="${SCRIPT_DIR}"
 
 if [ -f "${LIBSCRIPT_ROOT_DIR}/env.sh" ]; then
@@ -82,7 +81,7 @@ ensure_rust_toolchain() {
   if ! command -v cargo >/dev/null 2>&1 || ! command -v rustc >/dev/null 2>&1; then
     log_info 'Rust toolchain not detected; bootstrapping Rust and Cargo...'
     unset SCRIPT_NAME || true
-    STACK="" "${LIBSCRIPT_ROOT_DIR}/libscript.sh" install rust latest || STACK="" "${LIBSCRIPT_ROOT_DIR}/libscript.sh" install rustup latest || true
+    STACK='' "${LIBSCRIPT_ROOT_DIR}/libscript.sh" install rust latest || true
     # shellcheck disable=SC1090,SC1091
     [ -f "${HOME:-/root}/.cargo/env" ] && . "${HOME:-/root}/.cargo/env"
     [ -d "${HOME:-/root}/.cargo/bin" ] && export PATH="${HOME:-/root}/.cargo/bin:${PATH}"

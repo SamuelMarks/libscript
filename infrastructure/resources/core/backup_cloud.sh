@@ -196,7 +196,7 @@ if [ "$EXPORT_MODE" -eq 1 ]; then
     "$CLI" node exec "$NODE" "$RG_CTX" "cd ~/${_ex_dest} && sudo CERT_STORE_DIR='${_BACKUP_CERT_STORE}' LIBSCRIPT_ROOT_DIR=\"\$(cd ~/libscript && pwd)\" ~/libscript/libscript.sh export-state libscript.json '${_EXPORT_STAGE_DIR}'"
   done
   _BACKUP_CERT_STORE="${CERT_STORE_DIR:-${DATA_DISK_MOUNT:-${DATA_MOUNT_DIR:-/mnt/data}}/certs}"
-  "$CLI" node exec "$NODE" "$RG_CTX" "if [ -d '${_BACKUP_CERT_STORE}/live' ]; then sudo mkdir -p '${_EXPORT_STAGE_DIR}/certs' && sudo cp -a '${_BACKUP_CERT_STORE}/live' '${_EXPORT_STAGE_DIR}/certs/' 2>/dev/null || true; sudo chmod -R a+rX '${_EXPORT_STAGE_DIR}/certs' 2>/dev/null || true; fi" >/dev/null 2>&1 || true
+  "$CLI" node exec "$NODE" "$RG_CTX" "if [ -d '${_BACKUP_CERT_STORE}/live' ]; then sudo mkdir -p '${_EXPORT_STAGE_DIR}/certs' && sudo cp -pRP '${_BACKUP_CERT_STORE}/live' '${_EXPORT_STAGE_DIR}/certs/' 2>/dev/null || true; sudo chmod -R a+rX '${_EXPORT_STAGE_DIR}/certs' 2>/dev/null || true; fi" >/dev/null 2>&1 || true
   "$CLI" node download "$NODE" "$RG_CTX" "${_EXPORT_STAGE_DIR}/" "${LOCAL_DST}/"
   "$CLI" node exec "$NODE" "$RG_CTX" "sudo rm -rf '${_EXPORT_STAGE_DIR}'"
   log_info "Export completed successfully into '${LOCAL_DST}'."

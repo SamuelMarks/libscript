@@ -4,14 +4,14 @@
 # ## Usage
 # Source this file and call `libscript_extract_archive <archive> <dest_dir> [strip_components] [url_or_hint]`, or invoke `./engine/common/extract.sh <archive> <dest_dir>`.
 set -feu
-_ext_caller_this="${THIS_FILE:-}"; _ext_caller_dir="${SCRIPT_DIR:-}"
+_ext_caller_this="${THIS_FILE:-}"; _ext_caller_dir="${SCRIPT_DIR:-}"; _ext_was_sourced=0
 if [ "${SCRIPT_NAME-}" ]; then
-  THIS_FILE="${SCRIPT_NAME}"
+  THIS_FILE="${SCRIPT_NAME}"; _ext_was_sourced=1
 elif [ "${BASH_SOURCE-}" ]; then
-  THIS_FILE="${BASH_SOURCE}"
+  THIS_FILE="${BASH_SOURCE}"; [ "${THIS_FILE}" != "${0}" ] && _ext_was_sourced=1
 elif [ "${ZSH_VERSION-}" ]; then
   # shellcheck disable=SC2296
-  THIS_FILE="${(%):-%x}"
+  THIS_FILE="${(%):-%x}"; [ "${THIS_FILE}" != "${0}" ] && _ext_was_sourced=1
 else
   THIS_FILE="${0}"
 fi
@@ -19,7 +19,7 @@ case "${STACK+x}" in
   *':'"${THIS_FILE}"':'*)
     if [ "${LIBSCRIPT_DEBUG:-0}" = '1' ]; then printf '[STOP]     processing "%s"\n' "${THIS_FILE}" >&2; fi
     [ -n "${_ext_caller_this:-}" ] && THIS_FILE="${_ext_caller_this}"; [ -n "${_ext_caller_dir:-}" ] && SCRIPT_DIR="${_ext_caller_dir}"
-    unset SCRIPT_NAME _ext_caller_this _ext_caller_dir || true; if (return 0 2>/dev/null); then return; else exit 0; fi ;;
+    unset SCRIPT_NAME _ext_caller_this _ext_caller_dir _ext_was_sourced || true; if (return 0 2>/dev/null); then return; else exit 0; fi ;;
   *) if [ "${LIBSCRIPT_DEBUG:-0}" = '1' ]; then printf '[CONTINUE] processing "%s"\n' "${THIS_FILE}" >&2; fi ;;
 esac
 export STACK="${STACK:-}${THIS_FILE}"':'
@@ -687,16 +687,20 @@ libscript_extract_archive() {
   esac
 }
 
-if (return 0 2>/dev/null); then
-  STACK="${STACK%"${THIS_FILE}":}"
-  export STACK
-  if [ -n "${_ext_caller_dir:-}" ]; then SCRIPT_DIR="${_ext_caller_dir}"; fi
-  if [ -n "${_ext_caller_this:-}" ]; then THIS_FILE="${_ext_caller_this}"; fi
-  unset SCRIPT_NAME _ext_caller_this _ext_caller_dir || true
-else
+STACK="${STACK%"${THIS_FILE}":}"
+export STACK
+if [ -n "${_ext_caller_dir:-}" ]; then SCRIPT_DIR="${_ext_caller_dir}"; fi
+if [ -n "${_ext_caller_this:-}" ]; then THIS_FILE="${_ext_caller_this}"; fi
+_ext_run_cli=0
+[ "${_ext_was_sourced}" = '0' ] && _ext_run_cli=1
+unset SCRIPT_NAME _ext_caller_this _ext_caller_dir _ext_was_sourced || true
+
+if [ "${_ext_run_cli}" = '1' ]; then
+  unset _ext_run_cli || true
   if [ "${1:-}" = '--help' ] || [ "${1:-}" = '-h' ]; then
     printf '%s\n' 'Usage: extract.sh <archive> <dest_dir> [strip_components] [url_or_hint]'
     exit 0
   fi
   libscript_extract_archive "$@"
 fi
+unset _ext_run_cli || true

@@ -69,6 +69,7 @@ echo === LibScript Markdown Docs Generator Regression Suite (Win32) ===
 
 set "TMP_WS=%TEMP%\libscript_md_docs_test_%RANDOM%"
 if not exist "%TMP_WS%\engine\common" mkdir "%TMP_WS%\engine\common"
+if not exist "%TMP_WS%\engine\schemas" mkdir "%TMP_WS%\engine\schemas"
 if exist "%LIBSCRIPT_ROOT_DIR%\.prettierrc" copy /y "%LIBSCRIPT_ROOT_DIR%\.prettierrc" "%TMP_WS%\.prettierrc" >nul
 if exist "%LIBSCRIPT_ROOT_DIR%\.editorconfig" copy /y "%LIBSCRIPT_ROOT_DIR%\.editorconfig" "%TMP_WS%\.editorconfig" >nul
 

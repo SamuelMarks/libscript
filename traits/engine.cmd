@@ -43,7 +43,7 @@ set "TARGET_TRAIT=%~2"
 set "MANIFEST_FILE="
 if "%ACTION%"=="" set "ACTION=list"
 if "%TARGET_TRAIT%"=="" set "TARGET_TRAIT=all"
-if /i "%TARGET_TRAIT:~0,2%"=="--" set "TARGET_TRAIT=all"
+if /i "!TARGET_TRAIT:~0,2!"=="--" set "TARGET_TRAIT=all"
 
 shift
 goto :parse_trait_args
@@ -64,9 +64,7 @@ if /i "!_ta:~0,11!"=="--manifest=" (
     goto :parse_trait_args
 )
 if /i "!_ta!"=="--manifest" (
-    if "%~2"=="!_ta:~11!" (
-        shift
-    ) else if not "%~2"=="" (
+    if not "%~2"=="" (
         set "MANIFEST_FILE=%~2"
         shift
     )
@@ -133,10 +131,21 @@ if "%DRY_RUN%"=="1" exit /b 0
 if /i "!_T_ACT!"=="verify" exit /b 0
 
 set "_IS_DOS_T=0"
-if /i "%LIBSCRIPT_TARGET_OS:~0,7%"=="freedos" set "_IS_DOS_T=1"
-if /i "%LIBSCRIPT_TARGET_OS:~0,5%"=="msdos" set "_IS_DOS_T=1"
-if /i "%TARGET_OS:~0,7%"=="freedos" set "_IS_DOS_T=1"
-if /i "%TARGET_OS:~0,5%"=="msdos" set "_IS_DOS_T=1"
+if "%IS_MSDOS%"=="1" set "_IS_DOS_T=1"
+if not "%LIBSCRIPT_TARGET_OS%"=="" (
+    set "_EFF_TOS=%LIBSCRIPT_TARGET_OS%"
+    if /i "!_EFF_TOS!"=="dos" set "_IS_DOS_T=1"
+    if /i "!_EFF_TOS!"=="dos32" set "_IS_DOS_T=1"
+    if /i "!_EFF_TOS:~0,7!"=="freedos" set "_IS_DOS_T=1"
+    if /i "!_EFF_TOS:~0,5!"=="msdos" set "_IS_DOS_T=1"
+)
+if not "%TARGET_OS%"=="" (
+    set "_EFF_TOS2=%TARGET_OS%"
+    if /i "!_EFF_TOS2!"=="dos" set "_IS_DOS_T=1"
+    if /i "!_EFF_TOS2!"=="dos32" set "_IS_DOS_T=1"
+    if /i "!_EFF_TOS2:~0,7!"=="freedos" set "_IS_DOS_T=1"
+    if /i "!_EFF_TOS2:~0,5!"=="msdos" set "_IS_DOS_T=1"
+)
 if /i "%LIBSCRIPT_INIT_PROVIDER%"=="dos-autoexec" set "_IS_DOS_T=1"
 if "!_IS_DOS_T!"=="0" if not "!MANIFEST_FILE!"=="" if exist "!MANIFEST_FILE!" (
     findstr /I /C:"dos-autoexec" "!MANIFEST_FILE!" >nul 2>&1

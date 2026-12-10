@@ -176,3 +176,26 @@ add_test(
     WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/.."
 )
 
+add_executable(test_core_dispatch
+    tests/test_core_dispatch.c
+    src/rest_dispatch.c
+)
+if(MSVC)
+    target_compile_options(test_core_dispatch PRIVATE /W4 /WX)
+else()
+    target_compile_options(test_core_dispatch PRIVATE -Wall -Wextra -Wconversion -Wsign-conversion -Werror -pedantic)
+endif()
+if(WIN32)
+    target_link_libraries(test_core_dispatch PRIVATE bcrypt)
+endif()
+target_compile_definitions(test_core_dispatch PRIVATE LIBSCRIPT_SOURCE_ROOT="${CMAKE_CURRENT_SOURCE_DIR}/..")
+add_test(
+    NAME unit_core_dispatch
+    COMMAND $<TARGET_FILE:test_core_dispatch>
+    WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/.."
+)
+add_test(
+    NAME dispatch_experiment_defaults
+    COMMAND $<TARGET_FILE:libscript-rest-api> --dispatch-experiment win-port
+)
+

@@ -133,7 +133,7 @@ case "$ACTION" in
               _actual_version="${EXACT_VERSION}"
               if [ "${_actual_version}" = "latest" ] || [ "${_actual_version}" = "" ]; then
                 _actual_version=$(libscript_fetch_stdout "https://api.github.com/repos/nats-io/nats-server/releases/latest" | grep -oE '"tag_name":[[:space:]]*"v[^"]+"' | sed -E 's/.*"v([^"]+)".*/v\1/' | head -n 1)
-                [ -z "$_actual_version" ] && _actual_version="v2.10.22"
+                if [ -z "$_actual_version" ]; then _actual_version="v2.10.22"; fi
               fi
               case "${ARCH:-}" in
                 aarch64|arm64) _nats_arch="arm64" ;;

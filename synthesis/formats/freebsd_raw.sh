@@ -148,7 +148,7 @@ if [ "$STAMP_MODE" = "stub" ]; then
       zpool create -f -R "${TMP_MNT}" -O compression=lz4 -O mountpoint=none "zroot_build_$$" "/dev/${MD_DEV}p3"
       zfs create -o mountpoint=none "zroot_build_$$/ROOT"
       zfs create -o mountpoint=/ "zroot_build_$$/ROOT/default"
-      cp -a "${SYSROOT}/." "${TMP_MNT}/"
+      cp -pRP "${SYSROOT}/." "${TMP_MNT}/"
       zpool set "bootfs=zroot_build_$$/ROOT/default" "zroot_build_$$"
       zpool export "zroot_build_$$"
       STAMP_MODE='native'
@@ -159,10 +159,14 @@ if [ "$STAMP_MODE" = "stub" ]; then
       gpart add -t freebsd-ufs -l rootfs0 "${MD_DEV}"
       newfs -U -j "/dev/${MD_DEV}p3" >/dev/null
       mount "/dev/${MD_DEV}p3" "${TMP_MNT}"
-      cp -a "${SYSROOT}/." "${TMP_MNT}/"
+      cp -pRP "${SYSROOT}/." "${TMP_MNT}/"
       umount "${TMP_MNT}"
       STAMP_MODE='native'
     fi
+    rmdir "${TMP_MNT}" >/dev/null 2>&1 || true
+    TMP_MNT=''
+    mdconfig -d -u "${MD_UNIT}" >/dev/null 2>&1 || true
+    MD_UNIT=''
   fi
 fi
 

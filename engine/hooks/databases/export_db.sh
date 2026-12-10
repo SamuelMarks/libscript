@@ -56,6 +56,7 @@ mkdir -p "${APP_STAGE}/postgres" "${APP_STAGE}/duckdb" "${APP_STAGE}/config"
 
 if [ -f "${LIBSCRIPT_ROOT_DIR}/engine/common/env_printer.sh" ]; then
   SCRIPT_NAME="${LIBSCRIPT_ROOT_DIR}/engine/common/env_printer.sh"
+  export SCRIPT_NAME
   # shellcheck disable=SC1090
   . "$SCRIPT_NAME"
   unset SCRIPT_NAME || true
@@ -170,9 +171,9 @@ _exp_cert_store=$(expand_manifest_vars "$_exp_cert_store")
 [ -n "$_exp_cert_store" ] || _exp_cert_store="${CERT_STORE_DIR:-${DATA_DISK_MOUNT:-${DATA_MOUNT_DIR:-/mnt/data}}/certs}"
 if [ -d "${_exp_cert_store}/live" ]; then
   mkdir -p "${APP_STAGE}/certs"
-  cp -a "${_exp_cert_store}/live" "${APP_STAGE}/certs/" 2>/dev/null || priv cp -a "${_exp_cert_store}/live" "${APP_STAGE}/certs/" 2>/dev/null || true
+  cp -pRP "${_exp_cert_store}/live" "${APP_STAGE}/certs/" 2>/dev/null || priv cp -pRP "${_exp_cert_store}/live" "${APP_STAGE}/certs/" 2>/dev/null || true
   if [ -d "${_exp_cert_store}/letsencrypt" ]; then
-    cp -a "${_exp_cert_store}/letsencrypt" "${APP_STAGE}/certs/" 2>/dev/null || priv cp -a "${_exp_cert_store}/letsencrypt" "${APP_STAGE}/certs/" 2>/dev/null || true
+    cp -pRP "${_exp_cert_store}/letsencrypt" "${APP_STAGE}/certs/" 2>/dev/null || priv cp -pRP "${_exp_cert_store}/letsencrypt" "${APP_STAGE}/certs/" 2>/dev/null || true
   fi
 fi
 

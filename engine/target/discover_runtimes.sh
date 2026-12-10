@@ -6,21 +6,22 @@
 # ## Usage
 #   ./discover_runtimes.sh [--json | --eval]
 
-set -feu; _dr_caller_this="${THIS_FILE:-}"; _dr_caller_dir="${SCRIPT_DIR:-}"
+set -feu
+_dr_caller_this="${THIS_FILE:-}"; _dr_caller_dir="${SCRIPT_DIR:-}"; _dr_was_sourced=0
 if [ "${SCRIPT_NAME-}" ]; then
-  THIS_FILE="${SCRIPT_NAME}"
+  THIS_FILE="${SCRIPT_NAME}"; _dr_was_sourced=1
 elif [ "${BASH_SOURCE-}" ]; then
-  THIS_FILE="${BASH_SOURCE}"
+  THIS_FILE="${BASH_SOURCE}"; [ "${THIS_FILE}" != "${0}" ] && _dr_was_sourced=1
 elif [ "${ZSH_VERSION-}" ]; then
   # shellcheck disable=SC2296
-  THIS_FILE="${(%):-%x}"
+  THIS_FILE="${(%):-%x}"; [ "${THIS_FILE}" != "${0}" ] && _dr_was_sourced=1
 else
   THIS_FILE="${0}"
 fi
 case "${STACK+x}" in
   *':'"${THIS_FILE}"':'*)
     printf '[STOP]     processing "%s"\n' "${THIS_FILE}" >&2
-    [ -n "${_dr_caller_dir:-}" ] && SCRIPT_DIR="${_dr_caller_dir}"; [ -n "${_dr_caller_this:-}" ] && THIS_FILE="${_dr_caller_this}"; unset SCRIPT_NAME _dr_caller_this _dr_caller_dir || true; if (return 0 2>/dev/null); then return; else exit 0; fi ;;
+    [ -n "${_dr_caller_dir:-}" ] && SCRIPT_DIR="${_dr_caller_dir}"; [ -n "${_dr_caller_this:-}" ] && THIS_FILE="${_dr_caller_this}"; unset SCRIPT_NAME _dr_caller_this _dr_caller_dir _dr_was_sourced || true; if (return 0 2>/dev/null); then return; else exit 0; fi ;;
   *) printf '[CONTINUE] processing "%s"\n' "${THIS_FILE}" >&2 ;;
 esac
 export STACK="${STACK:-}${THIS_FILE}"':'
@@ -63,32 +64,36 @@ discover_python() {
   return 1
 }
 
-if (return 0 2>/dev/null); then
-  STACK="${STACK%"${THIS_FILE}":}"
-  export STACK
-  [ -n "${_dr_caller_dir:-}" ] && SCRIPT_DIR="${_dr_caller_dir}"
-  [ -n "${_dr_caller_this:-}" ] && THIS_FILE="${_dr_caller_this}"
-  unset SCRIPT_NAME _dr_caller_this _dr_caller_dir || true
-  return 0
-fi
+_dr_this="${THIS_FILE}"
+STACK="${STACK%"${THIS_FILE}":}"
+export STACK
+[ -n "${_dr_caller_dir:-}" ] && SCRIPT_DIR="${_dr_caller_dir}"
+[ -n "${_dr_caller_this:-}" ] && THIS_FILE="${_dr_caller_this}"
+_dr_run_cli=0
+[ "${_dr_was_sourced}" = '0' ] && _dr_run_cli=1
+unset SCRIPT_NAME _dr_caller_this _dr_caller_dir _dr_was_sourced || true
 
-MODE="${1:-}"
-
-if [ "$MODE" = "--json" ]; then
-  py_path=$(discover_python | awk -F'="' '{print $2}' | sed 's/"//g')
-  printf '{\n'
-  printf '  "python": {\n'
-  if [ -n "$py_path" ]; then
-    printf '    "path": "%s",\n' "$py_path"
-    printf '    "found": true\n'
+if [ "${_dr_run_cli}" = '1' ]; then
+  unset _dr_run_cli || true
+  MODE="${1:-}"
+  if [ "$MODE" = '--json' ]; then
+    py_path=$(discover_python | awk -F'="' '{print $2}' | sed 's/"//g')
+    printf '{\n'
+    printf '  "python": {\n'
+    if [ -n "$py_path" ]; then
+      printf '    "path": "%s",\n' "$py_path"
+      printf '    "found": true\n'
+    else
+      printf '    "found": false\n'
+    fi
+    printf '  }\n'
+    printf '}\n'
+  elif [ "$MODE" = '--eval' ]; then
+    discover_python || true
   else
-    printf '    "found": false\n'
+    printf 'Usage: %s [--json | --eval]\n' "${_dr_this}" >&2
+    unset _dr_this || true
+    exit 1
   fi
-  printf '  }\n'
-  printf '}\n'
-elif [ "$MODE" = "--eval" ]; then
-  discover_python || true
-else
-  printf 'Usage: %s [--json | --eval]\n' "${THIS_FILE}" >&2
-  exit 1
 fi
+unset _dr_run_cli _dr_this || true

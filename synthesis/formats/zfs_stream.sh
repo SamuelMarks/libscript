@@ -104,7 +104,7 @@ if can_build_zfs_stream; then
   truncate -s 512M "$TMP_VDEV" 2>/dev/null || dd if=/dev/zero of="$TMP_VDEV" bs=1M count=512 >/dev/null 2>&1
   if zpool create -f -R "$TMP_ALTROOT" -O compression=lz4 -O mountpoint=none "$TMP_POOL" "$TMP_VDEV" >/dev/null 2>&1; then
     zfs create -p -o mountpoint=/ "${TMP_POOL}/${REL_DS}" >/dev/null 2>&1 || true
-    cp -a "${TARGET_SYSROOT}/." "${TMP_ALTROOT}/" 2>/dev/null || true
+    cp -pRP "${TARGET_SYSROOT}/." "${TMP_ALTROOT}/" 2>/dev/null || true
     zfs snapshot "${TMP_POOL}/${REL_DS}@install" >/dev/null 2>&1 || true
     if command -v zstd >/dev/null 2>&1; then
       zfs send -R "${TMP_POOL}/${REL_DS}@install" | zstd -q -o "$OUT_STREAM" -f

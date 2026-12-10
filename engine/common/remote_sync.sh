@@ -320,8 +320,10 @@ libscript_sync_app_to_remote() {
   fi
 
   # Fallback: gitignore-aware tar stream over SSH with remote protected-directory prune + empty dir cleanup
+  _sar_dest_clean="${_sar_dest%/}"
+  [ -z "$_sar_dest_clean" ] && _sar_dest_clean="$_sar_dest"
   # shellcheck disable=SC2029,SC2086
-  ssh $_sar_ssh_opts "$_sar_target" "find ${_sar_dest} -mindepth 1 \\( -name build -o -name cmake-build-debug -o -name cmake-build-release -o -name cmake-build-relwithdebinfo -o -name cmake-build-minsizerel -o -name 'cmake-build-*' -o -name CMakeFiles -o -name node_modules -o -name target -o -name .venv -o -name venv -o -name dist -o -name out -o -name webroot -o -name .angular -o -name .vite -o -name .next -o -name .nuxt -o -name .turbo -o -name .parcel-cache -o -name .gradle -o -name .kotlin -o -name .cache -o -name __pycache__ -o -name .pytest_cache -o -name .mypy_cache -o -name .ruff_cache -o -name .tox -o -name .nox -o -name .terraform -o -name data -o -name logs \\) -prune -o -type f ! -name '.env*' ! -name 'CMakeCache.txt' ! -name '.libscript_*' ! -name '*.duckdb*' -exec rm -f {} + 2>/dev/null || true; find ${_sar_dest} -mindepth 1 -depth \\( -name build -o -name cmake-build-debug -o -name cmake-build-release -o -name cmake-build-relwithdebinfo -o -name cmake-build-minsizerel -o -name 'cmake-build-*' -o -name CMakeFiles -o -name node_modules -o -name target -o -name .venv -o -name venv -o -name dist -o -name out -o -name webroot -o -name .angular -o -name .vite -o -name .next -o -name .nuxt -o -name .turbo -o -name .parcel-cache -o -name .gradle -o -name .kotlin -o -name .cache -o -name __pycache__ -o -name .pytest_cache -o -name .mypy_cache -o -name .ruff_cache -o -name .tox -o -name .nox -o -name .terraform -o -name data -o -name logs \\) -prune -o -type d -empty -exec rmdir {} + 2>/dev/null || true"
+  ssh $_sar_ssh_opts "$_sar_target" "find ${_sar_dest_clean} ! -path ${_sar_dest_clean} \\( -name build -o -name cmake-build-debug -o -name cmake-build-release -o -name cmake-build-relwithdebinfo -o -name cmake-build-minsizerel -o -name 'cmake-build-*' -o -name CMakeFiles -o -name node_modules -o -name target -o -name .venv -o -name venv -o -name dist -o -name out -o -name webroot -o -name .angular -o -name .vite -o -name .next -o -name .nuxt -o -name .turbo -o -name .parcel-cache -o -name .gradle -o -name .kotlin -o -name .cache -o -name __pycache__ -o -name .pytest_cache -o -name .mypy_cache -o -name .ruff_cache -o -name .tox -o -name .nox -o -name .terraform -o -name data -o -name logs \\) -prune -o -type f ! -name '.env*' ! -name 'CMakeCache.txt' ! -name '.libscript_*' ! -name '*.duckdb*' -exec rm -f {} + 2>/dev/null || true; find ${_sar_dest_clean} -depth ! -path ${_sar_dest_clean} \\( -name build -o -name cmake-build-debug -o -name cmake-build-release -o -name cmake-build-relwithdebinfo -o -name cmake-build-minsizerel -o -name 'cmake-build-*' -o -name CMakeFiles -o -name node_modules -o -name target -o -name .venv -o -name venv -o -name dist -o -name out -o -name webroot -o -name .angular -o -name .vite -o -name .next -o -name .nuxt -o -name .turbo -o -name .parcel-cache -o -name .gradle -o -name .kotlin -o -name .cache -o -name __pycache__ -o -name .pytest_cache -o -name .mypy_cache -o -name .ruff_cache -o -name .tox -o -name .nox -o -name .terraform -o -name data -o -name logs \\) -prune -o -type d -exec sh -c 'for _d; do rmdir \"\$_d\" 2>/dev/null || true; done' sh {} + 2>/dev/null || true"
 
   if command -v tar >/dev/null 2>&1; then
     if command -v git >/dev/null 2>&1 && git -C "$_sar_src_clean" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
@@ -452,6 +454,7 @@ libscript_sync_runtime_to_remote() {
       --filter='P cmake-build-debug' \
       --filter='P cmake-build-release' \
       --filter='P cmake-build-*' \
+      --filter='+ /engine/target/***' \
       --filter='P target' \
       --filter='P node_modules' \
       --filter='P .venv' \
@@ -466,7 +469,9 @@ libscript_sync_runtime_to_remote() {
       --exclude='cmake-build-debug' \
       --exclude='cmake-build-release' \
       --exclude='cmake-build-*' \
-      --exclude='target' \
+      --exclude='./target' \
+      --exclude='target/debug' \
+      --exclude='target/release' \
       --exclude='node_modules' \
       --exclude='.venv' \
       --exclude='venv' \
@@ -493,8 +498,10 @@ libscript_sync_runtime_to_remote() {
   fi
 
   if command -v tar >/dev/null 2>&1; then
+    _srr_dest_clean="${_srr_dest%/}"
+    [ -z "$_srr_dest_clean" ] && _srr_dest_clean="$_srr_dest"
     # shellcheck disable=SC2029,SC2086
-    ssh $_srr_ssh_opts "$_srr_target" "find ${_srr_dest} -mindepth 1 \\( -name cache -o -name build -o -name cmake-build-debug -o -name cmake-build-release -o -name 'cmake-build-*' -o -name target -o -name node_modules -o -name .venv -o -name venv -o -name logs -o -name tmp -o -name tests_tmp \\) -prune -o -type f -exec rm -f {} + 2>/dev/null || true; find ${_srr_dest} -mindepth 1 -depth \\( -name cache -o -name build -o -name cmake-build-debug -o -name cmake-build-release -o -name 'cmake-build-*' -o -name target -o -name node_modules -o -name .venv -o -name venv -o -name logs -o -name tmp -o -name tests_tmp \\) -prune -o -type d -empty -exec rmdir {} + 2>/dev/null || true"
+    ssh $_srr_ssh_opts "$_srr_target" "find ${_srr_dest_clean} ! -path ${_srr_dest_clean} \\( -name cache -o -name build -o -name cmake-build-debug -o -name cmake-build-release -o -name 'cmake-build-*' -o \( -name target ! -path '*/engine/target' \) -o -name node_modules -o -name .venv -o -name venv -o -name logs -o -name tmp -o -name tests_tmp \\) -prune -o -type f -exec rm -f {} + 2>/dev/null || true; find ${_srr_dest_clean} -depth ! -path ${_srr_dest_clean} \\( -name cache -o -name build -o -name cmake-build-debug -o -name cmake-build-release -o -name 'cmake-build-*' -o \( -name target ! -path '*/engine/target' \) -o -name node_modules -o -name .venv -o -name venv -o -name logs -o -name tmp -o -name tests_tmp \\) -prune -o -type d -exec sh -c 'for _d; do rmdir \"\$_d\" 2>/dev/null || true; done' sh {} + 2>/dev/null || true"
     # shellcheck disable=SC2029,SC2086
     if tar -czf - \
       --exclude='.git' \
@@ -503,7 +510,9 @@ libscript_sync_runtime_to_remote() {
       --exclude='cmake-build-debug' \
       --exclude='cmake-build-release' \
       --exclude='cmake-build-*' \
-      --exclude='target' \
+      --exclude='./target' \
+      --exclude='target/debug' \
+      --exclude='target/release' \
       --exclude='node_modules' \
       --exclude='.venv' \
       --exclude='venv' \
@@ -549,6 +558,11 @@ libscript_scp_to_remote() {
   if [ -d "$_str_src" ]; then
     libscript_sync_app_to_remote "$_str_src" "$_str_target" "$_str_dest" "$_str_ssh_opts"
     return $?
+  fi
+  if command -v rsync >/dev/null 2>&1; then
+    if rsync -avz --partial --inplace -e "ssh ${_str_ssh_opts}" "$_str_src" "${_str_target}:${_str_dest}"; then
+      return 0
+    fi
   fi
   # shellcheck disable=SC2086
   scp $_str_ssh_opts -r "$_str_src" "${_str_target}:${_str_dest}"

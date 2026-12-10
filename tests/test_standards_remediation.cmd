@@ -208,7 +208,7 @@ call "!LIBSCRIPT_ROOT_DIR!\devtools\audit\audit_schema_vars.cmd" "!LIBSCRIPT_ROO
     echo   # shellcheck disable=SC2296
     echo   THIS_FILE="${^(%^):-%x}"
     echo else THIS_FILE="${0}"; fi
-    echo case "${STACK+x}" in *':'^"${THIS_FILE}^"':'*^) exit 0 ;; esac
+    echo case "${STACK+x}" in *':'"${THIS_FILE}"':'*^) exit 0 ;; esac
     echo export STACK="${STACK:-}${THIS_FILE}"':'
     echo SCRIPT_DIR=$^(cd -- "$^(dirname -- "${THIS_FILE}"^)" ^&^& pwd^)
     echo : "${LIBSCRIPT_ROOT_DIR:=${SCRIPT_DIR}}"
@@ -220,6 +220,35 @@ set "STACK="
 call "!LIBSCRIPT_ROOT_DIR!\devtools\audit\audit_standards.cmd" "!TEST_TMP!\bad_ln.sh" >nul 2>&1
 if not errorlevel 1 (
     echo [FAIL] audit_standards.cmd failed to reject unguarded ln -s >&2
+    rmdir /s /q "!TEST_TMP!" >nul 2>&1
+    exit /b 1
+)
+
+echo ==^> [10/10] Testing BATCH_ESCAPED_PIPE, DISALLOWED_VERSION_MANAGER, and list.cmd discovery...
+> "!TEST_TMP!\bad_pipe.cmd" echo @echo off
+>> "!TEST_TMP!\bad_pipe.cmd" echo :: # bad_pipe.cmd
+>> "!TEST_TMP!\bad_pipe.cmd" echo :: ## Overview
+>> "!TEST_TMP!\bad_pipe.cmd" echo :: Synthetic fixture verifying BATCH_ESCAPED_PIPE and DISALLOWED_VERSION_MANAGER.
+>> "!TEST_TMP!\bad_pipe.cmd" echo :: ## Usage
+>> "!TEST_TMP!\bad_pipe.cmd" echo :: bad_pipe.cmd
+>> "!TEST_TMP!\bad_pipe.cmd" echo setlocal EnableDelayedExpansion
+>> "!TEST_TMP!\bad_pipe.cmd" echo set "THIS_FILE=%%~f0"
+>> "!TEST_TMP!\bad_pipe.cmd" echo if defined STACK echo "^!STACK^!" ^| findstr /I /C:":^!THIS_FILE^!:" ^>nul 2^>^&1
+>> "!TEST_TMP!\bad_pipe.cmd" echo set "LIBSCRIPT_ROOT_DIR=."
+>> "!TEST_TMP!\bad_pipe.cmd" echo git ls-remote --tags "https://example.invalid/repo" 2^^^>nul ^^^| findstr /R "[0-9]"
+>> "!TEST_TMP!\bad_pipe.cmd" echo exit /b 0
+> "!TEST_TMP!\bad_pipe.sh" echo #^^!/bin/sh
+set "STACK="
+call "!LIBSCRIPT_ROOT_DIR!\devtools\audit\audit_standards.cmd" "!TEST_TMP!\bad_pipe.cmd" >nul 2>&1
+if not errorlevel 1 (
+    echo [FAIL] audit_standards.cmd failed to reject unparenthesized 2^^>nul ^^| batch pipeline >&2
+    rmdir /s /q "!TEST_TMP!" >nul 2>&1
+    exit /b 1
+)
+set "STACK="
+call "!LIBSCRIPT_ROOT_DIR!\libscript.cmd" list > "!TEST_TMP!\list_out.txt" 2>nul
+findstr /I /C:"jq" "!TEST_TMP!\list_out.txt" >nul 2>&1 || (
+    echo [FAIL] libscript.cmd list failed to discover jq component >&2
     rmdir /s /q "!TEST_TMP!" >nul 2>&1
     exit /b 1
 )

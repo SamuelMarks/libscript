@@ -107,7 +107,7 @@ configure_postgres_storage() {
           if command -v rsync >/dev/null 2>&1; then
             rsync -a "${_pg_src_dir%/}/" "${_pg_cluster_dir%/}/" 2>/dev/null || priv rsync -a "${_pg_src_dir%/}/" "${_pg_cluster_dir%/}/" 2>/dev/null || true
           else
-            cp -a "${_pg_src_dir%/}/." "${_pg_cluster_dir%/}/" 2>/dev/null || priv cp -a "${_pg_src_dir%/}/." "${_pg_cluster_dir%/}/" 2>/dev/null || true
+            cp -pRP "${_pg_src_dir%/}/." "${_pg_cluster_dir%/}/" 2>/dev/null || priv cp -pRP "${_pg_src_dir%/}/." "${_pg_cluster_dir%/}/" 2>/dev/null || true
           fi
         fi
       fi

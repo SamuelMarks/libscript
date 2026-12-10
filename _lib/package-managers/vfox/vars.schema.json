@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "/_lib/package-managers/vfox/vars.schema.json",
-  "title": "Mise variables",
+  "title": "vfox variables",
   "description": "Configuration variables for vfox",
   "type": "object",
   "properties": {

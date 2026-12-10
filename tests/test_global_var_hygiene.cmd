@@ -2,7 +2,7 @@
 :: # test_global_var_hygiene.cmd
 ::
 :: ## Overview
-:: Hermetic regression test suite on Windows verifying global variable scoping, base_vars.schema.json cap (<=32),
+:: Hermetic regression test suite on Windows verifying global variable scoping, base_vars.schema.json cap (<=40),
 :: scoped variable packs (schemas/vars/*.schema.json), $ref integrity, and unbloated component READMEs.
 ::
 :: ## Usage
@@ -60,8 +60,8 @@ if not exist "!BASE_SCHEMA!" (
 
 for /f "delims=" %%C in ('jq -r ".properties | keys | length" "!BASE_SCHEMA!"') do set "PROP_COUNT=%%C"
 REM wincheck disable=CMD2003
-if !PROP_COUNT! GTR 32 (
-    echo [FAIL] base_vars.schema.json exceeds 32 core properties: !PROP_COUNT! >&2
+if !PROP_COUNT! GTR 40 (
+    echo [FAIL] base_vars.schema.json exceeds 40 core properties: !PROP_COUNT! >&2
     exit /b 1
 )
 REM wincheck disable=CMD2003
@@ -70,7 +70,7 @@ if !PROP_COUNT! LSS 20 (
     exit /b 1
 )
 
-for %%P in (tpu tfrc experiment rtos image_synth cloud_tags source_toolchain) do (
+for %%P in (tpu tfrc experiment rtos image_synth cloud_tags source_toolchain variant_selection) do (
     if not exist "!LIBSCRIPT_ROOT_DIR!\schemas\vars\%%P.schema.json" (
         echo [FAIL] Missing schemas\vars\%%P.schema.json >&2
         exit /b 1

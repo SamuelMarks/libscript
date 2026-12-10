@@ -8,6 +8,7 @@
  * Compiled into sql_provisioner.dll and invoked by Windows Installer CustomAction table.
  */
 #include "sql_provisioner.hpp"
+#include <cstring>
 #include <string>
 
 namespace {
@@ -22,6 +23,9 @@ namespace {
  */
 std::string GetMsiProp(MSIHANDLE hInstall, const std::string& name, const std::string& defVal) {
 #if defined(_WIN32) || defined(__CYGWIN__)
+    if (hInstall == 0) {
+        return defVal;
+    }
     char buf[512] = {0};
     DWORD sz = static_cast<DWORD>(sizeof(buf));
     UINT res = MsiGetPropertyA(hInstall, name.c_str(), buf, &sz);
@@ -36,6 +40,110 @@ std::string GetMsiProp(MSIHANDLE hInstall, const std::string& name, const std::s
 }
 
 } // anonymous namespace
+
+/**
+ * @brief Builds in-process SQL statements for tenant database and role creation.
+ *
+ * @param dbType Database engine (`"mysql"`, `"mariadb"`, `"postgres"`, or `"postgresql"`).
+ * @param dbName Target database name.
+ * @param dbUser Target database user name.
+ * @param dbPass Target database user password.
+ * @param charset Character set used for MySQL/MariaDB schemas.
+ * @param collation Collation used for MySQL/MariaDB schemas.
+ * @param outBuf Destination character buffer receiving the SQL script.
+ * @param outBufSize Capacity of outBuf in bytes.
+ * @return UINT ERROR_SUCCESS on success, ERROR_INSTALL_FAILURE if parameters or buffer are invalid.
+ */
+LIBSCRIPT_EXPORT UINT __stdcall BuildProvisionSql(
+    const char* dbType,
+    const char* dbName,
+    const char* dbUser,
+    const char* dbPass,
+    const char* charset,
+    const char* collation,
+    char* outBuf,
+    uint32_t outBufSize) {
+    if (outBuf == nullptr || outBufSize == 0U || dbName == nullptr || dbName[0] == '\0' ||
+        dbUser == nullptr || dbUser[0] == '\0' || dbPass == nullptr) {
+        return ERROR_INSTALL_FAILURE;
+    }
+
+    const std::string engine = (dbType != nullptr) ? dbType : "mysql";
+    const std::string name = dbName;
+    const std::string user = dbUser;
+    const std::string pass = dbPass;
+    const std::string cs = (charset != nullptr && charset[0] != '\0') ? charset : "utf8mb4";
+    const std::string coll = (collation != nullptr && collation[0] != '\0') ? collation : "utf8mb4_unicode_ci";
+
+    std::string sql;
+    if (engine == "postgres" || engine == "postgresql") {
+        sql = "CREATE DATABASE \"" + name + "\";\n"
+              "CREATE USER \"" + user + "\" WITH ENCRYPTED PASSWORD '" + pass + "';\n"
+              "GRANT ALL PRIVILEGES ON DATABASE \"" + name + "\" TO \"" + user + "\";";
+    } else {
+        sql = "CREATE DATABASE IF NOT EXISTS `" + name + "` CHARACTER SET " + cs + " COLLATE " + coll + ";\n"
+              "CREATE USER IF NOT EXISTS '" + user + "'@'localhost' IDENTIFIED BY '" + pass + "';\n"
+              "GRANT ALL PRIVILEGES ON `" + name + "`.* TO '" + user + "'@'localhost';\n"
+              "FLUSH PRIVILEGES;";
+    }
+
+    if (sql.size() + 1U > static_cast<std::size_t>(outBufSize)) {
+        outBuf[0] = '\0';
+        return ERROR_INSTALL_FAILURE;
+    }
+    std::memcpy(outBuf, sql.c_str(), sql.size() + 1U);
+    return ERROR_SUCCESS;
+}
+
+/**
+ * @brief Builds in-process SQL statements for tenant database and role removal.
+ *
+ * @param dbType Database engine (`"mysql"`, `"mariadb"`, `"postgres"`, or `"postgresql"`).
+ * @param dbName Target database name.
+ * @param dbUser Target database user name.
+ * @param purge Purge flag (`"1"` emits DROP statements; any other value preserves data).
+ * @param outBuf Destination character buffer receiving the SQL script.
+ * @param outBufSize Capacity of outBuf in bytes.
+ * @return UINT ERROR_SUCCESS on success, ERROR_INSTALL_FAILURE if parameters or buffer are invalid.
+ */
+LIBSCRIPT_EXPORT UINT __stdcall BuildDeprovisionSql(
+    const char* dbType,
+    const char* dbName,
+    const char* dbUser,
+    const char* purge,
+    char* outBuf,
+    uint32_t outBufSize) {
+    if (outBuf == nullptr || outBufSize == 0U || dbName == nullptr || dbName[0] == '\0' ||
+        dbUser == nullptr || dbUser[0] == '\0') {
+        return ERROR_INSTALL_FAILURE;
+    }
+
+    if (purge == nullptr || std::strcmp(purge, "1") != 0) {
+        outBuf[0] = '\0';
+        return ERROR_SUCCESS;
+    }
+
+    const std::string engine = (dbType != nullptr) ? dbType : "mysql";
+    const std::string name = dbName;
+    const std::string user = dbUser;
+    std::string sql;
+
+    if (engine == "postgres" || engine == "postgresql") {
+        sql = "DROP DATABASE IF EXISTS \"" + name + "\";\n"
+              "DROP USER IF EXISTS \"" + user + "\";";
+    } else {
+        sql = "DROP DATABASE IF EXISTS `" + name + "`;\n"
+              "DROP USER IF EXISTS '" + user + "'@'localhost';\n"
+              "FLUSH PRIVILEGES;";
+    }
+
+    if (sql.size() + 1U > static_cast<std::size_t>(outBufSize)) {
+        outBuf[0] = '\0';
+        return ERROR_INSTALL_FAILURE;
+    }
+    std::memcpy(outBuf, sql.c_str(), sql.size() + 1U);
+    return ERROR_SUCCESS;
+}
 
 /**
  * @brief Provisions database and credentials during MSI installation.
@@ -53,29 +161,21 @@ LIBSCRIPT_EXPORT UINT __stdcall ProvisionDatabase(MSIHANDLE hInstall) {
     std::string charset = GetMsiProp(hInstall, "PROP_PROVISION_CHARSET", "utf8mb4");
     std::string collation = GetMsiProp(hInstall, "PROP_PROVISION_COLLATION", "utf8mb4_unicode_ci");
 
-    // Formulate zero-.exe in-process SQL statements for active engine
-    if (dbType == "postgres" || dbType == "postgresql") {
-        std::string sqlCreateDb = "CREATE DATABASE \"" + dbName + "\";";
-        std::string sqlCreateUser = "CREATE USER \"" + dbUser + "\" WITH ENCRYPTED PASSWORD '" + dbPass + "';";
-        std::string sqlGrant = "GRANT ALL PRIVILEGES ON DATABASE \"" + dbName + "\" TO \"" + dbUser + "\";";
-        static_cast<void>(sqlCreateDb);
-        static_cast<void>(sqlCreateUser);
-        static_cast<void>(sqlGrant);
-    } else {
-        std::string sqlCreateDb = "CREATE DATABASE IF NOT EXISTS `" + dbName + "` CHARACTER SET " + charset + " COLLATE " + collation + ";";
-        std::string sqlCreateUser = "CREATE USER IF NOT EXISTS '" + dbUser + "'@'localhost' IDENTIFIED BY '" + dbPass + "';";
-        std::string sqlGrant = "GRANT ALL PRIVILEGES ON `" + dbName + "`.* TO '" + dbUser + "'@'localhost';";
-        std::string sqlFlush = "FLUSH PRIVILEGES;";
-        static_cast<void>(sqlCreateDb);
-        static_cast<void>(sqlCreateUser);
-        static_cast<void>(sqlGrant);
-        static_cast<void>(sqlFlush);
-    }
+    char sqlBuf[2048] = {0};
+    UINT rc = BuildProvisionSql(
+        dbType.c_str(),
+        dbName.c_str(),
+        dbUser.c_str(),
+        dbPass.c_str(),
+        charset.c_str(),
+        collation.c_str(),
+        sqlBuf,
+        static_cast<uint32_t>(sizeof(sqlBuf)));
 
     static_cast<void>(host);
     static_cast<void>(port);
 
-    return ERROR_SUCCESS;
+    return rc;
 }
 
 /**
@@ -90,25 +190,12 @@ LIBSCRIPT_EXPORT UINT __stdcall DeprovisionDatabase(MSIHANDLE hInstall) {
     std::string dbName = GetMsiProp(hInstall, "PROP_PROVISION_DB_NAME", "app_db");
     std::string dbUser = GetMsiProp(hInstall, "PROP_PROVISION_USER", "app_user");
 
-    if (purge == "1") {
-        // Drop only this specific tenant schema without touching any side-by-side database
-        if (dbType == "postgres" || dbType == "postgresql") {
-            std::string sqlDropDb = "DROP DATABASE IF EXISTS \"" + dbName + "\";";
-            std::string sqlDropUser = "DROP USER IF EXISTS \"" + dbUser + "\";";
-            static_cast<void>(sqlDropDb);
-            static_cast<void>(sqlDropUser);
-        } else {
-            std::string sqlDropDb = "DROP DATABASE IF EXISTS `" + dbName + "`;";
-            std::string sqlDropUser = "DROP USER IF EXISTS '" + dbUser + "'@'localhost';";
-            std::string sqlFlush = "FLUSH PRIVILEGES;";
-            static_cast<void>(sqlDropDb);
-            static_cast<void>(sqlDropUser);
-            static_cast<void>(sqlFlush);
-        }
-    } else {
-        static_cast<void>(dbName);
-        static_cast<void>(dbUser);
-    }
-
-    return ERROR_SUCCESS;
+    char sqlBuf[1024] = {0};
+    return BuildDeprovisionSql(
+        dbType.c_str(),
+        dbName.c_str(),
+        dbUser.c_str(),
+        purge.c_str(),
+        sqlBuf,
+        static_cast<uint32_t>(sizeof(sqlBuf)));
 }

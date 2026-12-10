@@ -50,6 +50,14 @@ goto :find_root
 :: ## root_found
 :: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+set "_DELEGATE_DISTRO=0"
+call :prescan_distro %*
+if "!_DELEGATE_DISTRO!"=="1" (
+    set "STACK="
+    call "!LIBSCRIPT_ROOT_DIR!\synthesis\common\hydrate_distro_cache.cmd" --platform debian %*
+    exit /b !ERRORLEVEL!
+)
+
 set "MANIFEST="
 set "PLATFORM=linux-x64"
 set "CACHE_DIR=!LIBSCRIPT_ROOT_DIR!\cache\linux-x64"
@@ -93,3 +101,19 @@ if "!MOCK_HYDRATE!"=="1" (
 )
 echo [PASS] Linux offline cache hydrated and verified ^(!PLATFORM!^): !CACHE_DIR!
 exit /b 0
+
+:: ## prescan_distro
+:: Pre-scans CLI arguments for distro-variant or OCI hydration flags.
+:prescan_distro
+if "%~1"=="" if "%1"=="" exit /b 0
+set "_PA=%~1"
+if /i "!_PA:~0,16!"=="--variant=distro" ( set "_DELEGATE_DISTRO=1" & exit /b 0 )
+if /i "!_PA!"=="--variant" (
+    set "_PA2=%~2"
+    if /i "!_PA2:~0,6!"=="distro" ( set "_DELEGATE_DISTRO=1" & exit /b 0 )
+)
+if /i "!_PA!"=="--prefer-distro" ( set "_DELEGATE_DISTRO=1" & exit /b 0 )
+if /i "!_PA!"=="--include-oci" ( set "_DELEGATE_DISTRO=1" & exit /b 0 )
+if /i "!_PA!"=="--oci" ( set "_DELEGATE_DISTRO=1" & exit /b 0 )
+shift
+goto :prescan_distro

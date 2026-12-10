@@ -103,7 +103,7 @@ if not "%POSTGRES_URL%"=="" (
     )
 )
 if "%POSTGRES_USER%"=="" set "POSTGRES_USER=postgres"
-if "%POSTGRES_PASSWORD%"=="" set "POSTGRES_PASSWORD=password"
+if "%POSTGRES_PASSWORD%"=="" set "POSTGRES_PASSWORD=postgres"
 if "%POSTGRES_HOST%"=="" set "POSTGRES_HOST=localhost"
 if "%POSTGRES_PORT%"=="" set "POSTGRES_PORT=5432"
 if "%POSTGRES_DB%"=="" set "POSTGRES_DB=%POSTGRES_USER%"

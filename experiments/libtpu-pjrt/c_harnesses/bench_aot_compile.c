@@ -1,6 +1,10 @@
-/*
- * bench_aot_compile.c
- * Portable C11 offline AOT PJRT_Compile & memory-stats benchmark harness for Suite E4.3.
+/**
+ * ## Overview
+ * Portable C11 offline AOT PJRT_Compile and memory-stats benchmark harness for
+ * Suite E4.3.
+ *
+ * ## Usage
+ * bench_aot_compile <pjrt_shared_lib> <stablehlo_ir_file> <arch_gen>
  */
 #if defined(__APPLE__)
 #define _DARWIN_C_SOURCE 1
@@ -16,8 +20,8 @@
 
 #if defined(_WIN32)
 #define WIN32_LEAN_AND_MEAN
-#include <windows.h>
 #include <psapi.h>
+#include <windows.h>
 #else
 #include <dlfcn.h>
 #include <sys/resource.h>
@@ -30,16 +34,24 @@ typedef struct PjrtApiMinHeader {
 } PjrtApiMinHeader;
 
 typedef const PjrtApiMinHeader *(*GetPjrtApiFn)(void);
-typedef int (*LibtpuRsAotCompileFileFn)(const char *ir_path, const char *arch_gen,
-                                        uint64_t *code_bytes, uint64_t *temp_bytes);
+typedef int (*LibtpuRsAotCompileFileFn)(const char *ir_path,
+                                        const char *arch_gen,
+                                        uint64_t *code_bytes,
+                                        uint64_t *temp_bytes);
 
+/**
+ * ## monotonic_ns
+ * @brief Reads a monotonic clock timestamp in integer nanoseconds across Win32
+ * and POSIX.
+ */
 static uint64_t monotonic_ns(void) {
 #if defined(_WIN32)
   LARGE_INTEGER freq;
   LARGE_INTEGER counter;
   QueryPerformanceFrequency(&freq);
   QueryPerformanceCounter(&counter);
-  return (uint64_t)((double)counter.QuadPart * 1000000000.0 / (double)freq.QuadPart);
+  return (uint64_t)((double)counter.QuadPart * 1000000000.0 /
+                    (double)freq.QuadPart);
 #else
   struct timespec ts;
   if (clock_gettime(CLOCK_MONOTONIC, &ts) != 0) {
@@ -49,6 +61,10 @@ static uint64_t monotonic_ns(void) {
 #endif
 }
 
+/**
+ * ## peak_rss_bytes
+ * @brief Queries OS-normalized process peak resident set size in bytes.
+ */
 static uint64_t peak_rss_bytes(void) {
 #if defined(_WIN32)
   PROCESS_MEMORY_COUNTERS pmc;
@@ -69,9 +85,16 @@ static uint64_t peak_rss_bytes(void) {
 #endif
 }
 
+/**
+ * ## main
+ * @brief Loads a PJRT plugin library, benchmarks offline AOT StableHLO
+ * compilation, and prints JSON metrics.
+ */
 int main(int argc, char **argv) {
   if (argc < 4) {
-    fprintf(stderr, "Usage: %s <pjrt_shared_lib> <stablehlo_ir_file> <arch_gen>\n", argv[0]);
+    fprintf(stderr,
+            "Usage: %s <pjrt_shared_lib> <stablehlo_ir_file> <arch_gen>\n",
+            argv[0]);
     return 2;
   }
   const char *lib_path = argv[1];
@@ -141,12 +164,11 @@ int main(int argc, char **argv) {
   dlclose(handle);
 #endif
 
-  printf("{\"arch_gen\":\"%s\",\"ir_bytes\":%ld,\"compile_ns\":%llu,\"generated_code_size_in_bytes\":%llu,\"temp_size_in_bytes\":%llu,\"rss_mib\":%.4f}\n",
-         arch_gen,
-         ir_len,
-         (unsigned long long)(t1 >= t0 ? (t1 - t0) : 0ULL),
-         (unsigned long long)code_bytes,
-         (unsigned long long)temp_bytes,
+  printf("{\"arch_gen\":\"%s\",\"ir_bytes\":%ld,\"compile_ns\":%llu,"
+         "\"generated_code_size_in_bytes\":%llu,\"temp_size_in_bytes\":%llu,"
+         "\"rss_mib\":%.4f}\n",
+         arch_gen, ir_len, (unsigned long long)(t1 >= t0 ? (t1 - t0) : 0ULL),
+         (unsigned long long)code_bytes, (unsigned long long)temp_bytes,
          (double)rss / 1048576.0);
   return 0;
 }

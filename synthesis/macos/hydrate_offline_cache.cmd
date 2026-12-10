@@ -47,6 +47,14 @@ goto :find_root
 :: ## root_found
 :: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+set "_DELEGATE_DISTRO=0"
+call :prescan_distro %*
+if "!_DELEGATE_DISTRO!"=="1" (
+    set "STACK="
+    call "!LIBSCRIPT_ROOT_DIR!\synthesis\common\hydrate_distro_cache.cmd" --platform macos %*
+    exit /b !ERRORLEVEL!
+)
+
 set "TARGET_PLATFORM=darwin-arm64"
 set "_ARCH_SHORT=arm64"
 set "MANIFEST_PATH=!LIBSCRIPT_ROOT_DIR!\workloads\apps\openedx\offline_bundle.macos.json"
@@ -272,3 +280,19 @@ if exist "!LIBSCRIPT_ROOT_DIR!\libscript.cmd" (
     if exist "!_LS_H!\jq\default\bin\jq.exe" set "JQ_BIN=!_LS_H!\jq\default\bin\jq.exe"
 )
 exit /b 0
+
+:: ## prescan_distro
+:: Pre-scans CLI arguments for distro-variant or OCI hydration flags.
+:prescan_distro
+if "%~1"=="" if "%1"=="" exit /b 0
+set "_PA=%~1"
+if /i "!_PA:~0,16!"=="--variant=distro" ( set "_DELEGATE_DISTRO=1" & exit /b 0 )
+if /i "!_PA!"=="--variant" (
+    set "_PA2=%~2"
+    if /i "!_PA2:~0,6!"=="distro" ( set "_DELEGATE_DISTRO=1" & exit /b 0 )
+)
+if /i "!_PA!"=="--prefer-distro" ( set "_DELEGATE_DISTRO=1" & exit /b 0 )
+if /i "!_PA!"=="--include-oci" ( set "_DELEGATE_DISTRO=1" & exit /b 0 )
+if /i "!_PA!"=="--oci" ( set "_DELEGATE_DISTRO=1" & exit /b 0 )
+shift
+goto :prescan_distro

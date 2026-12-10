@@ -109,7 +109,7 @@ report_sh_violation() {
       ;;
     RAW_PACKAGE_MANAGER)
       case "$file" in
-        *engine/common/pkg_mgr.sh|*engine/common/service.sh|*engine/common/variant_resolver.sh|*_lib/package-managers/*|*synthesis/distro/linux/*|*synthesis/linux/*|*tests/*|*devtools/ci/*|*devtools/audit/*|*docker*) ;;
+        *engine/common/pkg_mgr.sh|*engine/common/service.sh|*engine/common/variant_resolver.sh|*_lib/package-managers/*|*synthesis/distro/linux/*|*synthesis/linux/*|*tests/*|*devtools/ci/*|*devtools/audit/*|docker/*|*/docker/*|*synthesis/formats/docker*) ;;
         *) log_failure "$file" "$v_rule" "$v_msg" ;;
       esac
       ;;
@@ -121,7 +121,7 @@ report_sh_violation() {
       ;;
     RAW_NETWORK_FETCH)
       case "$file" in
-        *engine/common/pkg_mgr.sh|*engine/common/daemonize.sh|*_lib/utilities/curl/test.sh|*_lib/utilities/wget/test.sh|*_lib/utilities/aria2/test.sh|*workloads/apps/*/test_harness.sh|*workloads/apps/*/health*.sh|*workloads/apps/*/service.sh|*tests/*|*devtools/ci/*|*devtools/capture_*|*devtools/render_*|*devtools/verify_*|*devtools/wait_*|*devtools/trigger_*|*docker*) ;;
+        *engine/common/pkg_mgr.sh|*engine/common/daemonize.sh|*_lib/utilities/curl/test.sh|*_lib/utilities/wget/test.sh|*_lib/utilities/aria2/test.sh|*workloads/apps/*/test_harness.sh|*workloads/apps/*/health*.sh|*workloads/apps/*/service.sh|*tests/*|*devtools/ci/*|*devtools/capture_*|*devtools/render_*|*devtools/verify_*|*devtools/wait_*|*devtools/trigger_*|docker/*|*/docker/*|*synthesis/formats/docker*) ;;
         *) log_failure "$file" "$v_rule" "$v_msg" ;;
       esac
       ;;
@@ -139,7 +139,7 @@ report_sh_violation() {
       ;;
     RAW_PRIV_ESCALATION)
       case "$file" in
-        *engine/common/priv.sh|*_lib/base-system/sudo/*|*devtools/*|*tests/*|*vagrant/*|*synthesis/msi/*|*synthesis/macos/*|*synthesis/linux/*|*workloads/services/*|*infrastructure/cli_actions/*|cli/*) ;;
+        *engine/common/priv.sh|*_lib/base-system/sudo/*|*devtools/*|*tests/*|*vagrant/*|*synthesis/msi/*|*synthesis/macos/*|*synthesis/linux/*|*infrastructure/cli_actions/*|cli/*) ;;
         *) log_failure "$file" "$v_rule" "$v_msg" ;;
       esac
       ;;
@@ -158,6 +158,12 @@ report_sh_violation() {
     RAW_HW_DETECT)
       case "$file" in
         *engine/common/hw_tune.sh|*engine/common/source_builder.sh|*devtools/*|*tests/*|*synthesis/msi/*|*synthesis/macos/*|*synthesis/linux/*) ;;
+        *) log_failure "$file" "$v_rule" "$v_msg" ;;
+      esac
+      ;;
+    DISALLOWED_VERSION_MANAGER)
+      case "$file" in
+        *devtools/*|*tests/*) ;;
         *) log_failure "$file" "$v_rule" "$v_msg" ;;
       esac
       ;;
@@ -208,6 +214,12 @@ report_ps1_violation() {
     RAW_PACKAGE_MANAGER)
       case "$file" in
         *engine/common/pkg_mgr.ps1|*_lib/package-managers/*|*devtools/*|*tests/*) ;;
+        *) log_failure "$file" "$v_rule" "$v_msg" ;;
+      esac
+      ;;
+    DISALLOWED_VERSION_MANAGER)
+      case "$file" in
+        *devtools/*|*tests/*) ;;
         *) log_failure "$file" "$v_rule" "$v_msg" ;;
       esac
       ;;
@@ -267,6 +279,12 @@ report_cmd_violation() {
         *) log_failure "$file" "$v_rule" "$v_msg" ;;
       esac
       ;;
+    DISALLOWED_VERSION_MANAGER)
+      case "$file" in
+        *devtools/*|*tests/*) ;;
+        *) log_failure "$file" "$v_rule" "$v_msg" ;;
+      esac
+      ;;
     RAW_UUID_GEN)
       case "$file" in
         *engine/common/uuid_gen.cmd|*devtools/*|*tests/*) ;;
@@ -305,7 +323,7 @@ audit_sh_batch() {
       mkdir_hits = ""; ln_hits = ""; eval_hits = ""; git_push_hits = ""; raw_daemon_hits = "";
       adhoc_pkg_hits = ""; raw_fetch_hits = "";
       raw_sync_hits = ""; raw_venv_hits = ""; raw_priv_hits = ""; raw_envsubst_hits = "";
-      raw_uuid_hits = ""; raw_hw_hits = ""; ext_vm_hits = ""; raw_uname_hits = "";
+      raw_uuid_hits = ""; raw_hw_hits = ""; ext_vm_hits = ""; banned_vm_hits = ""; raw_uname_hits = "";
       raw_tpu_hits = ""; placeholder_doc_hits = ""; bad_stack_quote_hits = "";
       unreachable_stack_hits = ""; unguarded_src_hits = ""; unnecessary_dq_hits = "";
       sc2015_hits = ""; saw_top_ret_nr = 0; last_script_name_nr = 0;
@@ -379,6 +397,7 @@ audit_sh_batch() {
       if (raw_uuid_hits != "") emit(f, "RAW_UUID_GEN", "Non-deterministic UUID generation found (delegate to engine/common/uuid_gen.sh): " raw_uuid_hits)
       if (raw_hw_hits != "") emit(f, "RAW_HW_DETECT", "Raw hardware core/RAM query found (delegate to engine/common/hw_tune.sh): " raw_hw_hits)
       if (ext_vm_hits != "") emit(f, "EXTERNAL_VERSION_MANAGER", "Direct third-party version manager invocation found (delegate to LibScript native components): " ext_vm_hits)
+      if (banned_vm_hits != "") emit(f, "DISALLOWED_VERSION_MANAGER", "Disallowed mise/fnm invocation found (use LibScript native version management): " banned_vm_hits)
       if (raw_uname_hits != "") emit(f, "RAW_UNAME", "Raw uname invocation found (use pre-evaluated UNAME, UNAME_LOWER, ARCH, or KERNEL_RELEASE from engine/common/os_info.sh): " raw_uname_hits)
       if (raw_tpu_hits != "") emit(f, "RAW_GCLOUD_TPU", "Ad-hoc gcloud compute tpus tpu-vm call found (delegate to infrastructure/providers/gcp-tpu-vm): " raw_tpu_hits)
       if (unguarded_src_hits != "") emit(f, "UNGUARDED_SOURCE_SH", "Sourcing LibScript .sh file without setting SCRIPT_NAME first: " unguarded_src_hits)
@@ -507,7 +526,7 @@ audit_sh_batch() {
       if ($0 ~ /^[[:space:]]*eval([[:space:]]|$)/ || ($0 !~ /^[[:space:]]*#/ && $0 ~ /(;|\|\||&&|\||\$\()[[:space:]]*eval([[:space:]]|$)/)) {
         eval_hits = (eval_hits ? eval_hits "; " : "") FNR ":" $0
       }
-      if ($0 !~ /^[[:space:]]*#/ && $0 ~ /if[[:space:]]+![[:space:]]*\([[:space:]]*return[[:space:]]+0([^0-9]|$)/) {
+      if ($0 !~ /^[[:space:]]*#/ && ($0 ~ /if[[:space:]]+![[:space:]]*\([[:space:]]*return[[:space:]]+0([^0-9]|$)/ || (FNR > 35 && $0 ~ /^[[:space:]]*if[[:space:]]+\([[:space:]]*return[[:space:]]+0([^0-9]|$)/ && $0 !~ /;[[:space:]]*then[[:space:]]+return([[:space:]]+[0-9]+)?[[:space:]]*;[[:space:]]*else[[:space:]]+exit([[:space:]]+[0-9]+)?[[:space:]]*;[[:space:]]*fi/))) {
         dash_return_probe_hits = (dash_return_probe_hits ? dash_return_probe_hits "; " : "") FNR ":" $0
       }
       if ($0 ~ /^[[:space:]]*(call[[:space:]]+)?git[[:space:]]+push([[:space:]]|$)/) {
@@ -542,7 +561,7 @@ audit_sh_batch() {
         }
       }
       if ($0 !~ /^[[:space:]]*#/ && !allow_fetch_next && $0 !~ /libscript-allow-raw-(fetch|curl)/) {
-        if ($0 ~ /(^|[[:space:];|&(])(curl(\.exe)?[[:space:]]+(--(silent|location|fail|output)|-[a-zA-Z0-9#-]*[sSfLOo])|wget(\.exe)?[[:space:]]+(--(quiet|output-document)|-[a-zA-Z0-9-]*[qO])|aria2c[[:space:]]+-[dox])([[:space:]]|$)/ && $0 !~ /(127\.0\.0\.1|localhost|--unix-socket|--cacert|--connect-timeout|-w[[:space:]]+"%\{http_code\}")/) {
+        if ($0 ~ /(^|[[:space:];|&(])(curl(\.exe)?[[:space:]]+(--(silent|location|fail|output)|-[a-zA-Z0-9#-]*[sSfLOo])|wget(\.exe)?[[:space:]]+(--(quiet|output-document)|-[a-zA-Z0-9-]*[qO])|aria2c[[:space:]]+-[dox])([[:space:]]|$)/ && $0 !~ /(127\.0\.0\.1|localhost|--unix-socket|--cacert|-w[[:space:]]+"%\{http_code\}")/ && ($0 !~ /--connect-timeout/ || $0 ~ /https:\/\//)) {
           raw_fetch_hits = (raw_fetch_hits ? raw_fetch_hits "; " : "") FNR ":" $0
         }
       }
@@ -557,7 +576,7 @@ audit_sh_batch() {
         }
       }
       if ($0 !~ /^[[:space:]]*#/ && !allow_priv_next && $0 !~ /libscript-allow-raw-priv/) {
-        if ($0 ~ /(^|[[:space:];|&(])sudo[[:space:]]+(-u[[:space:]]+[A-Za-z0-9_$-]+[[:space:]]+|[A-Za-z0-9_\/.-]+)/ && $0 !~ /(command[[:space:]]+-v[[:space:]]+sudo|sudo[[:space:]]+(-V|--version|-n[[:space:]]+true)|node[[:space:]]+exec|vagrant[[:space:]]+ssh|echo[[:space:]]|printf[[:space:]])/) {
+        if ($0 ~ /(^|[[:space:];|&(])sudo[[:space:]]+((-n[[:space:]]+)?-u[[:space:]]+[A-Za-z0-9_$-]+[[:space:]]+|-n[[:space:]]+[A-Za-z0-9_\/.-]+|[A-Za-z0-9_\/.-]+)/ && $0 !~ /(command[[:space:]]+-v[[:space:]]+sudo|sudo[[:space:]]+(-V|--version|-n[[:space:]]+true)|node[[:space:]]+exec|vagrant[[:space:]]+ssh|^[[:space:]]*(echo|printf)[[:space:]])/) {
           raw_priv_hits = (raw_priv_hits ? raw_priv_hits "; " : "") FNR ":" $0
         }
       }
@@ -577,12 +596,15 @@ audit_sh_batch() {
         }
       }
       if ($0 !~ /^[[:space:]]*#/ && !allow_extvm_next && $0 !~ /libscript-allow-ext-vm/) {
-        if ($0 ~ /(^|[[:space:];|&(])(rustup[[:space:]]+toolchain[[:space:]]+install|nvm[[:space:]]+install|fnm[[:space:]]+install|pyenv[[:space:]]+install|rbenv[[:space:]]+install|sdk[[:space:]]+install|volta[[:space:]]+install)([[:space:]]|$)/) {
+        if ($0 ~ /(^|[[:space:];|&(])(rustup[[:space:]]+toolchain[[:space:]]+install|nvm[[:space:]]+install|pyenv[[:space:]]+install|rbenv[[:space:]]+install|sdk[[:space:]]+install|volta[[:space:]]+install)([[:space:]]|$)/) {
           ext_vm_hits = (ext_vm_hits ? ext_vm_hits "; " : "") FNR ":" $0
+        }
+        if ($0 ~ /(^|[[:space:];|&(])(mise(\.exe)?[[:space:]]+(install|use|x|exec)|fnm(\.exe)?[[:space:]]+(install|use|exec))([[:space:]]|$)/) {
+          banned_vm_hits = (banned_vm_hits ? banned_vm_hits "; " : "") FNR ":" $0
         }
       }
       if ($0 !~ /^[[:space:]]*#/ && !allow_uname_next && $0 !~ /libscript-allow-raw-uname/) {
-        if ($0 ~ /(\$\(uname([[:space:]\)]|$)|(^|[[:space:];|&(])uname([[:space:]]+-[a-zA-Z]+)?([[:space:];|&)]|$))/ && $0 !~ /(vagrant[[:space:]]+ssh|echo[[:space:]]|printf[[:space:]])/) {
+        if ($0 ~ /(\$\(uname([[:space:]\)]|$)|(^|[[:space:];|&(])uname([[:space:]]+-[a-zA-Z]+)?([[:space:];|&)]|$))/ && $0 !~ /(vagrant[[:space:]]+ssh|^[[:space:]]*(echo|printf)[[:space:]]|^[[:space:]]*for[[:space:]]+[A-Za-z_][A-Za-z0-9_]*[[:space:]]+in[[:space:]])/) {
           raw_uname_hits = (raw_uname_hits ? raw_uname_hits "; " : "") FNR ":" $0
         }
       }
@@ -684,7 +706,7 @@ audit_ps1_batch() {
   _ps1_out=$(awk '
     BEGIN {} function reset_ps1() {
       has_overview = 0; has_usage = 0; eval_hits = ""; git_push_hits = "";
-      raw_fetch_hits = ""; raw_pkg_hits = ""; raw_daemon_hits = "";
+      raw_fetch_hits = ""; raw_pkg_hits = ""; raw_daemon_hits = ""; banned_vm_hits = "";
       bs_quote_hits = ""; static_arg_hits = ""; paren_kw_hits = ""; bare_cmd_hits = "";
       allow_fetch_next = 0; allow_pkg_next = 0; allow_daemon_next = 0;
       has_exit_86 = 0; leak_hits = "";
@@ -699,6 +721,7 @@ audit_ps1_batch() {
       if (raw_fetch_hits != "") emit(f, "RAW_NETWORK_FETCH", "Raw Invoke-WebRequest/Invoke-RestMethod found (delegate to pkg_mgr.ps1): " raw_fetch_hits)
       if (raw_pkg_hits != "") emit(f, "RAW_PACKAGE_MANAGER", "Raw winget/choco/scoop invocation found (delegate to pkg_mgr.ps1): " raw_pkg_hits)
       if (raw_daemon_hits != "") emit(f, "RAW_DAEMON_MANAGER", "Raw Windows service cmdlet or sc.exe invocation found (delegate to service.ps1 or service_install.ps1): " raw_daemon_hits)
+      if (banned_vm_hits != "") emit(f, "DISALLOWED_VERSION_MANAGER", "Disallowed mise/fnm invocation found in PowerShell script: " banned_vm_hits)
       if (bs_quote_hits != "") emit(f, "PS1_SYNTAX", "C-style backslash quote escape found in PowerShell script (use backtick or double quotes): " bs_quote_hits)
       if (static_arg_hits != "") emit(f, "PS1_SYNTAX", "Unparenthesized static method call passed as command argument: " static_arg_hits)
       if (paren_kw_hits != "") emit(f, "PS1_SYNTAX", "Statement keyword inside (...) instead of $(...) subexpression: " paren_kw_hits)
@@ -754,6 +777,9 @@ audit_ps1_batch() {
         }
       }
       if ($0 !~ /^[[:space:]]*#/) {
+        if (tolower($0) ~ /(^|[[:space:];|&(])(mise(\.exe)?[[:space:]]+(install|use|x|exec)|fnm(\.exe)?[[:space:]]+(install|use|exec))([[:space:]]|$)/) {
+          banned_vm_hits = (banned_vm_hits ? banned_vm_hits "; " : "") FNR ":" $0
+        }
         if ($0 ~ /\\"/ && FILENAME !~ /(audit_standards|doc_coverage|update_results|generate_html_docs)\.ps1$/) {
           bs_quote_hits = (bs_quote_hits ? bs_quote_hits "; " : "") FNR ":" $0
         }
@@ -809,7 +835,7 @@ audit_cmd_batch() {
       dp0_double_bs_hits = ""; bad_script_dir_strip = ""; tab_path_hits = "";
       endlocal_delayed_hits = ""; for_r_delayed_hits = ""; placeholder_doc_hits = "";
       raw_fetch_hits = ""; raw_pkg_hits = ""; raw_daemon_hits = "";
-      raw_sync_hits = ""; raw_venv_hits = ""; raw_uuid_hits = "";
+      raw_sync_hits = ""; raw_venv_hits = ""; raw_uuid_hits = ""; banned_vm_hits = ""; escaped_pipe_hits = "";
       allow_fetch_next = 0; allow_pkg_next = 0; allow_daemon_next = 0;
       allow_sync_next = 0; allow_venv_next = 0; allow_uuid_next = 0;
       in_endlocal = 0; in_ls_remote = 0; spliced_guard_hits = ""; lone_cr_hits = "";
@@ -863,6 +889,8 @@ audit_cmd_batch() {
       if (raw_sync_hits != "") emit(f, "RAW_REMOTE_SYNC", "Raw rsync/scp call in batch script (delegate to engine\\common\\remote_sync.cmd): " raw_sync_hits)
       if (raw_venv_hits != "") emit(f, "RAW_PYTHON_VENV", "Explicit Python venv creation in batch script (delegate to engine\\common\\python_env.cmd): " raw_venv_hits)
       if (raw_uuid_hits != "") emit(f, "RAW_UUID_GEN", "Non-deterministic Guid::NewGuid() in batch script (delegate to engine\\common\\uuid_gen.cmd): " raw_uuid_hits)
+      if (banned_vm_hits != "") emit(f, "DISALLOWED_VERSION_MANAGER", "Disallowed mise/fnm invocation found in batch script: " banned_vm_hits)
+      if (escaped_pipe_hits != "") emit(f, "BATCH_ESCAPED_PIPE", "Escaped redirection/pipe (2^>nul ^|) outside FOR /F passes literal arguments to command: " escaped_pipe_hits)
       if (bare_exit_hits != "") emit(f, "BATCH_HYGIENE", "Bare exit without /b found in batch script: " bare_exit_hits)
       if (call_dp0_self_hits != "") emit(f, "BATCH_THIS_FILE", "Self-re-invocation via call \"%~f0\" instead of STACK-cleared call \"!THIS_FILE!\": " call_dp0_self_hits)
       if (stale_mklink_hits != "") emit(f, "IDEMPOTENCY", "Non-idempotent if not exist ... mklink /J leaves stale/dangling junctions on re-run: " stale_mklink_hits)
@@ -965,8 +993,16 @@ audit_cmd_batch() {
         }
       }
       if (tolower($0) !~ /^[[:space:]]*(::|rem[[:space:]]|echo[[:space:]])/ && !allow_fetch_next && $0 !~ /libscript-allow-raw-(fetch|curl)/) {
-        if (tolower($0) ~ /(invoke-webrequest|invoke-restmethod|[[:space:]"]iwr[[:space:]]|[[:space:]"]irm[[:space:]]|certutil[[:space:]]+-urlcache|curl(\.exe)?[[:space:]]+(--(silent|location|fail|output)|-[a-z0-9]*[sflo]))/ && tolower($0) !~ /(127\.0\.0\.1|localhost|--cacert)/) {
+        if (tolower($0) ~ /(invoke-webrequest|invoke-restmethod|net\.webclient|\.downloadfile\(|\.downloadstring\(|[[:space:]"]iwr[[:space:]]|[[:space:]"]irm[[:space:]]|certutil[[:space:]]+-urlcache|curl(\.exe)?[[:space:]]+(--(silent|location|fail|output)|-[a-z0-9]*[sflo]))/ && tolower($0) !~ /(127\.0\.0\.1|localhost|--cacert)/) {
           raw_fetch_hits = (raw_fetch_hits ? raw_fetch_hits "; " : "") FNR ":" $0
+        }
+      }
+      if (tolower($0) !~ /^[[:space:]]*(::|rem([[:space:]]|$)|echo([[:space:].]|$))/) {
+        if (tolower($0) ~ /(^|[[:space:]&(])(call[[:space:]]+)?(mise(\.exe)?[[:space:]]+(install|use|x|exec)|fnm(\.exe)?[[:space:]]+(install|use|exec))([[:space:]]|$)/) {
+          banned_vm_hits = (banned_vm_hits ? banned_vm_hits "; " : "") FNR ":" $0
+        }
+        if (tolower($0) !~ /(^|[[:space:](&])for[[:space:]]+\/f[[:space:]]/ && tolower($0) !~ /findstr[[:space:]].*\/c:/ && index($0, "2^>nul ^|") > 0) {
+          escaped_pipe_hits = (escaped_pipe_hits ? escaped_pipe_hits "; " : "") FNR ":" $0
         }
       }
       if (tolower($0) !~ /^[[:space:]]*(::|rem[[:space:]])/ && !allow_pkg_next && $0 !~ /libscript-allow-raw-pkg/) {

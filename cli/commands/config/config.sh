@@ -81,17 +81,33 @@ while [ $# -gt 0 ]; do
       OVERRIDE_KERNEL="${1#*=}"
       shift
       ;;
+    --kernel)
+      OVERRIDE_KERNEL="${2:-}"
+      shift 2 || shift
+      ;;
     --board=*)
       OVERRIDE_BOARD="${1#*=}"
       shift
+      ;;
+    --board)
+      OVERRIDE_BOARD="${2:-}"
+      shift 2 || shift
       ;;
     --libc=*)
       OVERRIDE_LIBC="${1#*=}"
       shift
       ;;
+    --libc)
+      OVERRIDE_LIBC="${2:-}"
+      shift 2 || shift
+      ;;
     --heap=*)
       OVERRIDE_HEAP="${1#*=}"
       shift
+      ;;
+    --heap)
+      OVERRIDE_HEAP="${2:-}"
+      shift 2 || shift
       ;;
     --mcuboot)
       OVERRIDE_MCUBOOT='1'
@@ -156,73 +172,71 @@ if [ -n "$VALIDATE_FILE" ]; then
 fi
 
 # Mode 2: Load profile or select via TUI
-CHOSEN_CONFIG=""
-if [ -n "$TARGET_PROFILE" ]; then
-  profile_path="${LIBSCRIPT_ROOT_DIR}/synthesis/profiles/${TARGET_PROFILE}.json"
-  if [ ! -f "$profile_path" ]; then
-    profile_path="${LIBSCRIPT_ROOT_DIR}/synthesis/profiles/${TARGET_PROFILE}"
-  fi
-  if [ ! -f "$profile_path" ]; then
-    for _p_sub in linux freebsd illumos reactos dos rtos hypervisor unikernel containers cloud lfs; do
-      if [ -f "${LIBSCRIPT_ROOT_DIR}/synthesis/profiles/${_p_sub}/${TARGET_PROFILE}.json" ]; then
-        profile_path="${LIBSCRIPT_ROOT_DIR}/synthesis/profiles/${_p_sub}/${TARGET_PROFILE}.json"
-        break
-      elif [ -f "${LIBSCRIPT_ROOT_DIR}/synthesis/profiles/${_p_sub}/${TARGET_PROFILE}" ]; then
-        profile_path="${LIBSCRIPT_ROOT_DIR}/synthesis/profiles/${_p_sub}/${TARGET_PROFILE}"
-        break
-      fi
-    done
-  fi
-  if [ ! -f "$profile_path" ]; then
-    printf '[ERROR] Profile not found: %s\n' "$TARGET_PROFILE" >&2
-    exit 1
-  fi
-  CHOSEN_CONFIG=$(cat "$profile_path")
-else
+CHOSEN_CONFIG=''
+if [ -z "$TARGET_PROFILE" ]; then
   # Interactive TUI selection
-  tui_msgbox "LibScript OS Synthesis" "Welcome to the LibScript OS Configuration Engine."
-  selected=$(tui_menu "OS Profiles" "Select a base profile to configure:" \
-    "1" "linux-minimal-headless-musl" \
-    "2" "linux-standard-server-glibc" \
-    "3" "freebsd-server-standard" \
-    "4" "firecracker-microvm-appliance" \
-    "5" "unikraft-nginx-redis" \
-    "6" "osv-cloud-runtime" \
-    "7" "linux-desktop-sway-wayland" \
-    "8" "linux-desktop-hyprland" \
-    "9" "linux-desktop-kde-plasma" \
-    "10" "linux-desktop-xfce-x11" \
-    "11" "freebsd-desktop-xfce" \
-    "12" "zephyr-qemu-x86_64-minimal" \
-    "13" "zephyr-cortex-m3-mcuboot-signed" \
-    "14" "freertos-cortex-m3-mps2-minimal" \
-    "15" "freertos-riscv64-static-safety" \
-    "16" "reactos-desktop-classic-i686" \
-    "17" "reactos-nightly-x86_64")
+  tui_msgbox 'LibScript OS Synthesis' 'Welcome to the LibScript OS Configuration Engine.'
+  selected=$(tui_menu 'OS Profiles' 'Select a base profile to configure:' \
+    '1' 'linux-minimal-headless-musl' \
+    '2' 'linux-standard-server-glibc' \
+    '3' 'freebsd-server-standard' \
+    '4' 'firecracker-microvm-appliance' \
+    '5' 'unikraft-nginx-redis' \
+    '6' 'osv-cloud-runtime' \
+    '7' 'linux-desktop-sway-wayland' \
+    '8' 'linux-desktop-hyprland' \
+    '9' 'linux-desktop-kde-plasma' \
+    '10' 'linux-desktop-xfce-x11' \
+    '11' 'freebsd-desktop-xfce' \
+    '12' 'zephyr-qemu-x86_64-minimal' \
+    '13' 'zephyr-cortex-m3-mcuboot-signed' \
+    '14' 'freertos-cortex-m3-mps2-minimal' \
+    '15' 'freertos-riscv64-static-safety' \
+    '16' 'reactos-desktop-classic-i686' \
+    '17' 'reactos-nightly-x86_64')
 
   case "$selected" in
-    1) TARGET_PROFILE="linux-minimal-headless-musl" ;;
-    2) TARGET_PROFILE="linux-standard-server-glibc" ;;
-    3) TARGET_PROFILE="freebsd-server-standard" ;;
-    4) TARGET_PROFILE="firecracker-microvm-appliance" ;;
-    5) TARGET_PROFILE="unikraft-nginx-redis" ;;
-    6) TARGET_PROFILE="osv-cloud-runtime" ;;
-    7) TARGET_PROFILE="linux-desktop-sway-wayland" ;;
-    8) TARGET_PROFILE="linux-desktop-hyprland" ;;
-    9) TARGET_PROFILE="linux-desktop-kde-plasma" ;;
-    10) TARGET_PROFILE="linux-desktop-xfce-x11" ;;
-    11) TARGET_PROFILE="freebsd-desktop-xfce" ;;
-    12) TARGET_PROFILE="zephyr-qemu-x86_64-minimal" ;;
-    13) TARGET_PROFILE="zephyr-cortex-m3-mcuboot-signed" ;;
-    14) TARGET_PROFILE="freertos-cortex-m3-mps2-minimal" ;;
-    15) TARGET_PROFILE="freertos-riscv64-static-safety" ;;
+    1) TARGET_PROFILE='linux-minimal-headless-musl' ;;
+    2) TARGET_PROFILE='linux-standard-server-glibc' ;;
+    3) TARGET_PROFILE='freebsd-server-standard' ;;
+    4) TARGET_PROFILE='firecracker-microvm-appliance' ;;
+    5) TARGET_PROFILE='unikraft-nginx-redis' ;;
+    6) TARGET_PROFILE='osv-cloud-runtime' ;;
+    7) TARGET_PROFILE='linux-desktop-sway-wayland' ;;
+    8) TARGET_PROFILE='linux-desktop-hyprland' ;;
+    9) TARGET_PROFILE='linux-desktop-kde-plasma' ;;
+    10) TARGET_PROFILE='linux-desktop-xfce-x11' ;;
+    11) TARGET_PROFILE='freebsd-desktop-xfce' ;;
+    12) TARGET_PROFILE='zephyr-qemu-x86_64-minimal' ;;
+    13) TARGET_PROFILE='zephyr-cortex-m3-mcuboot-signed' ;;
+    14) TARGET_PROFILE='freertos-cortex-m3-mps2-minimal' ;;
+    15) TARGET_PROFILE='freertos-riscv64-static-safety' ;;
     16) TARGET_PROFILE='reactos-desktop-classic-i686' ;;
     17) TARGET_PROFILE='reactos-nightly-x86_64' ;;
-    *) TARGET_PROFILE="linux-standard-server-glibc" ;;
+    *) TARGET_PROFILE='linux-standard-server-glibc' ;;
   esac
-  profile_path="${LIBSCRIPT_ROOT_DIR}/profiles/${TARGET_PROFILE}.json"
-  CHOSEN_CONFIG=$(cat "$profile_path")
 fi
+
+profile_path="${LIBSCRIPT_ROOT_DIR}/synthesis/profiles/${TARGET_PROFILE}.json"
+if [ ! -f "$profile_path" ]; then
+  profile_path="${LIBSCRIPT_ROOT_DIR}/synthesis/profiles/${TARGET_PROFILE}"
+fi
+if [ ! -f "$profile_path" ]; then
+  for _p_sub in linux freebsd illumos reactos dos rtos hypervisor unikernel containers cloud lfs; do
+    if [ -f "${LIBSCRIPT_ROOT_DIR}/synthesis/profiles/${_p_sub}/${TARGET_PROFILE}.json" ]; then
+      profile_path="${LIBSCRIPT_ROOT_DIR}/synthesis/profiles/${_p_sub}/${TARGET_PROFILE}.json"
+      break
+    elif [ -f "${LIBSCRIPT_ROOT_DIR}/synthesis/profiles/${_p_sub}/${TARGET_PROFILE}" ]; then
+      profile_path="${LIBSCRIPT_ROOT_DIR}/synthesis/profiles/${_p_sub}/${TARGET_PROFILE}"
+      break
+    fi
+  done
+fi
+if [ ! -f "$profile_path" ]; then
+  printf '[ERROR] Profile not found: %s\n' "$TARGET_PROFILE" >&2
+  exit 1
+fi
+CHOSEN_CONFIG=$(cat "$profile_path")
 
 if command -v jq >/dev/null 2>&1 && { [ -n "$OVERRIDE_KERNEL" ] || [ -n "$OVERRIDE_BOARD" ] || [ -n "$OVERRIDE_LIBC" ] || [ -n "$OVERRIDE_HEAP" ] || [ "$OVERRIDE_MCUBOOT" = "1" ]; }; then
   CHOSEN_CONFIG=$(printf '%s\n' "$CHOSEN_CONFIG" | jq \

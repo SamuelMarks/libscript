@@ -48,11 +48,24 @@ goto :find_root
 :: ## root_found
 :: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if not "%LIBSCRIPT_TARGET_SYSROOT%"=="" (
+    set "_SYSROOT_CLEAN=%LIBSCRIPT_TARGET_SYSROOT%"
+    if "!_SYSROOT_CLEAN:~-1!"=="\" set "_SYSROOT_CLEAN=!_SYSROOT_CLEAN:~0,-1!"
+    if "!_SYSROOT_CLEAN:~-1!"=="/" set "_SYSROOT_CLEAN=!_SYSROOT_CLEAN:~0,-1!"
+    set "STAMPS_DIR=!_SYSROOT_CLEAN!\var\lib\libscript\stamps"
+) else (
+    set "STAMPS_DIR=!LIBSCRIPT_ROOT_DIR!\build\stamps"
+)
+set "STAMP_BASE=!STAMPS_DIR!\.stamp.lfs_base_system"
 
+IF /I "%~1"=="clean" (
+    if exist "!STAMP_BASE!" del /f /q "!STAMP_BASE!" >nul 2>&1
+    goto end
+)
 
-
-IF "%~1"=="status" (
+IF /I "%~1"=="status" (
     echo === LFS Base System Status ^(Win32^) ===
+    echo Stamps Dir: !STAMPS_DIR!
     echo LFS rootfs assembly executes inside Linux container or Vagrant VM builder.
     goto end
 )

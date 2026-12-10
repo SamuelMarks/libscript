@@ -247,13 +247,13 @@ detect_cpfe_cli_style() {
   _style_cache_dir="${LIBSCRIPT_CACHE_DIR:-${LIBSCRIPT_ROOT_DIR}/cache}/edgcpp"
   mkdir -p "${_style_cache_dir}"
   _bin_key=$(printf '%s' "${EDGCPP_RESOLVED_CPFE}" | cksum | awk '{print $1 "_" $2}')
-  _style_file="${_style_cache_dir}/cli_style_${_bin_key}.txt"
-  if [ -f "${_style_file}" ] && [ ! "${EDGCPP_RESOLVED_CPFE}" -nt "${_style_file}" ]; then
+  _style_file="${_style_cache_dir}/cli_style_v3_${_bin_key}.txt"
+  if [ -f "${_style_file}" ] && [ -z "$(find -L "${EDGCPP_RESOLVED_CPFE}" -prune -newer "${_style_file}" 2>/dev/null)" ]; then
     CPFE_CLI_STYLE=$(cat "${_style_file}" 2>/dev/null || printf 'release')
     return 0
   fi
   _help_out=$("${EDGCPP_RESOLVED_CPFE}" --help < /dev/null 2>&1 || true)
-  if printf '%s\n' "${_help_out}" | grep -qE -- '--backend=|--emit-obj'; then
+  if printf '%s\n' "${_help_out}" | grep -qE -- '--emit-obj'; then
     CPFE_CLI_STYLE='multibackend'
   else
     CPFE_CLI_STYLE='release'
@@ -1023,9 +1023,9 @@ run_cpfe_frontend_and_codegen() {
         fi
       elif [ "${EDGCPP_ACTIVE_CODEGEN_BACKEND}" = "gcc_backend" ]; then
         configure_gccjit_library_path
-        _be_cmd_str="\"${_fe_bin}\" ${CPFE_STD_FLAG} ${_preinc_arg} ${_cpfe_inc_args} \"${_src_dir_inc}\" ${_cpfe_sys_args} ${_cpfe_flags} --gcc-be --compile_only -o \"${_tmp_nb_obj}\" \"${_src_abs}\""
+        _be_cmd_str="\"${_fe_bin}\" ${CPFE_STD_FLAG} ${_preinc_arg} ${_cpfe_inc_args} \"${_src_dir_inc}\" ${_cpfe_sys_args} ${_cpfe_flags} --gcc-be -c --compile_only -o \"${_tmp_nb_obj}\" \"${_src_abs}\""
         # shellcheck disable=SC2086
-        run_with_rss_probe "${_be_err_log}" "${_fe_bin}" ${CPFE_STD_FLAG} --no_warnings ${_preinc_arg} ${_cpfe_inc_args} "${_src_dir_inc}" ${_cpfe_sys_args} ${_cpfe_flags} --gcc-be --compile_only -o "${_tmp_nb_obj}" "${_src_abs}" || NATIVE_BACKEND_RC=$?
+        run_with_rss_probe "${_be_err_log}" "${_fe_bin}" ${CPFE_STD_FLAG} --no_warnings ${_preinc_arg} ${_cpfe_inc_args} "${_src_dir_inc}" ${_cpfe_sys_args} ${_cpfe_flags} --gcc-be -c --compile_only -o "${_tmp_nb_obj}" "${_src_abs}" || NATIVE_BACKEND_RC=$?
       else
         _be_cmd_str="\"${_fe_bin}\" ${CPFE_STD_FLAG} ${_preinc_arg} ${_cpfe_inc_args} \"${_src_dir_inc}\" ${_cpfe_sys_args} ${_cpfe_flags} --llvm-be --gen_llvm_file_name=\"${_tmp_nb_ll}\" --gen_obj_file_name=\"${_tmp_nb_obj}\" \"${_src_abs}\""
         # shellcheck disable=SC2086

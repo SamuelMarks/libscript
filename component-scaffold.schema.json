@@ -67,7 +67,7 @@
       "type": "array",
       "minItems": 1,
       "uniqueItems": true,
-      "default": ["versioned-artifact"],
+      "default": ["userland-package"],
       "description": "Explicit component lifecycle capabilities emitted into manifest.json and used to gate generated contract scripts.",
       "items": {
         "type": "string",

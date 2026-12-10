@@ -44,11 +44,16 @@ while [ $# -gt 0 ]; do
   esac
 done
 
-ROOTFS="${1:-${LIBSCRIPT_TARGET_SYSROOT:-${LIBSCRIPT_ROOT_DIR}/build/lfs/rootfs}}"
-OUT_RAW="${2:-${LIBSCRIPT_ROOT_DIR}/build/lfs/lfs-system.raw}"
+_DISK_BUILD_DIR="${LIBSCRIPT_BUILD_DIR:-${LIBSCRIPT_ROOT_DIR}/build}"
+ROOTFS="${1:-${LIBSCRIPT_TARGET_SYSROOT:-${_DISK_BUILD_DIR}/lfs/rootfs}}"
+OUT_RAW="${2:-${_DISK_BUILD_DIR}/lfs/lfs-system.raw}"
 SIZE_GIB="${3:-4}"
 BOOTLOADER="${4:-grub2-efi}"
-STAMPS_DIR="${LIBSCRIPT_ROOT_DIR}/build/stamps"
+if [ -n "${LIBSCRIPT_TARGET_SYSROOT:-}" ]; then
+  STAMPS_DIR="${LIBSCRIPT_TARGET_SYSROOT%/}/var/lib/libscript/stamps"
+else
+  STAMPS_DIR="${_DISK_BUILD_DIR}/stamps"
+fi
 
 mkdir -p "$STAMPS_DIR" "$(dirname "$OUT_RAW")" "$ROOTFS/etc"
 STAMP_DISK="${STAMPS_DIR}/.stamp.lfs_disk_$(basename "$OUT_RAW")"
@@ -63,7 +68,7 @@ if [ -f "$STAMP_DISK" ] && [ -s "$OUT_RAW" ]; then
 fi
 
 LOOP_DEV=''
-MNT_ROOT="${LIBSCRIPT_ROOT_DIR}/build/mnt_disk_$$"
+MNT_ROOT="${_DISK_BUILD_DIR}/mnt_disk_$$"
 
 # ## cleanup_disk_builder
 # Unmounts temporary partitions and detaches loopback devices on exit or interrupt.
@@ -107,7 +112,7 @@ if [ "$(id -u 2>/dev/null || printf '1000')" -eq 0 ] && command -v losetup >/dev
     fi
     mkdir -p "$MNT_ROOT"
     if mount "${LOOP_DEV}p2" "$MNT_ROOT" 2>/dev/null; then
-      cp -a "${ROOTFS}/." "$MNT_ROOT/" 2>/dev/null || true
+      cp -pRP "${ROOTFS}/." "$MNT_ROOT/" 2>/dev/null || true
       mkdir -p "${MNT_ROOT}/boot/efi"
       if [ -b "${LOOP_DEV}p1" ] && mount "${LOOP_DEV}p1" "${MNT_ROOT}/boot/efi" 2>/dev/null; then
         mkdir -p "${MNT_ROOT}/boot/efi/EFI/BOOT"

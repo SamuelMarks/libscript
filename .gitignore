@@ -96,6 +96,8 @@ vagrant/windows_11/
 Dockerfile.*
 !Dockerfile*.tpl
 !*.Dockerfile
+!synthesis/formats/dockerfile.sh
+!synthesis/formats/dockerfile.cmd
 systemd.debian.Dockerfile
 
 ### Temporary, Log & Backup Files ###
@@ -198,7 +200,6 @@ add_pkg.sh
 /generate.sh
 /generate_font.js
 /generate_skeletons.sh
-/install.ps1
 /install.toml
 /setup.cmd
 /setup.sh
@@ -224,8 +225,6 @@ gen/*
 !gen/README.md
 !gen/ROOT
 kubernetes-the-hard-way/
-!infrastructure/clusters/kubernetes-thw/kubernetes-the-hard-way/
-!infrastructure/clusters/kubernetes-thw/kubernetes-the-hard-way/**
 /*.html
 
 ### Environment / Secrets ###
@@ -279,6 +278,7 @@ all_scripts.txt
 !/component-scaffold.schema.json
 !/experiment-suite.schema.json
 !/.cspell.json
+!/.markdownlint.json
 /*.txt
 !_lib/checksums.txt
 /*.out
@@ -304,6 +304,8 @@ all_scripts.txt
 !/make.bat
 !/install.bat
 /*.ps1
+!/install.ps1
+!/libscript.ps1
 /downloads/
 /installed/
 /opt/

@@ -5,7 +5,7 @@
 # ## Usage
 # Execute this script to perform generic initialization steps for mongodb.
 
-set -feu
+set -feu; _mg_sg_caller_this="${THIS_FILE:-}"; _mg_sg_caller_dir="${SCRIPT_DIR:-}"
 if [ "${SCRIPT_NAME-}" ]; then
   THIS_FILE="${SCRIPT_NAME}"
 elif [ "${BASH_SOURCE-}" ]; then
@@ -20,14 +20,17 @@ fi
 case "${STACK+x}" in
   *':'"${THIS_FILE}"':'*)
     printf '[STOP]     processing "%s"\n' "${THIS_FILE}" >&2
-    if (return 0 2>/dev/null); then return; else exit 0; fi ;;
+    [ -n "${_mg_sg_caller_dir:-}" ] && SCRIPT_DIR="${_mg_sg_caller_dir}"; [ -n "${_mg_sg_caller_this:-}" ] && THIS_FILE="${_mg_sg_caller_this}"
+    unset SCRIPT_NAME _mg_sg_caller_this _mg_sg_caller_dir || true; if (return 0 2>/dev/null); then return; else exit 0; fi ;;
   *) printf '[CONTINUE] processing "%s"\n' "${THIS_FILE}" >&2 ;;
 esac
 export STACK="${STACK:-}${THIS_FILE}"':'
+unset SCRIPT_NAME || true
 SCRIPT_DIR=$(cd -- "$(dirname -- "${THIS_FILE}")" && pwd)
 : "${LIBSCRIPT_ROOT_DIR:=$(d="$SCRIPT_DIR"; while [ ! -f "$d/libscript.sh" ]; do n="${d%/*}"; [ -z "$n" ] && n="/"; [ "$d" = "$n" ] && break; d="$n"; done; printf '%s\n' "$d")}"
 export DIR="${SCRIPT_DIR}"
 
+_mg_self_this="${THIS_FILE}"; _mg_self_dir="${SCRIPT_DIR}"
 if [ -f "${LIBSCRIPT_ROOT_DIR}/env.sh" ]; then
   SCRIPT_NAME="${LIBSCRIPT_ROOT_DIR}"'/env.sh'
   export SCRIPT_NAME
@@ -41,6 +44,9 @@ for LIB in "engine/common/pkg_mgr.sh" "engine/common/os_info.sh" "engine/common/
   # shellcheck disable=SC1090,SC1091
   . "${SCRIPT_NAME}"
 done
+unset SCRIPT_NAME || true
+THIS_FILE="${_mg_self_this}"; SCRIPT_DIR="${_mg_self_dir}"; export DIR="${SCRIPT_DIR}"
+unset _mg_self_this _mg_self_dir || true
 
 MONGODB_INSTALL_METHOD="$(libscript_resolve_install_method "MONGODB")"
 ACTION="${ACTION:-install}"
@@ -67,17 +73,16 @@ case "$ACTION" in
     ;;
   ls-remote)
     if [ -n "${MONGODB_RELEASES_URL:-}" ]; then
-      libscript_fetch_stdout "${MONGODB_RELEASES_URL}" | grep -oE 'v[0-9]+\.[0-9]+\.[0-9]+' | libscript_sort_versions | uniq || printf '%s\n' "No versions found"
+      libscript_fetch_stdout "${MONGODB_RELEASES_URL}" | grep -oE 'v[0-9]+\.[0-9]+\.[0-9]+' | libscript_sort_versions | uniq || printf '%s\n' 'No versions found'
     else
-    git ls-remote --tags "https://github.com/mongodb/mongo" 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | libscript_sort_versions | uniq || printf '%s\n' "No versions found"
+      git ls-remote --tags 'https://github.com/mongodb/mongo' 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | libscript_sort_versions | uniq || printf '%s\n' 'No versions found'
     fi
-    exit 0
     ;;
   use)
     libscript_handle_generic_action "mongodb" "$ACTION" "$VERSION" "${MONGODB_INSTALL_METHOD}"
     ;;
   download)
-    if [ "$MONGODB_INSTALL_METHOD" = "libscript_native" ]; then
+    if [ "$MONGODB_INSTALL_METHOD" = 'libscript_native' ]; then
       log_info "Downloading mongodb ${VERSION} to ${DOWNLOAD_DIR:-/tmp/libscript_downloads}/mongodb..."
       mkdir -p "${DOWNLOAD_DIR:-/tmp/libscript_downloads}/mongodb"
       if [ -n "${MONGODB_DOWNLOAD_URL:-}" ]; then
@@ -86,15 +91,14 @@ case "$ACTION" in
         log_warn "MONGODB_DOWNLOAD_URL is not defined for mongodb ${VERSION}."
       fi
     fi
-    exit 0
     ;;
   install)
-    if [ "$MONGODB_INSTALL_METHOD" = "system" ]; then
-      if [ -f "/etc/alpine-release" ]; then
+    if [ "$MONGODB_INSTALL_METHOD" = 'system' ]; then
+      if [ -f '/etc/alpine-release' ]; then
         log_info 'MongoDB is not officially supported on Alpine. Skipping system install.'
-        exit 0
+      else
+        libscript_depends 'mongodb'
       fi
-      libscript_depends 'mongodb'
     else
       # libscript_native implementation
       resolve_exact_version
@@ -166,6 +170,12 @@ case "$ACTION" in
     fi
     ;;
   start|stop|restart|status|health|logs|up|down|install-service|uninstall-service|uninstall)
-    libscript_handle_generic_action "mongodb" "$ACTION" "$VERSION" "${MONGODB_INSTALL_METHOD}" "" "" "" "$@"
+    libscript_handle_generic_action 'mongodb' "$ACTION" "$VERSION" "${MONGODB_INSTALL_METHOD}" '' '' '' "$@"
     ;;
 esac
+
+STACK="${STACK%"${THIS_FILE}":}"
+export STACK
+[ -n "${_mg_sg_caller_dir:-}" ] && SCRIPT_DIR="${_mg_sg_caller_dir}"
+[ -n "${_mg_sg_caller_this:-}" ] && THIS_FILE="${_mg_sg_caller_this}"
+unset SCRIPT_NAME _mg_sg_caller_this _mg_sg_caller_dir || true

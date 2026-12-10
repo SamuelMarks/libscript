@@ -99,7 +99,7 @@ if "%NIMBLE_INSTALL_METHOD%"=="system" ( echo System package manager does not su
 if not "%NIMBLE_RELEASES_URL%"=="" (
     call "!LIBSCRIPT_ROOT_DIR!\engine\common\pkg_mgr.cmd" :libscript_fetch_stdout "%NIMBLE_RELEASES_URL%"
 ) else (
-    git ls-remote --tags "https://github.com/nim-lang/nimble" 2^>nul ^| findstr /R "[0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*"
+    git ls-remote --tags "https://github.com/nim-lang/nimble" 2>nul | findstr /R "[0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*"
 )
 exit /b 0
 

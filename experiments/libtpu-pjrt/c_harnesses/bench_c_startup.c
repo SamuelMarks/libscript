@@ -1,10 +1,11 @@
-/*
- * bench_c_startup.c
- * Portable C11 benchmark harness for Suite E2.2 & E2.3:
- *  - empty C11 baseline wall-clock & OS-normalized Peak RSS (RULE-5)
- *  - cold/warm dlopen + dlsym("GetPjrtApi") + GetPjrtApi()
- *  - hardware-free PJRT_Client_Create -> PJRT_Client_Devices -> PJRT_Client_Destroy
- *    and virtual pod chip scaling (1..256 chips).
+/**
+ * ## Overview
+ * Portable C11 benchmark harness for Suite E2.2 and E2.3 measuring empty C11
+ * baseline startup/RSS, cold/warm dlopen + GetPjrtApi(), and virtual TPU pod
+ * client lifecycle scaling (1..256 chips).
+ *
+ * ## Usage
+ * bench_c_startup [baseline | dlopen <lib> | lifecycle <lib> [chips] [gen]]
  */
 #if defined(__APPLE__)
 #define _DARWIN_C_SOURCE 1
@@ -20,8 +21,8 @@
 
 #if defined(_WIN32)
 #define WIN32_LEAN_AND_MEAN
-#include <windows.h>
 #include <psapi.h>
+#include <windows.h>
 #else
 #include <dlfcn.h>
 #include <sys/resource.h>
@@ -36,15 +37,23 @@ typedef struct PjrtApiHeader {
 } PjrtApiHeader;
 
 typedef const PjrtApiHeader *(*GetPjrtApiFn)(void);
-typedef int (*LibtpuRsBenchClientLifecycleFn)(int num_chips, const char *arch_gen, int *out_devices);
+typedef int (*LibtpuRsBenchClientLifecycleFn)(int num_chips,
+                                              const char *arch_gen,
+                                              int *out_devices);
 
+/**
+ * ## monotonic_ns
+ * @brief Reads a monotonic clock timestamp in integer nanoseconds across Win32
+ * and POSIX.
+ */
 static uint64_t monotonic_ns(void) {
 #if defined(_WIN32)
   LARGE_INTEGER freq;
   LARGE_INTEGER counter;
   QueryPerformanceFrequency(&freq);
   QueryPerformanceCounter(&counter);
-  return (uint64_t)((double)counter.QuadPart * 1000000000.0 / (double)freq.QuadPart);
+  return (uint64_t)((double)counter.QuadPart * 1000000000.0 /
+                    (double)freq.QuadPart);
 #else
   struct timespec ts;
   if (clock_gettime(CLOCK_MONOTONIC, &ts) != 0) {
@@ -54,6 +63,11 @@ static uint64_t monotonic_ns(void) {
 #endif
 }
 
+/**
+ * ## peak_rss_bytes
+ * @brief Queries OS-normalized process peak resident set size in bytes (RULE-5
+ * compliant).
+ */
 static uint64_t peak_rss_bytes(void) {
 #if defined(_WIN32)
   PROCESS_MEMORY_COUNTERS pmc;
@@ -76,6 +90,11 @@ static uint64_t peak_rss_bytes(void) {
 #endif
 }
 
+/**
+ * ## main
+ * @brief Executes baseline, dlopen, or client lifecycle PJRT benchmarks and
+ * emits JSON telemetry.
+ */
 int main(int argc, char **argv) {
   const char *mode = (argc > 1) ? argv[1] : "baseline";
   uint64_t t0 = monotonic_ns();
@@ -83,15 +102,18 @@ int main(int argc, char **argv) {
   if (strcmp(mode, "baseline") == 0) {
     uint64_t t1 = monotonic_ns();
     uint64_t rss = peak_rss_bytes();
-    printf("{\"mode\":\"baseline\",\"elapsed_ns\":%llu,\"rss_bytes\":%llu,\"rss_mib\":%.4f}\n",
+    printf("{\"mode\":\"baseline\",\"elapsed_ns\":%llu,\"rss_bytes\":%llu,"
+           "\"rss_mib\":%.4f}\n",
            (unsigned long long)(t1 >= t0 ? (t1 - t0) : 0ULL),
-           (unsigned long long)rss,
-           (double)rss / 1048576.0);
+           (unsigned long long)rss, (double)rss / 1048576.0);
     return 0;
   }
 
   if (argc < 3) {
-    fprintf(stderr, "Usage: %s [baseline | dlopen <lib> | lifecycle <lib> [chips] [gen]]\n", argv[0]);
+    fprintf(
+        stderr,
+        "Usage: %s [baseline | dlopen <lib> | lifecycle <lib> [chips] [gen]]\n",
+        argv[0]);
     return 2;
   }
 
@@ -167,13 +189,11 @@ int main(int argc, char **argv) {
   dlclose(handle);
 #endif
 
-  printf("{\"mode\":\"%s\",\"elapsed_ns\":%llu,\"client_create_ns\":%llu,\"pjrt_struct_size\":%zu,\"devices\":%d,\"rss_bytes\":%llu,\"rss_mib\":%.4f}\n",
-         mode,
-         (unsigned long long)(t1 >= t0 ? (t1 - t0) : 0ULL),
-         (unsigned long long)client_ns,
-         api_struct_size,
-         devices,
-         (unsigned long long)rss,
-         (double)rss / 1048576.0);
+  printf(
+      "{\"mode\":\"%s\",\"elapsed_ns\":%llu,\"client_create_ns\":%llu,\"pjrt_"
+      "struct_size\":%zu,\"devices\":%d,\"rss_bytes\":%llu,\"rss_mib\":%.4f}\n",
+      mode, (unsigned long long)(t1 >= t0 ? (t1 - t0) : 0ULL),
+      (unsigned long long)client_ns, api_struct_size, devices,
+      (unsigned long long)rss, (double)rss / 1048576.0);
   return 0;
 }

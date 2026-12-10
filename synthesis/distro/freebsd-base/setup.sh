@@ -82,7 +82,12 @@ if [ -d "${FREEBSD_SRC_DIR:-/usr/src}" ] && [ -f "${FREEBSD_SRC_DIR:-/usr/src}/M
   MAKEOBJDIRPREFIX="${LIBSCRIPT_BUILD_DIR:-${LIBSCRIPT_ROOT_DIR}/build/freebsd-obj}"
   mkdir -p "$MAKEOBJDIRPREFIX"
   export MAKEOBJDIRPREFIX
-  if [ "$(uname -s 2>/dev/null || printf '')" != "FreeBSD" ] && [ -x "${FREEBSD_SRC_DIR:-/usr/src}/tools/build/make.py" ]; then
+  _host_uname="${UNAME:-}"
+  if [ -z "$_host_uname" ]; then
+    # shellcheck disable=SC1090,SC1091
+    _host_uname=$(unset LIBSCRIPT_TARGET_OS STACK; SCRIPT_NAME="${LIBSCRIPT_ROOT_DIR}/engine/common/os_info.sh"; export SCRIPT_NAME; . "${SCRIPT_NAME}"; printf '%s' "${UNAME:-}")
+  fi
+  if [ "${_host_uname:-}" != 'FreeBSD' ] && [ -x "${FREEBSD_SRC_DIR:-/usr/src}/tools/build/make.py" ]; then
     "${FREEBSD_SRC_DIR:-/usr/src}/tools/build/make.py" TARGET=amd64 TARGET_ARCH=amd64 buildworld buildkernel
     "${FREEBSD_SRC_DIR:-/usr/src}/tools/build/make.py" TARGET=amd64 TARGET_ARCH=amd64 installworld installkernel DESTDIR="$TARGET_SYSROOT"
   else

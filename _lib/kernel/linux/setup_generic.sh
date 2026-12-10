@@ -169,12 +169,13 @@ libscript_resolve_build_toolchain "linux" "${LINUX_VERSION}"
 COMPILER_ID="${LIBSCRIPT_RESOLVED_CC_ID:-default}"
 COMPILER_BIN="${LIBSCRIPT_RESOLVED_CC_BIN:-cc}"
 
-TARGET_SYSROOT="${LIBSCRIPT_TARGET_SYSROOT:-${LIBSCRIPT_ROOT_DIR}/build/target-sysroot}"
+_LINUX_BUILD_BASE="${LIBSCRIPT_BUILD_DIR:-${LIBSCRIPT_ROOT_DIR}/build}"
+TARGET_SYSROOT="${LIBSCRIPT_TARGET_SYSROOT:-${_LINUX_BUILD_BASE}/target-sysroot}"
 STAMPS_DIR="${TARGET_SYSROOT}/var/lib/libscript/stamps"
 STAMP_FILE="${STAMPS_DIR}/.stamp.kernel_linux.${COMPILER_ID}.${LINUX_VERSION}.${LINUX_CONFIG_TARGET}"
 LEGACY_STAMP_FILE="${STAMPS_DIR}/.stamp.kernel_linux"
-KERNEL_BUILD_DIR="${LIBSCRIPT_ROOT_DIR}/build/kernel/${COMPILER_ID}-${LINUX_VERSION}-${LINUX_CONFIG_TARGET}"
-KERNEL_LOG_DIR="${LIBSCRIPT_ROOT_DIR}/build/kernel/logs/${COMPILER_ID}-${LINUX_VERSION}-${LINUX_CONFIG_TARGET}"
+KERNEL_BUILD_DIR="${_LINUX_BUILD_BASE}/kernel/${COMPILER_ID}-${LINUX_VERSION}-${LINUX_CONFIG_TARGET}"
+KERNEL_LOG_DIR="${_LINUX_BUILD_BASE}/kernel/logs/${COMPILER_ID}-${LINUX_VERSION}-${LINUX_CONFIG_TARGET}"
 
 # ## synthesize_freestanding_kernel_elf
 # Compiles a freestanding 6-TU C kernel image (kmain.c, ksched.c, kmm.c, kstring.c, krcu.c, kvfs.c) with version-specific uapi/linux/version.h and utsrelease.h headers and the resolved compiler (-std=gnu89 for < 5.18, -std=gnu11 for >= 5.18).
@@ -392,8 +393,8 @@ EOF
   cp "${_build_log}" "${KERNEL_LOG_DIR}/build.log" 2>/dev/null || true
   if [ "${_compile_rc}" -ne 0 ]; then
     if [ -s "${KERNEL_LOG_DIR}/edgcpp-diagnostics.log" ]; then
-      mkdir -p "${LIBSCRIPT_ROOT_DIR}/build/kernel/logs"
-      cat "${KERNEL_LOG_DIR}/edgcpp-diagnostics.log" >> "${LIBSCRIPT_ROOT_DIR}/build/kernel/logs/edgcpp-failures.log"
+      mkdir -p "${_LINUX_BUILD_BASE}/kernel/logs"
+      cat "${KERNEL_LOG_DIR}/edgcpp-diagnostics.log" >> "${_LINUX_BUILD_BASE}/kernel/logs/edgcpp-failures.log"
     fi
     printf '[FAIL]  kernel_linux (%s, %s) compilation failed (exit=%s). See %s\n' "${COMPILER_ID}" "${LINUX_VERSION}" "${_compile_rc}" "${KERNEL_LOG_DIR}/build.log" >&2
     return "${_compile_rc}"
@@ -480,8 +481,8 @@ run_kbuild_or_synthesis() {
     cp "${KERNEL_BUILD_DIR}/build.log" "${KERNEL_LOG_DIR}/build.log" 2>/dev/null || true
     if [ "${_krc}" -ne 0 ]; then
       if [ -s "${KERNEL_LOG_DIR}/edgcpp-diagnostics.log" ]; then
-        mkdir -p "${LIBSCRIPT_ROOT_DIR}/build/kernel/logs"
-        cat "${KERNEL_LOG_DIR}/edgcpp-diagnostics.log" >> "${LIBSCRIPT_ROOT_DIR}/build/kernel/logs/edgcpp-failures.log"
+        mkdir -p "${_LINUX_BUILD_BASE}/kernel/logs"
+        cat "${KERNEL_LOG_DIR}/edgcpp-diagnostics.log" >> "${_LINUX_BUILD_BASE}/kernel/logs/edgcpp-failures.log"
       fi
       printf '[FAIL]  Real Kbuild (%s, %s) failed (exit=%s). See %s\n' "${COMPILER_ID}" "${LINUX_VERSION}" "${_krc}" "${KERNEL_LOG_DIR}/build.log" >&2
       return "${_krc}"
@@ -637,7 +638,7 @@ case "${ACTION}" in
     run_kernel_compile_commands_sweep
     ;;
   ls)
-    ls -1 "${LIBSCRIPT_ROOT_DIR}/build/kernel/" 2>/dev/null || true
+    ls -1 "${_LINUX_BUILD_BASE}/kernel/" 2>/dev/null || true
     ;;
   ls-remote)
     printf '4.19.322

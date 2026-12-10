@@ -191,7 +191,7 @@ test_luks2_argon2id_initramfs_hook() {
     esac
     [ -L "${_ext_dir}/dev/mapper/cryptroot" ] || fail_p7 'Expected /dev/mapper/cryptroot symlink after unlock'
 
-    if command -v qemu-system-x86_64 >/dev/null 2>&1 && [ -r '/boot/vmlinuz' ]; then
+    if command -v qemu-system-x86_64 >/dev/null 2>&1 && [ -r '/boot/vmlinuz' ] && command -v timeout >/dev/null 2>&1; then
       timeout 12 qemu-system-x86_64 -m 256M -nographic -no-reboot \
         -kernel '/boot/vmlinuz' \
         -initrd "${_sysroot}/boot/initramfs.img" \

@@ -49,7 +49,11 @@ goto :find_root
 :: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
 
-
+if defined LIBSCRIPT_TARGET_SYSROOT (
+    set "STAMPS_DIR=!LIBSCRIPT_TARGET_SYSROOT!\var\lib\libscript\stamps"
+) else (
+    set "STAMPS_DIR=!LIBSCRIPT_ROOT_DIR!\build\stamps"
+)
 
 IF "%~1"=="status" (
     echo === Graphics Stack Status ^(Win32^) ===

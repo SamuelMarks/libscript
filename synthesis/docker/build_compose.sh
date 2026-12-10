@@ -205,7 +205,7 @@ if jq -r '.dockerfiles[].content' "$PLAN_JSON" 2>/dev/null | grep -Fq '# LIBC_MI
   exit 65
 fi
 
-DF_TARGET_DIR='.'
+DF_TARGET_DIR="${WORK_DIR}/sidecars"
 if [ -n "$OUT_DIR_PATH" ]; then
   DF_TARGET_DIR="$OUT_DIR_PATH"
   [ -z "$OUT_FILE_PATH" ] && OUT_FILE_PATH="${OUT_DIR_PATH%/}/docker-compose.yml"

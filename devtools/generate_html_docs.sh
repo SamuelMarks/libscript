@@ -178,6 +178,7 @@ to_html_tree() {
   paths=$(printf '%s' "${input_json}" | jq -r '.[]' | tr -d '\r')
 
   # Generate subpaths with levels
+  _subpaths_tmp=$(mktemp "${TMPDIR:-/tmp}/ls_html_subpaths.XXXXXX")
   (
     # Include the root directory
     printf '/  1\n'
@@ -194,7 +195,7 @@ to_html_tree() {
         }
       }'
     done
-  ) | sort -u > subpaths.txt
+  ) | sort -u > "${_subpaths_tmp}"
 
   # Process subpaths to generate the nested HTML lists
   awk -F'\t' -- '
@@ -242,10 +243,10 @@ to_html_tree() {
       prev_level--
     }
   }
-  ' subpaths.txt
+  ' "${_subpaths_tmp}"
 
   # Clean up temporary file
-  rm -f subpaths.txt
+  rm -f "${_subpaths_tmp}"
 }
 
 #to_html_tree "${URLS}"

@@ -176,11 +176,14 @@ for _req_pat in \
   'engine/common/(pkg_mgr|daemonize)' \
   'workloads/apps/.*/(test_harness|health.*|service)' \
   'synthesis/distro/linux/' \
-  'workloads/services/' \
+  'workloads/schedulers/' \
   'engine/common/(service|service_install|daemonize)\.cmd' \
   'engine/common/pkg_mgr\.ps1'; do
   grep -qF "$_req_pat" "${LIBSCRIPT_ROOT_DIR}/devtools/audit/audit_standards.ps1" || fail_test "Missing 6-tier allowlist pattern ${_req_pat} in audit_standards.ps1"
 done
+if grep -qF 'workloads/services/' "${LIBSCRIPT_ROOT_DIR}/devtools/audit/audit_standards.ps1"; then
+  fail_test 'Expected workloads/services/ not to be exempted from RAW_PRIV_ESCALATION in audit_standards.ps1'
+fi
 _t1_iptables=$(awk '/^### T1:/{in_t1=1;next} /^### T2:/{in_t1=0} in_t1 && /\| `iptables`[[:space:]]*\|/{print}' "${LIBSCRIPT_ROOT_DIR}/README.md")
 _t2_iptables=$(awk '/^### T2:/{in_t2=1;next} /^### T[345]:/{in_t2=0} in_t2 && /\| `iptables`[[:space:]]*\|/{print}' "${LIBSCRIPT_ROOT_DIR}/README.md")
 [ -z "$_t1_iptables" ] || fail_test 'Expected iptables not to appear under T1 in README.md'

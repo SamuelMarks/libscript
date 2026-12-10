@@ -234,7 +234,7 @@ libscript_service() {
       case "$_bare_svc" in
         postgres) _extra_units='postgresql postgresql-17 postgresql-16 postgresql-15' ;;
         redis) _extra_units='redis-server redis' ;;
-        valkey) _extra_units='valkey-server valkey' ;;
+        valkey) _extra_units='valkey-server valkey redis-server redis' ;;
         mysql) _extra_units='mysql mysqld' ;;
         httpd|apache) _extra_units='apache2 httpd' ;;
         rabbitmq) _extra_units='rabbitmq-server' ;;

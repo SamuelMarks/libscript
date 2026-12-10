@@ -55,10 +55,18 @@ for arg in "$@"; do
 done
 
 LFS_ROOT="${LIBSCRIPT_ROOT_DIR}/build/lfs"
-SYSROOT="${LFS_ROOT}/sysroot"
-TOOLS_DIR="${LFS_ROOT}/tools"
-CROSS_DIR="${LFS_ROOT}/cross-tools"
-STAMPS_DIR="${LIBSCRIPT_ROOT_DIR}/build/stamps"
+if [ -n "${LIBSCRIPT_TARGET_SYSROOT:-}" ]; then
+  SYSROOT="${LIBSCRIPT_TARGET_SYSROOT%/}"
+  [ -z "$SYSROOT" ] && SYSROOT='/'
+  TOOLS_DIR="${LIBSCRIPT_TARGET_SYSROOT%/}/tools"
+  CROSS_DIR="${LIBSCRIPT_TARGET_SYSROOT%/}/cross-tools"
+  STAMPS_DIR="${LIBSCRIPT_TARGET_SYSROOT%/}/var/lib/libscript/stamps"
+else
+  SYSROOT="${LFS_ROOT}/sysroot"
+  TOOLS_DIR="${LFS_ROOT}/tools"
+  CROSS_DIR="${LFS_ROOT}/cross-tools"
+  STAMPS_DIR="${LIBSCRIPT_ROOT_DIR}/build/stamps"
+fi
 
 mkdir -p "$STAMPS_DIR"
 

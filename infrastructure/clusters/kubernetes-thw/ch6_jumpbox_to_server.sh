@@ -29,18 +29,18 @@ SCRIPT_DIR=$(cd -- "$(dirname -- "${THIS_FILE}")" && pwd)
 export DIR="${SCRIPT_DIR}"
 LIBSCRIPT_DATA_DIR="${LIBSCRIPT_DATA_DIR:-${TMPDIR:-/tmp}/libscript_data}"
 
-for LIB in "engine/common/environ.sh" "engine/common/pkg_mgr.sh" "engine/common/envsubst_safe.sh" "engine/common/remote_sync.sh"; do
+for LIB in 'engine/common/environ.sh' 'engine/common/pkg_mgr.sh' 'engine/common/envsubst_safe.sh' 'engine/common/remote_sync.sh'; do
   SCRIPT_NAME="${LIBSCRIPT_ROOT_DIR}"'/'"${LIB}"
   export SCRIPT_NAME
   # shellcheck disable=SC1090,SC1091
   . "${SCRIPT_NAME}"
 done
-
+unset SCRIPT_NAME || true
 
 if [ -f "${LIBSCRIPT_DATA_DIR}/.k8s_encryption_key" ]; then
   ENCRYPTION_KEY="$(cat "${LIBSCRIPT_DATA_DIR}/.k8s_encryption_key")"
 else
-  ENCRYPTION_KEY="$(head -c 32 /dev/urandom | base64)"
+  ENCRYPTION_KEY="$(dd if=/dev/urandom bs=1 count=32 2>/dev/null | base64 | tr -d '\r\n')"
   mkdir -p -- "${LIBSCRIPT_DATA_DIR}"
   printf '%s\n' "${ENCRYPTION_KEY}" > "${LIBSCRIPT_DATA_DIR}/.k8s_encryption_key"
 fi

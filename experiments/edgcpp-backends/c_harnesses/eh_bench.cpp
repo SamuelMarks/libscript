@@ -1,11 +1,10 @@
 /**
- * @file eh_bench.cpp
- * @brief DCE-proof C++ exception unwinding microbenchmarks (Experiment 3 -> Table 5 Rows 1-3).
+ * ## Overview
+ * DCE-proof C++ exception unwinding microbenchmarks covering non-throwing RAII,
+ * 10-frame single-inheritance catch, and 10-frame virtual-diamond MI catch (Experiment 3).
  *
- * Modes:
- *   --mode=raii     Row 1: Non-throwing RAII fast path (default 10^8 iterations, 0% throws)
- *   --mode=single   Row 2: 10-frame single-inheritance BaseEx& catch (default 10^5 throws)
- *   --mode=diamond  Row 3: 10-frame virtual-diamond & MI VBase& catch (default 10^5 throws)
+ * ## Usage
+ * eh_bench [--mode=raii|single|diamond] [--iters=<N>]
  */
 
 #include <cstdint>
@@ -18,11 +17,19 @@
 #if defined(_MSC_VER)
 #include <intrin.h>
 #define EH_NOINLINE __declspec(noinline)
+/**
+ * ## eh_barrier_u64
+ * @brief Prevents dead-code elimination of 64-bit accumulator values on MSVC.
+ */
 static inline void eh_barrier_u64(std::uint64_t &v) {
   volatile std::uint64_t sink = v;
   _ReadWriteBarrier();
   v = sink;
 }
+/**
+ * ## eh_barrier_mem
+ * @brief Forces observable memory side effects inside RAII destructors on MSVC.
+ */
 static inline void eh_barrier_mem(std::uint64_t *p) {
   volatile std::uint64_t cur = *p;
   _ReadWriteBarrier();
@@ -30,9 +37,17 @@ static inline void eh_barrier_mem(std::uint64_t *p) {
 }
 #else
 #define EH_NOINLINE __attribute__((noinline))
+/**
+ * ## eh_barrier_u64
+ * @brief Prevents dead-code elimination of 64-bit accumulator values on GCC/Clang.
+ */
 static inline void eh_barrier_u64(std::uint64_t &v) {
   asm volatile("" : "+r"(v) : : "memory");
 }
+/**
+ * ## eh_barrier_mem
+ * @brief Forces observable memory side effects inside RAII destructors on GCC/Clang.
+ */
 static inline void eh_barrier_mem(std::uint64_t *p) {
   asm volatile("" : "+m"(*p) : : "memory");
 }
@@ -71,6 +86,10 @@ struct MostDerived : Pad, Left, Right {
   long d = 3;
 };
 
+/**
+ * ## raii_leaf
+ * @brief Leaf frame with active RAII Guard and try/catch table along the non-throwing fast path.
+ */
 static EH_NOINLINE std::uint64_t raii_leaf(std::uint64_t x, int never_throw, std::uint64_t *sink) {
   Guard g{sink};
   try {
@@ -83,16 +102,28 @@ static EH_NOINLINE std::uint64_t raii_leaf(std::uint64_t x, int never_throw, std
   }
 }
 
+/**
+ * ## raii_d3
+ * @brief Depth-3 non-throwing RAII call frame forwarding to raii_leaf.
+ */
 static EH_NOINLINE std::uint64_t raii_d3(std::uint64_t x, int nt, std::uint64_t *s) {
   Guard g{s};
   try { return raii_leaf(x + 1ULL, nt, s); } catch (const std::exception &) { return 0ULL; }
 }
 
+/**
+ * ## raii_d2
+ * @brief Depth-2 non-throwing RAII call frame forwarding to raii_d3.
+ */
 static EH_NOINLINE std::uint64_t raii_d2(std::uint64_t x, int nt, std::uint64_t *s) {
   Guard g{s};
   try { return raii_d3(x + 1ULL, nt, s); } catch (const std::exception &) { return 0ULL; }
 }
 
+/**
+ * ## raii_d1
+ * @brief Depth-1 non-throwing RAII call frame forwarding to raii_d2.
+ */
 static EH_NOINLINE std::uint64_t raii_d1(std::uint64_t x, int nt, std::uint64_t *s) {
   Guard g{s};
   try { return raii_d2(x + 1ULL, nt, s); } catch (const std::exception &) { return 0ULL; }
@@ -105,6 +136,10 @@ static EH_NOINLINE std::uint64_t raii_d1(std::uint64_t x, int nt, std::uint64_t 
     return single_f##NEXT(iter, sink) + 1; \
   }
 
+/**
+ * ## single_f10
+ * @brief Depth-10 leaf frame throwing DerivedEx for single-inheritance unwind benchmarking.
+ */
 static EH_NOINLINE int single_f10(int iter, std::uint64_t *sink) {
   Guard g{sink};
   if (iter >= 0) {
@@ -130,6 +165,10 @@ DEFINE_SINGLE_FRAME(1, 2)
     return diamond_f##NEXT(iter, sink) + 1L; \
   }
 
+/**
+ * ## diamond_f10
+ * @brief Depth-10 leaf frame throwing MostDerived for virtual-diamond MI unwind benchmarking.
+ */
 static EH_NOINLINE long diamond_f10(int iter, std::uint64_t *sink) {
   Guard g{sink};
   if (iter >= 0) {
@@ -150,6 +189,10 @@ DEFINE_DIAMOND_FRAME(3, 4)
 DEFINE_DIAMOND_FRAME(2, 3)
 DEFINE_DIAMOND_FRAME(1, 2)
 
+/**
+ * ## main
+ * @brief Runs the requested RAII, single-inheritance, or virtual-diamond exception benchmark mode.
+ */
 int main(int argc, char **argv) {
   const char *mode = "raii";
   std::uint64_t iters = 0;

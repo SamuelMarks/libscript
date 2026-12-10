@@ -5,7 +5,7 @@
 # ## Usage
 # . "${LIBSCRIPT_ROOT_DIR}/engine/common/env_base.sh"
 set -feu
-_eb_caller_this="${_EB_CALLER_THIS:-}"; _eb_caller_dir="${_EB_CALLER_DIR:-${SCRIPT_DIR:-}}"
+_eb_caller_this="${_EB_CALLER_THIS:-${THIS_FILE:-}}"; _eb_caller_dir="${_EB_CALLER_DIR:-${SCRIPT_DIR:-}}"
 if [ "${SCRIPT_NAME-}" ]; then
   THIS_FILE="${SCRIPT_NAME}"
 elif [ "${BASH_SOURCE-}" ]; then
@@ -21,7 +21,7 @@ case "${STACK+x}" in
     if [ "${LIBSCRIPT_DEBUG:-0}" = '1' ]; then printf '[STOP]     processing "%s"\n' "${THIS_FILE}" >&2; fi
     [ -n "$_eb_caller_dir" ] && SCRIPT_DIR="$_eb_caller_dir"
     [ -n "$_eb_caller_this" ] && THIS_FILE="$_eb_caller_this"
-    unset SCRIPT_NAME _eb_caller_this _eb_caller_dir || true; if (return 0 2>/dev/null); then return; else exit 0; fi ;;
+    unset SCRIPT_NAME _eb_caller_this _eb_caller_dir _EB_CALLER_THIS _EB_CALLER_DIR || true; if (return 0 2>/dev/null); then return; else exit 0; fi ;;
   *) if [ "${LIBSCRIPT_DEBUG:-0}" = '1' ]; then printf '[CONTINUE] processing "%s"\n' "${THIS_FILE}" >&2; fi ;;
 esac
 export STACK="${STACK:-}${THIS_FILE}"':'
@@ -282,8 +282,8 @@ if [ -n "$_eb_pkg" ] && [ "$_eb_pkg" != "_common" ] && [ "$_eb_pkg" != "_noop" ]
   # Determine whether distro variant is explicitly active or recorded in install_receipt.json
   _eb_prefer_distro=0
   _eb_var_env=$(printenv "${_eb_pkg_up}_VARIANT" 2>/dev/null || true)
-  case "${_eb_var_env:-${LIBSCRIPT_CLI_VARIANT:-${LIBSCRIPT_VARIANT:-}}}" in
-    distro) _eb_prefer_distro=1 ;;
+  case "${_eb_var_env:-${LIBSCRIPT_CLI_VARIANT:-${LIBSCRIPT_VARIANT:-${LIBSCRIPT_DEFAULT_INSTALL_METHOD:-${LIBSCRIPT_GLOBAL_INSTALL_METHOD:-}}}}}" in
+    distro|system|os-native|official) _eb_prefer_distro=1 ;;
   esac
   if type libscript_receipt_path >/dev/null 2>&1; then
     _eb_rcpt=$(libscript_receipt_path "$_eb_pkg")
@@ -300,26 +300,24 @@ if [ -n "$_eb_pkg" ] && [ "$_eb_pkg" != "_common" ] && [ "$_eb_pkg" != "_noop" ]
 
   if [ "$_eb_prefer_distro" -eq 1 ]; then
     _eb_discover_distro_paths "$_eb_pkg" "$_eb_ver"
-  fi
-  _eb_found_local=0
-  if [ "$_eb_prefer_distro" -eq 0 ]; then
+  else
     if [ -d "${_eb_home}/${_eb_d83_pkg}/${_eb_ver}/bin" ]; then
-      libscript_path_prepend "${_eb_home}/${_eb_d83_pkg}/${_eb_ver}/bin"; _eb_found_local=1
+      libscript_path_prepend "${_eb_home}/${_eb_d83_pkg}/${_eb_ver}/bin"
     elif [ -f "${_eb_home}/${_eb_d83_pkg}/ACTIVE.VER" ]; then
       _eb_act_v=$(head -n 1 "${_eb_home}/${_eb_d83_pkg}/ACTIVE.VER" | tr -d '\r\n')
       if [ -n "$_eb_act_v" ] && [ -d "${_eb_home}/${_eb_d83_pkg}/${_eb_act_v}/bin" ]; then
-        libscript_path_prepend "${_eb_home}/${_eb_d83_pkg}/${_eb_act_v}/bin"; _eb_found_local=1
+        libscript_path_prepend "${_eb_home}/${_eb_d83_pkg}/${_eb_act_v}/bin"
       fi
     elif [ -d "${_eb_home}/${_eb_pkg}/${_eb_ver}/bin" ]; then
-      libscript_path_prepend "${_eb_home}/${_eb_pkg}/${_eb_ver}/bin"; _eb_found_local=1
+      libscript_path_prepend "${_eb_home}/${_eb_pkg}/${_eb_ver}/bin"
     elif [ -d "${_eb_home}/${_eb_pkg}/v${_eb_ver}/bin" ]; then
-      libscript_path_prepend "${_eb_home}/${_eb_pkg}/v${_eb_ver}/bin"; _eb_found_local=1
+      libscript_path_prepend "${_eb_home}/${_eb_pkg}/v${_eb_ver}/bin"
     elif [ -d "${_eb_home}/${_eb_d83_pkg}/default/bin" ]; then
-      libscript_path_prepend "${_eb_home}/${_eb_d83_pkg}/default/bin"; _eb_found_local=1
+      libscript_path_prepend "${_eb_home}/${_eb_d83_pkg}/default/bin"
     elif [ -d "${_eb_home}/${_eb_pkg}/default/bin" ]; then
-      libscript_path_prepend "${_eb_home}/${_eb_pkg}/default/bin"; _eb_found_local=1
+      libscript_path_prepend "${_eb_home}/${_eb_pkg}/default/bin"
     elif [ -d "${_eb_home}/${_eb_pkg}/latest/bin" ]; then
-      libscript_path_prepend "${_eb_home}/${_eb_pkg}/latest/bin"; _eb_found_local=1
+      libscript_path_prepend "${_eb_home}/${_eb_pkg}/latest/bin"
     elif [ -d "${_eb_home}/${_eb_pkg}" ]; then
       _eb_fallback_bin=""
       set +f
@@ -330,12 +328,9 @@ if [ -n "$_eb_pkg" ] && [ "$_eb_pkg" != "_common" ] && [ "$_eb_pkg" != "_noop" ]
       done
       set -f
       if [ -n "$_eb_fallback_bin" ]; then
-        libscript_path_prepend "$_eb_fallback_bin"; _eb_found_local=1
+        libscript_path_prepend "$_eb_fallback_bin"
       fi
     fi
-  fi
-  if [ "$_eb_found_local" -eq 0 ] && [ "$_eb_prefer_distro" -eq 0 ]; then
-    _eb_discover_distro_paths "$_eb_pkg" "$_eb_ver"
   fi
 fi
 
@@ -347,4 +342,4 @@ fi
 if [ -n "$_eb_caller_this" ]; then
   THIS_FILE="$_eb_caller_this"
 fi
-unset SCRIPT_NAME _eb_caller_this _eb_caller_dir || true
+unset SCRIPT_NAME _eb_caller_this _eb_caller_dir _EB_CALLER_THIS _EB_CALLER_DIR || true

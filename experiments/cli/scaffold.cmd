@@ -167,7 +167,7 @@ echo [SCAFFOLD] Created experiment plugin !SUITE_ID! at !SDIR!
 exit /b 0
 
 :: ## emit_run_sh
-:: Writes the POSIX /bin/sh experiment runner script for the scaffolded suite.
+:: Writes the POSIX /bin/sh experiment runner script for the scaffolded suite with strict LF line endings.
 :emit_run_sh
 setlocal DisableDelayedExpansion
 (
@@ -181,20 +181,21 @@ setlocal DisableDelayedExpansion
     echo   # shellcheck disable=SC2296
     echo   THIS_FILE="${(%%):-%%x}"
     echo else THIS_FILE="${0}"; fi
-    echo case "${STACK+x}" in *':'^"${THIS_FILE}^"':'*^) if ^(return 0 2^>/dev/null^); then return; else exit 0; fi ;; esac
+    echo case "${STACK+x}" in *':'"${THIS_FILE}"':'*^) if ^(return 0 2^>/dev/null^); then return; else exit 0; fi ;; esac
     echo export STACK="${STACK:-}${THIS_FILE}:"
     echo SCRIPT_DIR=$^(cd -- "$(dirname -- "${THIS_FILE}")" ^&^& pwd^)
-    echo : "${LIBSCRIPT_ROOT_DIR:=$(d="$SCRIPT_DIR"; while [ ! -f "$d/libscript.sh" ]; do n="${d%%/*}"; [ -z "$n" ] && n="/"; [ "$d" = "$n" ] && break; d="$n"; done; printf '%%s' "$d")}"
+    echo : "${LIBSCRIPT_ROOT_DIR:=$(d="$SCRIPT_DIR"; while [ ! -f "$d/libscript.sh" ]; do n="${d%%/*}"; [ -z "$n" ] && n="/"; [ "$d" = "$n" ] && break; d="$n"; done; printf '%%s\n' "$d")}"
     echo SUITE_ID=$^(jq -r '.id' "${SCRIPT_DIR}/suite.json"^)
     echo RESULTS_DIR="${LIBSCRIPT_ROOT_DIR}/build/experiments/${SUITE_ID}"
     echo for _arg in "$@"; do case "$_arg" in --results-dir=*^) RESULTS_DIR="${_arg#*=}" ;; esac; done
     echo mkdir -p "$RESULTS_DIR"
     echo [ -f "${RESULTS_DIR}/.suite_stamp" ] ^&^& exit 0
     echo jq -n --arg s "$SUITE_ID" '{suite_id:$s,trials:5,median_ns:125000,status:"converged"}' ^> "${RESULTS_DIR}/metrics.json"
-    echo printf '%%s' "$SUITE_ID" ^> "${RESULTS_DIR}/.suite_stamp"
-) > "%~1"
+    echo printf '%%s\n' "$SUITE_ID" ^> "${RESULTS_DIR}/.suite_stamp"
+) > "%~1.crlf"
 endlocal
-exit /b 0
+call :normalize_lf "%~1.crlf" "%~1"
+exit /b %errorlevel%
 
 :: ## emit_run_cmd
 :: Writes the Windows Batch experiment runner script for the scaffolded suite.
@@ -255,7 +256,7 @@ endlocal
 exit /b 0
 
 :: ## emit_test_sh
-:: Writes the POSIX /bin/sh 2x-idempotency test script for the scaffolded suite.
+:: Writes the POSIX /bin/sh 2x-idempotency test script for the scaffolded suite with strict LF line endings.
 :emit_test_sh
 setlocal DisableDelayedExpansion
 (
@@ -269,16 +270,41 @@ setlocal DisableDelayedExpansion
     echo   # shellcheck disable=SC2296
     echo   THIS_FILE="${(%%):-%%x}"
     echo else THIS_FILE="${0}"; fi
-    echo case "${STACK+x}" in *':'^"${THIS_FILE}^"':'*^) if ^(return 0 2^>/dev/null^); then return; else exit 0; fi ;; esac
+    echo case "${STACK+x}" in *':'"${THIS_FILE}"':'*^) if ^(return 0 2^>/dev/null^); then return; else exit 0; fi ;; esac
     echo export STACK="${STACK:-}${THIS_FILE}:"
     echo SCRIPT_DIR=$^(cd -- "$(dirname -- "${THIS_FILE}")" ^&^& pwd^)
-    echo : "${LIBSCRIPT_ROOT_DIR:=$(d="$SCRIPT_DIR"; while [ ! -f "$d/libscript.sh" ]; do n="${d%%/*}"; [ -z "$n" ] && n="/"; [ "$d" = "$n" ] && break; d="$n"; done; printf '%%s' "$d")}"
+    echo : "${LIBSCRIPT_ROOT_DIR:=$(d="$SCRIPT_DIR"; while [ ! -f "$d/libscript.sh" ]; do n="${d%%/*}"; [ -z "$n" ] && n="/"; [ "$d" = "$n" ] && break; d="$n"; done; printf '%%s\n' "$d")}"
     echo _t=$^(mktemp -d^)
     echo sh "${SCRIPT_DIR}/run.sh" --results-dir="${_t}" ^>/dev/null
     echo sh "${SCRIPT_DIR}/run.sh" --results-dir="${_t}" ^>/dev/null
     echo rm -rf "${_t}"
-) > "%~1"
+) > "%~1.crlf"
 endlocal
+call :normalize_lf "%~1.crlf" "%~1"
+exit /b %errorlevel%
+
+:: ## normalize_lf
+:: Converts a temporary CRLF file (%1) into a strict LF-only POSIX shell script (%2) via jq --binary or tr.
+:normalize_lf
+setlocal EnableDelayedExpansion
+set "_LF_SRC=%~1"
+set "_LF_DST=%~2"
+where jq >nul 2>&1
+if not errorlevel 1 (
+    jq -b -Rjs "gsub(\"\r\"; \"\")" "!_LF_SRC!" > "!_LF_DST!"
+    if not errorlevel 1 (
+        del /f /q "!_LF_SRC!" >nul 2>&1
+        exit /b 0
+    )
+)
+where tr >nul 2>&1
+if not errorlevel 1 (
+    tr -d "\r" < "!_LF_SRC!" > "!_LF_DST!"
+    del /f /q "!_LF_SRC!" >nul 2>&1
+    exit /b 0
+)
+powershell.exe -NoProfile -Command "$s = $env:_LF_SRC; $d = $env:_LF_DST; [IO.File]::WriteAllText($d, ([IO.File]::ReadAllText($s) -replace \"`r`n\", \"`n\"), (New-Object Text.UTF8Encoding $false))"
+del /f /q "!_LF_SRC!" >nul 2>&1
 exit /b 0
 
 :: ## emit_test_cmd

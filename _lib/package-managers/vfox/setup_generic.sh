@@ -63,9 +63,7 @@ resolve_exact_version() {
 
 case "$ACTION" in
   ls)
-    if [ "$VFOX_INSTALL_METHOD" = "mise" ]; then
-      mise ls vfox || true
-    elif [ "$VFOX_INSTALL_METHOD" = "asdf" ]; then
+    if [ "$VFOX_INSTALL_METHOD" = 'asdf' ]; then
       asdf list vfox || true
     elif [ "$VFOX_INSTALL_METHOD" = "pkgx" ]; then
       printf '%s\n' 'pkgx does not have a local list command'
@@ -79,9 +77,7 @@ case "$ACTION" in
     exit 0
     ;;
   ls-remote)
-    if [ "$VFOX_INSTALL_METHOD" = "mise" ]; then
-      mise ls-remote vfox || true
-    elif [ "$VFOX_INSTALL_METHOD" = "asdf" ]; then
+    if [ "$VFOX_INSTALL_METHOD" = 'asdf' ]; then
       asdf list all vfox || true
     elif [ "$VFOX_INSTALL_METHOD" = "pkgx" ]; then
       printf '%s\n' 'pkgx does not have a local list command'
@@ -97,17 +93,13 @@ case "$ACTION" in
     exit 0
     ;;
   use)
-    if [ "$VFOX_INSTALL_METHOD" = "mise" ]; then
-      mise use "vfox@${VERSION}"
-    elif [ "$VFOX_INSTALL_METHOD" = "asdf" ]; then
+    if [ "$VFOX_INSTALL_METHOD" = 'asdf' ]; then
       asdf global vfox "${VERSION}"
-    elif [ "$VFOX_INSTALL_METHOD" = "pkgx" ]; then
+    elif [ "$VFOX_INSTALL_METHOD" = 'pkgx' ]; then
       printf '%s\n' 'pkgx does not use explicit versions this way'
-    elif [ "$VFOX_INSTALL_METHOD" = "vfox" ]; then
+    elif [ "$VFOX_INSTALL_METHOD" = 'vfox' ]; then
       vfox use "vfox@${VERSION}"
-    elif [ "$VFOX_INSTALL_METHOD" = "vfox" ]; then
-      vfox use "vfox@${VERSION}"
-    elif [ "$VFOX_INSTALL_METHOD" = "system" ]; then
+    elif [ "$VFOX_INSTALL_METHOD" = 'system' ]; then
       printf '%s\n' 'System packages do not support use here.'
     else
       resolve_exact_version
@@ -141,11 +133,9 @@ case "$ACTION" in
     exit 0
     ;;
   install)
-    if [ "$VFOX_INSTALL_METHOD" = "system" ]; then
+    if [ "$VFOX_INSTALL_METHOD" = 'system' ]; then
       libscript_depends 'vfox'
-    elif [ "$VFOX_INSTALL_METHOD" = "mise" ]; then
-      mise install "vfox@${VERSION}"
-    elif [ "$VFOX_INSTALL_METHOD" = "asdf" ]; then
+    elif [ "$VFOX_INSTALL_METHOD" = 'asdf' ]; then
       asdf install vfox "${VERSION}"
     elif [ "$VFOX_INSTALL_METHOD" = "pkgx" ]; then
       pkgx install "vfox@${VERSION}"

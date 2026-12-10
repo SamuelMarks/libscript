@@ -27,6 +27,17 @@ esac
 export STACK="${STACK:-}${THIS_FILE}"':'
 SCRIPT_DIR=$(cd -- "$(dirname -- "${THIS_FILE}")" && pwd)
 : "${LIBSCRIPT_ROOT_DIR:=$(d="$SCRIPT_DIR"; while [ ! -f "$d/libscript.sh" ]; do n="${d%/*}"; [ -z "$n" ] && n="/"; [ "$d" = "$n" ] && break; d="$n"; done; printf '%s\n' "$d")}"
+
+if ! command -v find_components >/dev/null 2>&1; then
+  # ## find_components
+  # Lists available component names from _lib/*/*/manifest.json when invoked standalone.
+  find_components() {
+    find "${LIBSCRIPT_ROOT_DIR}/_lib" -mindepth 3 -maxdepth 3 -name 'manifest.json' 2>/dev/null | awk -F'/' '{print $(NF-1)}'
+  }
+fi
+
+: "${pkg_type:=msi}"
+export pkg_type
   _ls_src_this="${THIS_FILE:-}"; _ls_src_dir="${SCRIPT_DIR:-}"
   SCRIPT_NAME="$LIBSCRIPT_ROOT_DIR/synthesis/formats/_common_installer_args.sh"
   export SCRIPT_NAME
@@ -36,6 +47,8 @@ SCRIPT_DIR=$(cd -- "$(dirname -- "${THIS_FILE}")" && pwd)
   [ -n "${_ls_src_this:-}" ] && THIS_FILE="$_ls_src_this"
   [ -n "${_ls_src_dir:-}" ] && SCRIPT_DIR="$_ls_src_dir"
       wxs_file="${OUT_FILE}.wxs"
+      wxs_dir=$(dirname -- "$wxs_file")
+      mkdir -p "$wxs_dir"
       exec 3>&1
       exec 1> "$wxs_file"
 
@@ -66,10 +79,6 @@ EOF2
         deps_list=$(find_components | sort | awk '{printf "%s latest ", $1}')
       fi
 
-      # Emit companion WinGet Configuration DSC (.configuration.dsc.yaml & .winget) when distro variant is selected
-      # shellcheck disable=SC2086
-      "${LIBSCRIPT_ROOT_DIR}/synthesis/msi/emit_winget_dsc.sh" --out "$OUT_FILE" --app-name "$APP_NAME" --app-version "$APP_VERSION" $deps_list >/dev/null 2>&1 || true
-
       printf '%s\n' "    <Directory Id=\"TARGETDIR\" Name=\"SourceDir\">"
       printf '%s\n' "      <Directory Id=\"ProgramFilesFolder\">"
       printf '%s\n' "        <Directory Id=\"INSTALLFOLDER\" Name=\"$APP_NAME\" />"
@@ -80,12 +89,13 @@ EOF2
       set -- $deps_list
       while [ $# -gt 0 ]; do
         pkg=$1; ver=$2; shift 2
+        val_vbs="${wxs_dir}/validate_${pkg}.vbs"
         {
-          printf '%s\n' "Function CheckPorts_$pkg()"
-          printf '%s\n' "  Session.Property(\"VALID_$pkg\") = \"1\""
+          printf 'Function CheckPorts_%s()\n' "$pkg"
+          printf '  Session.Property("VALID_%s") = "1"\n' "$pkg"
           printf '%s\n' '  Dim shell, exec, port'
-          printf '%s\n' "  Set shell = CreateObject(\"WScript.Shell\")"
-        } > "validate_${pkg}.vbs"
+          printf '%s\n' '  Set shell = CreateObject("WScript.Shell")'
+        } > "$val_vbs"
 
         schema_file=$(find "$LIBSCRIPT_ROOT_DIR/_lib" -name "vars.schema.json" | grep "/$pkg/" | head -n 1)
         if [ -f "$schema_file" ]; then
@@ -94,23 +104,23 @@ EOF2
             for varname in $vars_json; do
               if case "$varname" in *"_PORT"*) true;; *) false;; esac; then
                 {
-                  printf '%s\n' "  port = Session.Property(\"PROP_${pkg}_${varname}\")"
-                  printf '%s\n' "  If port <> \"\" Then"
-                  printf '%s\n' "    Set exec = shell.Exec(\"cmd.exe /c netstat -an | findstr /R /C:"":\" & port & \" .*LISTENING\"\"\")"
+                  printf '  port = Session.Property("PROP_%s_%s")\n' "$pkg" "$varname"
+                  printf '%s\n' '  If port <> "" Then'
+                  printf '%s\n' '    Set exec = shell.Exec("cmd.exe /c netstat -an | findstr /R /C:"":" & port & " .*LISTENING""")'
                   printf '%s\n' '    exec.StdOut.ReadAll()'
                   printf '%s\n' '    If exec.ExitCode = 0 Then'
-                  printf '%s\n' "      MsgBox \"Port \" & port & \" is already in use.\", 16, \"Validation Error\""
-                  printf '%s\n' "      Session.Property(\"VALID_$pkg\") = \"0\""
+                  printf '%s\n' '      MsgBox "Port " & port & " is already in use.", 16, "Validation Error"'
+                  printf '      Session.Property("VALID_%s") = "0"\n' "$pkg"
                   printf '%s\n' '    End If'
                   printf '%s\n' '  End If'
-                } >> "validate_${pkg}.vbs"
+                } >> "$val_vbs"
               fi
             done
           fi
         fi
-        printf '%s\n' "End Function" >> "validate_${pkg}.vbs"
-        printf '%s\n' "    <Binary Id=\"Bin_Val_$pkg\" SourceFile=\"validate_${pkg}.vbs\" />"
-        printf '%s\n' "    <CustomAction Id=\"CA_Val_$pkg\" BinaryKey=\"Bin_Val_$pkg\" VBScriptCall=\"CheckPorts_$pkg\" Return=\"check\" />"
+        printf '%s\n' 'End Function' >> "$val_vbs"
+        printf '    <Binary Id="Bin_Val_%s" SourceFile="%s" />\n' "$pkg" "$val_vbs"
+        printf '    <CustomAction Id="CA_Val_%s" BinaryKey="Bin_Val_%s" VBScriptCall="CheckPorts_%s" Return="check" />\n' "$pkg" "$pkg" "$pkg"
       done
 
       # Features
@@ -309,39 +319,40 @@ EOF2
         fi
       done
 
+      gen_vbs="${wxs_dir}/generate_stack.vbs"
       {
         printf '%s\n' 'Function GenerateStack()'
         printf '%s\n' '  Dim shell, cmd, args, action'
-        printf '%s\n' "  Set shell = CreateObject(""WScript.Shell"")"
-        printf '%s\n' "  action = Session.Property(""ACTION_CHOICE"")"
-        printf '%s\n' "  If action = ""install"" Then Exit Function"
-        printf '%s\n' "  args = "" """
-        printf '%s\n' "  If Session.Property(""OPT_OFFLINE"") = ""1"" Then args = args & ""--offline """
-        printf '%s\n' "  If Session.Property(""OPT_WIN"") = ""1"" Then args = args & ""--os-windows """
-        printf '%s\n' "  If Session.Property(""OPT_DOS"") = ""1"" Then args = args & ""--os-dos """
-        printf '%s\n' "  If Session.Property(""OPT_LINUX"") = ""1"" Then args = args & ""--os-linux """
-        printf '%s\n' "  If Session.Property(""OPT_MAC"") = ""1"" Then args = args & ""--os-macos """
-        printf '%s\n' "  If Session.Property(""OPT_BSD"") = ""1"" Then args = args & ""--os-bsd """
-      } > "generate_stack.vbs"
+        printf '%s\n' '  Set shell = CreateObject("WScript.Shell")'
+        printf '%s\n' '  action = Session.Property("ACTION_CHOICE")'
+        printf '%s\n' '  If action = "install" Then Exit Function'
+        printf '%s\n' '  args = " "'
+        printf '%s\n' '  If Session.Property("OPT_OFFLINE") = "1" Then args = args & "--offline "'
+        printf '%s\n' '  If Session.Property("OPT_WIN") = "1" Then args = args & "--os-windows "'
+        printf '%s\n' '  If Session.Property("OPT_DOS") = "1" Then args = args & "--os-dos "'
+        printf '%s\n' '  If Session.Property("OPT_LINUX") = "1" Then args = args & "--os-linux "'
+        printf '%s\n' '  If Session.Property("OPT_MAC") = "1" Then args = args & "--os-macos "'
+        printf '%s\n' '  If Session.Property("OPT_BSD") = "1" Then args = args & "--os-bsd "'
+      } > "$gen_vbs"
       if [ "$OFFLINE" = "1" ]; then
-        printf '%s\n' "  cmd = ""cmd.exe /c """""" & Session.Property(""INSTALLFOLDER"") & ""libscript.cmd"""""" package-as "" & action" >> "generate_stack.vbs"
+        printf '%s\n' '  cmd = "cmd.exe /c """ & Session.Property("INSTALLFOLDER") & "libscript.cmd"" package-as " & action' >> "$gen_vbs"
       else
-        printf '%s\n' "  cmd = ""cmd.exe /c libscript.cmd package-as "" & action" >> "generate_stack.vbs"
+        printf '%s\n' '  cmd = "cmd.exe /c libscript.cmd package-as " & action' >> "$gen_vbs"
       fi
-      printf '%s\n' "  cmd = cmd & "" """ >> "generate_stack.vbs"
+      printf '%s\n' '  cmd = cmd & " "' >> "$gen_vbs"
 # shellcheck disable=SC2086
       set -- $deps_list
       while [ $# -gt 0 ]; do
         pkg=$1; ver=$2; shift 2
-        printf '%s\n' "  If Session.Property(""INSTALL_$pkg"") = ""1"" Then cmd = cmd & ""$pkg $ver """ >> "generate_stack.vbs"
+        printf '  If Session.Property("INSTALL_%s") = "1" Then cmd = cmd & "%s %s "\n' "$pkg" "$pkg" "$ver" >> "$gen_vbs"
       done
       {
         printf '%s\n' '  cmd = cmd & args'
         printf '%s\n' '  shell.Run cmd, 0, True'
         printf '%s\n' 'End Function'
-      } >> "generate_stack.vbs"
-      printf '%s\n' "    <Binary Id=\"Bin_GenStack\" SourceFile=\"generate_stack.vbs\" />"
-      printf '%s\n' "    <CustomAction Id=\"CA_GenStack\" BinaryKey=\"Bin_GenStack\" VBScriptCall=\"GenerateStack\" Return=\"ignore\" Impersonate=\"no\" Execute=\"deferred\" />"
+      } >> "$gen_vbs"
+      printf '    <Binary Id="Bin_GenStack" SourceFile="%s" />\n' "$gen_vbs"
+      printf '%s\n' '    <CustomAction Id="CA_GenStack" BinaryKey="Bin_GenStack" VBScriptCall="GenerateStack" Return="ignore" Impersonate="no" Execute="deferred" />'
       printf '%s\n' '    <InstallExecuteSequence>'
 # shellcheck disable=SC2086
       set -- $deps_list

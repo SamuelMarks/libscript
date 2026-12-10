@@ -71,7 +71,9 @@ set "OUT_FILE_PATH="
 set "OUT_DIR_PATH="
 set "POS_ARGS="
 
-set "WORK_DIR=!LIBSCRIPT_ROOT_DIR!\tests_tmp\ls_bc_work_!RANDOM!_!RANDOM!"
+set "_BC_TMP_BASE=%TEMP%"
+if "!_BC_TMP_BASE!"=="" set "_BC_TMP_BASE=!LIBSCRIPT_ROOT_DIR!\tests_tmp"
+set "WORK_DIR=!_BC_TMP_BASE!\ls_bc_work_!RANDOM!_!RANDOM!"
 if not exist "!WORK_DIR!" mkdir "!WORK_DIR!"
 
 goto :parse_args
@@ -140,6 +142,7 @@ if /i "!_A:~0,14!"=="--app-version=" ( set "APP_VER_OVR=!_A:~14!" & shift & goto
 if /i "!_A!"=="--out" ( set "OUT_FILE_PATH=%~2" & shift & shift & goto :parse_args )
 if /i "!_A!"=="--output" ( set "OUT_FILE_PATH=%~2" & shift & shift & goto :parse_args )
 if /i "!_A!"=="--out-file" ( set "OUT_FILE_PATH=%~2" & shift & shift & goto :parse_args )
+if /i "!_A:~0,11!"=="--out-file=" ( set "OUT_FILE_PATH=!_A:~11!" & shift & goto :parse_args )
 if /i "!_A:~0,6!"=="--out=" ( set "OUT_FILE_PATH=!_A:~6!" & shift & goto :parse_args )
 if /i "!_A:~0,9!"=="--output=" ( set "OUT_FILE_PATH=!_A:~9!" & shift & goto :parse_args )
 if /i "!_A!"=="--out-dir" ( set "OUT_DIR_PATH=%~2" & shift & shift & goto :parse_args )
@@ -220,7 +223,7 @@ if errorlevel 1 (
     exit /b 1
 )
 
-set "DF_TARGET_DIR=."
+set "DF_TARGET_DIR=!WORK_DIR!\sidecars"
 if not "!OUT_DIR_PATH!"=="" (
     set "DF_TARGET_DIR=!OUT_DIR_PATH!"
     if "!OUT_FILE_PATH!"=="" set "OUT_FILE_PATH=!OUT_DIR_PATH!\docker-compose.yml"

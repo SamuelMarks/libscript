@@ -37,22 +37,26 @@ fi
 
 TARGET="$1"
 
+SSH_CFG_TMP=''
+trap '[ -n "${SSH_CFG_TMP:-}" ] && rm -f "$SSH_CFG_TMP"' EXIT INT TERM
+
 if [ -d "$TARGET" ] && [ -f "$TARGET/Vagrantfile" ]; then
     # It's a vagrant directory
     VAGRANT_DIR="$TARGET"
     echo "[INFO] Detected Vagrant environment at $VAGRANT_DIR"
+    SSH_CFG_TMP=$(mktemp "${TMPDIR:-/tmp}/ls_vagrant_ssh.XXXXXX")
     
     # Must run vagrant ssh-config in the directory
     cd "$VAGRANT_DIR"
     export LIBSCRIPT_TEST_TARGET="${LIBSCRIPT_TEST_TARGET:-default}"
-    vagrant ssh-config > ssh_config 2>/dev/null || true
-    if [ ! -s "ssh_config" ]; then
+    vagrant ssh-config > "$SSH_CFG_TMP" 2>/dev/null || true
+    if [ ! -s "$SSH_CFG_TMP" ]; then
         echo "[ERROR] Failed to generate vagrant ssh-config. Is the machine running? LIBSCRIPT_TEST_TARGET=$LIBSCRIPT_TEST_TARGET"
         exit 1
     fi
     
     # Extract Host from config (usually default or name of machine)
-    VAGRANT_HOST=$(awk '/^Host / {print $2; exit}' ssh_config)
+    VAGRANT_HOST=$(awk '/^Host / {print $2; exit}' "$SSH_CFG_TMP")
     
     # Determine OS to set the right path
     if grep -q "windows" "Vagrantfile"; then
@@ -82,7 +86,7 @@ fi
 echo "[INFO] Syncing libscript from $REPO_ROOT to $TARGET_HOST:$TARGET_PATH..."
 
 if [ -n "${VAGRANT_DIR:-}" ]; then
-    rsync -avz -e "ssh -F $VAGRANT_DIR/ssh_config" --exclude '.git' --exclude 'build' --exclude 'tests_tmp' --exclude 'vagrant' "$REPO_ROOT/" "$TARGET_HOST:$TARGET_PATH"
+    rsync -avz -e "ssh -F $SSH_CFG_TMP" --exclude '.git' --exclude 'build' --exclude 'tests_tmp' --exclude 'vagrant' "$REPO_ROOT/" "$TARGET_HOST:$TARGET_PATH"
 else
     rsync -avz --exclude '.git' --exclude 'build' --exclude 'tests_tmp' --exclude 'vagrant' "$REPO_ROOT/" "$TARGET_HOST:$TARGET_PATH"
 fi

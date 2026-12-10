@@ -62,13 +62,19 @@ if [ "${DRIVER}" = "drm-kmod" ]; then
   fi
 fi
 
-# devfs rules for graphics and input devices (/dev/dri, /dev/input)
-cat << 'EOF' > "${SYSROOT}/etc/devfs.rules"
-[system=10]
-add path 'dri/*' mode 0666 group video
-add path 'drm/*' mode 0666 group video
-add path 'input/*' mode 0660 group video
-EOF
+# devfs rules for graphics and input devices (/dev/dri, /dev/input); merge without clobbering [localrules=10]
+if ! grep -Fq '[system=10]' "${SYSROOT}/etc/devfs.rules" 2>/dev/null; then
+  printf '[system=10]\n' >> "${SYSROOT}/etc/devfs.rules"
+fi
+for _dev_rule in \
+  "add path 'dri/*' mode 0666 group video" \
+  "add path 'drm/*' mode 0666 group video" \
+  "add path 'input/*' mode 0660 group video"
+do
+  if ! grep -Fq "$_dev_rule" "${SYSROOT}/etc/devfs.rules" 2>/dev/null; then
+    printf '%s\n' "$_dev_rule" >> "${SYSROOT}/etc/devfs.rules"
+  fi
+done
 if ! grep -q 'devfs_system_ruleset="system"' "${SYSROOT}/etc/rc.conf" 2>/dev/null; then
   printf 'devfs_system_ruleset="system"\n' >> "${SYSROOT}/etc/rc.conf"
 fi

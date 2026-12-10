@@ -63,6 +63,7 @@ set "_DEFAULT_OUT_SET=0"
 if defined pkg_type (
     if /i "%pkg_type%"=="msi" ( set "OUT_FILE=!LIBSCRIPT_ROOT_DIR!\build\packages\msi\LibScriptInstaller" & set "_DEFAULT_OUT_SET=1" )
     if /i "%pkg_type%"=="exe" ( set "OUT_FILE=!LIBSCRIPT_ROOT_DIR!\build\packages\exe\LibScriptInstaller" & set "_DEFAULT_OUT_SET=1" )
+    if /i "%pkg_type%"=="inno" ( set "OUT_FILE=!LIBSCRIPT_ROOT_DIR!\build\packages\exe\LibScriptInstaller" & set "_DEFAULT_OUT_SET=1" )
     if /i "%pkg_type%"=="innosetup" ( set "OUT_FILE=!LIBSCRIPT_ROOT_DIR!\build\packages\exe\LibScriptInstaller" & set "_DEFAULT_OUT_SET=1" )
     if /i "%pkg_type%"=="nsis" ( set "OUT_FILE=!LIBSCRIPT_ROOT_DIR!\build\packages\exe\LibScriptInstaller" & set "_DEFAULT_OUT_SET=1" )
     if /i "%pkg_type%"=="pkg" ( set "OUT_FILE=!LIBSCRIPT_ROOT_DIR!\build\packages\pkg\LibScriptInstaller" & set "_DEFAULT_OUT_SET=1" )
@@ -73,10 +74,6 @@ if defined pkg_type (
     if /i "%pkg_type%"=="txz" ( set "OUT_FILE=!LIBSCRIPT_ROOT_DIR!\build\packages\txz\LibScriptInstaller" & set "_DEFAULT_OUT_SET=1" )
     if /i "%pkg_type%"=="p5p" ( set "OUT_FILE=!LIBSCRIPT_ROOT_DIR!\build\packages\p5p\LibScriptInstaller" & set "_DEFAULT_OUT_SET=1" )
     if /i "%pkg_type%"=="ips" ( set "OUT_FILE=!LIBSCRIPT_ROOT_DIR!\build\packages\p5p\LibScriptInstaller" & set "_DEFAULT_OUT_SET=1" )
-    if not exist "!LIBSCRIPT_ROOT_DIR!\build\packages\%pkg_type%" mkdir "!LIBSCRIPT_ROOT_DIR!\build\packages\%pkg_type%" 2>nul
-    if /i "%pkg_type%"=="ips" if not exist "!LIBSCRIPT_ROOT_DIR!\build\packages\p5p" mkdir "!LIBSCRIPT_ROOT_DIR!\build\packages\p5p" 2>nul
-    if /i "%pkg_type%"=="innosetup" if not exist "!LIBSCRIPT_ROOT_DIR!\build\packages\exe" mkdir "!LIBSCRIPT_ROOT_DIR!\build\packages\exe" 2>nul
-    if /i "%pkg_type%"=="nsis" if not exist "!LIBSCRIPT_ROOT_DIR!\build\packages\exe" mkdir "!LIBSCRIPT_ROOT_DIR!\build\packages\exe" 2>nul
 )
 set "ICON_PATH="
 set "IMAGE_PATH="
@@ -318,12 +315,20 @@ goto :args_loop
 :args_done
 if not "!OUT_DIR!"=="" (
     if not exist "!OUT_DIR!" mkdir "!OUT_DIR!" 2>nul
-    if "!_OUT_EXPLICIT!"=="0" if "!_DEFAULT_OUT_SET!"=="1" (
-        set "OUT_FILE=!OUT_DIR!\LibScriptInstaller"
+    if "!_OUT_EXPLICIT!"=="0" (
+        if "!_DEFAULT_OUT_SET!"=="1" set "OUT_FILE=!OUT_DIR!\LibScriptInstaller"
+    ) else (
+        for %%O in ("!OUT_FILE!") do if "%%~nxO"=="!OUT_FILE!" set "OUT_FILE=!OUT_DIR!\!OUT_FILE!"
     )
 )
-if not "!OUT_FILE!"=="" (
-    for %%O in ("!OUT_FILE!") do if not exist "%%~dpO" mkdir "%%~dpO" 2>nul
+if not "!OUT_FILE!"=="" if not "!EMIT_SCRIPT!"=="1" (
+    for %%O in ("!OUT_FILE!") do (
+        if not "%%~nxO"=="!OUT_FILE!" (
+            set "_OUT_P=%%~dpO"
+            if "!_OUT_P:~-1!"=="\" set "_OUT_P=!_OUT_P:~0,-1!"
+            if not "!_OUT_P!"=="" if not exist "!_OUT_P!" mkdir "!_OUT_P!" 2>nul
+        )
+    )
 )
 
 if "!BUNDLE_ID!"=="" (

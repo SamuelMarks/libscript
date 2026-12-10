@@ -29,12 +29,13 @@ SCRIPT_DIR=$(cd -- "$(dirname -- "${THIS_FILE}")" && pwd)
 export DIR="${SCRIPT_DIR}"
 LIBSCRIPT_DATA_DIR="${LIBSCRIPT_DATA_DIR:-${TMPDIR:-/tmp}/libscript_data}"
 
-for LIB in "engine/common/environ.sh" "engine/common/pkg_mgr.sh" "engine/common/remote_sync.sh"; do
+for LIB in 'engine/common/environ.sh' 'engine/common/pkg_mgr.sh' 'engine/common/remote_sync.sh'; do
   SCRIPT_NAME="${LIBSCRIPT_ROOT_DIR}"'/'"${LIB}"
   export SCRIPT_NAME
   # shellcheck disable=SC1090,SC1091
   . "${SCRIPT_NAME}"
 done
+unset SCRIPT_NAME || true
 
 
 libscript_depends openssl
@@ -53,8 +54,8 @@ if [ ! -f "${CA_CONF}" ]; then
 fi
 
 for i in $NODES; do
-  if ! grep -q "\\[${i}\\]" "${CA_CONF}"; then
-    cat <<EOF >> "${CA_CONF}.tmp"
+  if ! grep -Fq "[${i}]" "${CA_CONF}"; then
+    cat <<EOF > "${CA_CONF}.tmp"
 
 [${i}]
 distinguished_name = ${i}_distinguished_name
@@ -82,6 +83,7 @@ EOF
   fi
 done
 
+mkdir -p -- "${LIBSCRIPT_DATA_DIR}"
 if [ ! -f "${LIBSCRIPT_DATA_DIR}/ca.key" ]; then
   openssl genrsa -out "${LIBSCRIPT_DATA_DIR}/ca.key" 4096
   openssl req -x509 -new -sha512 -noenc -key "${LIBSCRIPT_DATA_DIR}/ca.key" -days 3653 -config "${CA_CONF}" -out "${LIBSCRIPT_DATA_DIR}/ca.crt"

@@ -485,7 +485,7 @@ if [ "\$LAUNCH_PORTAL" = '1' ] && [ -x '${ENGINE_DEST}/synthesis/linux/launch_br
 fi
 
 # Scrub any stray credentials from 0600 install.log
-sed 's/\(PASSWORD\|SECRET\|TOKEN\|API_KEY\)=[^[:space:]]*/\1=********/g' "\$INSTALL_LOG" > "\${INSTALL_LOG}.clean" && mv "\${INSTALL_LOG}.clean" "\$INSTALL_LOG"
+sed -e 's/PASSWORD=[^[:space:]]*/PASSWORD=********/g' -e 's/SECRET=[^[:space:]]*/SECRET=********/g' -e 's/TOKEN=[^[:space:]]*/TOKEN=********/g' -e 's/API_KEY=[^[:space:]]*/API_KEY=********/g' "\$INSTALL_LOG" > "\${INSTALL_LOG}.clean" && mv "\${INSTALL_LOG}.clean" "\$INSTALL_LOG"
 chmod 0600 "\$INSTALL_LOG" 2>/dev/null || true
 exit 0
 EOF_H_POST

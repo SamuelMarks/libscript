@@ -99,7 +99,7 @@ if "%DENO_PM_INSTALL_METHOD%"=="system" ( echo System package manager does not s
 if not "%DENO_PM_RELEASES_URL%"=="" (
     call "!LIBSCRIPT_ROOT_DIR!\engine\common\pkg_mgr.cmd" :libscript_fetch_stdout "%DENO_PM_RELEASES_URL%"
 ) else (
-    git ls-remote --tags "https://github.com/rycont/pm-b310-w2-reversing-deno" 2^>nul ^| findstr /R "[0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*"
+    git ls-remote --tags "https://github.com/rycont/pm-b310-w2-reversing-deno" 2>nul | findstr /R "[0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*"
 )
 exit /b 0
 

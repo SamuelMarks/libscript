@@ -16,6 +16,7 @@
   #include <winerror.h>
   #include <msi.h>
   #include <msiquery.h>
+  #include <cstdint>
   #define LIBSCRIPT_EXPORT __declspec(dllexport)
 #else
   #include <cstdint>
@@ -71,6 +72,31 @@ LIBSCRIPT_EXPORT UINT __stdcall LibScriptExtractChildPackages(MSIHANDLE hInstall
  * @return UINT ERROR_SUCCESS on success, ERROR_INSTALL_FAILURE on failure.
  */
 LIBSCRIPT_EXPORT UINT __stdcall LibScriptExecuteTransaction(MSIHANDLE hInstall);
+
+/**
+ * @brief Returns the number of configured child packages in the default chainer table.
+ *
+ * @return UINT Count of registered child package descriptors.
+ */
+LIBSCRIPT_EXPORT UINT __stdcall LibScriptChainerCountPackages(void);
+
+/**
+ * @brief Formats the silent MSI command-line property string for a child package.
+ *
+ * Writes an empty string when toggleVal is `"0"` (explicitly deselected), otherwise
+ * combines defaultProps with `"REBOOT=ReallySuppress /qn"`.
+ *
+ * @param defaultProps Default property assignments for the child MSI (may be nullptr or empty).
+ * @param toggleVal Feature/property toggle string (`"0"` disables installation).
+ * @param outBuf Destination character buffer receiving the null-terminated command line.
+ * @param outBufSize Capacity of outBuf in bytes.
+ * @return UINT ERROR_SUCCESS on success, ERROR_INSTALL_FAILURE if outBuf is invalid or too small.
+ */
+LIBSCRIPT_EXPORT UINT __stdcall LibScriptBuildChildCommandLine(
+    const char* defaultProps,
+    const char* toggleVal,
+    char* outBuf,
+    uint32_t outBufSize);
 
 #ifdef __cplusplus
 }

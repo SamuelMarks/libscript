@@ -167,14 +167,39 @@ if exist "%LIBSCRIPT_HOME%\nodejs" ( dir /b "%LIBSCRIPT_HOME%\nodejs" )
 exit /b 0
 
 :: ## action_ls_remote
-:: Lists upstream release versions available for download.
+:: Lists upstream release versions available for download from https://nodejs.org/dist/index.json.
 :action_ls_remote
 if "%NODEJS_INSTALL_METHOD%"=="system" ( echo System package manager does not support ls-remote directly here. & exit /b 0 )
-if not "%NODEJS_RELEASES_URL%"=="" (
-    call "!LIBSCRIPT_ROOT_DIR!\engine\common\pkg_mgr.cmd" :libscript_fetch_stdout "%NODEJS_RELEASES_URL%"
-) else (
-    echo ls-remote not fully implemented natively yet.
+set "_NODE_IDX_URL=%NODEJS_RELEASES_URL%"
+if "!_NODE_IDX_URL!"=="" set "_NODE_IDX_URL=https://nodejs.org/dist/index.json"
+set "_NODE_JQ="
+where jq >nul 2>&1 && set "_NODE_JQ=jq"
+if "!_NODE_JQ!"=="" (
+    if exist "%LIBSCRIPT_HOME%\bin\jq.exe" set "_NODE_JQ=%LIBSCRIPT_HOME%\bin\jq.exe"
+    if "!_NODE_JQ!"=="" if exist "%LIBSCRIPT_HOME%\jq\default\bin\jq.exe" set "_NODE_JQ=%LIBSCRIPT_HOME%\jq\default\bin\jq.exe"
 )
+if "!_NODE_JQ!"=="" (
+    set "STACK="
+    call "!LIBSCRIPT_ROOT_DIR!\libscript.cmd" install jq latest >nul 2>&1
+    where jq >nul 2>&1 && set "_NODE_JQ=jq"
+    if "!_NODE_JQ!"=="" if exist "%LIBSCRIPT_HOME%\bin\jq.exe" set "_NODE_JQ=%LIBSCRIPT_HOME%\bin\jq.exe"
+    if "!_NODE_JQ!"=="" if exist "%LIBSCRIPT_HOME%\jq\default\bin\jq.exe" set "_NODE_JQ=%LIBSCRIPT_HOME%\jq\default\bin\jq.exe"
+)
+set "_NODE_IDX_TMP=%TEMP%\ls_node_index_!RANDOM!_!RANDOM!.json"
+call "!LIBSCRIPT_ROOT_DIR!\engine\common\pkg_mgr.cmd" :libscript_download "!_NODE_IDX_URL!" "!_NODE_IDX_TMP!" "SKIP" >nul 2>&1
+if not exist "!_NODE_IDX_TMP!" (
+    call "!LIBSCRIPT_ROOT_DIR!\engine\common\pkg_mgr.cmd" :libscript_fetch_stdout "!_NODE_IDX_URL!" > "!_NODE_IDX_TMP!" 2>nul
+)
+if exist "!_NODE_IDX_TMP!" (
+    if not "!_NODE_JQ!"=="" (
+        "!_NODE_JQ!" -r ".[].version | ltrimstr(\"v\")" "!_NODE_IDX_TMP!" 2>nul
+    ) else (
+        findstr /C:"\"version\"" "!_NODE_IDX_TMP!"
+    )
+    del /f /q "!_NODE_IDX_TMP!" >nul 2>&1
+    exit /b 0
+)
+echo 22.14.0
 exit /b 0
 
 :: ## action_use

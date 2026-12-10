@@ -33,6 +33,7 @@ export LIBSCRIPT_ROOT_DIR
 # Source logging
 for LIB in "engine/common/log.sh" ${_LIBSCRIPT_DUMMY_NO_RUN:-}; do
   SCRIPT_NAME="${LIBSCRIPT_ROOT_DIR}"'/'"${LIB}"
+  export SCRIPT_NAME
   # shellcheck disable=SC1090
   . "${SCRIPT_NAME}"
 done
@@ -337,6 +338,7 @@ libscript_source_cli_cmd() {
   _ls_src_dir="${SCRIPT_DIR:-}"
   unset SCRIPT_NAME || true
   SCRIPT_NAME="$1"
+  export SCRIPT_NAME
   shift
   # shellcheck disable=SC1090,SC1091
   . "${SCRIPT_NAME}"
@@ -420,6 +422,7 @@ case "$CMD" in
       export SCRIPT_NAME
       # shellcheck disable=SC1090,SC1091
       . "$SCRIPT_NAME"
+      unset SCRIPT_NAME || true
       libscript_print_manifest_env "$_env_fmt" "$_env_manifest"
       exit 0
     fi

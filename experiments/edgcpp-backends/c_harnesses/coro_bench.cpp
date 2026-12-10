@@ -1,6 +1,10 @@
 /**
- * @file coro_bench.cpp
- * @brief C++20 coroutine microbenchmarks: Generator throughput, HALO elision counter, and symmetric-transfer Task chain (Experiment 4 -> Table 5 Rows 4-6).
+ * ## Overview
+ * C++20 coroutine microbenchmarks measuring Generator throughput, HALO heap
+ * allocation elision counters, and symmetric-transfer Task chains (Experiment 4).
+ *
+ * ## Usage
+ * coro_bench [--mode=generator|halo|task] [--iters=<N>]
  */
 
 #include <atomic>
@@ -57,6 +61,10 @@ struct Generator {
   T value() const noexcept { return h.promise().current_value; }
 };
 
+/**
+ * ## prng_stream
+ * @brief Yields count pseudo-random 64-bit integers via C++20 co_yield for throughput benchmarking.
+ */
 static Generator<std::uint64_t> prng_stream(std::uint64_t seed, std::uint64_t count) {
   std::uint64_t x = seed ? seed : 0xCAFEBABE12345678ULL;
   for (std::uint64_t i = 0; i < count; ++i) {
@@ -67,6 +75,10 @@ static Generator<std::uint64_t> prng_stream(std::uint64_t seed, std::uint64_t co
   }
 }
 
+/**
+ * ## range_gen
+ * @brief Short-lived 5-element generator coroutine testing Heap Allocation eLision Optimization (HALO).
+ */
 static Generator<std::uint64_t> range_gen(std::uint64_t base) {
   for (std::uint64_t k = 0; k < 5ULL; ++k) {
     co_yield base + k;
@@ -100,6 +112,10 @@ struct PingPongTask {
   }
 };
 
+/**
+ * ## make_worker
+ * @brief Creates a symmetric-transfer ping-pong coroutine executing hops context switches.
+ */
 static PingPongTask make_worker(std::uint64_t hops, std::uint64_t *counter) {
   std::coroutine_handle<PingPongTask::promise_type> self;
   struct GetSelf {
@@ -118,6 +134,10 @@ static PingPongTask make_worker(std::uint64_t hops, std::uint64_t *counter) {
   }
 }
 
+/**
+ * ## main
+ * @brief Dispatches generator, HALO, or symmetric-transfer task coroutine microbenchmarks.
+ */
 int main(int argc, char **argv) {
   const char *mode = "generator";
   std::uint64_t iters = 0;

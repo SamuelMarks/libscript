@@ -8,7 +8,8 @@ Modular reverse proxy, server block, and virtual host generators used by `netctl
 - `caddy.sh`: Caddyfile block generation.
 - `nginx.sh`: Nginx server and location block management.
 - `iis.sh`: Microsoft IIS site definitions.
-- `vagrantfile.sh` / `dockerfile.sh`: Container and VM port forwarding mapping.
+- `traefik.sh`: Traefik dynamic routing YAML configuration.
+- `vagrantfile.sh`: VM port forwarding mapping.
 
 ## Configuration Options
 

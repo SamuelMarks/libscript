@@ -58,9 +58,12 @@ if "%OPENEDX_INSTALL_DIR%"=="" (
     )
 )
 
+set "CONFIG_JSON=%OPENEDX_INSTALL_DIR%\config\lms.env.json"
+
 if "%MYSQL_HOST%"=="" set "MYSQL_HOST=127.0.0.1"
 if "%MYSQL_PORT%"=="" set "MYSQL_PORT=3306"
 if "%MYSQL_USER%"=="" set "MYSQL_USER=openedx"
+if "%MYSQL_PASSWORD%"=="" set "MYSQL_PASSWORD=openedx_password"
 if "%MYSQL_DATABASE%"=="" set "MYSQL_DATABASE=openedx"
 
 if "%MONGODB_HOST%"=="" set "MONGODB_HOST=127.0.0.1"
@@ -69,6 +72,19 @@ if "%MONGODB_DATABASE%"=="" set "MONGODB_DATABASE=openedx"
 
 if "%REDIS_HOST%"=="" set "REDIS_HOST=127.0.0.1"
 if "%REDIS_PORT%"=="" set "REDIS_PORT=6379"
+
+if not "%SKIP_CONFIG%"=="1" if exist "!CONFIG_JSON!" (
+    where jq >nul 2>&1
+    if errorlevel 1 if exist "!LIBSCRIPT_ROOT_DIR!\_lib\utilities\jq\env.cmd" (
+        call "!LIBSCRIPT_ROOT_DIR!\_lib\utilities\jq\env.cmd" >nul 2>&1
+    )
+    where jq >nul 2>&1
+    if not errorlevel 1 (
+        for /f "usebackq tokens=1,* delims==" %%K in (`jq -r "(.DATABASES.default // {}) as $db | (if ($db.HOST // \"\") != \"\" then \"MYSQL_HOST=\" + ($db.HOST | tostring) else empty end), (if ($db.PORT // \"\") != \"\" then \"MYSQL_PORT=\" + ($db.PORT | tostring) else empty end), (if ($db.USER // \"\") != \"\" then \"MYSQL_USER=\" + ($db.USER | tostring) else empty end), (if ($db.PASSWORD // \"\") != \"\" then \"MYSQL_PASSWORD=\" + ($db.PASSWORD | tostring) else empty end), (if ($db.NAME // \"\") != \"\" then \"MYSQL_DATABASE=\" + ($db.NAME | tostring) else empty end)" "!CONFIG_JSON!" 2^>nul`) do (
+            if not "%%L"=="" set "%%K=%%L"
+        )
+    )
+)
 
 set "CMD=%~1"
 if "%CMD%"=="" goto show_help

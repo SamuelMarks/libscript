@@ -124,11 +124,8 @@ if /I "!AUDIT_MODE!"=="--all" (
 )
 
 :: Wave 1: Batched Prettier normalization + idempotent toolchain bootstrap
-where npx >nul 2>&1
-if not errorlevel 1 if not "%LIBSCRIPT_OFFLINE%"=="1" (
-    if /I not "!AUDIT_MODE!"=="--all" (
-        call :format_staged_batches
-    )
+if /I not "!AUDIT_MODE!"=="--all" (
+    call :format_staged_batches
 )
 
 call :ensure_shellcheck_bootstrapped
@@ -251,7 +248,11 @@ if "!_HAS_WC!"=="1" (
     )
 )
 if exist "!HOOK_REPO_ROOT!\devtools\audit\doc_coverage.cmd" (
-    >>"!_WAVE2!" echo call "!HOOK_REPO_ROOT!\devtools\audit\doc_coverage.cmd" --strict
+    if /I "!AUDIT_MODE!"=="--all" (
+        >>"!_WAVE2!" echo call "!HOOK_REPO_ROOT!\devtools\audit\doc_coverage.cmd" --strict
+    ) else (
+        >>"!_WAVE2!" echo call "!HOOK_REPO_ROOT!\devtools\audit\doc_coverage.cmd" --strict --staged
+    )
 )
 
 set "_PC_SAVED_ST=!STACK!"
@@ -274,7 +275,7 @@ if /I "!AUDIT_MODE!"=="--all" (
 ) else if "!_HAS_CHK!"=="1" (
     findstr /I /R /C:"vars\.schema\.json$" /C:"schemas[/\\]vars[/\\]" /C:"devtools[/\\]docs-gen[/\\]" /C:"README\.md$" "!_PC_CHECK!" >nul 2>&1
     if not errorlevel 1 set "_NEED_GMD=1"
-    findstr /I /R /C:"manifest\.json$" /C:"README\.md$" /C:"TODO_PLAN\.md$" /C:"update_results\." "!_PC_CHECK!" >nul 2>&1
+    findstr /I /R /C:"manifest\.json$" /C:"README\.md$" /C:"TODO_PLAN\.md$" /C:"TESTING_TODO_PLAN\.md$" /C:"update_results\." "!_PC_CHECK!" >nul 2>&1
     if not errorlevel 1 set "_NEED_UR=1"
 )
 
@@ -309,10 +310,7 @@ if "!_NEED_GMD!"=="1" (
                 echo Formatting modified README.md files...
                 set "_FMT_LOGGED=1"
             )
-            where npx >nul 2>&1
-            if not errorlevel 1 if not "%LIBSCRIPT_OFFLINE%"=="1" (
-                call npx --yes prettier --write "%%F" >nul 2>&1
-            )
+            call :run_prettier_cmd "%%F"
             git add "%%F"
         )
     )
@@ -336,10 +334,7 @@ if exist "README.md" (
         git diff --quiet -- README.md >nul 2>&1
         if errorlevel 1 (
             echo Formatting README.md...
-            where npx >nul 2>&1
-            if not errorlevel 1 if not "%LIBSCRIPT_OFFLINE%"=="1" (
-                call npx --yes prettier --write README.md >nul 2>&1
-            )
+            call :run_prettier_cmd README.md
             git add README.md
         )
     )
@@ -347,6 +342,24 @@ if exist "README.md" (
 
 rmdir /s /q "!_PC_WORK!" >nul 2>&1
 echo Pre-commit hook completed successfully.
+exit /b 0
+
+:: ## run_prettier_cmd
+:: Formats one or more files using local node_modules prettier, global prettier, or online npx fallback.
+:run_prettier_cmd
+if exist "!HOOK_REPO_ROOT!\node_modules\.bin\prettier.cmd" (
+    call "!HOOK_REPO_ROOT!\node_modules\.bin\prettier.cmd" --write %* >nul 2>&1
+    exit /b 0
+)
+where prettier >nul 2>&1
+if not errorlevel 1 (
+    call prettier --write %* >nul 2>&1
+    exit /b 0
+)
+where npx >nul 2>&1
+if not errorlevel 1 if not "%LIBSCRIPT_OFFLINE%"=="1" (
+    call npx --yes prettier --write %* >nul 2>&1
+)
 exit /b 0
 
 :: ## format_staged_batches
@@ -366,7 +379,7 @@ for /f "usebackq delims=" %%F in ("!_PC_STAGED!") do (
             set "_FMT_B=!_FMT_B! "%%F""
             set /a "_FMT_N+=1"
             if "!_FMT_N!"=="40" (
-                call npx --yes prettier --write !_FMT_B! >nul 2>&1
+                call :run_prettier_cmd !_FMT_B!
                 git add -- !_FMT_B! >nul 2>&1
                 set "_FMT_B="
                 set /a "_FMT_N=0"
@@ -375,7 +388,7 @@ for /f "usebackq delims=" %%F in ("!_PC_STAGED!") do (
     )
 )
 if not "!_FMT_N!"=="0" (
-    call npx --yes prettier --write !_FMT_B! >nul 2>&1
+    call :run_prettier_cmd !_FMT_B!
     git add -- !_FMT_B! >nul 2>&1
 )
 exit /b 0
@@ -537,6 +550,16 @@ if exist "!LIBSCRIPT_ROOT_DIR!\_lib\languages\nodejs\env.cmd" (
     set "STACK="
     call "!LIBSCRIPT_ROOT_DIR!\_lib\languages\nodejs\env.cmd" >nul 2>&1
     set "STACK=!_CSW_SAVED_ST!"
+)
+if exist "!HOOK_REPO_ROOT!\node_modules\.bin\cspell.cmd" (
+    echo Running spellcheck...
+    call "!HOOK_REPO_ROOT!\node_modules\.bin\cspell.cmd" lint --no-progress --no-summary --no-must-find-files --file-list stdin < "!_CSW_LIST!"
+    set "_CSW_RC=!ERRORLEVEL!"
+    if not "!_CSW_RC!"=="0" (
+        echo [ERROR] Spellcheck failed. Fix typos or add words to .cspell.json. 1>&2
+        exit /b 1
+    )
+    exit /b 0
 )
 where cspell >nul 2>&1
 if not errorlevel 1 (

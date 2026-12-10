@@ -41,13 +41,12 @@ export OUT_DIR=''
 _default_out_set='0'
 if [ -n "${pkg_type:-}" ]; then
   case "${pkg_type}" in
-    msi|exe|pkg|dmg|deb|rpm|apk|txz|p5p|ips|innosetup|nsis)
+    msi|exe|pkg|dmg|deb|rpm|apk|txz|p5p|ips|inno|innosetup|nsis)
       _fmt="${pkg_type}"
-      if [ "$_fmt" = 'innosetup' ] || [ "$_fmt" = 'nsis' ]; then _fmt='exe'; fi
+      if [ "$_fmt" = 'inno' ] || [ "$_fmt" = 'innosetup' ] || [ "$_fmt" = 'nsis' ]; then _fmt='exe'; fi
       if [ "$_fmt" = 'ips' ]; then _fmt='p5p'; fi
       export OUT_FILE="${LIBSCRIPT_ROOT_DIR}/build/packages/${_fmt}/LibScriptInstaller"
       _default_out_set='1'
-      mkdir -p "${LIBSCRIPT_ROOT_DIR}/build/packages/${_fmt}" 2>/dev/null || true
       ;;
   esac
 fi
@@ -77,8 +76,19 @@ export REPO_BASE_URL=''
 export CACHE_DIR=''
 export INSTALLER_PROFILE=''
 export INSTALLER_FORMAT="${pkg_type:-}"
-_host_arch=$(uname -m 2>/dev/null || printf 'x86_64')
-case "$_host_arch" in
+if [ -z "${ARCH:-}" ]; then
+  _cia_self_this="${THIS_FILE}"
+  _cia_self_dir="${SCRIPT_DIR}"
+  SCRIPT_NAME="${LIBSCRIPT_ROOT_DIR}/engine/common/os_info.sh"
+  export SCRIPT_NAME
+  # shellcheck disable=SC1090,SC1091
+  . "${SCRIPT_NAME}"
+  unset SCRIPT_NAME || true
+  THIS_FILE="${_cia_self_this}"
+  SCRIPT_DIR="${_cia_self_dir}"
+  unset _cia_self_this _cia_self_dir || true
+fi
+case "${ARCH:-x86_64}" in
   arm64|aarch64) export TARGET_ARCH='arm64' ;;
   *) export TARGET_ARCH='x64' ;;
 esac
@@ -336,9 +346,11 @@ if [ -n "${OUT_DIR:-}" ]; then
   fi
 fi
 
-if [ -n "${OUT_FILE:-}" ]; then
+if [ -n "${OUT_FILE:-}" ] && [ "${EMIT_SCRIPT:-0}" != '1' ]; then
   _out_parent=$(dirname -- "$OUT_FILE")
-  [ -z "$_out_parent" ] || mkdir -p "$_out_parent" 2>/dev/null || true
+  if [ -n "$_out_parent" ] && [ "$_out_parent" != '.' ]; then
+    mkdir -p "$_out_parent" 2>/dev/null || true
+  fi
 fi
 
 export APP_NAME APP_VERSION

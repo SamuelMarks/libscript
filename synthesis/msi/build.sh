@@ -29,7 +29,7 @@ export STACK="${STACK:-}${THIS_FILE}"':'
 SCRIPT_DIR=$(cd -- "$(dirname -- "${THIS_FILE}")" && pwd)
 : "${LIBSCRIPT_ROOT_DIR:=$(d="$SCRIPT_DIR"; while [ ! -f "$d/libscript.sh" ]; do n="${d%/*}"; [ -z "$n" ] && n="/"; [ "$d" = "$n" ] && break; d="$n"; done; printf '%s\n' "$d")}"
 
-OUT_DIR="${SCRIPT_DIR}"
+OUT_DIR="${LIBSCRIPT_BUILD_DIR:-${LIBSCRIPT_ROOT_DIR}/build/msi}"
 MODE='all'
 
 # ## show_help
@@ -74,6 +74,7 @@ if [ -d "$WIX_HOME" ]; then
 fi
 
 mkdir -p "$OUT_DIR"
+OUT_DIR=$(cd -- "$OUT_DIR" && pwd)
 
 # ## compile_wxs_pair
 # Compiles a main and payload WiX source pair into a target MSI artifact idempotently.
@@ -82,13 +83,15 @@ compile_wxs_pair() {
   _main_wxs="${SCRIPT_DIR}/${_base_name}.wxs"
   _payload_wxs="${SCRIPT_DIR}/${_base_name}_payload.wxs"
   _out_msi="${OUT_DIR}/${_base_name}.msi"
+  _main_wixobj="${OUT_DIR}/${_base_name}.wixobj"
+  _payload_wixobj="${OUT_DIR}/${_base_name}_payload.wixobj"
 
   if [ ! -f "$_main_wxs" ]; then
     printf '[INFO] Source %s not present; delegating to build_msi.sh...\n' "$_main_wxs"
     if [ "$_base_name" = "OpenEdX-Setup-Offline" ]; then
-      "${SCRIPT_DIR}/build_msi.sh" --offline --out-dir "$OUT_DIR"
+      "${SCRIPT_DIR}/build_msi.sh" --offline --out "${OUT_DIR}/${_base_name}"
     else
-      "${SCRIPT_DIR}/build_msi.sh" --online --out-dir "$OUT_DIR"
+      "${SCRIPT_DIR}/build_msi.sh" --online --out "${OUT_DIR}/${_base_name}"
     fi
     return 0
   fi
@@ -97,12 +100,12 @@ compile_wxs_pair() {
     printf '[INFO] Compiling %s via WiX candle.exe/light.exe...\n' "$_out_msi"
     (
       cd "$SCRIPT_DIR"
-      candle.exe -nologo -out "${_base_name}.wixobj" "${_base_name}.wxs"
+      candle.exe -nologo -out "$_main_wixobj" "${_base_name}.wxs"
       if [ -f "$_payload_wxs" ]; then
-        candle.exe -nologo -out "${_base_name}_payload.wixobj" "${_base_name}_payload.wxs"
-        light.exe -nologo -sval -ext WixUIExtension -out "$_out_msi" "${_base_name}.wixobj" "${_base_name}_payload.wixobj"
+        candle.exe -nologo -out "$_payload_wixobj" "${_base_name}_payload.wxs"
+        light.exe -nologo -sval -ext WixUIExtension -out "$_out_msi" "$_main_wixobj" "$_payload_wixobj"
       else
-        light.exe -nologo -sval -ext WixUIExtension -out "$_out_msi" "${_base_name}.wixobj"
+        light.exe -nologo -sval -ext WixUIExtension -out "$_out_msi" "$_main_wixobj"
       fi
     )
   elif command -v wixl >/dev/null 2>&1; then

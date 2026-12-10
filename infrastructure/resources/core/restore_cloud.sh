@@ -171,7 +171,7 @@ if [ "$IMPORT_MODE" -eq 1 ]; then
   "$CLI" node sync "$NODE" "$RG_CTX"
   "$CLI" node exec "$NODE" "$RG_CTX" "sudo rm -rf '${_IMPORT_STAGE_DIR}' && mkdir -p '${_IMPORT_STAGE_DIR}'"
   "$CLI" node upload "$NODE" "$RG_CTX" "${LOCAL_SRC}/" "${_IMPORT_STAGE_DIR}/"
-  "$CLI" node exec "$NODE" "$RG_CTX" "if [ -d '${_IMPORT_STAGE_DIR}/certs/live' ]; then sudo mkdir -p '${_RESTORE_CERT_STORE}/live' && sudo chmod -R u+w '${_RESTORE_CERT_STORE}/live' 2>/dev/null || true; sudo cp -a '${_IMPORT_STAGE_DIR}/certs/live/.' '${_RESTORE_CERT_STORE}/live/' 2>/dev/null || true; fi" >/dev/null 2>&1 || true
+  "$CLI" node exec "$NODE" "$RG_CTX" "if [ -d '${_IMPORT_STAGE_DIR}/certs/live' ]; then sudo mkdir -p '${_RESTORE_CERT_STORE}/live' && sudo chmod -R u+w '${_RESTORE_CERT_STORE}/live' 2>/dev/null || true; sudo cp -pRP '${_IMPORT_STAGE_DIR}/certs/live/.' '${_RESTORE_CERT_STORE}/live/' 2>/dev/null || true; fi" >/dev/null 2>&1 || true
   OIFS="$IFS"
   IFS="|"
   # shellcheck disable=SC2086

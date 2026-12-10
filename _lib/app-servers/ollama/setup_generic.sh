@@ -159,7 +159,8 @@ case "$ACTION" in
     if [ -n "${OLLAMA_RELEASES_URL:-}" ]; then
       libscript_fetch_stdout "${OLLAMA_RELEASES_URL}" | grep -oE 'v[0-9]+\.[0-9]+\.[0-9]+' | libscript_sort_versions | uniq || printf '%s\n' "No versions found"
     else
-      git ls-remote --tags "https://github.com/ollama/ollama" 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | libscript_sort_versions | uniq || printf '%s\n' "No versions found"
+      _ol_latest=$(libscript_resolve_github_latest "ollama/ollama" "v0.21.0" 2>/dev/null || printf 'v0.21.0')
+      printf '%s\n' "$_ol_latest"
     fi
     exit 0
     ;;
@@ -251,15 +252,36 @@ case "$ACTION" in
           OS_ARCH="${ARCH:-}"
           _actual_version="${EXACT_VERSION}"
           if [ "${_actual_version}" = "latest" ] || [ "${_actual_version}" = "" ]; then
-            _actual_version=$(libscript_resolve_github_latest "ollama/ollama" "v0.5.7")
+            _actual_version=$(libscript_resolve_github_latest "ollama/ollama" "v0.21.0")
           fi
+          case "$_actual_version" in
+            v*) ;;
+            *) _actual_version="v${_actual_version}" ;;
+          esac
           if [ "$OS_ARCH" = "aarch64" ]; then
             DL_URL="https://github.com/ollama/ollama/releases/download/${_actual_version}/ollama-linux-arm64.tgz"
+            DL_URL_ZST="https://github.com/ollama/ollama/releases/download/${_actual_version}/ollama-linux-arm64.tar.zst"
           else
             DL_URL="https://github.com/ollama/ollama/releases/download/${_actual_version}/ollama-linux-amd64.tgz"
+            DL_URL_ZST="https://github.com/ollama/ollama/releases/download/${_actual_version}/ollama-linux-amd64.tar.zst"
           fi
-          if libscript_download "$DL_URL" "$TEMP_FILE"; then
-            tar -xzf "$TEMP_FILE" -C "${TARGET_DIR}" bin/ollama 2>/dev/null || tar -xzf "$TEMP_FILE" -C "${TARGET_DIR}" || true
+          _ol_dl_ok=0
+          _ol_is_zst=0
+          if libscript_download "$DL_URL" "$TEMP_FILE" 2>/dev/null; then
+            _ol_dl_ok=1
+          elif libscript_download "$DL_URL_ZST" "$TEMP_FILE" 2>/dev/null; then
+            _ol_dl_ok=1
+            _ol_is_zst=1
+          fi
+          if [ "$_ol_dl_ok" -eq 1 ]; then
+            if [ "$_ol_is_zst" -eq 1 ]; then
+              if ! command -v zstd >/dev/null 2>&1; then
+                libscript_depends "zstd" 2>/dev/null || true
+              fi
+              tar --zstd -xf "$TEMP_FILE" -C "${TARGET_DIR}" bin/ollama 2>/dev/null || tar --zstd -xf "$TEMP_FILE" -C "${TARGET_DIR}" 2>/dev/null || (zstd -dc "$TEMP_FILE" | tar -xf - -C "${TARGET_DIR}") || true
+            else
+              tar -xzf "$TEMP_FILE" -C "${TARGET_DIR}" bin/ollama 2>/dev/null || tar -xzf "$TEMP_FILE" -C "${TARGET_DIR}" || true
+            fi
             chmod +x "${TARGET_DIR}/bin/ollama" 2>/dev/null || true
             if [ -f "/etc/alpine-release" ] && [ -x "${TARGET_DIR}/bin/ollama" ] && ! "${TARGET_DIR}/bin/ollama" --version >/dev/null 2>&1; then
               libscript_depends gcompat gcc musl-dev libstdc++ >/dev/null 2>&1 || true

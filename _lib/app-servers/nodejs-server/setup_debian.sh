@@ -47,7 +47,7 @@ if [ -z "${DEST+x}" ]; then
     DEST="$(cat "${LIBSCRIPT_DATA_DIR}/.nodejs_server_dest")"
     RAND="$(basename -- "${DEST}")"
   else
-    RAND="$(env LC_CTYPE='C' tr -cd '[:lower:]' < '/dev/urandom' | head -c 8)"
+    RAND="$(env LC_CTYPE='C' tr -cd '[:lower:]' < '/dev/urandom' | dd bs=1 count=8 2>/dev/null)"
     DEST="${LIBSCRIPT_DATA_DIR}"'/'"${RAND}"
     mkdir -p -- "${LIBSCRIPT_DATA_DIR}"
     printf '%s\n' "${DEST}" > "${LIBSCRIPT_DATA_DIR}/.nodejs_server_dest"

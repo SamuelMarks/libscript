@@ -48,18 +48,64 @@ goto :find_root
 :: ## root_found
 :: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+set "TPL_FILE="
+set "OUT_FILE="
+set "SECRETS_FILE="
+goto :parse_render_args
 
-if "%~1"=="--help" goto :help
-if "%~1"=="-h" goto :help
+:: ## parse_render_args
+:: Parses positional or named template, output, and optional secrets KV arguments.
+:parse_render_args
+if "%~1"=="" goto :render_ready
+set "_ra=%~1"
+if /i "!_ra!"=="--help" goto :help
+if /i "!_ra!"=="-h" goto :help
+if /i "!_ra!"=="--template" ( set "TPL_FILE=%~2" & shift & shift & goto :parse_render_args )
+if /i "!_ra:~0,11!"=="--template=" ( set "TPL_FILE=!_ra:~11!" & shift & goto :parse_render_args )
+if /i "!_ra!"=="--out" ( set "OUT_FILE=%~2" & shift & shift & goto :parse_render_args )
+if /i "!_ra!"=="--output" ( set "OUT_FILE=%~2" & shift & shift & goto :parse_render_args )
+if /i "!_ra:~0,6!"=="--out=" ( set "OUT_FILE=!_ra:~6!" & shift & goto :parse_render_args )
+if /i "!_ra:~0,9!"=="--output=" ( set "OUT_FILE=!_ra:~9!" & shift & goto :parse_render_args )
+if /i "!_ra!"=="--source" ( set "SECRETS_FILE=%~2" & shift & shift & goto :parse_render_args )
+if /i "!_ra!"=="--secrets" ( set "SECRETS_FILE=%~2" & shift & shift & goto :parse_render_args )
+if /i "!_ra:~0,9!"=="--source=" ( set "SECRETS_FILE=!_ra:~9!" & shift & goto :parse_render_args )
+if /i "!_ra:~0,10!"=="--secrets=" ( set "SECRETS_FILE=!_ra:~10!" & shift & goto :parse_render_args )
+if "!TPL_FILE!"=="" (
+    set "TPL_FILE=!_ra!"
+) else if "!OUT_FILE!"=="" (
+    set "OUT_FILE=!_ra!"
+) else if "!SECRETS_FILE!"=="" (
+    set "SECRETS_FILE=!_ra!"
+)
+shift
+goto :parse_render_args
 
-set "TPL_FILE=%~1"
-set "OUT_FILE=%~2"
-set "SECRETS_FILE=%~3"
-if "%TPL_FILE%"=="" goto :help_err
-if "%OUT_FILE%"=="" goto :help_err
+:: ## render_ready
+:: Validates inputs and renders either via find_replace.cmd (secrets KV) or envsubst_safe.cmd.
+:render_ready
+if "!TPL_FILE!"=="" goto :help_err
+if "!OUT_FILE!"=="" goto :help_err
 
-call "%LIBSCRIPT_ROOT_DIR%\engine\common\envsubst_safe.cmd" "%TPL_FILE%" "%OUT_FILE%"
-exit /b %errorlevel%
+for %%D in ("!OUT_FILE!") do set "_OUT_DIR=%%~dpD"
+if not "!_OUT_DIR!"=="" if not exist "!_OUT_DIR!" mkdir "!_OUT_DIR!"
+
+if not "!SECRETS_FILE!"=="" if exist "!SECRETS_FILE!" (
+    copy /y "!TPL_FILE!" "!OUT_FILE!" >nul
+    for /f "usebackq eol=# tokens=1,* delims==" %%K in ("!SECRETS_FILE!") do (
+        if not "%%~K"=="" (
+            call "!LIBSCRIPT_ROOT_DIR!\engine\common\find_replace.cmd" :find_replace "${%%~K}" "%%~L" "!OUT_FILE!" > "!OUT_FILE!.tmp"
+            if errorlevel 1 (
+                del /f /q "!OUT_FILE!.tmp" >nul 2>&1
+                exit /b 1
+            )
+            move /y "!OUT_FILE!.tmp" "!OUT_FILE!" >nul
+        )
+    )
+    exit /b 0
+)
+
+call "!LIBSCRIPT_ROOT_DIR!\engine\common\envsubst_safe.cmd" "!TPL_FILE!" "!OUT_FILE!"
+exit /b !errorlevel!
 
 :: ## help
 :: Prints usage help for render.cmd.

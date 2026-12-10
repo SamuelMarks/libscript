@@ -106,7 +106,7 @@ if [ "${UNAME:-}" = "SunOS" ] && [ "$(id -u)" -eq 0 ] && command -v lofiadm >/de
     if zpool create -f -R "$ALTROOT" -O compression=lz4 -O mountpoint=none -t "$POOL_TMP" rpool "$_zfs_slice" 2>/dev/null; then
       zfs create -o mountpoint=none "${POOL_TMP}/ROOT"
       zfs create -o mountpoint=/ "${POOL_TMP}/ROOT/illumos"
-      cp -a "${TARGET_SYSROOT}/." "${ALTROOT}/" 2>/dev/null || true
+      cp -pRP "${TARGET_SYSROOT}/." "${ALTROOT}/" 2>/dev/null || true
       zpool set "bootfs=${POOL_TMP}/ROOT/illumos" "$POOL_TMP"
       if command -v bootadm >/dev/null 2>&1; then
         bootadm update-archive -R "$ALTROOT" >/dev/null 2>&1 || true

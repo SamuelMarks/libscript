@@ -199,15 +199,17 @@ for %%A in (!ARGS!) do (
         for /d %%D in ("%REPO_ROOT%\_lib\%%A\*") do (
             set "TARGETS=!TARGETS! %%~nxD"
         )
-    ) else if exist "%REPO_ROOT%\topologies\%%A\*" (
+    ) else if exist "%REPO_ROOT%\workloads\constellations\%%A\*" (
         set "TARGETS=!TARGETS! %%A"
-    ) else if exist "%REPO_ROOT%\payloads\%%A\*" (
-        for /d %%D in ("%REPO_ROOT%\payloads\%%A\*") do (
+    ) else if exist "%REPO_ROOT%\infrastructure\clusters\%%A\*" (
+        set "TARGETS=!TARGETS! %%A"
+    ) else if exist "%REPO_ROOT%\workloads\payloads\%%A\*" (
+        for /d %%D in ("%REPO_ROOT%\workloads\payloads\%%A\*") do (
             set "TARGETS=!TARGETS! %%~nxD"
         )
     ) else (
         set "FOUND=0"
-        for /d %%C in ("%REPO_ROOT%\_lib\*" "%REPO_ROOT%\topologies" "%REPO_ROOT%\payloads\*") do (
+        for /d %%C in ("%REPO_ROOT%\_lib\*" "%REPO_ROOT%\workloads\constellations" "%REPO_ROOT%\infrastructure\clusters" "%REPO_ROOT%\workloads\payloads\*") do (
             if exist "%%C\%%A\*" (
                 set "TARGETS=!TARGETS! %%A"
                 set "FOUND=1"
@@ -346,7 +348,7 @@ for %%T in (!TARGETS!) do (
             )
             vagrant ssh --no-tty -c "powershell -Command \"cd C:\libscript; cmd.exe /c C:\libscript\libscript.cmd uninstall !TARGET_NAME! *> $null; Remove-Item -Recurse -Force '$env:USERPROFILE\.libscript\!TARGET_NAME!' -ErrorAction SilentlyContinue\"" >nul 2>&1
         ) else (
-            vagrant ssh --no-tty -c "export DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a LIBSCRIPT_ROOT_DIR=/opt/repos/libscript LIBSCRIPT_PKG_MGR='!PKG_MGR!' LIBSCRIPT_GLOBAL_INSTALL_METHOD='!INSTALL_METHOD!' LIBSCRIPT_BUILD_TOOLCHAIN='!TOOLCHAIN!'; timeout 300 /opt/repos/libscript/libscript.sh install !TARGET_NAME! !COMPONENT_VERSION! && timeout 120 /opt/repos/libscript/libscript.sh test !TARGET_NAME!" > "!STDOUT_FILE!" 2> "!STDERR_FILE!"
+            vagrant ssh --no-tty -c "export DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a LIBSCRIPT_ROOT_DIR=/opt/repos/libscript LIBSCRIPT_PKG_MGR='!PKG_MGR!' LIBSCRIPT_GLOBAL_INSTALL_METHOD='!INSTALL_METHOD!' LIBSCRIPT_BUILD_TOOLCHAIN='!TOOLCHAIN!'; _t300=''; _t120=''; if command -v timeout >/dev/null 2>&1; then _t300='timeout 300'; _t120='timeout 120'; fi; $_t300 /opt/repos/libscript/libscript.sh install !TARGET_NAME! !COMPONENT_VERSION! && $_t120 /opt/repos/libscript/libscript.sh test !TARGET_NAME!" > "!STDOUT_FILE!" 2> "!STDERR_FILE!"
             if "!errorlevel!"=="0" (
                 echo Success > "!SUCCESS_FILE!"
                 echo [OK] !TARGET_NAME! ^(!COMPONENT_VERSION!^)

@@ -27,6 +27,72 @@ esac
 export STACK="${STACK:-}${THIS_FILE}"':'
 SCRIPT_DIR=$(cd -- "$(dirname -- "${THIS_FILE}")" && pwd)
 : "${LIBSCRIPT_ROOT_DIR:=$(d="$SCRIPT_DIR"; while [ ! -f "$d/libscript.sh" ]; do n="${d%/*}"; [ -z "$n" ] && n="/"; [ "$d" = "$n" ] && break; d="$n"; done; printf '%s\n' "$d")}"
+
+if ! command -v find_components >/dev/null 2>&1; then
+  # ## find_components
+  # Lists available component names from _lib/*/*/manifest.json when invoked standalone.
+  find_components() {
+    find "${LIBSCRIPT_ROOT_DIR}/_lib" -mindepth 3 -maxdepth 3 -name 'manifest.json' 2>/dev/null | awk -F'/' '{print $(NF-1)}'
+  }
+fi
+
+: "${pkg_type:=tui}"
+export pkg_type
+
+TUI_OUT_FILE=''
+TUI_OUT_DIR=''
+_tui_pos_file=$(mktemp "${TMPDIR:-/tmp}/ls_tui_pos.XXXXXX")
+trap 'rm -f "$_tui_pos_file"' EXIT INT TERM
+
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --help|-h|'/?'|'-?')
+      printf '%s\n' 'Usage: libscript.sh package-as tui [--out <file>] [--out-file <file>] [--out-dir <dir>] [COMPONENT VERSION ...]'
+      exit 0
+      ;;
+    --out|--output|--out-file)
+      TUI_OUT_FILE="$2"
+      shift 2
+      ;;
+    --out=*|--output=*|--out-file=*)
+      TUI_OUT_FILE="${1#*=}"
+      shift
+      ;;
+    --out-dir)
+      TUI_OUT_DIR="$2"
+      shift 2
+      ;;
+    --out-dir=*)
+      TUI_OUT_DIR="${1#*=}"
+      shift
+      ;;
+    -*)
+      shift
+      ;;
+    *)
+      printf '%s\n' "$1" >> "$_tui_pos_file"
+      shift
+      ;;
+  esac
+done
+
+set --
+while IFS= read -r _tui_arg || [ -n "$_tui_arg" ]; do
+  set -- "$@" "$_tui_arg"
+done < "$_tui_pos_file"
+rm -f "$_tui_pos_file"
+
+if [ -n "$TUI_OUT_DIR" ] && [ -z "$TUI_OUT_FILE" ]; then
+  TUI_OUT_FILE="${TUI_OUT_DIR%/}/libscript-tui.sh"
+fi
+
+if [ -n "$TUI_OUT_FILE" ]; then
+  _tui_parent=$(dirname -- "$TUI_OUT_FILE")
+  [ -z "$_tui_parent" ] || mkdir -p "$_tui_parent"
+  exec 3>&1
+  exec 1> "$TUI_OUT_FILE"
+fi
+
     cat << 'EOF'
 #!/bin/sh
 set -feu
@@ -137,4 +203,8 @@ else
   printf '%s\n' "Installation cancelled."
 fi
 EOF
+if [ -n "$TUI_OUT_FILE" ]; then
+  exec 1>&3 3>&-
+  chmod +x "$TUI_OUT_FILE" 2>/dev/null || true
+fi
     exit 0

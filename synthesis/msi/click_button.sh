@@ -70,7 +70,18 @@ if command -v ydotool >/dev/null 2>&1; then
   exit 0
 fi
 
-if [ "$(uname -s 2>/dev/null || printf '')" = 'Darwin' ] && command -v osascript >/dev/null 2>&1 && pgrep -x WindowServer >/dev/null 2>&1; then
+_cb_this="$THIS_FILE"
+_cb_dir="$SCRIPT_DIR"
+SCRIPT_NAME="${LIBSCRIPT_ROOT_DIR}/engine/common/os_info.sh"
+export SCRIPT_NAME
+# shellcheck disable=SC1090,SC1091
+. "${SCRIPT_NAME}"
+unset SCRIPT_NAME || true
+THIS_FILE="$_cb_this"
+SCRIPT_DIR="$_cb_dir"
+unset _cb_this _cb_dir || true
+
+if [ "${UNAME:-}" = 'Darwin' ] && command -v osascript >/dev/null 2>&1 && pgrep -x WindowServer >/dev/null 2>&1; then
   if [ -n "$TARGET_TEXT" ]; then
     osascript -e "tell application \"System Events\" to tell process \"Installer\" to click button \"${TARGET_TEXT}\" of window 1" > "$LOG_FILE" 2>&1 || \
       osascript -e 'tell application "System Events" to key code 36' >> "$LOG_FILE" 2>&1 || true

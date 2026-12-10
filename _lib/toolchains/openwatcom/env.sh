@@ -38,7 +38,14 @@ EXACT_VERSION="${OPENWATCOM_VERSION}"
 [ "${EXACT_VERSION}" = "latest" ] && EXACT_VERSION='2.0'
 WATCOM="${OPENWATCOM_ROOT:-${LIBSCRIPT_HOME:-${HOME:-/root}/.libscript}/openwatcom/${EXACT_VERSION}}"
 export WATCOM
-export INCLUDE="${WATCOM}/h:${WATCOM}/h/nt${INCLUDE:+:${INCLUDE}}"
+for _ow_inc in "${WATCOM}/h/nt" "${WATCOM}/h"; do
+  case ":${INCLUDE:-}:" in
+    *":${_ow_inc}:"*) ;;
+    *) INCLUDE="${_ow_inc}${INCLUDE:+:${INCLUDE}}" ;;
+  esac
+done
+export INCLUDE
+unset _ow_inc || true
 
 for _ow_bin in "${WATCOM}/binosx" "${WATCOM}/binl64" "${WATCOM}/binl" "${WATCOM}/binw" "${WATCOM}/bin"; do
   if [ -d "${_ow_bin}" ]; then

@@ -209,17 +209,15 @@ if "!is_json!"=="1" (
         echo Error: !json_file! not found. 1>&2
         exit /b 1
     )
-    jq --version >nul 2>&1
-    if errorlevel 1 (
-        echo Error: jq is required to parse !json_file!. 1>&2
-        exit /b 1
-    )
+    call :ensure_jq_ready "!json_file!"
+    if errorlevel 1 exit /b 1
     if exist "!LIBSCRIPT_ROOT_DIR!\engine\common\env_printer.cmd" (
         set "STACK="
         call "!LIBSCRIPT_ROOT_DIR!\engine\common\env_printer.cmd" --hydrate "!json_file!"
     )
     if defined SERVICE_PATH set "PATH=!SERVICE_PATH!;!PATH!"
     if defined SERVICE_EXTRA_PATH set "PATH=!SERVICE_EXTRA_PATH!;!PATH!"
+    call :dedup_path
     if "!skip_hooks!"=="0" (
         if /i "!action!"=="start" (
             if "!skip_db_init!"=="0" (
@@ -235,8 +233,9 @@ if "!is_json!"=="1" (
         )
     )
     if /i not "!action!"=="uninstall" (
-        call "!LIBSCRIPT_ROOT_DIR!\engine\solver\resolve_stack.cmd" "!json_file!" > "!json_file!.resolved.json" 2>nul
-        for /f "tokens=1,2 delims=	 " %%A in ('jq -r --arg def "latest" ".selected[] | [.name, .version // $def] | @tsv" "!json_file!.resolved.json" 2^>nul') do (
+        set "_resolved_tmp=%TEMP%\libscript_resolved_!RANDOM!_!RANDOM!.json"
+        call "!LIBSCRIPT_ROOT_DIR!\engine\solver\resolve_stack.cmd" "!json_file!" > "!_resolved_tmp!" 2>nul
+        for /f "tokens=1,2 delims=	 " %%A in ('jq -r --arg def "latest" ".selected[] | [.name, .version // $def] | @tsv" "!_resolved_tmp!" 2^>nul') do (
             set "pkg=%%A"
             set "ver=%%B"
             if "!ver!"=="null" set "ver=latest"
@@ -245,7 +244,7 @@ if "!is_json!"=="1" (
                 set "STACK="
                 call "!THIS_FILE!" !action! !pkg! !ver!
                 if errorlevel 1 (
-                    if exist "!json_file!.resolved.json" del "!json_file!.resolved.json"
+                    if exist "!_resolved_tmp!" del /f /q "!_resolved_tmp!" >nul 2>&1
                     exit /b 1
                 )
             ) else if /i "!action!"=="start" (
@@ -276,7 +275,7 @@ if "!is_json!"=="1" (
                 start "" /b cmd /c call "!THIS_FILE!" !action! !pkg! !ver!
             )
         )
-        if exist "!json_file!.resolved.json" del "!json_file!.resolved.json"
+        if exist "!_resolved_tmp!" del /f /q "!_resolved_tmp!" >nul 2>&1
     )
 
     if /i "!action!"=="start" (
@@ -496,5 +495,85 @@ if "!skip_hooks!"=="0" (
             )
         )
     )
+)
+exit /b 0
+
+:: ## ensure_jq_ready
+:: Ensures jq is on PATH, bootstrapping _lib\utilities\jq if needed.
+:ensure_jq_ready
+jq --version >nul 2>&1
+if not errorlevel 1 exit /b 0
+if exist "!LIBSCRIPT_ROOT_DIR!\_lib\utilities\jq\env.cmd" (
+    set "STACK="
+    call "!LIBSCRIPT_ROOT_DIR!\_lib\utilities\jq\env.cmd"
+)
+jq --version >nul 2>&1
+if not errorlevel 1 exit /b 0
+if exist "!LIBSCRIPT_ROOT_DIR!\_lib\utilities\jq\setup.cmd" (
+    set "STACK="
+    call "!LIBSCRIPT_ROOT_DIR!\_lib\utilities\jq\setup.cmd"
+    if exist "!LIBSCRIPT_ROOT_DIR!\_lib\utilities\jq\env.cmd" (
+        set "STACK="
+        call "!LIBSCRIPT_ROOT_DIR!\_lib\utilities\jq\env.cmd"
+    )
+)
+jq --version >nul 2>&1
+if errorlevel 1 (
+    echo Error: jq is required to parse %~1. 1>&2
+    exit /b 1
+)
+exit /b 0
+
+:: ## dedup_path
+:: Deduplicates semicolon-separated entries in PATH, SERVICE_PATH, and SERVICE_EXTRA_PATH while preserving first-seen order.
+:dedup_path
+set "_DP_OUT="
+for %%P in ("!PATH:;=" "!") do (
+    set "_DP_SEG=%%~P"
+    if not "!_DP_SEG!"=="" (
+        echo ";!_DP_OUT!;" | findstr /I /C:";!_DP_SEG!;" >nul 2>&1
+        if errorlevel 1 (
+            if defined _DP_OUT (
+                set "_DP_OUT=!_DP_OUT!;!_DP_SEG!"
+            ) else (
+                set "_DP_OUT=!_DP_SEG!"
+            )
+        )
+    )
+)
+if defined _DP_OUT set "PATH=!_DP_OUT!"
+if defined SERVICE_PATH (
+    set "_DP_SVC="
+    for %%P in ("!SERVICE_PATH:;=" "!") do (
+        set "_DP_SEG=%%~P"
+        if not "!_DP_SEG!"=="" (
+            echo ";!_DP_SVC!;" | findstr /I /C:";!_DP_SEG!;" >nul 2>&1
+            if errorlevel 1 (
+                if defined _DP_SVC (
+                    set "_DP_SVC=!_DP_SVC!;!_DP_SEG!"
+                ) else (
+                    set "_DP_SVC=!_DP_SEG!"
+                )
+            )
+        )
+    )
+    if defined _DP_SVC set "SERVICE_PATH=!_DP_SVC!"
+)
+if defined SERVICE_EXTRA_PATH (
+    set "_DP_EXTRA="
+    for %%P in ("!SERVICE_EXTRA_PATH:;=" "!") do (
+        set "_DP_SEG=%%~P"
+        if not "!_DP_SEG!"=="" (
+            echo ";!_DP_EXTRA!;" | findstr /I /C:";!_DP_SEG!;" >nul 2>&1
+            if errorlevel 1 (
+                if defined _DP_EXTRA (
+                    set "_DP_EXTRA=!_DP_EXTRA!;!_DP_SEG!"
+                ) else (
+                    set "_DP_EXTRA=!_DP_SEG!"
+                )
+            )
+        )
+    )
+    if defined _DP_EXTRA set "SERVICE_EXTRA_PATH=!_DP_EXTRA!"
 )
 exit /b 0

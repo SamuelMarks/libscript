@@ -166,7 +166,7 @@ done
 GEN_SH
 chmod +x "$INSTALL_SH"
 
-cat << GEN_CMD > "$INSTALL_CMD"
+cat << GEN_CMD | awk '{ printf "%s\r\n", $0 }' > "$INSTALL_CMD"
 @echo off
 :: # install_${APP_NAME}.cmd
 ::

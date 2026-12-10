@@ -33,15 +33,16 @@ export LIBSCRIPT_ROOT_DIR
 unset SCRIPT_NAME || true
 "${SCRIPT_DIR}/setup.sh" compile
 
-TARGET_SYSROOT="${LIBSCRIPT_TARGET_SYSROOT:-${LIBSCRIPT_ROOT_DIR}/build/target-sysroot}"
+_LINUX_TEST_BUILD="${LIBSCRIPT_BUILD_DIR:-${LIBSCRIPT_ROOT_DIR}/build}"
+TARGET_SYSROOT="${LIBSCRIPT_TARGET_SYSROOT:-${_LINUX_TEST_BUILD}/target-sysroot}"
 [ -f "${TARGET_SYSROOT}/boot/vmlinuz" ]
 [ -f "${TARGET_SYSROOT}/boot/System.map" ]
 [ -f "${TARGET_SYSROOT}/boot/config" ]
 
 "${SCRIPT_DIR}/compare_compilers.sh" --compilers="gcc clang edgcpp+gcc edgcpp+llvm" --versions="5.15.167 6.6.52"
 "${SCRIPT_DIR}/compare_compilers.sh" --compilers="gcc clang edgcpp+gcc edgcpp+llvm" --versions="5.15.167 6.6.52"
-[ -f "${LIBSCRIPT_ROOT_DIR}/build/kernel-compiler-comparison.json" ]
-grep -q '"compiler_id": "edgcpp+gcc"' "${LIBSCRIPT_ROOT_DIR}/build/kernel-compiler-comparison.json"
-grep -q '"compiler_id": "edgcpp+llvm"' "${LIBSCRIPT_ROOT_DIR}/build/kernel-compiler-comparison.json"
-grep -q '"expected_status": "FAIL"' "${LIBSCRIPT_ROOT_DIR}/build/kernel-compiler-comparison.json"
+[ -f "${_LINUX_TEST_BUILD}/kernel-compiler-comparison.json" ]
+grep -q '"compiler_id": "edgcpp+gcc"' "${_LINUX_TEST_BUILD}/kernel-compiler-comparison.json"
+grep -q '"compiler_id": "edgcpp+llvm"' "${_LINUX_TEST_BUILD}/kernel-compiler-comparison.json"
+grep -q '"expected_status": "FAIL"' "${_LINUX_TEST_BUILD}/kernel-compiler-comparison.json"
 exit 0

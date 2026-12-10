@@ -37,7 +37,7 @@ if ! command -v jq >/dev/null 2>&1; then
 fi
 
 # 1. Test all AI & application payloads across K8s + Marathon-equivalent and Mesos + Marathon
-for rel_pf in "workloads/payloads/ai/vllm/payload.json" "workloads/payloads/ai/ollama/payload.json" "workloads/payloads/ai/jetstream/payload.json" "workloads/payloads/ai/gke-xpk-training/payload.json" "workloads/payloads/ai/gke-xpk-inference/payload.json" "workloads/workloads/payloads/ai/jax-tpu-multi-slice-training/payload.json" "workloads/payloads/ai/gcp-gpu-vm/payload.json" "workloads/payloads/ai/gcp-tpu-vm/payload.json"; do
+for rel_pf in "workloads/payloads/ai/vllm/payload.json" "workloads/payloads/ai/ollama/payload.json" "workloads/payloads/ai/jetstream/payload.json" "workloads/payloads/ai/gke-xpk-training/payload.json" "workloads/payloads/ai/gke-xpk-inference/payload.json" "workloads/payloads/ai/jax-tpu-multi-slice-training/payload.json" "workloads/payloads/ai/gcp-gpu-vm/payload.json" "workloads/payloads/ai/gcp-tpu-vm/payload.json"; do
   pf="${LIBSCRIPT_ROOT_DIR}/${rel_pf}"
   [ -f "$pf" ] || continue
 

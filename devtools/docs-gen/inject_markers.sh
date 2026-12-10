@@ -123,7 +123,7 @@ inject_one_readme() {
 READMES_LIST="${IM_WORK}/READMES.TXT"
 : > "$READMES_LIST"
 set +f
-for component_dir in "$ROOT_DIR"/_lib/*/* "$ROOT_DIR"/_lib/*/*/* "$ROOT_DIR"/topologies/* "$ROOT_DIR"/payloads/*/*; do
+for component_dir in "$ROOT_DIR"/_lib/*/* "$ROOT_DIR"/_lib/*/*/* "$ROOT_DIR"/workloads/constellations/* "$ROOT_DIR"/workloads/payloads/*/*; do
   if [ -d "$component_dir" ] && [ -f "$component_dir/README.md" ]; then
     printf '%s\n' "$component_dir/README.md" >> "$READMES_LIST"
   fi

@@ -69,9 +69,23 @@ if [ "$CMD" = "install-deps" ]; then
     exit 1
   fi
   export LIBSCRIPT_MANIFEST_FILE="$json_file"
+  if ! command -v jq >/dev/null 2>&1 && [ -f "${LIBSCRIPT_ROOT_DIR:-.}/_lib/utilities/jq/env.sh" ]; then
+    SCRIPT_NAME="${LIBSCRIPT_ROOT_DIR:-.}/_lib/utilities/jq/env.sh"
+    export SCRIPT_NAME
+    # shellcheck disable=SC1090,SC1091
+    . "${LIBSCRIPT_ROOT_DIR:-.}/_lib/utilities/jq/env.sh"
+    unset SCRIPT_NAME || true
+  fi
   if ! command -v jq >/dev/null 2>&1; then
     if [ -f "${LIBSCRIPT_ROOT_DIR:-.}/_lib/utilities/jq/setup.sh" ]; then
       "${LIBSCRIPT_ROOT_DIR:-.}/_lib/utilities/jq/setup.sh"
+      if [ -f "${LIBSCRIPT_ROOT_DIR:-.}/_lib/utilities/jq/env.sh" ]; then
+        SCRIPT_NAME="${LIBSCRIPT_ROOT_DIR:-.}/_lib/utilities/jq/env.sh"
+        export SCRIPT_NAME
+        # shellcheck disable=SC1090,SC1091
+        . "${LIBSCRIPT_ROOT_DIR:-.}/_lib/utilities/jq/env.sh"
+        unset SCRIPT_NAME || true
+      fi
     fi
   fi
   if ! command -v jq >/dev/null 2>&1; then
@@ -199,8 +213,10 @@ if [ "$CMD" = "install-deps" ]; then
           if [ -f "${_cat_dir}/${pkg}/env.sh" ]; then
             STACK=""
             SCRIPT_NAME="${_cat_dir}/${pkg}/env.sh"
+            export SCRIPT_NAME
             # shellcheck disable=SC1090
             . "${SCRIPT_NAME}" </dev/null || true
+            unset SCRIPT_NAME || true
           fi
         done
         unset LIBSCRIPT_VERSION || true
@@ -255,6 +271,7 @@ if [ "$CMD" = "install-deps" ]; then
   fi
   if [ -f "${LIBSCRIPT_ROOT_DIR:-.}/engine/common/python_env.sh" ]; then
     SCRIPT_NAME="${LIBSCRIPT_ROOT_DIR:-.}/engine/common/python_env.sh"
+    export SCRIPT_NAME
     # shellcheck disable=SC1090,SC1091
     . "${LIBSCRIPT_ROOT_DIR:-.}/engine/common/python_env.sh"
     unset SCRIPT_NAME || true

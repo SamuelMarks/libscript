@@ -3,7 +3,7 @@
 # Resolves workspace-pinned tool versions from `.libscript-version` and `libscript.json` without `eval`.
 #
 # ## Usage
-# ./cli/commands/resolve_env.sh [--dir=<path>] [--format=sh|cmd|ps1|json] [--write=<file>]
+# ./cli/commands/resolve_env.sh [--dir=<path>] [--format=sh|fish|cmd|ps1|json] [--write=<file>]
 
 set -feu
 
@@ -41,7 +41,7 @@ while [ $# -gt 0 ]; do
     --write=*) RESOLVE_WRITE="${1#*=}"; shift ;;
     --write) RESOLVE_WRITE="${2:-}"; shift 2 ;;
     --help|-h)
-      printf '%s\n' 'Usage: libscript.sh resolve-env [--dir=<path>] [--format=sh|cmd|ps1|json] [--write=<file>]'
+      printf '%s\n' 'Usage: libscript.sh resolve-env [--dir=<path>] [--format=sh|fish|cmd|ps1|json] [--write=<file>]'
       exit 0
       ;;
     *) shift ;;
@@ -121,15 +121,36 @@ EOF
   done
 }
 
+# ## emit_dedup_path
+# Emits an idempotent deduplicated PATH prepend statement for a single directory in sh, fish, cmd, or ps1 format.
+emit_dedup_path() {
+  _edp_fmt="$1"
+  _edp_bin="$2"
+  [ -z "$_edp_bin" ] && return 0
+  case "$_edp_fmt" in
+    cmd)
+      printf 'echo ";%%PATH%%;" | findstr /i /c:";%s;" >nul || SET "PATH=%s;%%PATH%%"\n' "$_edp_bin" "$_edp_bin"
+      ;;
+    ps1|powershell)
+      # shellcheck disable=SC2016
+      printf 'if ((";" + $env:PATH + ";") -notlike "*;%s;*") { $env:PATH = "%s;" + $env:PATH }\n' "$_edp_bin" "$_edp_bin"
+      ;;
+    fish)
+      # shellcheck disable=SC2016
+      printf 'if not contains -- "%s" $PATH\n  set -gx PATH "%s" $PATH\nend\n' "$_edp_bin" "$_edp_bin"
+      ;;
+    *)
+      # shellcheck disable=SC2016
+      printf 'case ":${PATH:-}:" in\n  *":%s:"*) ;;\n  *) export PATH="%s${PATH:+:${PATH}}" ;;\nesac\n' "$_edp_bin" "$_edp_bin"
+      ;;
+  esac
+}
+
 # ## render_resolved_env
-# Formats resolved workspace pin environment statements in sh, cmd, ps1, or json.
+# Formats resolved workspace pin environment statements in sh, fish, cmd, ps1, or json.
 render_resolved_env() {
   _rre_home="${LIBSCRIPT_HOME:-${HOME:-/root}/.libscript}"
   _rre_pins=$(collect_workspace_pins)
-  _rre_bins=''
-  if [ -d "${_rre_home}/bin" ]; then
-    _rre_bins="${_rre_home}/bin"
-  fi
 
   case "$RESOLVE_FMT" in
     json)
@@ -150,37 +171,70 @@ EOF
       ;;
     cmd)
       printf '%s\n' '@echo off'
+      emit_dedup_path 'cmd' "${_rre_home}/bin"
       if [ -n "$_rre_pins" ]; then
         while IFS='=' read -r _pk _pv; do
           [ -z "$_pk" ] && continue
           _up=$(printf '%s' "$_pk" | tr '[:lower:]-' '[:upper:]_')
-          _pkg_bin="${_rre_home}/${_pk}/${_pv}/bin"
+          _pkg_dir="${_rre_home}/${_pk}/${_pv}"
+          if [ ! -d "${_pkg_dir}/bin" ] && [ -d "${_rre_home}/${_pk}/v${_pv}/bin" ]; then
+            _pkg_dir="${_rre_home}/${_pk}/v${_pv}"
+          fi
           printf 'SET "%s_VERSION=%s"\n' "$_up" "$_pv"
-          printf 'SET "PATH=%s;%%PATH%%"\n' "$_pkg_bin"
+          emit_dedup_path 'cmd' "${_pkg_dir}/bin"
         done << EOF
 ${_rre_pins}
 EOF
       fi
-      printf 'SET "PATH=%s/bin;%%PATH%%"\n' "${_rre_home}"
       ;;
     ps1|powershell)
+      emit_dedup_path 'ps1' "${_rre_home}/bin"
       if [ -n "$_rre_pins" ]; then
         while IFS='=' read -r _pk _pv; do
           [ -z "$_pk" ] && continue
           _up=$(printf '%s' "$_pk" | tr '[:lower:]-' '[:upper:]_')
-          _pkg_bin="${_rre_home}/${_pk}/${_pv}/bin"
+          _pkg_dir="${_rre_home}/${_pk}/${_pv}"
+          if [ ! -d "${_pkg_dir}/bin" ] && [ -d "${_rre_home}/${_pk}/v${_pv}/bin" ]; then
+            _pkg_dir="${_rre_home}/${_pk}/v${_pv}"
+          fi
           # shellcheck disable=SC2016
           printf '$env:%s_VERSION = "%s"\n' "$_up" "$_pv"
-          # shellcheck disable=SC2016
-          printf '$env:PATH = "%s;" + $env:PATH\n' "$_pkg_bin"
+          emit_dedup_path 'ps1' "${_pkg_dir}/bin"
         done << EOF
 ${_rre_pins}
 EOF
       fi
-      # shellcheck disable=SC2016
-      printf '$env:PATH = "%s/bin;" + $env:PATH\n' "${_rre_home}"
+      ;;
+    fish)
+      if [ -d "${_rre_home}/bin" ]; then
+        emit_dedup_path 'fish' "${_rre_home}/bin"
+      fi
+      if [ -n "$_rre_pins" ]; then
+        while IFS='=' read -r _pk _pv; do
+          [ -z "$_pk" ] && continue
+          _up=$(printf '%s' "$_pk" | tr '[:lower:]-' '[:upper:]_')
+          _pkg_dir="${_rre_home}/${_pk}/${_pv}"
+          if [ ! -d "${_pkg_dir}/bin" ] && [ -d "${_rre_home}/${_pk}/v${_pv}/bin" ]; then
+            _pkg_dir="${_rre_home}/${_pk}/v${_pv}"
+          fi
+          printf 'set -gx %s_VERSION "%s"\n' "$_up" "$_pv"
+          if [ "$_pk" = 'nodejs' ]; then
+            printf 'set -gx NPM_CONFIG_PREFIX "%s"\n' "$_pkg_dir"
+            printf 'set -gx COREPACK_HOME "%s/corepack"\n' "$_pkg_dir"
+          elif [ "$_pk" = 'rust' ]; then
+            printf 'set -gx CARGO_HOME "%s/cargo"\n' "$_pkg_dir"
+            printf 'set -gx RUSTUP_HOME "%s/rustup"\n' "$_pkg_dir"
+          fi
+          emit_dedup_path 'fish' "${_pkg_dir}/bin"
+        done << EOF
+${_rre_pins}
+EOF
+      fi
       ;;
     *)
+      if [ -d "${_rre_home}/bin" ]; then
+        emit_dedup_path 'sh' "${_rre_home}/bin"
+      fi
       if [ -n "$_rre_pins" ]; then
         while IFS='=' read -r _pk _pv; do
           [ -z "$_pk" ] && continue
@@ -197,14 +251,10 @@ EOF
             printf 'export CARGO_HOME="%s/cargo"\n' "$_pkg_dir"
             printf 'export RUSTUP_HOME="%s/rustup"\n' "$_pkg_dir"
           fi
-          _rre_bins="${_pkg_dir}/bin${_rre_bins:+:${_rre_bins}}"
+          emit_dedup_path 'sh' "${_pkg_dir}/bin"
         done << EOF
 ${_rre_pins}
 EOF
-      fi
-      if [ -n "$_rre_bins" ]; then
-        # shellcheck disable=SC2016
-        printf 'export PATH="%s:${PATH}"\n' "$_rre_bins"
       fi
       ;;
   esac

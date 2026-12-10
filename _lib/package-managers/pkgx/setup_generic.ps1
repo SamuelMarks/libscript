@@ -43,7 +43,6 @@ if ([string]::IsNullOrEmpty($InstallMethod)) {
 }
 
 if ($Action -eq "ls") {
-    if ($InstallMethod -eq "mise") { mise ls pkgx; exit 0 }
     if ($InstallMethod -eq "asdf") { asdf list pkgx; exit 0 }
     if ($InstallMethod -eq "pkgx") { Write-Output "pkgx does not have a local list command"; exit 0 }
     if ($InstallMethod -eq "vfox") { vfox ls pkgx; exit 0 }
@@ -54,7 +53,6 @@ if ($Action -eq "ls") {
 }
 
 if ($Action -eq "ls-remote") {
-    if ($InstallMethod -eq "mise") { mise ls-remote pkgx; exit 0 }
     if ($InstallMethod -eq "asdf") { asdf list all pkgx; exit 0 }
     if ($InstallMethod -eq "pkgx") { Write-Output "pkgx does not have a local list command"; exit 0 }
     if ($InstallMethod -eq "vfox") { vfox ls all pkgx; exit 0 }
@@ -68,7 +66,6 @@ if ($Action -eq "ls-remote") {
 }
 
 if ($Action -eq "use") {
-    if ($InstallMethod -eq "mise") { mise use "pkgx@$CompVersion"; exit 0 }
     if ($InstallMethod -eq "asdf") { asdf global pkgx "$CompVersion"; exit 0 }
     if ($InstallMethod -eq "pkgx") { Write-Output "pkgx does not use explicit versions this way"; exit 0 }
     if ($InstallMethod -eq "vfox") { vfox use "pkgx@$CompVersion"; exit 0 }
@@ -109,7 +106,6 @@ if ($Action -eq "download") {
 
 if ($Action -eq "install") {
     if ($InstallMethod -eq "system") { Write-Output "System package manager installation not implemented natively in ps1 yet."; exit 0 }
-    if ($InstallMethod -eq "mise") { mise install "pkgx@$CompVersion"; exit 0 }
     if ($InstallMethod -eq "asdf") { asdf install pkgx "$CompVersion"; exit 0 }
     if ($InstallMethod -eq "pkgx") { pkgx install "pkgx@$CompVersion"; exit 0 }
     if ($InstallMethod -eq "vfox") { vfox add pkgx; vfox install "pkgx@$CompVersion"; exit 0 }

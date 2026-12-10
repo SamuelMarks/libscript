@@ -31,17 +31,19 @@ SCRIPT_DIR=$(cd -- "$(dirname -- "${THIS_FILE}")" && pwd)
 export LIBSCRIPT_ROOT_DIR
 
 # ## verify_sqlite_matrix_report
-# Runs compare_compilers.sh twice consecutively and validates the JSON report.
+# Runs compare_compilers.sh twice consecutively in an isolated build directory and validates the JSON report.
 verify_sqlite_matrix_report() {
+  _scc_tmp="$(mktemp -d "${TMPDIR:-/tmp}/libscript-scc-test.XXXXXX")"
   unset SCRIPT_NAME || true
-  "${LIBSCRIPT_ROOT_DIR}/_lib/databases/sqlite/compare_compilers.sh" --compilers="default gcc clang tcc edgcpp custom-cc"
-  "${LIBSCRIPT_ROOT_DIR}/_lib/databases/sqlite/compare_compilers.sh" --compilers="default gcc clang tcc edgcpp custom-cc"
+  LIBSCRIPT_BUILD_DIR="${_scc_tmp}/build" "${LIBSCRIPT_ROOT_DIR}/_lib/databases/sqlite/compare_compilers.sh" --compilers="default gcc clang tcc edgcpp custom-cc"
+  LIBSCRIPT_BUILD_DIR="${_scc_tmp}/build" "${LIBSCRIPT_ROOT_DIR}/_lib/databases/sqlite/compare_compilers.sh" --compilers="default gcc clang tcc edgcpp custom-cc"
 
-  _report="${LIBSCRIPT_ROOT_DIR}/build/sqlite-compiler-comparison.json"
+  _report="${_scc_tmp}/build/sqlite-compiler-comparison.json"
   [ -f "${_report}" ]
   grep -q '"all_digests_identical": true' "${_report}"
   grep -q '"compiler_id": "edgcpp"' "${_report}"
   grep -q '"compiler_id": "custom-cc"' "${_report}"
+  rm -rf "${_scc_tmp}" 2>/dev/null || true
 }
 
 verify_sqlite_matrix_report

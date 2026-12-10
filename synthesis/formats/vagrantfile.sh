@@ -43,14 +43,19 @@ if [ -z "${ARCH:-}" ]; then
   unset _vb_oi_this _vb_oi_dir || true
 fi
 
-INPUT_IMAGE="${1:-${LIBSCRIPT_ROOT_DIR}/build/output/lfs-disk.qcow2}"
-OUT_BOX="${2:-${LIBSCRIPT_ROOT_DIR}/build/images/vagrant/lfs-custom.box}"
+_VB_BUILD_DIR="${LIBSCRIPT_BUILD_DIR:-${LIBSCRIPT_ROOT_DIR}/build}"
+INPUT_IMAGE="${1:-${_VB_BUILD_DIR}/output/lfs-disk.qcow2}"
+OUT_BOX="${2:-${_VB_BUILD_DIR}/images/vagrant/lfs-custom.box}"
 PROVIDER="${3:-qemu}"
 
 case "$INPUT_IMAGE" in /*) ;; *) INPUT_IMAGE="${PWD}/${INPUT_IMAGE}" ;; esac
 case "$OUT_BOX" in /*) ;; *) OUT_BOX="${PWD}/${OUT_BOX}" ;; esac
 
-STAMPS_DIR="${LIBSCRIPT_ROOT_DIR}/build/stamps"
+if [ -n "${LIBSCRIPT_TARGET_SYSROOT:-}" ]; then
+  STAMPS_DIR="${LIBSCRIPT_TARGET_SYSROOT%/}/var/lib/libscript/stamps"
+else
+  STAMPS_DIR="${_VB_BUILD_DIR}/stamps"
+fi
 mkdir -p "$STAMPS_DIR"
 mkdir -p "$(dirname "$OUT_BOX")"
 STAMP_BOX="${STAMPS_DIR}/.stamp.export_vagrant_box"
@@ -62,7 +67,7 @@ fi
 
 # Ensure input image exists, or build intermediate if raw exists
 if [ ! -f "$INPUT_IMAGE" ]; then
-  RAW_IMG="${LIBSCRIPT_ROOT_DIR}/build/images/raw/lfs-disk.raw"
+  RAW_IMG="${_VB_BUILD_DIR}/images/raw/lfs-disk.raw"
   if [ -f "$RAW_IMG" ]; then
     printf '[INFO] Converting raw disk to qcow2 for Vagrant box packaging...\n'
     "${LIBSCRIPT_ROOT_DIR}/synthesis/formats/qcow2.sh" "$RAW_IMG" "$INPUT_IMAGE" "qcow2"
@@ -78,7 +83,7 @@ printf '[INFO] Input Image: %s\n' "$INPUT_IMAGE"
 printf '[INFO] Output Box:  %s\n' "$OUT_BOX"
 printf '[INFO] Provider:    %s\n' "$PROVIDER"
 
-BOX_TMP_DIR="${LIBSCRIPT_ROOT_DIR}/build/tmp/vagrant_box_$$"
+BOX_TMP_DIR="${_VB_BUILD_DIR}/tmp/vagrant_box_$$"
 mkdir -p "$BOX_TMP_DIR"
 trap 'rm -rf "$BOX_TMP_DIR"' EXIT INT TERM
 
@@ -137,7 +142,7 @@ cp -f "$INPUT_IMAGE" "${BOX_TMP_DIR}/box.img"
 printf '[STAGE] Compressing into .box archive...\n'
 (
   cd "$BOX_TMP_DIR"
-  tar --numeric-owner -czf "$OUT_BOX" metadata.json Vagrantfile box.img
+  tar --numeric-owner -czf "$OUT_BOX" metadata.json Vagrantfile box.img 2>/dev/null || tar -czf "$OUT_BOX" metadata.json Vagrantfile box.img
 )
 
 date -u +"%Y-%m-%dT%H:%M:%SZ" > "${STAMP_BOX}.tmp"

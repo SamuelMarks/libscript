@@ -30,25 +30,26 @@ SCRIPT_DIR=$(cd -- "$(dirname -- "${THIS_FILE}")" && pwd)
 : "${LIBSCRIPT_ROOT_DIR:=$(d="$SCRIPT_DIR"; while [ ! -f "$d/libscript.sh" ]; do n="${d%/*}"; [ -z "$n" ] && n="/"; [ "$d" = "$n" ] && break; d="$n"; done; printf '%s\n' "$d")}"
 
 if [ -f "${LIBSCRIPT_ROOT_DIR}/infrastructure/resources/core/tags.sh" ]; then
-  # shellcheck disable=SC1091
-  _ls_src_this="${THIS_FILE:-}"; _ls_src_dir="${SCRIPT_DIR:-}"
+  _aws_cli_src_this="${THIS_FILE:-}"; _aws_cli_src_dir="${SCRIPT_DIR:-}"
   SCRIPT_NAME="${LIBSCRIPT_ROOT_DIR}/infrastructure/resources/core/tags.sh"
   export SCRIPT_NAME
   # shellcheck disable=SC1090,SC1091
   . "${SCRIPT_NAME}"
   unset SCRIPT_NAME || true
-  [ -n "${_ls_src_this:-}" ] && THIS_FILE="$_ls_src_this"
-  [ -n "${_ls_src_dir:-}" ] && SCRIPT_DIR="$_ls_src_dir"
+  [ -n "${_aws_cli_src_this:-}" ] && THIS_FILE="${_aws_cli_src_this}"
+  [ -n "${_aws_cli_src_dir:-}" ] && SCRIPT_DIR="${_aws_cli_src_dir}"
+  unset _aws_cli_src_this _aws_cli_src_dir || true
 fi
 if [ -f "${LIBSCRIPT_ROOT_DIR}/engine/common/remote_sync.sh" ]; then
-  _ls_src_this="${THIS_FILE:-}"; _ls_src_dir="${SCRIPT_DIR:-}"
+  _aws_cli_src_this="${THIS_FILE:-}"; _aws_cli_src_dir="${SCRIPT_DIR:-}"
   SCRIPT_NAME="${LIBSCRIPT_ROOT_DIR}/engine/common/remote_sync.sh"
   export SCRIPT_NAME
   # shellcheck disable=SC1090,SC1091
   . "${SCRIPT_NAME}"
   unset SCRIPT_NAME || true
-  [ -n "${_ls_src_this:-}" ] && THIS_FILE="$_ls_src_this"
-  [ -n "${_ls_src_dir:-}" ] && SCRIPT_DIR="$_ls_src_dir"
+  [ -n "${_aws_cli_src_this:-}" ] && THIS_FILE="${_aws_cli_src_this}"
+  [ -n "${_aws_cli_src_dir:-}" ] && SCRIPT_DIR="${_aws_cli_src_dir}"
+  unset _aws_cli_src_this _aws_cli_src_dir || true
 fi
 
 # ## aws_resolve_vm_ip
@@ -735,12 +736,17 @@ case "$CMD" in
     ;;
   test)
     if [ -f "$SCRIPT_DIR/test.sh" ]; then
+      _aws_cli_src_this="${THIS_FILE:-}"; _aws_cli_src_dir="${SCRIPT_DIR:-}"
       SCRIPT_NAME="$SCRIPT_DIR/test.sh"
       export SCRIPT_NAME
       # shellcheck disable=SC1090
       . "$SCRIPT_NAME"
+      unset SCRIPT_NAME || true
+      [ -n "${_aws_cli_src_this:-}" ] && THIS_FILE="${_aws_cli_src_this}"
+      [ -n "${_aws_cli_src_dir:-}" ] && SCRIPT_DIR="${_aws_cli_src_dir}"
+      unset _aws_cli_src_this _aws_cli_src_dir || true
     else
-      printf "No test.sh found for aws.\n"
+      printf 'No test.sh found for aws.\n'
       exit 1
     fi
     ;;

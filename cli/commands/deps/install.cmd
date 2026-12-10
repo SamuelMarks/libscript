@@ -99,6 +99,24 @@ if not exist "!json_file!" (
 set "LIBSCRIPT_MANIFEST_FILE=!json_file!"
 jq --version >nul 2>&1
 if errorlevel 1 (
+    if exist "!LIBSCRIPT_ROOT_DIR!\_lib\utilities\jq\env.cmd" (
+        set "STACK="
+        call "!LIBSCRIPT_ROOT_DIR!\_lib\utilities\jq\env.cmd"
+    )
+)
+jq --version >nul 2>&1
+if errorlevel 1 (
+    if exist "!LIBSCRIPT_ROOT_DIR!\_lib\utilities\jq\setup.cmd" (
+        set "STACK="
+        call "!LIBSCRIPT_ROOT_DIR!\_lib\utilities\jq\setup.cmd"
+        if exist "!LIBSCRIPT_ROOT_DIR!\_lib\utilities\jq\env.cmd" (
+            set "STACK="
+            call "!LIBSCRIPT_ROOT_DIR!\_lib\utilities\jq\env.cmd"
+        )
+    )
+)
+jq --version >nul 2>&1
+if errorlevel 1 (
     echo Error: jq is required to parse !json_file!. 1>&2
     exit /b 1
 )
@@ -153,13 +171,22 @@ if exist "!LIBSCRIPT_ROOT_DIR!\traits\storage\mount.cmd" (
 
 call "!LIBSCRIPT_ROOT_DIR!\engine\hooks\run_hooks.cmd" "!json_file!" "pre_install"
 
-call "!LIBSCRIPT_ROOT_DIR!\engine\solver\resolve_stack.cmd" "!json_file!" > "!json_file!.resolved.json" 2>nul
+set "_RESOLVED_TEMP_DIR=%TEMP%"
+if "!_RESOLVED_TEMP_DIR!"=="" set "_RESOLVED_TEMP_DIR=%TMP%"
+if "!_RESOLVED_TEMP_DIR!"=="" set "_RESOLVED_TEMP_DIR=!LIBSCRIPT_ROOT_DIR!\tmp"
+if not exist "!_RESOLVED_TEMP_DIR!" mkdir "!_RESOLVED_TEMP_DIR!"
+set "_RESOLVED_JSON=!_RESOLVED_TEMP_DIR!\libscript_resolved_!RANDOM!_!RANDOM!.json"
+call "!LIBSCRIPT_ROOT_DIR!\engine\solver\resolve_stack.cmd" "!json_file!" > "!_RESOLVED_JSON!" 2>nul
+if errorlevel 1 (
+    if exist "!_RESOLVED_JSON!" del /f /q "!_RESOLVED_JSON!" >nul 2>&1
+    exit /b 1
+)
 REM Parallel Download Phase
 echo Checking and downloading missing dependencies in parallel...
-set "_DL_LOCK_DIR=%TEMP%\libscript_dl_%RANDOM%"
+set "_DL_LOCK_DIR=!_RESOLVED_TEMP_DIR!\libscript_dl_!RANDOM!"
 if not exist "!_DL_LOCK_DIR!" mkdir "!_DL_LOCK_DIR!"
 set /a _DL_COUNT=0
-for /f "tokens=1,2,3" %%a in ('jq -r --arg def "latest" --arg empty "" ".selected[] | [.name, (.version // $def), (.override // $empty)] | @tsv" "!json_file!.resolved.json" 2^>nul') do (
+for /f "tokens=1,2,3" %%a in ('jq -r --arg def "latest" --arg empty "" ".selected[] | [.name, (.version // $def), (.override // $empty)] | @tsv" "!_RESOLVED_JSON!" 2^>nul') do (
     set "_dl_skip=0"
     if not "%%c"=="" (
         if not "%%c"=="null" set "_dl_skip=1"
@@ -199,44 +226,51 @@ if exist "!_DL_LOCK_DIR!" rmdir /s /q "!_DL_LOCK_DIR!" 2>nul
 
 REM Serial Reuse-Else-Create Install Phase
 echo Resolving dependencies ^(reuse-else-create^)...
-for /f "tokens=1,2,3" %%a in ('jq -r --arg def "latest" --arg empty "" ".selected[] | [.name, (.version // $def), (.override // $empty)] | @tsv" "!json_file!.resolved.json" 2^>nul') do (
-    set "has_override=0"
-    if not "%%c"=="" (
-        if not "%%c"=="null" set "has_override=1"
-    )
-    if "!has_override!"=="1" (
-        echo Skipping installation of %%a ^(override provided: %%c^)
-    ) else (
-        set "_dep_reused=0"
-        if "!force_reinstall!"=="0" (
-            if exist "!LIBSCRIPT_ROOT_DIR!\engine\common\versioning.cmd" (
-                set "STACK="
-                call "!LIBSCRIPT_ROOT_DIR!\engine\common\versioning.cmd" :libscript_check_installed_version "%%a" "%%b" >nul 2>&1
-                if not errorlevel 1 set "_dep_reused=1"
+set "_DEP_INSTALL_FAILED=0"
+for /f "tokens=1,2,3" %%a in ('jq -r --arg def "latest" --arg empty "" ".selected[] | [.name, (.version // $def), (.override // $empty)] | @tsv" "!_RESOLVED_JSON!" 2^>nul') do (
+    if "!_DEP_INSTALL_FAILED!"=="0" (
+        set "has_override=0"
+        if not "%%c"=="" (
+            if not "%%c"=="null" set "has_override=1"
+        )
+        if "!has_override!"=="1" (
+            echo Skipping installation of %%a ^(override provided: %%c^)
+        ) else (
+            set "_dep_reused=0"
+            if "!force_reinstall!"=="0" (
+                if exist "!LIBSCRIPT_ROOT_DIR!\engine\common\versioning.cmd" (
+                    set "STACK="
+                    call "!LIBSCRIPT_ROOT_DIR!\engine\common\versioning.cmd" :libscript_check_installed_version "%%a" "%%b" >nul 2>&1
+                    if not errorlevel 1 set "_dep_reused=1"
+                )
+            )
+            if "!_dep_reused!"=="1" (
+                echo [REUSE] Dependency '%%a' ^(%%b^) is already installed; reusing existing installation.
+            ) else (
+                echo [CREATE] Installing missing dependency '%%a' ^(%%b^)...
+                call "!LIBSCRIPT_ROOT_DIR!\libscript.cmd" install "%%a" "%%b"
+                if errorlevel 1 set "_DEP_INSTALL_FAILED=1"
             )
         )
-        if "!_dep_reused!"=="1" (
-            echo [REUSE] Dependency '%%a' ^(%%b^) is already installed; reusing existing installation.
-        ) else (
-            echo [CREATE] Installing missing dependency '%%a' ^(%%b^)...
-            call "!LIBSCRIPT_ROOT_DIR!\libscript.cmd" install "%%a" "%%b"
-        )
-    )
-    for /d %%C in ("!LIBSCRIPT_ROOT_DIR!\_lib\*") do (
-        if exist "%%C\%%a\env.cmd" (
-            set "STACK="
-            set "LIBSCRIPT_VERSION=%%b"
-            set "_pkg_up=%%a"
-            set "_pkg_up=!_pkg_up:-=_!"
-            for %%U in (A B C D E F G H I J K L M N O P Q R S T U V W X Y Z) do set "_pkg_up=!_pkg_up:%%U=%%U!"
-            set "!_pkg_up!_VERSION=%%b"
-            call "%%C\%%a\env.cmd"
-            set "LIBSCRIPT_VERSION="
+        if "!_DEP_INSTALL_FAILED!"=="0" (
+            for /d %%C in ("!LIBSCRIPT_ROOT_DIR!\_lib\*") do (
+                if exist "%%C\%%a\env.cmd" (
+                    set "STACK="
+                    set "LIBSCRIPT_VERSION=%%b"
+                    set "_pkg_up=%%a"
+                    set "_pkg_up=!_pkg_up:-=_!"
+                    for %%U in (A B C D E F G H I J K L M N O P Q R S T U V W X Y Z) do set "_pkg_up=!_pkg_up:%%U=%%U!"
+                    set "!_pkg_up!_VERSION=%%b"
+                    call "%%C\%%a\env.cmd"
+                    set "LIBSCRIPT_VERSION="
+                )
+            )
         )
     )
 )
 set "LIBSCRIPT_VERSION="
-if exist "!json_file!.resolved.json" del "!json_file!.resolved.json"
+if exist "!_RESOLVED_JSON!" del /f /q "!_RESOLVED_JSON!" >nul 2>&1
+if "!_DEP_INSTALL_FAILED!"=="1" exit /b 1
 
 if exist "!LIBSCRIPT_ROOT_DIR!\engine\common\env_printer.cmd" (
     set "STACK="
