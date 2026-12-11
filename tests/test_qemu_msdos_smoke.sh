@@ -283,6 +283,11 @@ EOF_BAT_FIX
 BAT_OUT=$("${WINCMD_BIN}" "${TEST_WORK}/FIXTURE.CMD")
 [ "${BAT_OUT}" = '[DOS32A] freebsd\usr\bin [~3,1]' ] || fail_smoke "Unexpected wincmd output: ${BAT_OUT}"
 
+printf 'alpha beta\tgamma\n' > "${TEST_WORK}/DELIM.TXT"
+printf '@echo off\r\nsetlocal EnableDelayedExpansion\r\nfor /f "tokens=1* delims= \t" %%%%A in ("%s/DELIM.TXT") do set "BAD_TOK=%%%%A"\r\nfor /f "tokens=1*" %%%%A in ("%s/DELIM.TXT") do set "GOOD_TOK=%%%%A"\r\necho [!BAD_TOK!] [!GOOD_TOK!]\r\n' "${TEST_WORK}" "${TEST_WORK}" > "${TEST_WORK}/DELIMS.CMD"
+DELIM_OUT=$("${WINCMD_BIN}" "${TEST_WORK}/DELIMS.CMD")
+[ "${DELIM_OUT}" = "$(printf '[alpha beta\tgamma] [alpha]')" ] || fail_smoke "Unexpected wincmd FOR /F delims= parity output: ${DELIM_OUT}"
+
 for _v83_ok in 'bin' 'BINOWNER' '1_8_2' 'jq.exe' 'RECEIPT.JSN' 'ACTIVE.VER' 'README.'; do
   check_83_leaf "${_v83_ok}" "${_v83_ok}" || fail_smoke "POSIX check_83_leaf rejected valid 8.3 leaf: ${_v83_ok}"
   env STACK='' LIBSCRIPT_ROOT_DIR="${LIBSCRIPT_ROOT_DIR}" "${WINCMD_BIN}" "${LIBSCRIPT_ROOT_DIR}/tests/test_qemu_msdos_smoke.cmd" --check-83-leaf "${_v83_ok}" "${_v83_ok}" || fail_smoke "Batch :check_83_leaf rejected valid 8.3 leaf: ${_v83_ok}"

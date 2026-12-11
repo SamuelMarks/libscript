@@ -484,6 +484,9 @@ function Audit-File {
             if ($bLine -notmatch '(?i)^\s*(::|rem(\s|$)|echo([\s.]|$))' -and $bLine -notmatch '(?i)(^|[\s(&])for\s+/f\s' -and $bLine -notmatch '(?i)findstr\s+.*\/c:' -and $bLine.Contains('2^>nul ^|')) {
                 Log-Violation -File $FilePath -Rule "BATCH_ESCAPED_PIPE" -Details "Escaped redirection/pipe (2^>nul ^|) outside FOR /F at line $lineIdx passes literal arguments to command."
             }
+            if ($bLine -notmatch '(?i)^\s*(::|rem(\s|$)|echo([\s.]|$))' -and $bLine -match '(?i)(^|[\s(&])for\s+/f\s+"[^"]*delims=[^"]* [^"]+"') {
+                Log-Violation -File $FilePath -Rule "BATCH_FOR_F_SPACE_DELIM" -Details "FOR /F delims= contains non-trailing space at line $lineIdx (cmd.exe terminates delims= at space unless space is final option character)."
+            }
             if ($bLine -notmatch '(?i)^\s*(::|rem(\s|$)|echo([\s.]|$))' -and $bLine -match '(?i)(^|[\s&(])(call\s+)?(mise(\.exe)?\s+(install|use|x|exec)|fnm(\.exe)?\s+(install|use|exec))(\s|$)' -and $FilePath -notmatch '(devtools|tests)[\\/]') {
                 Log-Violation -File $FilePath -Rule "DISALLOWED_VERSION_MANAGER" -Details "Disallowed mise/fnm invocation found in batch script at line $lineIdx."
             }

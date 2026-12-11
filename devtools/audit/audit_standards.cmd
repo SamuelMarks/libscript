@@ -259,5 +259,44 @@ if not errorlevel 1 (
     echo [STANDARDS VIOLATION] [DISALLOWED_VERSION_MANAGER] !_NBF!: Disallowed mise/fnm invocation found. >&2
     set /a _NB_ERR+=1
 )
+findstr /I /R /C:"for[ ][ ]*/f[ ].*delims=" "!_NBF_PATH!" > "!_NB_TMP1!" 2>nul
+findstr /V /I /R /C:"^[ ]*::" /C:"^[ ]*rem " /C:"^[ ]*echo " "!_NB_TMP1!" > "!_NB_TMP2!" 2>nul
+set "_NB_BAD_DELIM=0"
+set _NB_PAIR=""
+set "_NB_DQ=!_NB_PAIR:~0,1!"
+for /f "usebackq delims=" %%L in ("!_NB_TMP2!") do (
+    set "_NB_LINE=%%L"
+    call :check_nb_for_f_delim
+)
+if "!_NB_BAD_DELIM!"=="1" (
+    echo [STANDARDS VIOLATION] [BATCH_FOR_F_SPACE_DELIM] !_NBF!: FOR /F delims= contains non-trailing space. >&2
+    set /a _NB_ERR+=1
+)
 del /f /q "!_NB_TMP1!" "!_NB_TMP2!" >nul 2>&1
 exit /b 0
+
+:: ## check_nb_for_f_delim
+:: Checks a single FOR /F line in _NB_LINE for a non-trailing space inside delims=.
+:check_nb_for_f_delim
+set "_NBD=!_NB_LINE:*delims=!"
+if "!_NBD!"=="!_NB_LINE!" exit /b 0
+if not "!_NBD:~0,1!"=="=" exit /b 0
+set "_NBD=!_NBD:~1!"
+set "_NB_SEEN_SP=0"
+goto :nb_delim_scan
+
+:: ## nb_delim_scan
+:: Scans characters after delims= up to the closing double quote of the FOR /F option string.
+:nb_delim_scan
+if "!_NBD!"=="" exit /b 0
+set "_NBC=!_NBD:~0,1!"
+set "_NBD=!_NBD:~1!"
+set "_NBC_NOQ=!_NBC!"
+for /f "delims=" %%Q in ("!_NB_DQ!") do set "_NBC_NOQ=!_NBC:%%Q=!"
+if "!_NBC_NOQ!"=="" exit /b 0
+if "!_NB_SEEN_SP!"=="1" (
+    set "_NB_BAD_DELIM=1"
+    exit /b 0
+)
+if "!_NBC!"==" " set "_NB_SEEN_SP=1"
+goto :nb_delim_scan

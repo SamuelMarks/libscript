@@ -212,6 +212,33 @@ if "!_HAS_STD_RUNNER!"=="1" (
         rmdir /s /q "!TEST_WORK!" 2>nul
         exit /b 1
     )
+    call :write_bad_for_f_delim_fixture "!TEST_WORK!\tmp\bad_for_f_delim"
+    set "STACK="
+    call "!LIBSCRIPT_ROOT_DIR!\devtools\audit\audit_standards.cmd" "!TEST_WORK!\tmp\bad_for_f_delim.cmd" > "!TEST_WORK!\std_out_4.txt" 2>&1
+    findstr /C:"BATCH_FOR_F_SPACE_DELIM" "!TEST_WORK!\std_out_4.txt" >nul 2>&1
+    if errorlevel 1 (
+        echo [FAIL] audit_standards.cmd did not report BATCH_FOR_F_SPACE_DELIM for tmp\bad_for_f_delim.cmd 1>&2
+        type "!TEST_WORK!\std_out_4.txt" 1>&2
+        rmdir /s /q "!TEST_WORK!" 2>nul
+        exit /b 1
+    )
+    findstr /C:"1 standards violation(s) found." "!TEST_WORK!\std_out_4.txt" >nul 2>&1
+    if errorlevel 1 (
+        echo [FAIL] Expected exactly 1 standards violation for tmp\bad_for_f_delim.cmd 1>&2
+        type "!TEST_WORK!\std_out_4.txt" 1>&2
+        rmdir /s /q "!TEST_WORK!" 2>nul
+        exit /b 1
+    )
+)
+
+set "STACK="
+call "!LIBSCRIPT_ROOT_DIR!\libscript.cmd" config variant --help > "!TEST_WORK!\cfg_var_help.txt" 2>&1
+findstr /I /C:"Usage:" "!TEST_WORK!\cfg_var_help.txt" >nul 2>&1
+if errorlevel 1 (
+    echo [FAIL] libscript.cmd config variant --help failed to forward variant arguments 1>&2
+    type "!TEST_WORK!\cfg_var_help.txt" 1>&2
+    rmdir /s /q "!TEST_WORK!" 2>nul
+    exit /b 1
 )
 
 rmdir /s /q "!TEST_WORK!" 2>nul
@@ -272,6 +299,34 @@ set "_DC=^^"
 >> "!_WQB_CMD!" echo set "STACK=%%STACK%%:^!THIS_FILE^!:"
 >> "!_WQB_CMD!" echo echo "!_DC!^!STAGE_DIR!_DC!^!"
 >> "!_WQB_CMD!" echo exit /b 0
+exit /b 0
+
+:: ## write_bad_for_f_delim_fixture
+:: Writes a .cmd/.sh fixture pair containing FOR /F with a non-trailing space inside delims=.
+:write_bad_for_f_delim_fixture
+set "_WFD_SH=%~1.sh"
+set "_WFD_CMD=%~1.cmd"
+set "_WFD_OPT=tokens=1* delims= 	"
+> "!_WFD_SH!" echo #^^!/bin/sh
+>> "!_WFD_SH!" echo # ## Overview
+>> "!_WFD_SH!" echo # Fixture companion script.
+>> "!_WFD_SH!" echo # ## Usage
+>> "!_WFD_SH!" echo # ./bad_for_f_delim.sh
+>> "!_WFD_SH!" echo exit 0
+> "!_WFD_CMD!" echo @echo off
+>> "!_WFD_CMD!" echo :: ## Overview
+>> "!_WFD_CMD!" echo :: Fixture batch script.
+>> "!_WFD_CMD!" echo :: ## Usage
+>> "!_WFD_CMD!" echo :: bad_for_f_delim.cmd
+>> "!_WFD_CMD!" echo setlocal EnableDelayedExpansion
+>> "!_WFD_CMD!" echo set "THIS_FILE=%%~f0"
+>> "!_WFD_CMD!" echo if defined STACK (
+>> "!_WFD_CMD!" echo     echo "^!STACK^!" ^| findstr /I /C:":^!THIS_FILE^!:" ^>nul 2^>^&1
+>> "!_WFD_CMD!" echo     if not errorlevel 1 exit /b 0
+>> "!_WFD_CMD!" echo )
+>> "!_WFD_CMD!" echo set "STACK=%%STACK%%:^!THIS_FILE^!:"
+>> "!_WFD_CMD!" echo for /f "!_WFD_OPT!" %%%%I in ("a b") do echo %%%%I
+>> "!_WFD_CMD!" echo exit /b 0
 exit /b 0
 
 :: ## pack_zip_dir

@@ -63,7 +63,7 @@ set "_VARIANT_ARGS=%*"
 
 if /i "%~1"=="config" (
     set "_VARIANT_ARGS="
-    for /f "tokens=1* delims= 	" %%I in ("%*") do set "_VARIANT_ARGS=%%J"
+    for /f "tokens=1*" %%I in ("!_ORIG_ARGS!") do set "_VARIANT_ARGS=%%J"
     shift
 )
 if /i "%~1"=="variant" (

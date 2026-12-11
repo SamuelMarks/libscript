@@ -243,5 +243,31 @@ case "${_qb_out}" in
   *) fail_test "audit_standards.sh did not report exclusively BATCH_QUOTED_DOUBLE_CARET_BANG for ${_qb_cmd}: ${_qb_out}" ;;
 esac
 
+_sd_cmd="${TEST_WORK}/tmp/bad_for_f_delim.cmd"
+_sd_sh="${TEST_WORK}/tmp/bad_for_f_delim.sh"
+cat <<'EOF_SD_SH' > "${_sd_sh}"
+#!/bin/sh
+# ## Overview
+# Fixture companion script.
+# ## Usage
+# ./bad_for_f_delim.sh
+set -feu
+if [ "${SCRIPT_NAME-}" ]; then THIS_FILE="${SCRIPT_NAME}"; else THIS_FILE="${0}"; fi
+case "${STACK+x}" in *':'"${THIS_FILE}"':'*) exit 0 ;; esac
+export STACK="${STACK:-}${THIS_FILE}"':'
+EOF_SD_SH
+printf '@echo off\r\n:: ## Overview\r\n:: Fixture batch script.\r\n:: ## Usage\r\n:: bad_for_f_delim.cmd\r\nsetlocal EnableDelayedExpansion\r\nset "THIS_FILE=%%~f0"\r\nif defined STACK (\r\n    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1\r\n    if not errorlevel 1 exit /b 0\r\n)\r\nset "STACK=%%STACK%%:!THIS_FILE!:"\r\nfor /f "tokens=1* delims= \t" %%%%I in ("a b") do echo %%%%I\r\nexit /b 0\r\n' > "${_sd_cmd}"
+_sd_out=$(STACK='' "$LIBSCRIPT_ROOT_DIR/devtools/audit/audit_standards.sh" "${_sd_cmd}" 2>&1 || true)
+case "${_sd_out}" in
+  *BATCH_FOR_F_SPACE_DELIM*'1 standards violation(s) found.'*) ;;
+  *) fail_test "audit_standards.sh did not report exclusively BATCH_FOR_F_SPACE_DELIM for ${_sd_cmd}: ${_sd_out}" ;;
+esac
+
+_cv_out=$(STACK='' "$LIBSCRIPT_ROOT_DIR/libscript.sh" config variant --help 2>&1 || true)
+case "${_cv_out}" in
+  *Usage:*variant*) ;;
+  *) fail_test "libscript.sh config variant --help did not forward variant arguments: ${_cv_out}" ;;
+esac
+
 printf '%s\n' '[PASS] All 7 Windows native & MS-DOS component-level package managers verified.'
 exit 0

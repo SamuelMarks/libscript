@@ -470,6 +470,15 @@ static void expand_line(Interp *st, const char *src, char *dst, size_t cap,
         i += 2;
         continue;
       }
+      if (delim == '%' && for_var != '\0' && src[i + 1] == for_var) {
+        size_t fl = strlen(for_val);
+        if (o + fl >= cap)
+          fl = cap - o - 1;
+        memcpy(dst + o, for_val, fl);
+        o += fl;
+        i += 2;
+        continue;
+      }
       if (delim == '%' && src[i + 1] == '*') {
         int a;
         for (a = 1; a < st->argc; a++) {
@@ -1231,8 +1240,17 @@ static int exec_single_command(Interp *st, char **lines, int line_count,
         rp = next_token(rp, opt_tok, sizeof(opt_tok));
         strip_quotes(opt_tok, opt_clean, sizeof(opt_clean));
         dp = strstr(opt_clean, "delims=");
-        if (dp)
-          str_copy(delims, sizeof(delims), dp + 7);
+        if (dp) {
+          const char *ds = dp + 7;
+          size_t di = 0;
+          while (*ds && *ds != ' ' && di + 1 < sizeof(delims)) {
+            delims[di++] = *ds++;
+          }
+          if (*ds == ' ' && ds[1] == '\0' && di + 1 < sizeof(delims)) {
+            delims[di++] = *ds++;
+          }
+          delims[di] = '\0';
+        }
       }
       rp = next_token(rp, vtok, sizeof(vtok));
       lparen = strchr(rp, '(');

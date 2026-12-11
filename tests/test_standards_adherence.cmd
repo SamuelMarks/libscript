@@ -122,8 +122,10 @@ findstr /C:"_lib/(_common" /C:"web-apps/.*/" /C:"orchestration/distro/" "!LIBSCR
 if not errorlevel 1 ( echo [FAIL] Stale 5-tier allowlist regex found in audit_standards.ps1 1>&2 & goto :cleanup_fail )
 findstr /C:"engine/common/(pkg_mgr|daemonize)" "!LIBSCRIPT_ROOT_DIR!!_BS!devtools!_BS!audit!_BS!audit_standards.ps1" >nul 2>&1
 if errorlevel 1 ( echo [FAIL] Missing engine/common allowlist in audit_standards.ps1 1>&2 & goto :cleanup_fail )
+findstr /C:"workloads/schedulers/" "!LIBSCRIPT_ROOT_DIR!!_BS!devtools!_BS!audit!_BS!audit_standards.ps1" >nul 2>&1
+if errorlevel 1 ( echo [FAIL] Missing workloads/schedulers allowlist in audit_standards.ps1 1>&2 & goto :cleanup_fail )
 findstr /C:"workloads/services/" "!LIBSCRIPT_ROOT_DIR!!_BS!devtools!_BS!audit!_BS!audit_standards.ps1" >nul 2>&1
-if errorlevel 1 ( echo [FAIL] Missing workloads/services allowlist in audit_standards.ps1 1>&2 & goto :cleanup_fail )
+if not errorlevel 1 ( echo [FAIL] Unexpected workloads/services RAW_PRIV_ESCALATION allowlist in audit_standards.ps1 1>&2 & goto :cleanup_fail )
 findstr /C:"synthesis\msi\/" "!LIBSCRIPT_ROOT_DIR!!_BS!synthesis!_BS!msi!_BS!harvest_payload.cmd" >nul 2>&1
 if not errorlevel 1 ( echo [FAIL] Malformed gawk \m escape found in harvest_payload.cmd 1>&2 & goto :cleanup_fail )
 

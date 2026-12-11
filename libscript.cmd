@@ -677,7 +677,7 @@ set "_NCT_NOQ=!_NCT_REST!"
 for /f "delims=" %%Q in ("!_NCT_DQ!") do set "_NCT_NOQ=!_NCT_REST:%%Q=!"
 if "!_NCT_NOQ!"=="!_NCT_REST!" (
     set "_NCT_AFTER="
-    for /f "tokens=1* delims= 	" %%I in ("!_NCT_REST!") do (
+    for /f "tokens=1*" %%I in ("!_NCT_REST!") do (
         set "_NCT_RAW=%%I"
         set "_NCT_VAL=%%I"
         set "_NCT_AFTER=%%J"
@@ -789,7 +789,7 @@ for /d %%C in ("!SCRIPT_DIR!\_lib\*") do (
                 set "target=%%D"
                 goto run_target
             )
-            echo "!cname!" | findstr /i "!action_pkg!" >nul 2>&1
+            echo "!cname!" | findstr /i /c:"!action_pkg!" >nul 2>&1
             if not errorlevel 1 (
                 set /a match_count+=1
                 set "last_match=%%D"
@@ -813,7 +813,7 @@ for /d %%C in ("!SCRIPT_DIR!\_lib\*") do (
     for /d %%D in ("%%C\*") do (
         if exist "%%D\cli.cmd" (
             set "cname=%%~nxD"
-            echo "!cname!" | findstr /i "!action_pkg!" >nul 2>&1
+            echo "!cname!" | findstr /i /c:"!action_pkg!" >nul 2>&1
             if not errorlevel 1 (
                 echo   %%~nxC\!cname! >&2
             )
