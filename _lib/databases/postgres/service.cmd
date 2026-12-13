@@ -1,15 +1,15 @@
 @echo off
-:: # service.cmd
-:: ## Overview
-:: Manages background service lifecycle operations (start, stop, status, configure, override-env) and persistent POSTGRES_DATA_DIR / PGDATA configuration for the postgres component on Windows.
-:: ## Usage
-:: service.cmd [action]
+REM # service.cmd
+REM ## Overview
+REM Manages background service lifecycle operations (start, stop, status, configure, override-env) and persistent POSTGRES_DATA_DIR / PGDATA configuration for the postgres component on Windows.
+REM ## Usage
+REM service.cmd [action]
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -26,8 +26,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -38,16 +38,18 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!ACTION!"=="" set "ACTION="
+if "!LIBSCRIPT_SERVICE_NAME!"=="" set "LIBSCRIPT_SERVICE_NAME="
 
 set "STACK="
 call "!SCRIPT_DIR!\env.cmd"
@@ -72,8 +74,8 @@ if /i "!_ACT!"=="install-service" call :configure_postgres_storage
 
 exit /b 0
 
-:: ## configure_postgres_storage
-:: Ensures the persistent PostgreSQL data directory exists, grants service ACLs, and persists POSTGRES_DATA_DIR and PGDATA overrides on Windows.
+REM ## configure_postgres_storage
+REM Ensures the persistent PostgreSQL data directory exists, grants service ACLs, and persists POSTGRES_DATA_DIR and PGDATA overrides on Windows.
 :configure_postgres_storage
 set "_CPS_DIR=%~1"
 if /i "!_CPS_DIR!"=="postgres" set "_CPS_DIR="

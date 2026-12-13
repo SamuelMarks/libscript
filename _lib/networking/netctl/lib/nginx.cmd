@@ -1,14 +1,14 @@
 @echo off
-:: # nginx.cmd
-:: ## Overview
-:: Network control library module for nginx on Windows. Supports SPA try_files, WebSocket Upgrade headers, domain server_name, and WASM MIME types.
-:: ## Usage
-:: This script provides internal functions and should not be executed directly.
+REM # nginx.cmd
+REM ## Overview
+REM Network control library module for nginx on Windows. Supports SPA try_files, WebSocket Upgrade headers, domain server_name, and WASM MIME types.
+REM ## Usage
+REM This script provides internal functions and should not be executed directly.
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -25,8 +25,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -37,21 +37,30 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!CERT_STORE_DIR!"=="" set "CERT_STORE_DIR="
+if "!DATA_DISK_MOUNT!"=="" set "DATA_DISK_MOUNT="
+if "!DATA_MOUNT_DIR!"=="" set "DATA_MOUNT_DIR="
+if "!LETSENCRYPT_ETC_DIR!"=="" set "LETSENCRYPT_ETC_DIR="
+if "!LIBSCRIPT_ETC_DIR!"=="" set "LIBSCRIPT_ETC_DIR="
+if "!NETCTL_BOOTSTRAP_HTTP_ONLY!"=="" set "NETCTL_BOOTSTRAP_HTTP_ONLY="
+set "_LS_TMP=%TEMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=%TMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=!LIBSCRIPT_ROOT_DIR!\tests_tmp"
 call :netctl_nginx_emit %*
 exit /b !ERRORLEVEL!
 
-:: ## netctl_nginx_emit
-:: Renders the accumulated netctl routing state as an Nginx server configuration on Windows.
+REM ## netctl_nginx_emit
+REM Renders the accumulated netctl routing state as an Nginx server configuration on Windows.
 :netctl_nginx_emit
 if "%NETCTL_STATE_FILE%"=="" set NETCTL_STATE_FILE=.netctl.json
 
@@ -61,7 +70,7 @@ if not exist "%NETCTL_STATE_FILE%" (
 )
 
 set "DOMAIN=_"
-for /f "delims=" %%d in ('jq -r ".domain // \"_\"" "%NETCTL_STATE_FILE%" 2^>nul') do set "DOMAIN=%%d"
+for /f "delims=" %%d in ('jq -r --arg def "_" ".domain // $def" "%NETCTL_STATE_FILE%" 2^>nul') do set "DOMAIN=%%d"
 if "!DOMAIN!"=="" set "DOMAIN=_"
 if "!DOMAIN!"=="null" set "DOMAIN=_"
 
@@ -90,7 +99,7 @@ for /f "delims=" %%p in ('jq -r ".proxy_connect_timeout // empty" "%NETCTL_STATE
     if not "%%p"=="" if not "%%p"=="null" set "NETCTL_PROXY_CONNECT_TIMEOUT=%%p"
 )
 if "!NETCTL_PROXY_CONNECT_TIMEOUT!"=="" set "NETCTL_PROXY_CONNECT_TIMEOUT=60s"
-echo "!NETCTL_PROXY_CONNECT_TIMEOUT!" | findstr /R "^[0-9][0-9]*$" >nul 2>&1
+call :is_digits "!NETCTL_PROXY_CONNECT_TIMEOUT!"
 if not errorlevel 1 set "NETCTL_PROXY_CONNECT_TIMEOUT=!NETCTL_PROXY_CONNECT_TIMEOUT!s"
 
 set "NETCTL_PROXY_SEND_TIMEOUT=%NETCTL_PROXY_SEND_TIMEOUT%"
@@ -98,7 +107,7 @@ for /f "delims=" %%p in ('jq -r ".proxy_send_timeout // empty" "%NETCTL_STATE_FI
     if not "%%p"=="" if not "%%p"=="null" set "NETCTL_PROXY_SEND_TIMEOUT=%%p"
 )
 if "!NETCTL_PROXY_SEND_TIMEOUT!"=="" set "NETCTL_PROXY_SEND_TIMEOUT=300s"
-echo "!NETCTL_PROXY_SEND_TIMEOUT!" | findstr /R "^[0-9][0-9]*$" >nul 2>&1
+call :is_digits "!NETCTL_PROXY_SEND_TIMEOUT!"
 if not errorlevel 1 set "NETCTL_PROXY_SEND_TIMEOUT=!NETCTL_PROXY_SEND_TIMEOUT!s"
 
 set "NETCTL_PROXY_READ_TIMEOUT=%NETCTL_PROXY_READ_TIMEOUT%"
@@ -106,7 +115,7 @@ for /f "delims=" %%p in ('jq -r ".proxy_read_timeout // empty" "%NETCTL_STATE_FI
     if not "%%p"=="" if not "%%p"=="null" set "NETCTL_PROXY_READ_TIMEOUT=%%p"
 )
 if "!NETCTL_PROXY_READ_TIMEOUT!"=="" set "NETCTL_PROXY_READ_TIMEOUT=300s"
-echo "!NETCTL_PROXY_READ_TIMEOUT!" | findstr /R "^[0-9][0-9]*$" >nul 2>&1
+call :is_digits "!NETCTL_PROXY_READ_TIMEOUT!"
 if not errorlevel 1 set "NETCTL_PROXY_READ_TIMEOUT=!NETCTL_PROXY_READ_TIMEOUT!s"
 
 set "NETCTL_PROXY_BUFFERING=%NETCTL_PROXY_BUFFERING%"
@@ -162,7 +171,7 @@ echo         default_type "text/plain";
 echo         try_files $uri =404;
 echo     }
 
-set "_JQ_FLT=%TEMP%\netctl_nginx_%RANDOM%.jq"
+set "_JQ_FLT=!_LS_TMP!\netctl_nginx_%RANDOM%.jq"
 > "!_JQ_FLT!" echo .routes ^| to_entries[] ^| "\(.key)|\(.value.type)|\(.value.target // "")|\(.value.pattern // "")"
 for /f "usebackq tokens=1,2,3,4 delims=|" %%a in (`jq -r -f "!_JQ_FLT!" "%NETCTL_STATE_FILE%"`) do (
     echo.
@@ -229,3 +238,10 @@ if exist "!_JQ_FLT!" del /f /q "!_JQ_FLT!" >nul 2>&1
 
 echo }
 exit /b 0
+
+REM ## is_digits
+REM Returns 0 if %~1 consists solely of ASCII digits, 1 otherwise.
+:is_digits
+if "%~1"=="" exit /b 1
+echo(%~1| findstr /R "^[0-9][0-9]*$" >nul 2>&1
+exit /b !ERRORLEVEL!

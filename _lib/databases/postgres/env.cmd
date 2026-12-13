@@ -1,15 +1,15 @@
 @echo off
-:: # env.cmd
-:: ## Overview
-:: Environment initialization for PostgreSQL on Windows. Defines defaults such as `POSTGRES_VERSION`, `POSTGRES_URL`, and prepends bin to PATH.
-:: ## Usage
-:: call _lib\databases\postgres\env.cmd
+REM # env.cmd
+REM ## Overview
+REM Environment initialization for PostgreSQL on Windows. Defines defaults such as `POSTGRES_VERSION`, `POSTGRES_URL`, and prepends bin to PATH.
+REM ## Usage
+REM call _lib\databases\postgres\env.cmd
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -26,8 +26,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -38,20 +38,23 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!POSTGRES_URL_VERSION!"=="" set "POSTGRES_URL_VERSION="
+if "!POSTGRES_PASSWORD_FILE!"=="" set "POSTGRES_PASSWORD_FILE="
 if "%LIBSCRIPT_HOME%"=="" set "LIBSCRIPT_HOME=%USERPROFILE%\.libscript"
 if not "%POSTGRES_URL_VERSION%"=="" set "POSTGRES_VERSION=%POSTGRES_URL_VERSION%"
 if "%POSTGRES_VERSION%"=="" if not "%POSTGRESQL_VERSION%"=="" set "POSTGRES_VERSION=%POSTGRESQL_VERSION%"
 if "%POSTGRES_VERSION%"=="" set "POSTGRES_VERSION=latest"
+REM wincheck disable=CMD2013
 set "CALLER_SCRIPT_DIR=%SCRIPT_DIR%"
 call "%LIBSCRIPT_ROOT_DIR%\engine\common\env_base.cmd" "postgres" "%POSTGRES_VERSION%"
 
@@ -119,14 +122,22 @@ if "%POSTGRES_URL%"=="" (
 
 set "_NEW_PATH=!PATH!"
 for %%D in ("%ProgramFiles%\PostgreSQL\15\bin" "%ProgramFiles%\PostgreSQL\16\bin" "%ProgramFiles%\PostgreSQL\17\bin" "%ProgramFiles%\PostgreSQL\%POSTGRES_VERSION%\bin" "%LIBSCRIPT_HOME%\postgres\default\bin" "%LIBSCRIPT_HOME%\postgres\%POSTGRES_VERSION%\bin") do (
-    if exist "%%~fD" (
-        echo ";!_NEW_PATH!;" | findstr /I /C:";%%~fD;" >nul 2>&1
-        if errorlevel 1 set "_NEW_PATH=%%~fD;!_NEW_PATH!"
-    )
+    if exist "%%~fD" call :prepend_new_path "%%~fD"
 )
-echo ";!_NEW_PATH!;" | findstr /I /C:";%LIBSCRIPT_HOME%\postgres\%POSTGRES_VERSION%\bin;" >nul 2>&1
-if errorlevel 1 set "_NEW_PATH=%LIBSCRIPT_HOME%\postgres\%POSTGRES_VERSION%\bin;!_NEW_PATH!"
+call :prepend_new_path "%LIBSCRIPT_HOME%\postgres\%POSTGRES_VERSION%\bin"
+goto :export_env
 
+REM ## prepend_new_path
+REM Idempotently prepends a directory to _NEW_PATH if not already present.
+:prepend_new_path
+if "%~1"=="" exit /b 0
+echo ";%_NEW_PATH%;" | findstr /I /C:";%~1;" >nul 2>&1
+if errorlevel 1 set "_NEW_PATH=%~1;!_NEW_PATH!"
+exit /b 0
+
+REM ## export_env
+REM Exports environment modifications to the caller scope.
+:export_env
 endlocal & (
     set "LIBSCRIPT_HOME=%LIBSCRIPT_HOME%"
     set "POSTGRES_VERSION=%POSTGRES_VERSION%"

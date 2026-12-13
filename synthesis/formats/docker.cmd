@@ -1,17 +1,17 @@
 @echo off
-:: # docker.cmd
-:: ## Overview
-:: Dual-modality container export driver on Windows for `libscript.cmd package-as docker`.
-:: Routes between (a) single monolithic / mega-Dockerfile synthesis (--monolithic) and
-:: (b) coordinated multi-Dockerfile + docker-compose.yml synthesis (--compose).
-:: ## Usage
-:: call synthesis\formats\docker.cmd [--monolithic | --compose] [--online | --offline] [OPTIONS] [args...]
+REM # docker.cmd
+REM ## Overview
+REM Dual-modality container export driver on Windows for `libscript.cmd package-as docker`.
+REM Routes between (a) single monolithic / mega-Dockerfile synthesis (--monolithic) and
+REM (b) coordinated multi-Dockerfile + docker-compose.yml synthesis (--compose).
+REM ## Usage
+REM call synthesis\formats\docker.cmd [--monolithic | --compose] [--online | --offline] [OPTIONS] [args...]
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         if "%LIBSCRIPT_DEBUG%"=="1" echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -28,8 +28,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -40,20 +40,21 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Inspects CLI topology flags via shift loop and delegates to build_dockerfile.cmd or build_compose.cmd.
+REM ## root_found
+REM Inspects CLI topology flags via shift loop and delegates to build_dockerfile.cmd or build_compose.cmd.
 :root_found
-if /i "%~1"=="--help" goto :show_help
-if /i "%~1"=="-h" goto :show_help
-if /i "%~1"=="/?" goto :show_help
-if /i "%~1"=="-?" goto :show_help
+if "!LIBSCRIPT_DEBUG!"=="" set "LIBSCRIPT_DEBUG="
+if /i "%~1"=="--help" (call :show_help & exit /b !errorlevel!)
+if /i "%~1"=="-h" (call :show_help & exit /b !errorlevel!)
+if /i "%~1"=="/?" (call :show_help & exit /b !errorlevel!)
+if /i "%~1"=="-?" (call :show_help & exit /b !errorlevel!)
 
 set "_DD_TOPO="
 set "_DD_POS_COUNT=0"
@@ -87,56 +88,66 @@ if /i "!_DD_TOPO!"=="compose" (
 call "!LIBSCRIPT_ROOT_DIR!\synthesis\docker\build_dockerfile.cmd" %*
 exit /b !ERRORLEVEL!
 
-:: ## scan_docker_args
-:: Walks arguments with shift to detect --topology / --compose / --monolithic and positional targets.
+REM ## scan_docker_args
+REM Walks arguments with shift to detect --topology / --compose / --monolithic and positional targets.
 :scan_docker_args
 if "%~1"=="" if "%1"=="" exit /b 0
+call :scan_one_docker_arg "%~1" "%~2"
+shift
+if "!_SHIFT!"=="2" shift
+goto :scan_docker_args
+
+REM ## scan_one_docker_arg
+REM Classifies a single CLI token for docker.cmd topology routing.
+:scan_one_docker_arg
 set "_T=%~1"
-if /i "!_T!"=="--topology" ( set "_DD_TOPO=%~2" & shift & shift & goto :scan_docker_args )
-if /i "!_T:~0,11!"=="--topology=" ( set "_DD_TOPO=!_T:~11!" & shift & goto :scan_docker_args )
-if /i "!_T!"=="--compose" ( set "_DD_TOPO=compose" & shift & goto :scan_docker_args )
-if /i "!_T!"=="--multi-dockerfile" ( set "_DD_TOPO=compose" & shift & goto :scan_docker_args )
-if /i "!_T!"=="--multi-package" ( set "_DD_TOPO=compose" & shift & goto :scan_docker_args )
-if /i "!_T!"=="--monolithic" ( set "_DD_TOPO=monolithic" & shift & goto :scan_docker_args )
-if /i "!_T!"=="--mega-dockerfile" ( set "_DD_TOPO=monolithic" & shift & goto :scan_docker_args )
-if /i "!_T!"=="--single-dockerfile" ( set "_DD_TOPO=monolithic" & shift & goto :scan_docker_args )
-if /i "!_T!"=="--base" ( shift & shift & goto :scan_docker_args )
-if /i "!_T!"=="--base-image" ( shift & shift & goto :scan_docker_args )
-if /i "!_T!"=="--arch" ( shift & shift & goto :scan_docker_args )
-if /i "!_T!"=="--image-strategy" ( shift & shift & goto :scan_docker_args )
-if /i "!_T!"=="--official-components" ( shift & shift & goto :scan_docker_args )
-if /i "!_T!"=="--custom-components" ( shift & shift & goto :scan_docker_args )
-if /i "!_T!"=="--distro-components" ( shift & shift & goto :scan_docker_args )
-if /i "!_T!"=="--libscript-components" ( shift & shift & goto :scan_docker_args )
-if /i "!_T!"=="--variant" ( shift & shift & goto :scan_docker_args )
-if /i "!_T!"=="--docker-runtime-reuse" ( shift & shift & goto :scan_docker_args )
-if /i "!_T!"=="--version-policy" ( shift & shift & goto :scan_docker_args )
-if /i "!_T!"=="--target-distro" ( shift & shift & goto :scan_docker_args )
-if /i "!_T!"=="--pkg-mgr" ( shift & shift & goto :scan_docker_args )
-if /i "!_T!"=="--app-name" ( shift & shift & goto :scan_docker_args )
-if /i "!_T!"=="--app-version" ( shift & shift & goto :scan_docker_args )
-if /i "!_T!"=="--out" ( shift & shift & goto :scan_docker_args )
-if /i "!_T!"=="--output" ( shift & shift & goto :scan_docker_args )
-if /i "!_T!"=="--out-file" ( shift & shift & goto :scan_docker_args )
-if /i "!_T!"=="--out-dir" ( shift & shift & goto :scan_docker_args )
+set "_T2=%~2"
+set "_SHIFT=1"
+if /i "!_T!"=="--topology" ( set "_DD_TOPO=!_T2!" & set "_SHIFT=2" & exit /b 0 )
+if /i "!_T:~0,11!"=="--topology=" ( set "_DD_TOPO=!_T:~11!" & exit /b 0 )
+if /i "!_T!"=="--compose" ( set "_DD_TOPO=compose" & exit /b 0 )
+if /i "!_T!"=="--multi-dockerfile" ( set "_DD_TOPO=compose" & exit /b 0 )
+if /i "!_T!"=="--multi-package" ( set "_DD_TOPO=compose" & exit /b 0 )
+if /i "!_T!"=="--monolithic" ( set "_DD_TOPO=monolithic" & exit /b 0 )
+if /i "!_T!"=="--mega-dockerfile" ( set "_DD_TOPO=monolithic" & exit /b 0 )
+if /i "!_T!"=="--single-dockerfile" ( set "_DD_TOPO=monolithic" & exit /b 0 )
+if /i "!_T!"=="--base" ( set "_SHIFT=2" & exit /b 0 )
+if /i "!_T!"=="--base-image" ( set "_SHIFT=2" & exit /b 0 )
+if /i "!_T!"=="--arch" ( set "_SHIFT=2" & exit /b 0 )
+if /i "!_T!"=="--image-strategy" ( set "_SHIFT=2" & exit /b 0 )
+if /i "!_T!"=="--official-components" ( set "_SHIFT=2" & exit /b 0 )
+if /i "!_T!"=="--custom-components" ( set "_SHIFT=2" & exit /b 0 )
+if /i "!_T!"=="--distro-components" ( set "_SHIFT=2" & exit /b 0 )
+if /i "!_T!"=="--libscript-components" ( set "_SHIFT=2" & exit /b 0 )
+if /i "!_T!"=="--variant" ( set "_SHIFT=2" & exit /b 0 )
+if /i "!_T!"=="--docker-runtime-reuse" ( set "_SHIFT=2" & exit /b 0 )
+if /i "!_T!"=="--version-policy" ( set "_SHIFT=2" & exit /b 0 )
+if /i "!_T!"=="--target-distro" ( set "_SHIFT=2" & exit /b 0 )
+if /i "!_T!"=="--pkg-mgr" ( set "_SHIFT=2" & exit /b 0 )
+if /i "!_T!"=="--app-name" ( set "_SHIFT=2" & exit /b 0 )
+if /i "!_T!"=="--app-version" ( set "_SHIFT=2" & exit /b 0 )
+if /i "!_T!"=="--out" ( set "_SHIFT=2" & exit /b 0 )
+if /i "!_T!"=="--output" ( set "_SHIFT=2" & exit /b 0 )
+if /i "!_T!"=="--out-file" ( set "_SHIFT=2" & exit /b 0 )
+if /i "!_T!"=="--out-dir" ( set "_SHIFT=2" & exit /b 0 )
 if /i "!_T!"=="--profile" (
     set /a _DD_POS_COUNT+=1
-    if "!_DD_FIRST_POS!"=="" set "_DD_FIRST_POS=%~2"
-    shift & shift & goto :scan_docker_args
+    if "!_DD_FIRST_POS!"=="" set "_DD_FIRST_POS=!_T2!"
+    set "_SHIFT=2"
+    exit /b 0
 )
 if /i "!_T:~0,10!"=="--profile=" (
     set /a _DD_POS_COUNT+=1
     if "!_DD_FIRST_POS!"=="" set "_DD_FIRST_POS=!_T:~10!"
-    shift & goto :scan_docker_args
+    exit /b 0
 )
-if "!_T:~0,1!"=="-" ( shift & goto :scan_docker_args )
+if "!_T:~0,1!"=="-" exit /b 0
 set /a _DD_POS_COUNT+=1
 if "!_DD_FIRST_POS!"=="" set "_DD_FIRST_POS=!_T!"
-shift
-goto :scan_docker_args
+exit /b 0
 
-:: ## show_help
-:: Displays command-line usage instructions for docker.cmd.
+REM ## show_help
+REM Displays command-line usage instructions for docker.cmd.
 :show_help
 echo Usage: docker.cmd [--monolithic ^| --compose] [--online ^| --offline] [--add-checksum] [--out FILE] [--out-dir DIR] [args...]
 exit /b 0

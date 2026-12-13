@@ -1,19 +1,19 @@
 @echo off
-:: # tpu_matrix.cmd
-::
-:: ## Overview
-:: Orchestrates isolated Google Cloud TPU twin virtualenvs (<group>-og vs <group>-rs), /proc/self/maps attestation metadata, watermark eviction, --fresh-vm-per-backend cycling, SKU runtime resolution, and multi-host lockstep environment synthesis on Windows.
-::
-:: ## Usage
-:: call "%LIBSCRIPT_ROOT_DIR%\workloads\ai\_common\tpu_matrix.cmd" :libscript_tpu_backend_spec <backend_id>
+REM # tpu_matrix.cmd
+REM
+REM ## Overview
+REM Orchestrates isolated Google Cloud TPU twin virtualenvs (<group>-og vs <group>-rs), /proc/self/maps attestation metadata, watermark eviction, --fresh-vm-per-backend cycling, SKU runtime resolution, and multi-host lockstep environment synthesis on Windows.
+REM
+REM ## Usage
+REM call "%LIBSCRIPT_ROOT_DIR%\workloads\ai\_common\tpu_matrix.cmd" :libscript_tpu_backend_spec <backend_id>
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
-        if "%LIBSCRIPT_DEBUG%"=="1" echo [STOP] processing "!THIS_FILE!" >&2
+        echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
     )
 )
@@ -28,8 +28,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -40,50 +40,78 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Dispatches requested subroutine and exports resulting state to parent environment.
+REM ## root_found
+REM Dispatches requested subroutine and exports resulting state to parent environment.
 :root_found
+if defined TEMP (
+    set "_LS_TMP=!TEMP!"
+) else if defined TMP (
+    set "_LS_TMP=!TMP!"
+) else (
+    set "_LS_TMP=C:\Windows\Temp"
+)
+if "!TPU_ACCELERATOR_TYPE!"=="" set "TPU_ACCELERATOR_TYPE="
+if "!GEMMA_4_SQL_SYNTHETIC_FIXTURES!"=="" set "GEMMA_4_SQL_SYNTHETIC_FIXTURES="
+if "!GEMMA_4_SQL_DRY_RUN!"=="" set "GEMMA_4_SQL_DRY_RUN="
+if "!LIBTPU_RS_SYNTHETIC_FIXTURES!"=="" set "LIBTPU_RS_SYNTHETIC_FIXTURES="
+if "!LIBTPU_RS_DRY_RUN!"=="" set "LIBTPU_RS_DRY_RUN="
+if "!TPU_SUITE_MANIFEST_PATH!"=="" set "TPU_SUITE_MANIFEST_PATH="
+if "!TPU_JAX_FIND_LINKS!"=="" set "TPU_JAX_FIND_LINKS="
+if "!TPU_TORCH_XLA_FIND_LINKS!"=="" set "TPU_TORCH_XLA_FIND_LINKS="
+if "!TPU_TF_FIND_LINKS!"=="" set "TPU_TF_FIND_LINKS="
+if "!TFRC_SHM_MIN_FREE_GB!"=="" set "TFRC_SHM_MIN_FREE_GB="
+if "!TPU_MOCK_SHM_FREE_KB!"=="" set "TPU_MOCK_SHM_FREE_KB="
+if "!TPU_LIBTPU_PROVIDER!"=="" set "TPU_LIBTPU_PROVIDER="
+if "!LIBTPU_RS_SO_SHA256!"=="" set "LIBTPU_RS_SO_SHA256="
+if "!LIBTPU_REFERENCE_SO_SHA256!"=="" set "LIBTPU_REFERENCE_SO_SHA256="
+if "!TPU_PYTHON_VERSION!"=="" set "TPU_PYTHON_VERSION="
+if "!LIBTPU_RS_WHEEL!"=="" set "LIBTPU_RS_WHEEL="
+if "!LIBTPU_REFERENCE_WHEEL!"=="" set "LIBTPU_REFERENCE_WHEEL="
+if "!HF_TOKEN!"=="" set "HF_TOKEN="
+if "!HUGGING_FACE_HUB_TOKEN!"=="" set "HUGGING_FACE_HUB_TOKEN="
+if "!KAGGLE_USERNAME!"=="" set "KAGGLE_USERNAME="
+if "!KAGGLE_KEY!"=="" set "KAGGLE_KEY="
+if "!LIBTPU_RS_REPO_DIR!"=="" set "LIBTPU_RS_REPO_DIR="
+if "!TPU_BOOTSTRAP_LIBTPU_RS!"=="" set "TPU_BOOTSTRAP_LIBTPU_RS="
+if "!TPU_FRESH_VM_PER_BACKEND!"=="" set "TPU_FRESH_VM_PER_BACKEND="
+if "!TPU_ZONE!"=="" set "TPU_ZONE="
+if "!GCP_PROJECT_ID!"=="" set "GCP_PROJECT_ID="
+if "!TFRC_MAX_TTL_MINUTES!"=="" set "TFRC_MAX_TTL_MINUTES="
+if "!TPU_BACKEND_SPEC!"=="" set "TPU_BACKEND_SPEC="
+if "!TPU_BACKEND_FAMILY!"=="" set "TPU_BACKEND_FAMILY="
+if "!TPU_BACKEND_VENV_DIR!"=="" set "TPU_BACKEND_VENV_DIR="
+if "!TPU_PROVIDER_ENV!"=="" set "TPU_PROVIDER_ENV="
+if "!TPU_MULTIHOST_ENV!"=="" set "TPU_MULTIHOST_ENV="
+if "!TPU_VERSION!"=="" set "TPU_VERSION="
+
 set "TPU_ALL_BACKENDS=hf_transformers,pytorch_native,keras_jax,keras_tensorflow,keras_pytorch,maxtext,jax_native"
 set "TPU_PJRT_FRAMEWORKS=pjrt_jax,pjrt_keras_jax,pjrt_pytorch_tpu,pjrt_tensorflow_tpu"
-if not "%~1"=="" goto :dispatch_tm_sub
-endlocal & (
-    set "TPU_ALL_BACKENDS=%TPU_ALL_BACKENDS%"
-    set "TPU_PJRT_FRAMEWORKS=%TPU_PJRT_FRAMEWORKS%"
+set "_tm_rc=0"
+if not "%~1"=="" (
+    call :dispatch_tm_sub %*
+    set "_tm_rc=!errorlevel!"
 )
-exit /b 0
+goto :_export_tm_state
 
-:: ## dispatch_tm_sub
-:: Invokes the requested subroutine and exports resulting state to the caller.
+REM ## dispatch_tm_sub
+REM Invokes the requested subroutine and returns its exit code before state export.
 :dispatch_tm_sub
 set "_tm_sub=%~1"
-shift
-call !_tm_sub! "%~1" "%~2" "%~3" "%~4" "%~5"
-set "_tm_rc=!errorlevel!"
-endlocal & (
-    set "TPU_ALL_BACKENDS=%TPU_ALL_BACKENDS%"
-    set "TPU_PJRT_FRAMEWORKS=%TPU_PJRT_FRAMEWORKS%"
-    set "TPU_BACKEND_SPEC=%TPU_BACKEND_SPEC%"
-    set "TPU_BACKEND_FAMILY=%TPU_BACKEND_FAMILY%"
-    set "TPU_BACKEND_VENV_DIR=%TPU_BACKEND_VENV_DIR%"
-    set "TPU_PROVIDER_ENV=%TPU_PROVIDER_ENV%"
-    set "TPU_MULTIHOST_ENV=%TPU_MULTIHOST_ENV%"
-    set "TPU_VERSION=%TPU_VERSION%"
-    exit /b %_tm_rc%
-)
-:: wincheck disable=CMD3005
+call !_tm_sub! "%~2" "%~3" "%~4" "%~5" "%~6"
+exit /b !errorlevel!
 
-:: ## libscript_tpu_resolve_runtime_version
-:: Maps a Cloud TPU accelerator SKU (v4, v5e/v5litepod, v5p, v6e) to its canonical TPU VM OS image when runtime_ver is empty or 'auto'.
+REM ## libscript_tpu_resolve_runtime_version
+REM Maps a Cloud TPU accelerator SKU (v4, v5e/v5litepod, v5p, v6e) to its canonical TPU VM OS image when runtime_ver is empty or 'auto'.
 :libscript_tpu_resolve_runtime_version
 set "_tm_sku=%~1"
-if "!_tm_sku!"=="" set "_tm_sku=%TPU_ACCELERATOR_TYPE%"
+if "!_tm_sku!"=="" set "_tm_sku=!TPU_ACCELERATOR_TYPE!"
 if "!_tm_sku!"=="" set "_tm_sku=v4-8"
 set "_tm_ver=%~2"
 if not "!_tm_ver!"=="" (
@@ -93,14 +121,16 @@ if not "!_tm_ver!"=="" (
     )
 )
 set "TPU_VERSION=tpu-ubuntu2204-base"
-if /i "!_tm_sku:~0,9!"=="v5litepod" set "TPU_VERSION=v2-alpha-tpuv5-lite"
-if /i "!_tm_sku:~0,4!"=="v5e-" set "TPU_VERSION=v2-alpha-tpuv5-lite"
-if /i "!_tm_sku:~0,4!"=="v5p-" set "TPU_VERSION=v2-alpha-tpuv5"
-if /i "!_tm_sku:~0,4!"=="v6e-" set "TPU_VERSION=v2-alpha-tpuv6e"
+if defined _tm_sku (
+    if /i "!_tm_sku:~0,9!"=="v5litepod" set "TPU_VERSION=v2-alpha-tpuv5-lite"
+    if /i "!_tm_sku:~0,4!"=="v5e-" set "TPU_VERSION=v2-alpha-tpuv5-lite"
+    if /i "!_tm_sku:~0,4!"=="v5p-" set "TPU_VERSION=v2-alpha-tpuv5"
+    if /i "!_tm_sku:~0,4!"=="v6e-" set "TPU_VERSION=v2-alpha-tpuv6e"
+)
 exit /b 0
 
-:: ## libscript_tpu_family_label
-:: Emits the canonical comparison group label for Gemma 4 or standalone PJRT framework cells.
+REM ## libscript_tpu_family_label
+REM Emits the canonical comparison group label for Gemma 4 or standalone PJRT framework cells.
 :libscript_tpu_family_label
 set "_tm_fb=%~1"
 set "TPU_BACKEND_FAMILY=Custom"
@@ -118,8 +148,8 @@ if /i "!_tm_fb!"=="pjrt_tensorflow_tpu" set "TPU_BACKEND_FAMILY=TensorFlow [TPU 
 echo.!TPU_BACKEND_FAMILY!
 exit /b 0
 
-:: ## libscript_tpu_ensure_host_tools
-:: Idempotently provisions required Tier 1 _lib\ CLI components on Windows when absent from PATH.
+REM ## libscript_tpu_ensure_host_tools
+REM Idempotently provisions required Tier 1 _lib\ CLI components on Windows when absent from PATH.
 :libscript_tpu_ensure_host_tools
 set "_tm_need_gc=%~1"
 for %%C in (jq uv python sqlite duckdb huggingface-cli) do (
@@ -146,29 +176,29 @@ if "!_tm_need_gc!"=="1" (
 )
 exit /b 0
 
-:: ## libscript_tpu_backend_spec
-:: Resolves pipe-delimited virtualenv, wheel index, package, and env specification for Gemma 4 or standalone 4-framework PJRT cells.
+REM ## libscript_tpu_backend_spec
+REM Resolves pipe-delimited virtualenv, wheel index, package, and env specification for Gemma 4 or standalone 4-framework PJRT cells.
 :libscript_tpu_backend_spec
 set "_tm_bid=%~1"
 set "_tm_shm=%~2"
 if "!_tm_shm!"=="" set "_tm_shm=/dev/shm/libscript-tpu"
 set "_tm_rt_cfg=auto"
-set "_tm_suite_json=%TPU_SUITE_MANIFEST_PATH%"
-if "!_tm_suite_json!"=="" set "_tm_suite_json=%LIBSCRIPT_ROOT_DIR%\workloads\ai\_common\tpu_matrix_defaults.json"
+set "_tm_suite_json=!TPU_SUITE_MANIFEST_PATH!"
+if "!_tm_suite_json!"=="" set "_tm_suite_json=!LIBSCRIPT_ROOT_DIR!\workloads\ai\_common\tpu_matrix_defaults.json"
 if exist "!_tm_suite_json!" (
     where jq >nul 2>&1
     if not errorlevel 1 (
-        for /f "usebackq delims=" %%R in (`jq -r --arg b "!_tm_bid!" "([.tpu_matrix.backends[]? | select(.id == $b) | .tpu_runtime_version][0]) // \"auto\"" "!_tm_suite_json!" 2^>nul`) do set "_tm_rt_cfg=%%R"
+        for /f "usebackq delims=" %%R in (`jq -r --arg b "!_tm_bid!" --arg d "auto" "([.tpu_matrix.backends[]? | select(.id == $b) | .tpu_runtime_version][0]) // $d" "!_tm_suite_json!" 2^>nul`) do set "_tm_rt_cfg=%%R"
     )
 )
-call :libscript_tpu_resolve_runtime_version "%TPU_ACCELERATOR_TYPE%" "!_tm_rt_cfg!"
+call :libscript_tpu_resolve_runtime_version "!TPU_ACCELERATOR_TYPE!" "!_tm_rt_cfg!"
 set "_tm_rt=!TPU_VERSION!"
-set "_tm_jax_fl=%TPU_JAX_FIND_LINKS%"
+set "_tm_jax_fl=!TPU_JAX_FIND_LINKS!"
 if "!_tm_jax_fl!"=="" set "_tm_jax_fl=https://storage.googleapis.com/jax-releases/libtpu_releases.html"
-set "_tm_torch_fl=%TPU_TORCH_XLA_FIND_LINKS%"
+set "_tm_torch_fl=!TPU_TORCH_XLA_FIND_LINKS!"
 if "!_tm_torch_fl!"=="" set "_tm_torch_fl=https://storage.googleapis.com/libtpu-releases/index.html"
 set "_tm_tf_fl=none"
-if not "%TPU_TF_FIND_LINKS%"=="" set "_tm_tf_fl=-f %TPU_TF_FIND_LINKS%"
+if not "!TPU_TF_FIND_LINKS!"=="" set "_tm_tf_fl=-f !TPU_TF_FIND_LINKS!"
 
 set "TPU_BACKEND_SPEC="
 if /i "!_tm_bid!"=="hf_transformers" set "TPU_BACKEND_SPEC=pytorch-xla|hf_transformers|none|!_tm_rt!|-f !_tm_torch_fl!|torch torch_xla[tpu] transformers accelerate peft safetensors datasets duckdb|PJRT_DEVICE=TPU XLA_USE_BF16=1 HF_HOME=!_tm_shm!/cache/hf"
@@ -192,33 +222,35 @@ if "!TPU_BACKEND_SPEC!"=="" (
 echo.!TPU_BACKEND_SPEC!
 exit /b 0
 
-:: ## libscript_tpu_evict_shm_if_needed
-:: Evicts previously completed venv groups when free space falls below watermark while preserving cache\hf and cache\keras.
+REM ## libscript_tpu_evict_shm_if_needed
+REM Evicts previously completed venv groups when free space falls below watermark while preserving cache\hf and cache\keras.
 :libscript_tpu_evict_shm_if_needed
 set "_tm_keep=%~1"
 set "_tm_shm_root=%~2"
-if "!_tm_shm_root!"=="" set "_tm_shm_root=%TEMP%\libscript-tpu"
+if "!_tm_shm_root!"=="" set "_tm_shm_root=!_LS_TMP!\libscript-tpu"
 set "_tm_min_gb=%~3"
-if "!_tm_min_gb!"=="" set "_tm_min_gb=%TFRC_SHM_MIN_FREE_GB%"
+if "!_tm_min_gb!"=="" set "_tm_min_gb=!TFRC_SHM_MIN_FREE_GB!"
 if "!_tm_min_gb!"=="" set "_tm_min_gb=32"
 
 if not exist "!_tm_shm_root!\venvs" mkdir "!_tm_shm_root!\venvs"
 if not exist "!_tm_shm_root!\cache\hf" mkdir "!_tm_shm_root!\cache\hf"
 if not exist "!_tm_shm_root!\cache\keras" mkdir "!_tm_shm_root!\cache\keras"
 
-set "_tm_free_kb=%TPU_MOCK_SHM_FREE_KB%"
+set "_tm_free_kb=!TPU_MOCK_SHM_FREE_KB!"
 if "!_tm_free_kb!"=="" (
     set "_tm_raw_b="
     for %%D in ("!_tm_shm_root!") do set "_tm_drv=%%~dD\"
     for /f "tokens=1* delims=:" %%A in ('fsutil volume diskfree "!_tm_drv!" 2^>nul') do (
         if "!_tm_raw_b!"=="" (
             set "_tm_b_val=%%B"
-            set "_tm_b_val=!_tm_b_val: =!"
-            set "_tm_b_val=!_tm_b_val:,=!"
+            if defined _tm_b_val (
+                set "_tm_b_val=!_tm_b_val: =!"
+                if defined _tm_b_val set "_tm_b_val=!_tm_b_val:,=!"
+            )
             for /f "tokens=1 delims=(" %%N in ("!_tm_b_val!") do set "_tm_raw_b=%%N"
         )
     )
-    if not "!_tm_raw_b!"=="" (
+    if defined _tm_raw_b (
         if not "!_tm_raw_b:~3!"=="" (
             set "_tm_free_kb=!_tm_raw_b:~0,-3!"
         ) else (
@@ -227,7 +259,7 @@ if "!_tm_free_kb!"=="" (
     )
 )
 if "!_tm_free_kb!"=="" exit /b 0
-if not "!_tm_free_kb:~9!"=="" exit /b 0
+if defined _tm_free_kb if not "!_tm_free_kb:~9!"=="" exit /b 0
 set /a "_tm_min_kb=_tm_min_gb * 1048576" 2>nul
 REM wincheck disable=CMD2003
 if !_tm_free_kb! geq !_tm_min_kb! exit /b 0
@@ -247,15 +279,15 @@ for /d %%D in ("!_tm_shm_root!\venvs\*") do (
 )
 exit /b 0
 
-:: ## libscript_tpu_prepare_backend_venv
-:: Idempotently builds a stamp-guarded dedicated twin virtualenv (<venv_group>-og or <venv_group>-rs) without mutating sibling venvs.
+REM ## libscript_tpu_prepare_backend_venv
+REM Idempotently builds a stamp-guarded dedicated twin virtualenv (<venv_group>-og or <venv_group>-rs) without mutating sibling venvs.
 :libscript_tpu_prepare_backend_venv
 set "_tm_bid=%~1"
 set "_tm_ws=%~2"
 set "_tm_shm_root=%~3"
-if "!_tm_shm_root!"=="" set "_tm_shm_root=%TEMP%\libscript-tpu"
+if "!_tm_shm_root!"=="" set "_tm_shm_root=!_LS_TMP!\libscript-tpu"
 set "_tm_provider=%~4"
-if "!_tm_provider!"=="" set "_tm_provider=%TPU_LIBTPU_PROVIDER%"
+if "!_tm_provider!"=="" set "_tm_provider=!TPU_LIBTPU_PROVIDER!"
 if "!_tm_provider!"=="" set "_tm_provider=og"
 
 where uv >nul 2>&1
@@ -285,7 +317,7 @@ set "_tm_vgroup_full=!_tm_vgroup!-!_tm_provider!"
 set "_tm_vdir=!_tm_shm_root!\venvs\!_tm_vgroup_full!"
 set "_tm_stamp_f=!_tm_vdir!\.libscript_wheels.sha256"
 
-set "_tm_sig_tmp=%TEMP%\tpu_sig_!RANDOM!.txt"
+set "_tm_sig_tmp=!_LS_TMP!\tpu_sig_!RANDOM!.txt"
 > "!_tm_sig_tmp!" echo.!_tm_vgroup_full!^|!_tm_flinks!^|!_tm_pkgs!^|!LIBTPU_RS_SO_SHA256!^|!LIBTPU_REFERENCE_SO_SHA256!
 for %%R in (pyproject.toml requirements.txt requirements-duckdb.txt requirements-pytorch.txt requirements-jax.txt requirements-keras.txt requirements-maxtext.txt) do (
     if exist "!_tm_ws!\%%R" type "!_tm_ws!\%%R" >> "!_tm_sig_tmp!" 2>nul
@@ -315,12 +347,13 @@ if exist "!_tm_stamp_f!" (
     )
 )
 
-call :libscript_tpu_evict_shm_if_needed "!_tm_vgroup_full!" "!_tm_shm_root!" "%TFRC_SHM_MIN_FREE_GB%"
+call :libscript_tpu_evict_shm_if_needed "!_tm_vgroup_full!" "!_tm_shm_root!" "!TFRC_SHM_MIN_FREE_GB!"
 
+REM wincheck disable=CMD2013
 set "LIBSCRIPT_PYTHON_VENV_BACKEND=uv"
-set "_tm_pyver=%TPU_PYTHON_VERSION%"
+set "_tm_pyver=!TPU_PYTHON_VERSION!"
 if "!_tm_pyver!"=="" set "_tm_pyver=3.12"
-call "%LIBSCRIPT_ROOT_DIR%\engine\common\python_env.cmd" libscript_python_venv "!_tm_vdir!" "!_tm_pyver!" 1>&2
+call "!LIBSCRIPT_ROOT_DIR!\engine\common\python_env.cmd" libscript_python_venv "!_tm_vdir!" "!_tm_pyver!" 1>&2
 if errorlevel 1 exit /b 1
 
 set "_tm_py_exe=!_tm_vdir!\Scripts\python.exe"
@@ -329,7 +362,7 @@ if not exist "!_tm_py_exe!" (
 )
 
 set "_tm_standalone=0"
-if /i "!_tm_bid:~0,5!"=="pjrt_" set "_tm_standalone=1"
+if defined _tm_bid if /i "!_tm_bid:~0,5!"=="pjrt_" set "_tm_standalone=1"
 if /i "!_tm_bid!"=="jax" set "_tm_standalone=1"
 if /i "!_tm_bid!"=="pytorch_tpu" set "_tm_standalone=1"
 if /i "!_tm_bid!"=="tensorflow_tpu" set "_tm_standalone=1"
@@ -375,13 +408,13 @@ if /i "!_tm_provider!"=="rs" (
 )
 
 > "!_tm_stamp_f!.tmp" echo.!_tm_stamp!
-move /y "!_tm_stamp_f!.tmp" "!_tm_stamp_f!" >nul
+move /y "!_tm_stamp_f!.tmp" "!_tm_stamp_f!" >nul || exit /b 1
 set "TPU_BACKEND_VENV_DIR=!_tm_vdir!"
 echo.!_tm_vdir!
 exit /b 0
 
-:: ## libscript_tpu_provider_env
-:: Emits KEY=VALUE runtime bindings pinning TPU_LIBRARY_PATH and expected SHA-256 to a dedicated provider venv.
+REM ## libscript_tpu_provider_env
+REM Emits KEY=VALUE runtime bindings pinning TPU_LIBRARY_PATH and expected SHA-256 to a dedicated provider venv.
 :libscript_tpu_provider_env
 set "_tpe_vdir=%~1"
 set "_tpe_prov=%~2"
@@ -395,19 +428,19 @@ set "TPU_PROVIDER_ENV=TPU_LIBRARY_PATH=!_tpe_so! PJRT_PLUGIN_LIBRARY_PATH=!_tpe_
 echo.!TPU_PROVIDER_ENV!
 exit /b 0
 
-:: ## libscript_tpu_verify_loaded_so
-:: Windows Option A guard: Cloud TPU /proc/self/maps verification executes on Linux Cloud TPU VM workers (exits 86 locally on Windows).
+REM ## libscript_tpu_verify_loaded_so
+REM Windows Option A guard: Cloud TPU /proc/self/maps verification executes on Linux Cloud TPU VM workers (exits 86 locally on Windows).
 :libscript_tpu_verify_loaded_so
 echo [ERROR] Local Cloud TPU /dev/accel* runtime verification requires a Linux Cloud TPU VM worker ^(Option A exit 86^). 1>&2
 exit /b 86
 
-:: ## libscript_tpu_release_local_locks
-:: No-op local lock barrier on Windows orchestrator hosts (remote TPU VM locks are released via gcp-tpu-vm release-locks).
+REM ## libscript_tpu_release_local_locks
+REM No-op local lock barrier on Windows orchestrator hosts (remote TPU VM locks are released via gcp-tpu-vm release-locks).
 :libscript_tpu_release_local_locks
 exit /b 0
 
-:: ## libscript_tpu_multihost_env
-:: Synthesizes space-separated KEY=VALUE exports for single-host or multi-host lockstep worker execution.
+REM ## libscript_tpu_multihost_env
+REM Synthesizes space-separated KEY=VALUE exports for single-host or multi-host lockstep worker execution.
 :libscript_tpu_multihost_env
 set "_tm_bid=%~1"
 set "_tm_topo_file=%~2"
@@ -424,12 +457,12 @@ set "_tm_ip0=127.0.0.1"
 set "_tm_ips=127.0.0.1"
 if exist "!_tm_topo_file!" (
     for /f "usebackq delims=" %%C in (`jq -r ".worker_count // 1" "!_tm_topo_file!" 2^>nul`) do set "_tm_wcnt=%%C"
-    for /f "usebackq delims=" %%I in (`jq -r ".worker0_internal_ip // \"127.0.0.1\"" "!_tm_topo_file!" 2^>nul`) do set "_tm_ip0=%%I"
-    for /f "usebackq delims=" %%L in (`jq -r ".worker_ips // \"127.0.0.1\"" "!_tm_topo_file!" 2^>nul`) do set "_tm_ips=%%L"
+    for /f "usebackq delims=" %%I in (`jq -r --arg d "127.0.0.1" ".worker0_internal_ip // $d" "!_tm_topo_file!" 2^>nul`) do set "_tm_ip0=%%I"
+    for /f "usebackq delims=" %%L in (`jq -r --arg d "127.0.0.1" ".worker_ips // $d" "!_tm_topo_file!" 2^>nul`) do set "_tm_ips=%%L"
 )
 
 set "TPU_MULTIHOST_ENV=!_tm_base_env! TPU_WORKER_ID=!_tm_widx! TPU_NUM_WORKERS=!_tm_wcnt! TPU_WORKER_HOSTNAMES=!_tm_ips!"
-if "!_tm_wcnt!" gtr "1" (
+if !_tm_wcnt! gtr 1 (
     for %%J in (jax_native maxtext keras_jax pjrt_jax pjrt_keras_jax jax) do (
         if /i "!_tm_bid!"=="%%J" set "TPU_MULTIHOST_ENV=!TPU_MULTIHOST_ENV! JAX_COORDINATOR_ADDRESS=!_tm_ip0!:8476 MEGASCALE_COORDINATOR_ADDRESS=!_tm_ip0!:8476 PROCESS_ID=!_tm_widx! NUM_PROCESSES=!_tm_wcnt!"
     )
@@ -440,8 +473,8 @@ if "!_tm_wcnt!" gtr "1" (
 echo.!TPU_MULTIHOST_ENV!
 exit /b 0
 
-:: ## libscript_tpu_secret_exports
-:: Builds remote shell credential exports (HF_TOKEN, KAGGLE_USERNAME, KAGGLE_KEY) without logging secret values.
+REM ## libscript_tpu_secret_exports
+REM Builds remote shell credential exports (HF_TOKEN, KAGGLE_USERNAME, KAGGLE_KEY) without logging secret values.
 :libscript_tpu_secret_exports
 set "_tm_sec_out="
 set "_tm_hft=%HF_TOKEN%"
@@ -451,8 +484,8 @@ if not "%KAGGLE_USERNAME%"=="" set "_tm_sec_out=!_tm_sec_out!export KAGGLE_USERN
 if not "%KAGGLE_KEY%"=="" set "_tm_sec_out=!_tm_sec_out!export KAGGLE_KEY='%KAGGLE_KEY%'; "
 exit /b 0
 
-:: ## libscript_tpu_bootstrap_remote
-:: Syncs LibScript, optional libtpu-rs checkout, and target workspace to all TPU VM workers and bootstraps tools idempotently.
+REM ## libscript_tpu_bootstrap_remote
+REM Syncs LibScript, optional libtpu-rs checkout, and target workspace to all TPU VM workers and bootstraps tools idempotently.
 :libscript_tpu_bootstrap_remote
 set "_tm_tpu=%~1"
 set "_tm_repo=%~2"
@@ -477,8 +510,8 @@ if /i "%TPU_LIBTPU_PROVIDER%"=="rs" set "_tm_rs_cmd= && $HOME/libscript/libscrip
 call "!_tm_tpu_cli!" ssh "!_tm_tpu!" --all-workers "--command=mkdir -p /dev/shm/libscript-tpu/venvs /dev/shm/libscript-tpu/cache/hf /dev/shm/libscript-tpu/cache/keras $HOME/results/raw && $HOME/libscript/libscript.sh install python 3.12 && $HOME/libscript/libscript.sh install uv latest && $HOME/libscript/libscript.sh install jq latest && $HOME/libscript/libscript.sh install sqlite latest && $HOME/libscript/libscript.sh install duckdb latest && $HOME/libscript/libscript.sh install huggingface-cli latest!_tm_rs_cmd!"
 exit /b !errorlevel!
 
-:: ## libscript_tpu_cycle_vm_for_backend
-:: Releases device locks or reprovisions a fresh TPU VM on Windows when --fresh-vm-per-backend or runtime change is active.
+REM ## libscript_tpu_cycle_vm_for_backend
+REM Releases device locks or reprovisions a fresh TPU VM on Windows when --fresh-vm-per-backend or runtime change is active.
 :libscript_tpu_cycle_vm_for_backend
 set "_tm_tpu=%~1"
 set "_tm_bid=%~2"
@@ -491,28 +524,37 @@ for /f "tokens=4 delims=|" %%R in ("!TPU_BACKEND_SPEC!") do set "_tm_req_rt=%%R"
 
 if "!_tm_cur_rt!"=="" (
     if not "!_tm_req_rt!"=="" (
-        set "_tm_ct_tmp=%TEMP%\tpu_cur_topo_!RANDOM!.json"
+        set "_tm_ct_tmp=!_LS_TMP!\tpu_cur_topo_!RANDOM!.json"
         call "!_tm_tpu_cli!" topology-info "!_tm_tpu!" > "!_tm_ct_tmp!" 2>nul
         if not errorlevel 1 (
-            for /f "usebackq delims=" %%V in (`jq -r ".runtime_version // \"\"" "!_tm_ct_tmp!" 2^>nul`) do set "_tm_cur_rt=%%V"
+            for /f "usebackq delims=" %%V in (`jq -r ".runtime_version // empty" "!_tm_ct_tmp!" 2^>nul`) do set "_tm_cur_rt=%%V"
         )
         del /f /q "!_tm_ct_tmp!" >nul 2>&1
     )
 )
 
-if "!TPU_FRESH_VM_PER_BACKEND!"=="1" goto :do_cycle_vm
-if /i "!TPU_FRESH_VM_PER_BACKEND!"=="true" goto :do_cycle_vm
+if "!TPU_FRESH_VM_PER_BACKEND!"=="1" (
+    call :do_cycle_vm
+    exit /b !errorlevel!
+)
+if /i "!TPU_FRESH_VM_PER_BACKEND!"=="true" (
+    call :do_cycle_vm
+    exit /b !errorlevel!
+)
 if not "!_tm_req_rt!"=="" (
     if not "!_tm_cur_rt!"=="" (
-        if /i not "!_tm_req_rt!"=="!_tm_cur_rt!" goto :do_cycle_vm
+        if /i not "!_tm_req_rt!"=="!_tm_cur_rt!" (
+            call :do_cycle_vm
+            exit /b !errorlevel!
+        )
     )
 )
 
 call "!_tm_tpu_cli!" release-locks "!_tm_tpu!"
 exit /b !errorlevel!
 
-:: ## do_cycle_vm
-:: Tears down, audits postflight via tfrc_guard.cmd, and reprovisions a fresh TPU VM with auto-TTL and repo sync.
+REM ## do_cycle_vm
+REM Tears down, audits postflight via tfrc_guard.cmd, and reprovisions a fresh TPU VM with auto-TTL and repo sync.
 :do_cycle_vm
 echo [TPU-MATRIX] Cycling fresh Cloud TPU VM !_tm_tpu! for backend !_tm_bid! ^(runtime=!_tm_req_rt!^)... 1>&2
 call "!_tm_tpu_cli!" delete "!_tm_tpu!"
@@ -536,8 +578,8 @@ if errorlevel 1 exit /b !errorlevel!
 call :libscript_tpu_bootstrap_remote "!_tm_tpu!" "!_tm_repo!"
 exit /b !errorlevel!
 
-:: ## libscript_tpu_run_lockstep
-:: Dispatches a workload across single-host or multi-host TPU workers with credential & coordinator env injection via gcp-tpu-vm cli.cmd.
+REM ## libscript_tpu_run_lockstep
+REM Dispatches a workload across single-host or multi-host TPU workers with credential & coordinator env injection via gcp-tpu-vm cli.cmd.
 :libscript_tpu_run_lockstep
 set "_tm_tpu=%~1"
 set "_tm_bid=%~2"
@@ -546,7 +588,7 @@ set "_tm_log_dir=%~4"
 set "_tm_tpu_cli=%LIBSCRIPT_ROOT_DIR%\infrastructure\providers\gcp-tpu-vm\cli.cmd"
 if not exist "!_tm_log_dir!" mkdir "!_tm_log_dir!"
 
-set "_tm_topo_f=%TEMP%\tpu_lk_topo_!RANDOM!.json"
+set "_tm_topo_f=!_LS_TMP!\tpu_lk_topo_!RANDOM!.json"
 call "!_tm_tpu_cli!" topology-info "!_tm_tpu!" > "!_tm_topo_f!"
 if errorlevel 1 (
     del /f /q "!_tm_topo_f!" >nul 2>&1
@@ -556,14 +598,14 @@ set "_tm_wcnt=1"
 set "_tm_ip0=127.0.0.1"
 set "_tm_ips=127.0.0.1"
 for /f "usebackq delims=" %%C in (`jq -r ".worker_count // 1" "!_tm_topo_f!" 2^>nul`) do set "_tm_wcnt=%%C"
-for /f "usebackq delims=" %%I in (`jq -r ".worker0_internal_ip // \"127.0.0.1\"" "!_tm_topo_f!" 2^>nul`) do set "_tm_ip0=%%I"
-for /f "usebackq delims=" %%L in (`jq -r ".worker_ips // \"127.0.0.1\"" "!_tm_topo_f!" 2^>nul`) do set "_tm_ips=%%L"
+for /f "usebackq delims=" %%I in (`jq -r --arg d "127.0.0.1" ".worker0_internal_ip // $d" "!_tm_topo_f!" 2^>nul`) do set "_tm_ip0=%%I"
+for /f "usebackq delims=" %%L in (`jq -r --arg d "127.0.0.1" ".worker_ips // $d" "!_tm_topo_f!" 2^>nul`) do set "_tm_ips=%%L"
 
 call :libscript_tpu_multihost_env "!_tm_bid!" "!_tm_topo_f!" "0" >nul
 call :libscript_tpu_secret_exports
 del /f /q "!_tm_topo_f!" >nul 2>&1
 
-if "!_tm_wcnt!" leq "1" (
+if !_tm_wcnt! leq 1 (
     call "!_tm_tpu_cli!" ssh "!_tm_tpu!" "--command=!_tm_sec_out!export !TPU_MULTIHOST_ENV!; !_tm_cmd!" > "!_tm_log_dir!\worker_0.log" 2>&1
     exit /b !errorlevel!
 )
@@ -579,3 +621,26 @@ for %%P in (hf_transformers pytorch_native keras_pytorch pjrt_pytorch_tpu pytorc
 )
 call "!_tm_tpu_cli!" ssh "!_tm_tpu!" --all-workers "--command=!_tm_sec_out!_wid=${TPU_WORKER_ID:-0}; export !_tm_benv! TPU_NUM_WORKERS=!_tm_wcnt! TPU_WORKER_HOSTNAMES=!_tm_ips! PROCESS_ID=${_wid} NUM_PROCESSES=!_tm_wcnt! !_tm_dist_extra!; !_tm_cmd!" > "!_tm_log_dir!\workers_all.log" 2>&1
 exit /b !errorlevel!
+
+REM ## _export_tm_state
+REM Exports TPU matrix state variables to the caller environment and exits with the subroutine status.
+:_export_tm_state
+endlocal & (
+    REM wincheck disable=CMD2013
+    set "TPU_ALL_BACKENDS=%TPU_ALL_BACKENDS%"
+    REM wincheck disable=CMD2013
+    set "TPU_PJRT_FRAMEWORKS=%TPU_PJRT_FRAMEWORKS%"
+    REM wincheck disable=CMD2013
+    set "TPU_BACKEND_SPEC=%TPU_BACKEND_SPEC%"
+    REM wincheck disable=CMD2013
+    set "TPU_BACKEND_FAMILY=%TPU_BACKEND_FAMILY%"
+    REM wincheck disable=CMD2013
+    set "TPU_BACKEND_VENV_DIR=%TPU_BACKEND_VENV_DIR%"
+    REM wincheck disable=CMD2013
+    set "TPU_PROVIDER_ENV=%TPU_PROVIDER_ENV%"
+    REM wincheck disable=CMD2013
+    set "TPU_MULTIHOST_ENV=%TPU_MULTIHOST_ENV%"
+    REM wincheck disable=CMD2013
+    set "TPU_VERSION=%TPU_VERSION%"
+    exit /b %_tm_rc%
+)

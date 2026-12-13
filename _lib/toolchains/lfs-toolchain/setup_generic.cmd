@@ -1,15 +1,15 @@
 @echo off
-:: # setup.cmd
-:: ## Overview
-:: Windows Batch companion for LFS cross-toolchain bootstrap. Implements Option A Win32 Hard-Fail boundary proforma.
-:: ## Usage
-:: _lib\toolchains\lfs-toolchain\setup.cmd [install|clean|status]
+REM # setup.cmd
+REM ## Overview
+REM Windows Batch companion for LFS cross-toolchain bootstrap. Implements Option A Win32 Hard-Fail boundary proforma.
+REM ## Usage
+REM _lib\toolchains\lfs-toolchain\setup.cmd [install|clean|status]
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -26,8 +26,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -38,16 +38,17 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!LIBSCRIPT_TARGET_SYSROOT!"=="" set "LIBSCRIPT_TARGET_SYSROOT="
 if not "%LIBSCRIPT_TARGET_SYSROOT%"=="" (
     set "_SYSROOT_CLEAN=%LIBSCRIPT_TARGET_SYSROOT%"
     if "!_SYSROOT_CLEAN:~-1!"=="\" set "_SYSROOT_CLEAN=!_SYSROOT_CLEAN:~0,-1!"
@@ -61,22 +62,17 @@ IF /I "%~1"=="clean" (
     for %%S in (sysroot binutils_stage1 gcc_stage1 kernel_headers libc_stage1 gcc_stage2) do (
         if exist "!STAMPS_DIR!\.stamp.lfs_%%S" del /f /q "!STAMPS_DIR!\.stamp.lfs_%%S" >nul 2>&1
     )
-    goto end
+    exit /b 0
 )
 
 IF /I "%~1"=="status" (
     echo === LFS Toolchain Status ^(Win32^) ===
     echo Stamps Dir: !STAMPS_DIR!
     echo Toolchain builds are executed via Linux container or Vagrant VM builder.
-    goto end
+    exit /b 0
 )
 
-:: Option A Win32 Hard-Fail Boundary Proforma
+REM Option A Win32 Hard-Fail Boundary Proforma
 echo [ERROR] Native Linux kernel assembly (mount/unshare) and LFS toolchain cross-compilation is unavailable on Win32. >&2
 echo [ERROR] Please execute via container or VM builder: vm_builder.cmd >&2
 exit /b 86
-
-:: ## end
-:: Exits the batch script cleanly and returns control to the caller.
-:end
-exit /b 0

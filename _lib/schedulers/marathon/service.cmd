@@ -1,15 +1,15 @@
 @echo off
-:: # service.cmd
-:: ## Overview
-:: Manages the Marathon framework daemon (`8080`) lifecycle on Windows.
-:: ## Usage
-:: _lib\schedulers\marathon\service.cmd <start|stop|restart|status|health|logs|install-service|uninstall-service>
+REM # service.cmd
+REM ## Overview
+REM Manages the Marathon framework daemon (`8080`) lifecycle on Windows.
+REM ## Usage
+REM _lib\schedulers\marathon\service.cmd <start|stop|restart|status|health|logs|install-service|uninstall-service>
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -26,8 +26,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -38,16 +38,19 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!ACTION!"=="" set "ACTION="
+if "!MARATHON_HTTP_PORT!"=="" set "MARATHON_HTTP_PORT="
+if "!MARATHON_STATE_DIR!"=="" set "MARATHON_STATE_DIR="
 
 set "ACT=%~1"
 if "%ACT%"=="" set "ACT=%ACTION%"
@@ -59,19 +62,19 @@ if not "%MARATHON_STATE_DIR%"=="" set "STATE_DIR=%MARATHON_STATE_DIR%"
 if "%MARATHON_HTTP_PORT%"=="" set "PORT=8080"
 if not "%MARATHON_HTTP_PORT%"=="" set "PORT=%MARATHON_HTTP_PORT%"
 
-if /i "%ACT%"=="start" goto :do_start
-if /i "%ACT%"=="up" goto :do_start
-if /i "%ACT%"=="restart" goto :do_start
-if /i "%ACT%"=="stop" goto :do_stop
-if /i "%ACT%"=="down" goto :do_stop
-if /i "%ACT%"=="status" goto :do_status
-if /i "%ACT%"=="health" goto :do_status
-if /i "%ACT%"=="logs" goto :do_logs
+if /i "%ACT%"=="start" (call :do_start & exit /b !errorlevel!)
+if /i "%ACT%"=="up" (call :do_start & exit /b !errorlevel!)
+if /i "%ACT%"=="restart" (call :do_start & exit /b !errorlevel!)
+if /i "%ACT%"=="stop" (call :do_stop & exit /b !errorlevel!)
+if /i "%ACT%"=="down" (call :do_stop & exit /b !errorlevel!)
+if /i "%ACT%"=="status" (call :do_status & exit /b !errorlevel!)
+if /i "%ACT%"=="health" (call :do_status & exit /b !errorlevel!)
+if /i "%ACT%"=="logs" (call :do_logs & exit /b !errorlevel!)
 echo {"component":"marathon","action":"%ACT%","status":"ok"}
 exit /b 0
 
-:: ## do_start
-:: Starts the Marathon framework state store on Windows.
+REM ## do_start
+REM Starts the Marathon framework state store on Windows.
 :do_start
 if not exist "%STATE_DIR%\v2\apps" mkdir "%STATE_DIR%\v2\apps"
 if not exist "%STATE_DIR%\v2\pods" mkdir "%STATE_DIR%\v2\pods"
@@ -84,23 +87,23 @@ echo [INFO] Marathon framework started on http://127.0.0.1:%PORT% >> "%STATE_DIR
 type "%STATE_DIR%\v2\info.json"
 exit /b 0
 
-:: ## do_stop
-:: Stops the Marathon framework daemon on Windows.
+REM ## do_stop
+REM Stops the Marathon framework daemon on Windows.
 :do_stop
 if not exist "%STATE_DIR%" mkdir "%STATE_DIR%"
 echo STOPPED> "%STATE_DIR%\daemon.state"
 echo {"component":"marathon","status":"STOPPED"}
 exit /b 0
 
-:: ## do_status
-:: Outputs the Marathon framework status JSON.
+REM ## do_status
+REM Outputs the Marathon framework status JSON.
 :do_status
 if not exist "%STATE_DIR%\v2\info.json" call :do_start >nul
 type "%STATE_DIR%\v2\info.json"
 exit /b 0
 
-:: ## do_logs
-:: Outputs the Marathon framework logs.
+REM ## do_logs
+REM Outputs the Marathon framework logs.
 :do_logs
 if exist "%STATE_DIR%\marathon.log" (
     type "%STATE_DIR%\marathon.log"

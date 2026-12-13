@@ -1,14 +1,14 @@
 @echo off
-:: # uninstall.cmd
-:: ## Overview
-:: Serves as the primary Windows generic uninstall script for components. It processes arguments like `--purge-data`, stops and deletes associated Windows services, and aggressively removes component installation and data directories.
-:: ## Usage
-:: Call this script to trigger the full uninstallation and cleanup process on Windows.
+REM # uninstall.cmd
+REM ## Overview
+REM Serves as the primary Windows generic uninstall script for components. It processes arguments like `--purge-data`, stops and deletes associated Windows services, and aggressively removes component installation and data directories.
+REM ## Usage
+REM Call this script to trigger the full uninstallation and cleanup process on Windows.
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         if "%LIBSCRIPT_DEBUG%"=="1" echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -25,8 +25,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -37,30 +37,35 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!LIBSCRIPT_DEBUG!"=="" set "LIBSCRIPT_DEBUG="
+if "!PACKAGE_NAME!"=="" set "PACKAGE_NAME="
 
 echo Running generic uninstaller for %PACKAGE_NAME%
 
 set "PURGE_DATA=0"
 goto :parse_args
-:: ## parse_args
-:: Parses command-line arguments and populates configuration variables.
+REM ## parse_args
+REM Parses command-line arguments and populates configuration variables.
 :parse_args
-if "%~1"=="" goto after_parse
-if /i "%~1"=="--purge-data" set "PURGE_DATA=1"
-shift
-goto parse_args
-:: ## after_parse
-:: Validates parsed command-line options and dispatches execution.
+set "_UN_NEXT=:after_parse"
+if not "%~1"=="" (
+    if /i "%~1"=="--purge-data" set "PURGE_DATA=1"
+    shift
+    set "_UN_NEXT=:parse_args"
+)
+goto !_UN_NEXT!
+REM ## after_parse
+REM Validates parsed command-line options and dispatches execution.
 :after_parse
 
 if "!PURGE_DATA!"=="1" (

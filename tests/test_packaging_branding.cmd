@@ -1,15 +1,15 @@
 @echo off
-:: # test_packaging_branding.cmd
-:: ## Overview
-:: Unit and integration test for cross-platform packaging branding on Windows.
-:: ## Usage
-:: tests\test_packaging_branding.cmd
+REM # test_packaging_branding.cmd
+REM ## Overview
+REM Unit and integration test for cross-platform packaging branding on Windows.
+REM ## Usage
+REM tests\test_packaging_branding.cmd
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -26,8 +26,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -38,15 +38,15 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
 
 set "TEST_TMP_DIR=%LIBSCRIPT_ROOT_DIR%\tests_tmp\test_brand_cmd_%RANDOM%"
@@ -59,15 +59,25 @@ type nul > "%TEST_TMP_DIR%\custom_icon.ico"
 type nul > "%TEST_TMP_DIR%\banner_top.bmp"
 type nul > "%TEST_TMP_DIR%\banner_side.bmp"
 
+REM wincheck disable=CMD2013
 set "APP_NAME=BrandApp"
+REM wincheck disable=CMD2013
 set "APP_VERSION=2.5.0.0"
+REM wincheck disable=CMD2013
 set "APP_PUBLISHER=BrandCorp"
+REM wincheck disable=CMD2013
 set "PRODUCT_CODE=*"
+REM wincheck disable=CMD2013
 set "UPGRADE_CODE=12345678-1234-5678-1234-567812345678"
+REM wincheck disable=CMD2013
 set "OUT_FILE=%TEST_TMP_DIR%\BrandApp"
+REM wincheck disable=CMD2013
 set "ICON_PATH=%TEST_TMP_DIR%\custom_icon.ico"
+REM wincheck disable=CMD2013
 set "BANNER_TOP_PATH=%TEST_TMP_DIR%\banner_top.bmp"
+REM wincheck disable=CMD2013
 set "BANNER_SIDE_PATH=%TEST_TMP_DIR%\banner_side.bmp"
+REM wincheck disable=CMD2013
 set "LICENSE_PATH=%TEST_TMP_DIR%\CUSTOM_LICENSE.txt"
 
 call "%LIBSCRIPT_ROOT_DIR%\synthesis\msi\template_inno.cmd" > "%TEST_TMP_DIR%\BrandApp.iss"
@@ -86,20 +96,13 @@ echo [PASS] Windows MSI branding assertions passed
 
 set "MACOS_BRAND_DIR=%TEST_TMP_DIR%\macos_brand"
 call "%LIBSCRIPT_ROOT_DIR%\synthesis\macos\synthesize_branding.cmd" "%LIBSCRIPT_ROOT_DIR%\workloads\apps\wordpress" --output-dir "!MACOS_BRAND_DIR!" >nul
-for %%M in (
-    "app.icns"
-    "volume.icns"
-    "shortcut.icns"
-    "installer_background.png"
-    "installer_background_dark.png"
-    "dmg_background.png"
-    "sla_license.plist"
-    "sla.r"
-    "Resources\en.lproj\welcome.html"
-    "Resources\en.lproj\license.html"
-    "Resources\en.lproj\license.rtf"
-    "Resources\en.lproj\conclusion.html"
-) do (
+for %%M in ("app.icns" "volume.icns" "shortcut.icns" "installer_background.png" "installer_background_dark.png" "dmg_background.png" "sla_license.plist" "sla.r") do (
+    if not exist "!MACOS_BRAND_DIR!\%%~M" (
+        echo [FAIL] Missing macOS branding asset: %%~M
+        exit /b 1
+    )
+)
+for %%M in ("Resources\en.lproj\welcome.html" "Resources\en.lproj\license.html" "Resources\en.lproj\license.rtf" "Resources\en.lproj\conclusion.html") do (
     if not exist "!MACOS_BRAND_DIR!\%%~M" (
         echo [FAIL] Missing macOS branding asset: %%~M
         exit /b 1
@@ -122,22 +125,13 @@ findstr /i "copyright-format/1.0" "!LINUX_BRAND_DIR!\copyright" >nul || (echo [F
 echo [PASS] Linux .deb, .rpm, ^& .apk branding assertions passed on Windows
 
 if exist "%LIBSCRIPT_ROOT_DIR%\..\cc0-assets\libscript" (
-    for %%A in (
-        "openedx\assets\openedx.ico"
-        "openedx\assets\openedx_banner_side.bmp"
-        "openedx\assets\openedx_banner_top.bmp"
-        "openedx\assets\openedx_eula.rtf"
-        "openedx\assets\openedx_lms.ico"
-        "openedx\assets\openedx_studio.ico"
-        "wordpress\assets\wordpress.ico"
-        "wordpress\assets\wordpress_backup.ico"
-        "wordpress\assets\wordpress_banner_side.bmp"
-        "wordpress\assets\wordpress_banner_top.bmp"
-        "wordpress\assets\wordpress_cli.ico"
-        "wordpress\assets\wordpress_db.ico"
-        "wordpress\assets\wordpress_eula.rtf"
-        "wordpress\assets\wordpress_health.ico"
-    ) do (
+    for %%A in ("openedx\assets\openedx.ico" "openedx\assets\openedx_banner_side.bmp" "openedx\assets\openedx_banner_top.bmp" "openedx\assets\openedx_eula.rtf" "openedx\assets\openedx_lms.ico" "openedx\assets\openedx_studio.ico") do (
+        if not exist "%LIBSCRIPT_ROOT_DIR%\..\cc0-assets\libscript\%%~A" (
+            echo [FAIL] Missing cc0-assets file: %%~A
+            exit /b 1
+        )
+    )
+    for %%A in ("wordpress\assets\wordpress.ico" "wordpress\assets\wordpress_backup.ico" "wordpress\assets\wordpress_banner_side.bmp" "wordpress\assets\wordpress_banner_top.bmp" "wordpress\assets\wordpress_cli.ico" "wordpress\assets\wordpress_db.ico" "wordpress\assets\wordpress_eula.rtf" "wordpress\assets\wordpress_health.ico") do (
         if not exist "%LIBSCRIPT_ROOT_DIR%\..\cc0-assets\libscript\%%~A" (
             echo [FAIL] Missing cc0-assets file: %%~A
             exit /b 1

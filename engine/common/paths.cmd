@@ -1,15 +1,15 @@
 @echo off
-:: # paths.cmd
-:: ## Overview
-:: Filesystem path resolution and canonicalization utilities for LibScript.
-:: ## Usage
-:: Call this script to resolve DOWNLOAD_DIR, DATA_DIR, BIN_DIR, and LOGS_DIR for a component.
+REM # paths.cmd
+REM ## Overview
+REM Filesystem path resolution and canonicalization utilities for LibScript.
+REM ## Usage
+REM Call this script to resolve DOWNLOAD_DIR, DATA_DIR, BIN_DIR, and LOGS_DIR for a component.
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         if "%LIBSCRIPT_DEBUG%"=="1" echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -26,8 +26,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -38,20 +38,25 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!LIBSCRIPT_DEBUG!"=="" set "LIBSCRIPT_DEBUG="
+if "!_SCRIPT_DIR_NAME!"=="" set "_SCRIPT_DIR_NAME="
+set "_LS_TMP=%TEMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=%TMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=!LIBSCRIPT_ROOT_DIR!\tests_tmp"
 goto :resolve_component_paths
 
-:: ## resolve_component_paths
-:: Computes standard installation, binary, configuration, and data paths for a component.
+REM ## resolve_component_paths
+REM Computes standard installation, binary, configuration, and data paths for a component.
 :resolve_component_paths
 if "%PACKAGE_NAME%"=="" (
     if not "%_SCRIPT_DIR_NAME%"=="" (
@@ -80,24 +85,12 @@ if "%LIBSCRIPT_DOWNLOAD_DIR%"=="" if not "%DOWNLOAD_DIR%"=="" set "LIBSCRIPT_DOW
 if "%LIBSCRIPT_DOWNLOAD_DIR%"=="" set "LIBSCRIPT_DOWNLOAD_DIR=%LIBSCRIPT_CACHE_DIR%\downloads"
 if "%DOWNLOAD_DIR%"=="" set "DOWNLOAD_DIR=%LIBSCRIPT_DOWNLOAD_DIR%\%PACKAGE_NAME%"
 
-if "%LIBSCRIPT_DATA_DIR%"=="" (
-    if not "%TEMP%"=="" (
-        set "LIBSCRIPT_DATA_DIR=%TEMP%\libscript_data"
-    ) else (
-        set "LIBSCRIPT_DATA_DIR=%TMP%\libscript_data"
-    )
-)
+if "%LIBSCRIPT_DATA_DIR%"=="" set "LIBSCRIPT_DATA_DIR=!_LS_TMP!\libscript_data"
 if "%DATA_DIR%"=="" set "DATA_DIR=%LIBSCRIPT_DATA_DIR%\!_PKG_DIR_SEG!"
 if "%BIN_DIR%"=="" set "BIN_DIR=%DATA_DIR%\bin"
 
 if "%LIBSCRIPT_LOG_DIR%"=="" if not "%LIBSCRIPT_LOGS_DIR%"=="" set "LIBSCRIPT_LOG_DIR=%LIBSCRIPT_LOGS_DIR%"
-if "%LIBSCRIPT_LOG_DIR%"=="" (
-    if not "%TEMP%"=="" (
-        set "LIBSCRIPT_LOG_DIR=%TEMP%\libscript_logs"
-    ) else (
-        set "LIBSCRIPT_LOG_DIR=%TMP%\libscript_logs"
-    )
-)
+if "%LIBSCRIPT_LOG_DIR%"=="" set "LIBSCRIPT_LOG_DIR=!_LS_TMP!\libscript_logs"
 set "LIBSCRIPT_LOGS_DIR=%LIBSCRIPT_LOG_DIR%"
 if "%LOGS_DIR%"=="" set "LOGS_DIR=%LIBSCRIPT_LOG_DIR%\!_PKG_DIR_SEG!"
 

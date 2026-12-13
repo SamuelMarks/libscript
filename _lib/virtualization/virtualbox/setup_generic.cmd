@@ -1,15 +1,15 @@
 @echo off
-:: # setup_generic.cmd
-:: ## Overview
-:: Generic setup and installation script for VirtualBox on Windows.
-:: ## Usage
-:: Call this script to install VirtualBox on Windows.
+REM # setup_generic.cmd
+REM ## Overview
+REM Generic setup and installation script for VirtualBox on Windows.
+REM ## Usage
+REM Call this script to install VirtualBox on Windows.
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -26,8 +26,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -38,30 +38,33 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+set "_LS_TMP=%TEMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=%TMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=!LIBSCRIPT_ROOT_DIR!\tests_tmp"
 
 if "%ACTION%"=="" set "ACTION=install"
 if "%VIRTUALBOX_INSTALL_EXTPACK%"=="" set "VIRTUALBOX_INSTALL_EXTPACK=1"
 
-if /i "%ACTION%"=="ls" goto :action_ls
-if /i "%ACTION%"=="ls-remote" goto :action_ls_remote
-if /i "%ACTION%"=="use" goto :action_use
-if /i "%ACTION%"=="download" goto :action_download
-if /i "%ACTION%"=="install" goto :action_install
-if /i "%ACTION%"=="uninstall" goto :action_uninstall
+if /i "%ACTION%"=="ls" (call :action_ls & exit /b !errorlevel!)
+if /i "%ACTION%"=="ls-remote" (call :action_ls_remote & exit /b !errorlevel!)
+if /i "%ACTION%"=="use" (call :action_use & exit /b !errorlevel!)
+if /i "%ACTION%"=="download" (call :action_download & exit /b !errorlevel!)
+if /i "%ACTION%"=="install" (call :action_install & exit /b !errorlevel!)
+if /i "%ACTION%"=="uninstall" (call :action_uninstall & exit /b !errorlevel!)
 exit /b 0
 
-:: ## action_ls
-:: Lists the installed VirtualBox version on Windows.
+REM ## action_ls
+REM Lists the installed VirtualBox version on Windows.
 :action_ls
 where VBoxManage >nul 2>&1
 if not errorlevel 1 (
@@ -73,15 +76,15 @@ if not errorlevel 1 (
 )
 exit /b 0
 
-:: ## action_ls_remote
-:: Lists supported upstream VirtualBox release tracks.
+REM ## action_ls_remote
+REM Lists supported upstream VirtualBox release tracks.
 :action_ls_remote
 echo 7.0
 echo 7.1
 exit /b 0
 
-:: ## action_use
-:: Selects VirtualBox version or triggers installation if missing.
+REM ## action_use
+REM Selects VirtualBox version or triggers installation if missing.
 :action_use
 where VBoxManage >nul 2>&1
 if errorlevel 1 (
@@ -92,16 +95,16 @@ if errorlevel 1 (
 )
 exit /b 0
 
-:: ## action_download
-:: Pre-downloads the VirtualBox Extension Pack when VBoxManage version is known.
+REM ## action_download
+REM Pre-downloads the VirtualBox Extension Pack when VBoxManage version is known.
 :action_download
-if "%DOWNLOAD_DIR%"=="" set "DOWNLOAD_DIR=%TEMP%\libscript_downloads"
+if "%DOWNLOAD_DIR%"=="" set "DOWNLOAD_DIR=!_LS_TMP!\libscript_downloads"
 if not exist "%DOWNLOAD_DIR%\virtualbox" mkdir "%DOWNLOAD_DIR%\virtualbox"
 echo [download] Prepared VirtualBox download cache at %DOWNLOAD_DIR%\virtualbox.
 exit /b 0
 
-:: ## action_install
-:: Installs Oracle VirtualBox and optional Extension Pack on Windows.
+REM ## action_install
+REM Installs Oracle VirtualBox and optional Extension Pack on Windows.
 :action_install
 where VBoxManage >nul 2>&1
 if "!errorlevel!" neq "0" (
@@ -114,8 +117,8 @@ if "%VIRTUALBOX_INSTALL_EXTPACK%"=="1" (
 )
 exit /b 0
 
-:: ## action_uninstall
-:: Uninstalls Oracle VirtualBox via the active Windows package manager.
+REM ## action_uninstall
+REM Uninstalls Oracle VirtualBox via the active Windows package manager.
 :action_uninstall
 echo [INFO] Uninstalling VirtualBox...
 call "!LIBSCRIPT_ROOT_DIR!\engine\common\pkg_mgr.cmd" :libscript_uninstall_pkg Oracle.VirtualBox 2>nul

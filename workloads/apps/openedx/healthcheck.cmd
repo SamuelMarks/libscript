@@ -1,14 +1,14 @@
 @echo off
-:: # healthcheck.cmd
-:: ## Overview
-:: Full-stack diagnostic and health probe module for Open edX on Windows. Validates MySQL, MongoDB, Redis, Meilisearch, Celery, LMS HTTP, CMS HTTP, and SMTP listeners.
-:: ## Usage
-:: call healthcheck.cmd [--json] call healthcheck.cmd help ## Exit Codes 0 - All probes healthy 1 - One or more health checks failed
+REM # healthcheck.cmd
+REM ## Overview
+REM Full-stack diagnostic and health probe module for Open edX on Windows. Validates MySQL, MongoDB, Redis, Meilisearch, Celery, LMS HTTP, CMS HTTP, and SMTP listeners.
+REM ## Usage
+REM call healthcheck.cmd [--json] call healthcheck.cmd help ## Exit Codes 0 - All probes healthy 1 - One or more health checks failed
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -25,8 +25,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -37,16 +37,17 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!LIBSCRIPT_HOME!"=="" set "LIBSCRIPT_HOME="
 
 
 if "!OPENEDX_INSTALL_DIR!"=="" (
@@ -58,10 +59,11 @@ if "!OPENEDX_INSTALL_DIR!"=="" (
         set "OPENEDX_INSTALL_DIR=%USERPROFILE%\.libscript\openedx"
     )
 )
-if "!OPENEDX_INSTALL_DIR:~-1!"==" " set "OPENEDX_INSTALL_DIR=!OPENEDX_INSTALL_DIR:~0,-1!"
-if "!OPENEDX_INSTALL_DIR:~-1!"=="\" set "OPENEDX_INSTALL_DIR=!OPENEDX_INSTALL_DIR:~0,-1!"
+if defined OPENEDX_INSTALL_DIR (
+    if "!OPENEDX_INSTALL_DIR:~-1!"==" " set "OPENEDX_INSTALL_DIR=!OPENEDX_INSTALL_DIR:~0,-1!"
+    if defined OPENEDX_INSTALL_DIR if "!OPENEDX_INSTALL_DIR:~-1!"=="\" set "OPENEDX_INSTALL_DIR=!OPENEDX_INSTALL_DIR:~0,-1!"
+)
 
-set "RUN_DIR=!OPENEDX_INSTALL_DIR!\run"
 if "%LMS_HOST%"=="" set "LMS_HOST=127.0.0.1"
 if "%LMS_PORT%"=="" set "LMS_PORT=8000"
 if "%CMS_HOST%"=="" set "CMS_HOST=127.0.0.1"
@@ -80,15 +82,16 @@ if "%SMTP_PORT%"=="" set "SMTP_PORT=25"
 set "HEALTH_HELPER=!SCRIPT_DIR!\health_helper.cmd"
 
 set "ARG1=%~1"
-if "%ARG1%"=="" goto run_probes
-if "%ARG1%"=="--json" goto run_probes
-if "%ARG1%"=="help" goto show_help
-if "%ARG1%"=="--help" goto show_help
-if "%ARG1%"=="-h" goto show_help
-goto :run_probes
+if "!ARG1!"=="" (call :run_probes & exit /b !errorlevel!)
+if /I "!ARG1!"=="--json" (call :run_probes & exit /b !errorlevel!)
+if /I "!ARG1!"=="help" (call :show_help & exit /b !errorlevel!)
+if /I "!ARG1!"=="--help" (call :show_help & exit /b !errorlevel!)
+if /I "!ARG1!"=="-h" (call :show_help & exit /b !errorlevel!)
+call :run_probes
+exit /b !errorlevel!
 
-:: ## run_probes
-:: Executes full-stack diagnostic health probes across all services.
+REM ## run_probes
+REM Executes full-stack diagnostic health probes across all services.
 :run_probes
 set "JSON_OUTPUT=0"
 if "%ARG1%"=="--json" set "JSON_OUTPUT=1"
@@ -100,8 +103,8 @@ set "_HC_ERR=%errorlevel%"
 set "STACK=%_HC_STACK%"
 exit /b %_HC_ERR%
 
-:: ## show_help
-:: Displays healthcheck utility command usage.
+REM ## show_help
+REM Displays healthcheck utility command usage.
 :show_help
 echo Open edX Healthcheck Diagnostics CLI (Windows)
 echo.

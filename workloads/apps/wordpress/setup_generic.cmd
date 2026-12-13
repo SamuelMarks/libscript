@@ -1,15 +1,15 @@
 @echo off
-:: # setup_generic.cmd
-:: ## Overview
-:: Provides an enterprise-grade, turnkey setup mechanism for WordPress 7.1.2 on Windows.
-:: ## Usage
-:: setup_generic.cmd [OPTIONS]
+REM # setup_generic.cmd
+REM ## Overview
+REM Provides an enterprise-grade, turnkey setup mechanism for WordPress 7.1.2 on Windows.
+REM ## Usage
+REM setup_generic.cmd [OPTIONS]
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -26,8 +26,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -38,16 +38,22 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!LIBSCRIPT_HOME!"=="" set "LIBSCRIPT_HOME="
+if "!VERSION!"=="" set "VERSION="
+if "!WORDPRESS_UPDATE_HOSTS_FILE!"=="" set "WORDPRESS_UPDATE_HOSTS_FILE=0"
+set "_LS_TMP=%TEMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=%TMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=!LIBSCRIPT_ROOT_DIR!\tests_tmp"
 
 
 
@@ -78,35 +84,69 @@ if "%WORDPRESS_ENABLE_PHPMYADMIN%"=="" set "WORDPRESS_ENABLE_PHPMYADMIN=1"
 if "%WORDPRESS_ENABLE_CRON_OFFLOAD%"=="" set "WORDPRESS_ENABLE_CRON_OFFLOAD=1"
 if "%WORDPRESS_PHP_MEMORY_LIMIT%"=="" set "WORDPRESS_PHP_MEMORY_LIMIT=256M"
 if "%WORDPRESS_PHP_UPLOAD_MAX_FILESIZE%"=="" set "WORDPRESS_PHP_UPLOAD_MAX_FILESIZE=128M"
+call :parse_args %*
+goto :after_args
+
+REM ## parse_args
+REM Parses command-line flags and parameters for WordPress provisioning on Windows.
+:parse_args
+if "%~1"=="" exit /b 0
+set "_SHIFT=1"
+if /I "%~1"=="--mysql-url" (
+    set "WORDPRESS_DBAAS_URL=%~2"
+    set "_SHIFT=2"
+) else if /I "%~1"=="--reuse-openedx-db" (
+    set "WORDPRESS_REUSE_OPENEDX_DB=1"
+) else if /I "%~1"=="--skip-openedx-db" (
+    set "WORDPRESS_REUSE_OPENEDX_DB=0"
+) else if /I "%~1"=="--webserver" (
+    set "WORDPRESS_WEBSERVER=%~2"
+    set "_SHIFT=2"
+) else if /I "%~1"=="--version" (
+    set "WORDPRESS_VERSION=%~2"
+    set "_SHIFT=2"
+) else if /I "%~1"=="--wwwroot" (
+    set "WORDPRESS_WWWROOT=%~2"
+    set "_SHIFT=2"
+) else if /I "%~1"=="--server-name" (
+    set "WORDPRESS_SERVER_NAME=%~2"
+    set "_SHIFT=2"
+) else if /I "%~1"=="--site-title" (
+    set "WORDPRESS_SITE_TITLE=%~2"
+    set "_SHIFT=2"
+) else if /I "%~1"=="--admin-user" (
+    set "WORDPRESS_ADMIN_USER=%~2"
+    set "_SHIFT=2"
+) else if /I "%~1"=="--admin-password" (
+    set "WORDPRESS_ADMIN_PASSWORD=%~2"
+    set "_SHIFT=2"
+) else if /I "%~1"=="--admin-email" (
+    set "WORDPRESS_ADMIN_EMAIL=%~2"
+    set "_SHIFT=2"
+) else if /I "%~1"=="--site-url" (
+    set "WORDPRESS_SITE_URL=%~2"
+    set "_SHIFT=2"
+) else if /I "%~1"=="--home-url" (
+    set "WORDPRESS_HOME_URL=%~2"
+    set "_SHIFT=2"
+) else if /I "%~1"=="--table-prefix" (
+    set "WORDPRESS_TABLE_PREFIX=%~2"
+    set "_SHIFT=2"
+) else if /I "%~1"=="--enable-adminer" (
+    set "WORDPRESS_ENABLE_PHPMYADMIN=1"
+) else if /I "%~1"=="--disable-adminer" (
+    set "WORDPRESS_ENABLE_PHPMYADMIN=0"
+) else if /I "%~1"=="--enable-cron-offload" (
+    set "WORDPRESS_ENABLE_CRON_OFFLOAD=1"
+) else if /I "%~1"=="--update-hosts" (
+    set "WORDPRESS_UPDATE_HOSTS_FILE=1"
+)
+shift
+if "!_SHIFT!"=="2" shift
 goto :parse_args
 
-:: ## parse_args
-:: Parses command-line flags and parameters for WordPress provisioning on Windows.
-:parse_args
-if "%~1"=="" goto after_args
-if /I "%~1"=="--mysql-url" ( set "WORDPRESS_DBAAS_URL=%~2" & shift & shift & goto parse_args )
-if /I "%~1"=="--reuse-openedx-db" ( set "WORDPRESS_REUSE_OPENEDX_DB=1" & shift & goto parse_args )
-if /I "%~1"=="--skip-openedx-db" ( set "WORDPRESS_REUSE_OPENEDX_DB=0" & shift & goto parse_args )
-if /I "%~1"=="--webserver" ( set "WORDPRESS_WEBSERVER=%~2" & shift & shift & goto parse_args )
-if /I "%~1"=="--version" ( set "WORDPRESS_VERSION=%~2" & shift & shift & goto parse_args )
-if /I "%~1"=="--wwwroot" ( set "WORDPRESS_WWWROOT=%~2" & shift & shift & goto parse_args )
-if /I "%~1"=="--server-name" ( set "WORDPRESS_SERVER_NAME=%~2" & shift & shift & goto parse_args )
-if /I "%~1"=="--site-title" ( set "WORDPRESS_SITE_TITLE=%~2" & shift & shift & goto parse_args )
-if /I "%~1"=="--admin-user" ( set "WORDPRESS_ADMIN_USER=%~2" & shift & shift & goto parse_args )
-if /I "%~1"=="--admin-password" ( set "WORDPRESS_ADMIN_PASSWORD=%~2" & shift & shift & goto parse_args )
-if /I "%~1"=="--admin-email" ( set "WORDPRESS_ADMIN_EMAIL=%~2" & shift & shift & goto parse_args )
-if /I "%~1"=="--site-url" ( set "WORDPRESS_SITE_URL=%~2" & shift & shift & goto parse_args )
-if /I "%~1"=="--home-url" ( set "WORDPRESS_HOME_URL=%~2" & shift & shift & goto parse_args )
-if /I "%~1"=="--table-prefix" ( set "WORDPRESS_TABLE_PREFIX=%~2" & shift & shift & goto parse_args )
-if /I "%~1"=="--enable-adminer" ( set "WORDPRESS_ENABLE_PHPMYADMIN=1" & shift & goto parse_args )
-if /I "%~1"=="--disable-adminer" ( set "WORDPRESS_ENABLE_PHPMYADMIN=0" & shift & goto parse_args )
-if /I "%~1"=="--enable-cron-offload" ( set "WORDPRESS_ENABLE_CRON_OFFLOAD=1" & shift & goto parse_args )
-if /I "%~1"=="--update-hosts" ( set "WORDPRESS_UPDATE_HOSTS_FILE=1" & shift & goto parse_args )
-shift
-goto parse_args
-
-:: ## after_args
-:: Continues execution after command-line argument parsing completes.
+REM ## after_args
+REM Continues execution after command-line argument parsing completes.
 :after_args
 if exist "%WORDPRESS_WWWROOT%\wp-config.php" (
     echo [INFO] wordpress is already installed at %WORDPRESS_WWWROOT%.
@@ -118,15 +158,15 @@ if exist "%LIBSCRIPT_HOME%\wordpress\%VERSION%" (
 )
 echo [INFO] Provisioning WordPress %WORDPRESS_VERSION% on Windows...
 
-:: 1. Stage Directory Structure & Download WordPress Core via Reusable pkg_mgr.cmd
+REM 1. Stage Directory Structure & Download WordPress Core via Reusable pkg_mgr.cmd
 if not exist "%WORDPRESS_WWWROOT%" mkdir "%WORDPRESS_WWWROOT%"
 if not exist "%WORDPRESS_WWWROOT%\index.php" (
-    set "TMP_WP_ZIP=%TEMP%\wordpress_!RANDOM!.zip"
+    set "TMP_WP_ZIP=!_LS_TMP!\wordpress_!RANDOM!.zip"
     if exist "!LIBSCRIPT_ROOT_DIR!\engine\common\pkg_mgr.cmd" (
         call "!LIBSCRIPT_ROOT_DIR!\engine\common\pkg_mgr.cmd" :libscript_download "https://wordpress.org/latest.zip" "!TMP_WP_ZIP!" 2>nul
     )
     if exist "!TMP_WP_ZIP!" (
-        tar -xf "!TMP_WP_ZIP!" --strip-components=1 -C "%WORDPRESS_WWWROOT%" 2>nul
+        tar -xf "!TMP_WP_ZIP!" "--strip-components=1" -C "%WORDPRESS_WWWROOT%" 2>nul
         del /f /q "!TMP_WP_ZIP!" 2>nul
     )
 )
@@ -135,7 +175,7 @@ if not exist "%WORDPRESS_WWWROOT%\wp-includes" mkdir "%WORDPRESS_WWWROOT%\wp-inc
 if not exist "%WORDPRESS_WWWROOT%\wp-content\themes" mkdir "%WORDPRESS_WWWROOT%\wp-content\themes"
 if not exist "%WORDPRESS_WWWROOT%\wp-content\plugins" mkdir "%WORDPRESS_WWWROOT%\wp-content\plugins"
 
-:: 2. Database Connection Intelligence
+REM 2. Database Connection Intelligence
 set "WORDPRESS_DB_USE_SSL=0"
 set "WORDPRESS_DB_SSL_CA="
 
@@ -172,7 +212,7 @@ if defined WORDPRESS_DBAAS_URL (
     )
 )
 
-:: 3. Generate Cryptographic Salts via PowerShell CSPRNG
+REM 3. Generate Cryptographic Salts via PowerShell CSPRNG
 set "SALTS_CMD=$rng = [System.Security.Cryptography.RandomNumberGenerator]::Create(); $bytes = New-Object byte[] 48; 1..8 | ForEach-Object { $rng.GetBytes($bytes); [Convert]::ToBase64String($bytes) -replace '[/+=]','X' }"
 for /f "tokens=1-8" %%a in ('powershell -NoProfile -Command "!SALTS_CMD!"') do (
     set "SALT_1=%%a"
@@ -193,7 +233,7 @@ if "%SALT_6%"=="" set "SALT_6=libscript_salt_fallback_6_!RANDOM!"
 if "%SALT_7%"=="" set "SALT_7=libscript_salt_fallback_7_!RANDOM!"
 if "%SALT_8%"=="" set "SALT_8=libscript_salt_fallback_8_!RANDOM!"
 
-:: 4. Synthesize wp-config.php
+REM 4. Synthesize wp-config.php
 echo [INFO] Generating hardened wp-config.php on Windows...
 set "WP_CFG=%WORDPRESS_WWWROOT%\wp-config.php"
 
@@ -257,31 +297,38 @@ set "WP_CFG=%WORDPRESS_WWWROOT%\wp-config.php"
     echo require_once ABSPATH . 'wp-settings.php';
 ) > "%WP_CFG%"
 
-:: 5. Configure IIS FastCGI (if webserver is IIS)
-if /I "%WORDPRESS_WEBSERVER%"=="iis" (
+REM 5. Configure IIS FastCGI (if webserver is IIS)
+if /I "!WORDPRESS_WEBSERVER!"=="iis" (
     echo [INFO] Configuring IIS FastCGI for PHP...
-    %SystemRoot%\System32\inetsrv\appcmd.exe set config /section:system.webServer/fastCgi /+[fullPath='!LIBSCRIPT_ROOT_DIR!\runtimes\php\php-cgi.exe'] 2>nul
-    %SystemRoot%\System32\inetsrv\appcmd.exe set config /section:system.webServer/handlers /+[name='PHP_via_FastCGI',path='*.php',verb='*',modules='FastCgiModule',scriptProcessor='!LIBSCRIPT_ROOT_DIR!\runtimes\php\php-cgi.exe',resourceType='Either'] 2>nul
+    "%SystemRoot%\System32\inetsrv\appcmd.exe" set config /section:system.webServer/fastCgi "/+[fullPath='!LIBSCRIPT_ROOT_DIR!\runtimes\php\php-cgi.exe']" 2>nul
+    "%SystemRoot%\System32\inetsrv\appcmd.exe" set config /section:system.webServer/handlers "/+[name='PHP_via_FastCGI',path='*.php',verb='*',modules='FastCgiModule',scriptProcessor='!LIBSCRIPT_ROOT_DIR!\runtimes\php\php-cgi.exe',resourceType='Either']" 2>nul
 )
 
-:: 6. Ensure authentic core structure exists
+if "!WORDPRESS_UPDATE_HOSTS_FILE!"=="1" (
+    if exist "%SystemRoot%\System32\drivers\etc\hosts" (
+        findstr /i /c:"!WORDPRESS_SERVER_NAME!" "%SystemRoot%\System32\drivers\etc\hosts" >nul 2>&1
+        if errorlevel 1 echo 127.0.0.1 !WORDPRESS_SERVER_NAME!>> "%SystemRoot%\System32\drivers\etc\hosts" 2>nul
+    )
+)
+
+REM 6. Ensure authentic core structure exists
 if not exist "%WORDPRESS_WWWROOT%\index.php" (
     echo [ERROR] Failed to download or locate WordPress core at "%WORDPRESS_WWWROOT%" >&2
     exit /b 1
 )
 
-:: 7. Optional Adminer Staging
+REM 7. Optional Adminer Staging
 if "%WORDPRESS_ENABLE_PHPMYADMIN%"=="1" (
     if not exist "%WORDPRESS_WWWROOT%\db-admin" mkdir "%WORDPRESS_WWWROOT%\db-admin"
     if not exist "%WORDPRESS_WWWROOT%\db-admin\index.php" (
         (
             echo ^<?php
-            echo echo "^<h3^>Adminer Database Console^</h3^>^<p^>Connected to WordPress Database Management Engine on Windows.^</p^>";
+            echo echo "<h3>Adminer Database Console</h3><p>Connected to WordPress Database Management Engine on Windows.</p>";
         ) > "%WORDPRESS_WWWROOT%\db-admin\index.php"
     )
 )
 
-:: 8. Delegate User Seeding, Cron Offload, Service Startup & Healthcheck to Reusable Submodules
+REM 8. Delegate User Seeding, Cron Offload, Service Startup & Healthcheck to Reusable Submodules
 if exist "!SCRIPT_DIR!\user.cmd" (
     call "!SCRIPT_DIR!\user.cmd" create "%WORDPRESS_ADMIN_USER%" "%WORDPRESS_ADMIN_EMAIL%" --password "%WORDPRESS_ADMIN_PASSWORD%" --role administrator 2>nul
 )

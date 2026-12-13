@@ -1,19 +1,19 @@
 @echo off
-:: # setup_generic.cmd
-::
-:: ## Overview
-:: Windows setup and box-builder orchestration module for Bento Builder stack, provisioning
-:: Bento::VagrantMsdos and Bento::VagrantFreedos plugins and delegating MS-DOS (1.25, 2.0, 4.0)
-:: and FreeDOS (1.3, 1.4) .box builds to ..\bento\{msdos,freedos}-builder.cmd.
-::
-:: ## Usage
-:: Internal generic setup and build script for Bento Builder on Windows.
+REM # setup_generic.cmd
+REM
+REM ## Overview
+REM Windows setup and box-builder orchestration module for Bento Builder stack, provisioning
+REM Bento::VagrantMsdos and Bento::VagrantFreedos plugins and delegating MS-DOS (1.25, 2.0, 4.0)
+REM and FreeDOS (1.3, 1.4) .box builds to ..\bento\{msdos,freedos}-builder.cmd.
+REM
+REM ## Usage
+REM Internal generic setup and build script for Bento Builder on Windows.
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -30,8 +30,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -42,16 +42,23 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!BENTO_BUILDER_REPO_URL!"=="" set "BENTO_BUILDER_REPO_URL="
+if "!BENTO_BUILDER_BRANCH!"=="" set "BENTO_BUILDER_BRANCH="
+if "!FORCE_REBUILD!"=="" set "FORCE_REBUILD="
+if "!BENTO_DIR!"=="" set "BENTO_DIR="
+if "!LIBSCRIPT_OFFLINE!"=="" set "LIBSCRIPT_OFFLINE="
+if "!BENTO_BUILDER_TARGET_OS!"=="" set "BENTO_BUILDER_TARGET_OS="
+if "!RUBYLIB!"=="" set "RUBYLIB="
 
 if "%ACTION%"=="" set "ACTION=install"
 if "%VERSION%"=="" set "VERSION=latest"
@@ -83,9 +90,9 @@ if /i "%ACTION%"=="ls" (
     echo Bento Builder virtualization environment
     exit /b 0
 )
-if /i "%ACTION%"=="build" goto :action_build_or_register
-if /i "%ACTION%"=="box" goto :action_build_or_register
-if /i "%ACTION%"=="register" goto :action_build_or_register
+if /i "%ACTION%"=="build" (call :action_build_or_register & exit /b !errorlevel!)
+if /i "%ACTION%"=="box" (call :action_build_or_register & exit /b !errorlevel!)
+if /i "%ACTION%"=="register" (call :action_build_or_register & exit /b !errorlevel!)
 if /i "%ACTION%"=="test" (
     set "STACK="
     call "!SCRIPT_DIR!\test.cmd"
@@ -143,8 +150,8 @@ if /i "%ACTION%"=="install" (
 )
 exit /b 0
 
-:: ## find_bento_dir
-:: Locates the local Bento directory on Windows via BENTO_DIR, ..\bento, or USERPROFILE\bento.
+REM ## find_bento_dir
+REM Locates the local Bento directory on Windows via BENTO_DIR, ..\bento, or USERPROFILE\bento.
 :find_bento_dir
 set "RESOLVED_BENTO_DIR="
 if defined BENTO_DIR if exist "!BENTO_DIR!\" (
@@ -159,18 +166,20 @@ for %%C in ("!LIBSCRIPT_ROOT_DIR!\..\bento" "%CD%\..\bento" "%CD%\bento" "%USERP
 )
 exit /b 0
 
-:: ## configure_bento_dos_plugins
-:: Configures RUBYLIB for Bento::VagrantMsdos and Bento::VagrantFreedos with legacy vagrant-msdos fallback.
+REM ## configure_bento_dos_plugins
+REM Configures RUBYLIB for Bento::VagrantMsdos and Bento::VagrantFreedos with legacy vagrant-msdos fallback.
 :configure_bento_dos_plugins
 set "_P_DIR=%~1"
 if not "!BENTO_BUILDER_INSTALL_MSDOS_PLUGIN!"=="1" exit /b 0
 if exist "!_P_DIR!\lib\" (
-    echo ;!RUBYLIB!; | findstr /I /C:";!_P_DIR!\lib;" >nul 2>&1
-    if errorlevel 1 (
-        if "!RUBYLIB!"=="" (
-            set "RUBYLIB=!_P_DIR!\lib"
-        ) else (
-            set "RUBYLIB=!_P_DIR!\lib;!RUBYLIB!"
+    set "_RUBY_PADDED=;!RUBYLIB!;"
+    for %%L in ("!_P_DIR!\lib") do (
+        if /i "!_RUBY_PADDED:;%%~L;=!"=="!_RUBY_PADDED!" (
+            if "!RUBYLIB!"=="" (
+                set "RUBYLIB=%%~L"
+            ) else (
+                set "RUBYLIB=%%~L;!RUBYLIB!"
+            )
         )
     )
 )
@@ -189,8 +198,8 @@ if not "%LIBSCRIPT_OFFLINE%"=="1" if exist "!_P_DIR!\vagrant-msdos\vagrant-msdos
 )
 exit /b 0
 
-:: ## has_cached_bento_box
-:: Checks whether builds\build_complete\<stem>-*.qemu.box already exists in RESOLVED_BENTO_DIR.
+REM ## has_cached_bento_box
+REM Checks whether builds\build_complete\<stem>-*.qemu.box already exists in RESOLVED_BENTO_DIR.
 :has_cached_bento_box
 set "_H_STEM=%~1"
 set "CACHED_BOX_PATH="
@@ -201,8 +210,8 @@ for %%A in (aarch64 x86_64 i386) do (
 )
 exit /b 0
 
-:: ## action_build_or_register
-:: Builds a requested DOS or OS target via ..\bento\{msdos,freedos}-builder.cmd and registers boxes idempotently.
+REM ## action_build_or_register
+REM Builds a requested DOS or OS target via ..\bento\{msdos,freedos}-builder.cmd and registers boxes idempotently.
 :action_build_or_register
 call :find_bento_dir
 if not defined RESOLVED_BENTO_DIR (
@@ -211,8 +220,8 @@ if not defined RESOLVED_BENTO_DIR (
 )
 call :configure_bento_dos_plugins "!RESOLVED_BENTO_DIR!"
 
-if /i "!ACTION!"=="register" goto :finish_register
-if "!BENTO_BUILDER_TARGET_OS!"=="" goto :finish_register
+if /i "!ACTION!"=="register" ( call :finish_register & exit /b !errorlevel! )
+if "!BENTO_BUILDER_TARGET_OS!"=="" ( call :finish_register & exit /b !errorlevel! )
 
 set "_TGT=!BENTO_BUILDER_TARGET_OS!"
 if /i "!_TGT:~0,6!"=="msdos-" (
@@ -220,16 +229,19 @@ if /i "!_TGT:~0,6!"=="msdos-" (
     call :has_cached_bento_box "!_TGT!"
     if not "!BENTO_BUILDER_FORCE_REBUILD!"=="1" if defined CACHED_BOX_PATH (
         echo [SKIP] !_TGT! box already built at !CACHED_BOX_PATH!; registering idempotently.
-        goto :finish_register
+        call :finish_register
+        exit /b !errorlevel!
     )
     if exist "!RESOLVED_BENTO_DIR!\msdos-builder.cmd" (
         pushd "!RESOLVED_BENTO_DIR!"
+        REM wincheck disable=CMD2013
         set "MSDOS_VERSION=!_VER!"
         call "!RESOLVED_BENTO_DIR!\msdos-builder.cmd" all
         set "_B_RC=!ERRORLEVEL!"
         popd
         if not "!_B_RC!"=="0" exit /b !_B_RC!
-        goto :finish_register
+        call :finish_register
+        exit /b !errorlevel!
     )
     echo [ERROR] Missing !RESOLVED_BENTO_DIR!\msdos-builder.cmd 1>&2
     exit /b 1
@@ -242,24 +254,27 @@ if /i "!_TGT:~0,7!"=="freedos" (
     call :has_cached_bento_box "!_STEM!"
     if not "!BENTO_BUILDER_FORCE_REBUILD!"=="1" if defined CACHED_BOX_PATH (
         echo [SKIP] !_STEM! box already built at !CACHED_BOX_PATH!; registering idempotently.
-        goto :finish_register
+        call :finish_register
+        exit /b !errorlevel!
     )
     if exist "!RESOLVED_BENTO_DIR!\freedos-builder.cmd" (
         pushd "!RESOLVED_BENTO_DIR!"
+        REM wincheck disable=CMD2013
         set "FREEDOS_VERSION=!_VER!"
         call "!RESOLVED_BENTO_DIR!\freedos-builder.cmd" box
         set "_B_RC=!ERRORLEVEL!"
         popd
         if not "!_B_RC!"=="0" exit /b !_B_RC!
-        goto :finish_register
+        call :finish_register
+        exit /b !errorlevel!
     )
     echo [ERROR] Missing !RESOLVED_BENTO_DIR!\freedos-builder.cmd 1>&2
     exit /b 1
 )
-:: wincheck disable=CMD3005
+goto :finish_register
 
-:: ## finish_register
-:: Invokes tests\register_bento_boxes.cmd against RESOLVED_BENTO_DIR.
+REM ## finish_register
+REM Invokes tests\register_bento_boxes.cmd against RESOLVED_BENTO_DIR.
 :finish_register
 set "STACK="
 call "!LIBSCRIPT_ROOT_DIR!\tests\register_bento_boxes.cmd" --bento-dir "!RESOLVED_BENTO_DIR!"

@@ -1,15 +1,15 @@
 @echo off
-:: # setup_windows.cmd
-:: ## Overview
-:: Setup script for spack on Windows. Downloads and installs Spack with Python runtime integration.
-:: ## Usage
-:: Automatically invoked during libscript spack installation on Windows.
+REM # setup_windows.cmd
+REM ## Overview
+REM Setup script for spack on Windows. Downloads and installs Spack with Python runtime integration.
+REM ## Usage
+REM Automatically invoked during libscript spack installation on Windows.
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -26,8 +26,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -38,16 +38,20 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!PREFIX!"=="" set "PREFIX="
+set "_LS_TMP=%TEMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=%TMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=!LIBSCRIPT_ROOT_DIR!\tests_tmp"
 
 where spack >nul 2>&1
 if "%errorlevel%" equ "0" exit /b 0
@@ -59,7 +63,7 @@ if not exist "%DEST_DIR%" mkdir "%DEST_DIR%"
 set "BIN_DIR=%USERPROFILE%\.local\bin"
 if not exist "%BIN_DIR%" mkdir "%BIN_DIR%"
 
-:: Ensure Python is available
+REM Ensure Python is available
 set "PYTHON_EXE="
 for /d %%P in ("C:\Python*" "%LOCALAPPDATA%\Programs\Python\Python*" "%ProgramFiles%\Python*") do (
     if exist "%%~fP\python.exe" set "PYTHON_EXE=%%~fP\python.exe"
@@ -82,7 +86,7 @@ if "!PYTHON_EXE!"=="" (
 )
 
 set "URL=https://github.com/spack/spack/archive/refs/tags/v1.2.2.zip"
-set "TEMP_ZIP=%TEMP%\spack.zip"
+set "TEMP_ZIP=!_LS_TMP!\spack.zip"
 
 echo Downloading Spack from %URL%...
 set "STACK="

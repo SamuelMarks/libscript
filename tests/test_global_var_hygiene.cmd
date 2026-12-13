@@ -1,18 +1,18 @@
 @echo off
-:: # test_global_var_hygiene.cmd
-::
-:: ## Overview
-:: Hermetic regression test suite on Windows verifying global variable scoping, base_vars.schema.json cap (<=40),
-:: scoped variable packs (schemas/vars/*.schema.json), $ref integrity, and unbloated component READMEs.
-::
-:: ## Usage
-:: tests\test_global_var_hygiene.cmd
+REM # test_global_var_hygiene.cmd
+REM
+REM ## Overview
+REM Hermetic regression test suite on Windows verifying global variable scoping, base_vars.schema.json cap (<=40),
+REM scoped variable packs (schemas/vars/*.schema.json), $ref integrity, and unbloated component READMEs.
+REM
+REM ## Usage
+REM tests\test_global_var_hygiene.cmd
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -29,8 +29,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -41,15 +41,15 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
 
 set "BASE_SCHEMA=!LIBSCRIPT_ROOT_DIR!\engine\schemas\base_vars.schema.json"
@@ -58,6 +58,7 @@ if not exist "!BASE_SCHEMA!" (
     exit /b 1
 )
 
+set "PROP_COUNT=0"
 for /f "delims=" %%C in ('jq -r ".properties | keys | length" "!BASE_SCHEMA!"') do set "PROP_COUNT=%%C"
 REM wincheck disable=CMD2003
 if !PROP_COUNT! GTR 40 (
@@ -77,11 +78,7 @@ for %%P in (tpu tfrc experiment rtos image_synth cloud_tags source_toolchain var
     )
 )
 
-for %%R in (
-    "!LIBSCRIPT_ROOT_DIR!\_lib\utilities\lynx\README.md"
-    "!LIBSCRIPT_ROOT_DIR!\_lib\caches\hazelcast\README.md"
-    "!LIBSCRIPT_ROOT_DIR!\_lib\utilities\exim\README.md"
-) do (
+for %%R in ("!LIBSCRIPT_ROOT_DIR!\_lib\utilities\lynx\README.md" "!LIBSCRIPT_ROOT_DIR!\_lib\caches\hazelcast\README.md" "!LIBSCRIPT_ROOT_DIR!\_lib\utilities\exim\README.md") do (
     findstr /C:"TPU_ZONE" /C:"JETSTREAM_IMAGE" /C:"LIBSCRIPT_EXPERIMENT_PAPER_DIR" /C:"LIBSCRIPT_RTOS_MCUBOOT" "%%~R" >nul 2>&1
     if not errorlevel 1 (
         echo [FAIL] Unrelated README %%~R still contains leaked subsystem globals >&2

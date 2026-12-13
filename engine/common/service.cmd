@@ -1,16 +1,16 @@
 @echo off
-:: # LibScript Service Management Module (Windows Batch)
-:: ## Overview
-:: This module provides operations to start, stop, and manage Windows SCM services (`sc.exe`, including
-:: WinGet/Chocolatey native service units like `postgresql-x64-16`, `MySQL80`, `MariaDB`, `Redis`, `RabbitMQ`) as well as fallback background runner daemons.
-:: ## Usage
-:: ```batch call "!LIBSCRIPT_ROOT_DIR!\engine\common\service.cmd" start <service_name> ```
+REM # LibScript Service Management Module (Windows Batch)
+REM ## Overview
+REM This module provides operations to start, stop, and manage Windows SCM services (`sc.exe`, including
+REM WinGet/Chocolatey native service units like `postgresql-x64-16`, `MySQL80`, `MariaDB`, `Redis`, `RabbitMQ`) as well as fallback background runner daemons.
+REM ## Usage
+REM ```batch call "!LIBSCRIPT_ROOT_DIR!\engine\common\service.cmd" start <service_name> ```
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         if "%LIBSCRIPT_DEBUG%"=="1" echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -27,8 +27,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -39,16 +39,27 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!LIBSCRIPT_DEBUG!"=="" set "LIBSCRIPT_DEBUG="
+if "!RECEIPT_FIELD_VALUE!"=="" set "RECEIPT_FIELD_VALUE="
+if "!LIBSCRIPT_IMAGE_BUILD!"=="" set "LIBSCRIPT_IMAGE_BUILD="
+if "!LIBSCRIPT_TARGET_SYSROOT!"=="" set "LIBSCRIPT_TARGET_SYSROOT="
+if "!LIBSCRIPT_DATA_DIR!"=="" set "LIBSCRIPT_DATA_DIR="
+if "!LIBSCRIPT_INIT_SYSTEM!"=="" set "LIBSCRIPT_INIT_SYSTEM="
+if "!INIT_SYSTEM!"=="" set "INIT_SYSTEM="
+if "!LIBSCRIPT_FORCE_FALLBACK_DAEMON!"=="" set "LIBSCRIPT_FORCE_FALLBACK_DAEMON="
+set "_LS_TMP=%TEMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=%TMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=!LIBSCRIPT_ROOT_DIR!\tests_tmp"
 set "_ACTION=%~1"
 set "_SERVICE=%~2"
 if "%_ACTION:~0,1%"==":" (
@@ -76,8 +87,8 @@ if "%_SERVICE%"=="" (
 call :libscript_service "%_ACTION%" "%_SERVICE%"
 exit /b %ERRORLEVEL%
 
-:: ## resolve_scm_unit
-:: Resolves canonical or libscript_<comp> names to installed Windows SCM service names (receipt or SCM probe).
+REM ## resolve_scm_unit
+REM Resolves canonical or libscript_<comp> names to installed Windows SCM service names (receipt or SCM probe).
 :resolve_scm_unit
 set "_RSU_IN=%~1"
 set "_RSU_BARE=!_RSU_IN:libscript_=!"
@@ -146,8 +157,14 @@ if /i "!_RSU_BARE!"=="apache2" (
 )
 exit /b 0
 
-:: ## libscript_service
-:: Executes Windows service management commands using sc.exe or fallback runner.
+REM ## _svc_is_running
+REM Returns 0 if Windows SCM reports service (%~1) in the RUNNING state.
+:_svc_is_running
+sc.exe query "%~1" 2>nul | findstr /I /C:"RUNNING" >nul 2>&1
+exit /b !errorlevel!
+
+REM ## libscript_service
+REM Executes Windows service management commands using sc.exe or fallback runner.
 :libscript_service
 set "_SVC_ACT=%~1"
 set "_SVC_NAME=%~2"
@@ -160,7 +177,7 @@ if defined LIBSCRIPT_TARGET_SYSROOT if not "!LIBSCRIPT_TARGET_SYSROOT!"=="/" if 
     exit /b 0
 )
 call :resolve_scm_unit "!_SVC_NAME!"
-set "_DATA_BASE=%TEMP%\data"
+set "_DATA_BASE=!_LS_TMP!\data"
 if defined LIBSCRIPT_DATA_DIR set "_DATA_BASE=!LIBSCRIPT_DATA_DIR!"
 set "_SVC_DIR=!_DATA_BASE!\!_SVC_NAME!"
 set "_PID_FILE=!_SVC_DIR!\service.pid"
@@ -171,8 +188,14 @@ set "_INIT_SYS=%LIBSCRIPT_INIT_SYSTEM%"
 if "!_INIT_SYS!"=="" set "_INIT_SYS=%INIT_SYSTEM%"
 if "%LIBSCRIPT_FORCE_FALLBACK_DAEMON%"=="1" set "_INIT_SYS=fallback"
 
-if /i "!_INIT_SYS!"=="fallback" goto :fallback_service
-if /i "!_INIT_SYS!"=="none" goto :fallback_service
+if /i "!_INIT_SYS!"=="fallback" (
+    call :fallback_service
+    exit /b !ERRORLEVEL!
+)
+if /i "!_INIT_SYS!"=="none" (
+    call :fallback_service
+    exit /b !ERRORLEVEL!
+)
 
 if /i "%_SVC_ACT%"=="start" (
     sc.exe query "!_SVC_NAME!" >nul 2>&1
@@ -180,7 +203,8 @@ if /i "%_SVC_ACT%"=="start" (
         sc.exe start "!_SVC_NAME!"
         exit /b !ERRORLEVEL!
     )
-    goto :fallback_service
+    call :fallback_service
+    exit /b !ERRORLEVEL!
 )
 if /i "%_SVC_ACT%"=="stop" (
     sc.exe query "!_SVC_NAME!" >nul 2>&1
@@ -188,7 +212,8 @@ if /i "%_SVC_ACT%"=="stop" (
         sc.exe stop "!_SVC_NAME!"
         exit /b !ERRORLEVEL!
     )
-    goto :fallback_service
+    call :fallback_service
+    exit /b !ERRORLEVEL!
 )
 if /i "%_SVC_ACT%"=="restart" (
     sc.exe query "!_SVC_NAME!" >nul 2>&1
@@ -198,7 +223,8 @@ if /i "%_SVC_ACT%"=="restart" (
         sc.exe start "!_SVC_NAME!"
         exit /b !ERRORLEVEL!
     )
-    goto :fallback_service
+    call :fallback_service
+    exit /b !ERRORLEVEL!
 )
 if /i "%_SVC_ACT%"=="reload" (
     sc.exe query "!_SVC_NAME!" >nul 2>&1
@@ -208,7 +234,8 @@ if /i "%_SVC_ACT%"=="reload" (
         sc.exe start "!_SVC_NAME!"
         exit /b !ERRORLEVEL!
     )
-    goto :fallback_service
+    call :fallback_service
+    exit /b !ERRORLEVEL!
 )
 if /i "%_SVC_ACT%"=="daemon-reload" (
     exit /b 0
@@ -219,10 +246,11 @@ if /i "%_SVC_ACT%"=="status" (
         sc.exe query "!_SVC_NAME!"
         exit /b !ERRORLEVEL!
     )
-    goto :fallback_service
+    call :fallback_service
+    exit /b !ERRORLEVEL!
 )
 if /i "%_SVC_ACT%"=="is-active" (
-    sc.exe query "!_SVC_NAME!" 2>nul | findstr /I /C:"RUNNING" >nul 2>&1
+    call :_svc_is_running "!_SVC_NAME!"
     if not errorlevel 1 exit /b 0
     if exist "!_PID_FILE!" exit /b 0
     exit /b 1
@@ -241,7 +269,7 @@ if /i "%_SVC_ACT%"=="uninstall" (
     exit /b !ERRORLEVEL!
 )
 if /i "%_SVC_ACT%"=="health" (
-    sc.exe query "!_SVC_NAME!" 2>nul | findstr /C:"RUNNING" >nul 2>&1
+    call :_svc_is_running "!_SVC_NAME!"
     if not errorlevel 1 exit /b 0
     if exist "!_PID_FILE!" exit /b 0
     exit /b 1
@@ -257,12 +285,12 @@ if /i "%_SVC_ACT%"=="logs" (
 echo [ERROR] Unknown service action: %_SVC_ACT% >&2
 exit /b 1
 
-:: ## fallback_service
-:: Manages background runner processes using PID markers when sc.exe is not used.
+REM ## fallback_service
+REM Manages background runner processes using PID markers when sc.exe is not used.
 :fallback_service
 if /i "%_SVC_ACT%"=="start" (
     if exist "!_RUN_FILE!" (
-        start "!_SVC_NAME!" /B cmd.exe /v:on /c "!_RUN_FILE!"
+        start "!_SVC_NAME!" /B cmd.exe /v:on /c "!_RUN_FILE!" <nul
         echo running > "!_PID_FILE!"
         exit /b 0
     )
@@ -277,7 +305,7 @@ if /i "%_SVC_ACT%"=="restart" (
     taskkill /fi "WINDOWTITLE eq !_SVC_NAME!" /f >nul 2>&1
     if exist "!_PID_FILE!" del /f /q "!_PID_FILE!" >nul 2>&1
     if exist "!_RUN_FILE!" (
-        start "!_SVC_NAME!" /B cmd.exe /v:on /c "!_RUN_FILE!"
+        start "!_SVC_NAME!" /B cmd.exe /v:on /c "!_RUN_FILE!" <nul
         echo running > "!_PID_FILE!"
     )
     exit /b 0
@@ -286,7 +314,7 @@ if /i "%_SVC_ACT%"=="reload" (
     taskkill /fi "WINDOWTITLE eq !_SVC_NAME!" /f >nul 2>&1
     if exist "!_PID_FILE!" del /f /q "!_PID_FILE!" >nul 2>&1
     if exist "!_RUN_FILE!" (
-        start "!_SVC_NAME!" /B cmd.exe /v:on /c "!_RUN_FILE!"
+        start "!_SVC_NAME!" /B cmd.exe /v:on /c "!_RUN_FILE!" <nul
         echo running > "!_PID_FILE!"
     )
     exit /b 0

@@ -1,14 +1,14 @@
 @echo off
-:: # template_nsis.cmd
-:: ## Overview
-:: Template file for NSIS installer generation on Windows. Supports component sections, shortcuts, and uninstallation logic.
-:: ## Usage
-:: This file is processed during the build phase and not executed directly.
+REM # template_nsis.cmd
+REM ## Overview
+REM Template file for NSIS installer generation on Windows. Supports component sections, shortcuts, and uninstallation logic.
+REM ## Usage
+REM This file is processed during the build phase and not executed directly.
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -25,8 +25,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -37,16 +37,20 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!WELCOME_TEXT!"=="" set "WELCOME_TEXT="
+if "!ICON_PATH!"=="" set "ICON_PATH="
+if "!BANNER_TOP_PATH!"=="" set "BANNER_TOP_PATH="
+if "!BANNER_SIDE_PATH!"=="" set "BANNER_SIDE_PATH="
 
 if "%APP_NAME%"=="" set "APP_NAME=MyApp"
 if "%APP_VERSION%"=="" set "APP_VERSION=1.0.0"
@@ -97,7 +101,7 @@ echo SectionEnd
 
 echo.
 echo Section /o "Deploy Micro-Frontends (MFEs)" SEC_openedx_mfes
-echo   ExecWait 'cmd.exe /c "call \"$INSTDIR\stacks\cms\openedx\mfe.cmd\" build all ^&^& call \"$INSTDIR\stacks\cms\openedx\mfe.cmd\" deploy all"'
+echo   ExecWait 'cmd.exe /c "call "$INSTDIR\stacks\cms\openedx\mfe.cmd" build all && call "$INSTDIR\stacks\cms\openedx\mfe.cmd" deploy all"'
 echo SectionEnd
 
 echo.

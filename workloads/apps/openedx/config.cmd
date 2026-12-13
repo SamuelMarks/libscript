@@ -1,15 +1,15 @@
 @echo off
-:: # config.cmd
-:: ## Overview
-:: Configuration management engine for Open edX on Windows. Provides get, set, list, generate, save, printvalue, printroot, patches, and validate operations for environment configurations with full Tutor `config` CLI parity.
-:: ## Usage
-:: call config.cmd [get|set|list|generate|save|printvalue|printroot|patches|validate|help] [options] ## Exit Codes 0 - Operation succeeded 1 - Validation or execution error
+REM # config.cmd
+REM ## Overview
+REM Configuration management engine for Open edX on Windows. Provides get, set, list, generate, save, printvalue, printroot, patches, and validate operations for environment configurations with full Tutor `config` CLI parity.
+REM ## Usage
+REM call config.cmd [get|set|list|generate|save|printvalue|printroot|patches|validate|help] [options] ## Exit Codes 0 - Operation succeeded 1 - Validation or execution error
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -26,8 +26,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -38,16 +38,17 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!LIBSCRIPT_HOME!"=="" set "LIBSCRIPT_HOME="
 
 
 if "!OPENEDX_INSTALL_DIR!"=="" (
@@ -59,8 +60,10 @@ if "!OPENEDX_INSTALL_DIR!"=="" (
         set "OPENEDX_INSTALL_DIR=%USERPROFILE%\.libscript\openedx"
     )
 )
-if "!OPENEDX_INSTALL_DIR:~-1!"==" " set "OPENEDX_INSTALL_DIR=!OPENEDX_INSTALL_DIR:~0,-1!"
-if "!OPENEDX_INSTALL_DIR:~-1!"=="\" set "OPENEDX_INSTALL_DIR=!OPENEDX_INSTALL_DIR:~0,-1!"
+if defined OPENEDX_INSTALL_DIR (
+    if "!OPENEDX_INSTALL_DIR:~-1!"==" " set "OPENEDX_INSTALL_DIR=!OPENEDX_INSTALL_DIR:~0,-1!"
+    if defined OPENEDX_INSTALL_DIR if "!OPENEDX_INSTALL_DIR:~-1!"=="\" set "OPENEDX_INSTALL_DIR=!OPENEDX_INSTALL_DIR:~0,-1!"
+)
 
 set "CONF_DIR=!OPENEDX_INSTALL_DIR!\config"
 set "LMS_CONF=!CONF_DIR!\lms.env.json"
@@ -68,33 +71,34 @@ set "CMS_CONF=!CONF_DIR!\cms.env.json"
 set "SCHEMA_FILE=!SCRIPT_DIR!\vars.schema.json"
 
 set "CMD=%~1"
-if "%CMD%"=="" goto show_help
-if "%CMD%"=="help" goto show_help
-if "%CMD%"=="--help" goto show_help
-if "%CMD%"=="-h" goto show_help
+if "!CMD!"=="" (call :show_help & exit /b !errorlevel!)
+if /i "!CMD!"=="help" (call :show_help & exit /b !errorlevel!)
+if /i "!CMD!"=="--help" (call :show_help & exit /b !errorlevel!)
+if /i "!CMD!"=="-h" (call :show_help & exit /b !errorlevel!)
 
-if /i "%CMD%"=="get" goto do_get
-if /i "%CMD%"=="printvalue" goto do_get
-if /i "%CMD%"=="set" goto do_set
-if /i "%CMD%"=="list" goto do_list
-if /i "%CMD%"=="generate" goto do_generate
-if /i "%CMD%"=="save" goto do_generate
-if /i "%CMD%"=="printroot" goto do_printroot
-if /i "%CMD%"=="patches" goto do_patches
-if /i "%CMD%"=="validate" goto do_validate
+if /i "!CMD!"=="get" (call :do_get %* & exit /b !errorlevel!)
+if /i "!CMD!"=="printvalue" (call :do_get %* & exit /b !errorlevel!)
+if /i "!CMD!"=="set" (call :do_set %* & exit /b !errorlevel!)
+if /i "!CMD!"=="list" (call :do_list & exit /b !errorlevel!)
+if /i "!CMD!"=="generate" (call :do_generate & exit /b !errorlevel!)
+if /i "!CMD!"=="save" (call :do_generate & exit /b !errorlevel!)
+if /i "!CMD!"=="printroot" (call :do_printroot & exit /b !errorlevel!)
+if /i "!CMD!"=="patches" (call :do_patches %* & exit /b !errorlevel!)
+if /i "!CMD!"=="validate" (call :do_validate & exit /b !errorlevel!)
 
-echo [ERROR] Unknown config command: %CMD% >&2
-goto show_help
+echo [ERROR] Unknown config command: !CMD! >&2
+call :show_help
+exit /b !errorlevel!
 
-:: ## ensure_conf
-:: Ensures config directory and baseline config files exist.
+REM ## ensure_conf
+REM Ensures config directory and baseline config files exist.
 :ensure_conf
 if not exist "%CONF_DIR%" mkdir "%CONF_DIR%"
 if not exist "%LMS_CONF%" call :do_generate >nul 2>nul
 exit /b 0
 
-:: ## do_get
-:: Retrieves a configuration key value.
+REM ## do_get
+REM Retrieves a configuration key value.
 :do_get
 call :ensure_conf
 set "KEY=%~2"
@@ -106,8 +110,8 @@ call "!SCRIPT_DIR!\config_helper.cmd" get "%LMS_CONF%" "%KEY%"
 if errorlevel 1 exit /b 1
 exit /b 0
 
-:: ## do_set
-:: Sets a configuration key value.
+REM ## do_set
+REM Sets a configuration key value.
 :do_set
 call :ensure_conf
 set "KEY=%~2"
@@ -120,8 +124,8 @@ call "!SCRIPT_DIR!\config_helper.cmd" set "%LMS_CONF%" "%CMS_CONF%" "%KEY%" "%VA
 if errorlevel 1 exit /b 1
 exit /b 0
 
-:: ## do_list
-:: Prints the full LMS configuration file.
+REM ## do_list
+REM Prints the full LMS configuration file.
 :do_list
 call :ensure_conf
 if exist "%LMS_CONF%" (
@@ -132,22 +136,22 @@ if exist "%LMS_CONF%" (
 )
 exit /b 0
 
-:: ## do_generate
-:: Generates baseline LMS and CMS JSON configurations.
+REM ## do_generate
+REM Generates baseline LMS and CMS JSON configurations.
 :do_generate
 if not exist "%CONF_DIR%" mkdir "%CONF_DIR%"
 call "!SCRIPT_DIR!\config_helper.cmd" generate "%LMS_CONF%" "%CMS_CONF%"
 if errorlevel 1 exit /b 1
 exit /b 0
 
-:: ## do_printroot
-:: Prints the root Open edX installation directory.
+REM ## do_printroot
+REM Prints the root Open edX installation directory.
 :do_printroot
 echo.%OPENEDX_INSTALL_DIR%
 exit /b 0
 
-:: ## do_patches
-:: Lists or displays Tutor-compatible patch slots.
+REM ## do_patches
+REM Lists or displays Tutor-compatible patch slots.
 :do_patches
 set "SUB=%~2"
 if "%SUB%"=="" set "SUB=list"
@@ -165,8 +169,8 @@ if /i "%SUB%"=="show" (
 echo [ERROR] Unknown patches subcommand: %SUB% >&2
 exit /b 1
 
-:: ## do_validate
-:: Validates configuration JSON syntax and schema.
+REM ## do_validate
+REM Validates configuration JSON syntax and schema.
 :do_validate
 call :ensure_conf
 echo [INFO] Validating %LMS_CONF%...
@@ -174,8 +178,8 @@ call "!SCRIPT_DIR!\config_helper.cmd" validate "%LMS_CONF%" "%SCHEMA_FILE%"
 if errorlevel 1 exit /b 1
 exit /b 0
 
-:: ## show_help
-:: Displays configuration CLI usage instructions.
+REM ## show_help
+REM Displays configuration CLI usage instructions.
 :show_help
 echo Open edX Configuration Management Engine (Windows)
 echo.

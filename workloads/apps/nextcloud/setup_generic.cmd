@@ -1,14 +1,14 @@
 @echo off
-:: # setup_generic.cmd
-:: ## Overview
-:: Native zero-PowerShell Windows Batch setup for the Nextcloud collaboration stack.
-:: ## Usage
-:: setup_generic.cmd [action]
+REM # setup_generic.cmd
+REM ## Overview
+REM Native zero-PowerShell Windows Batch setup for the Nextcloud collaboration stack.
+REM ## Usage
+REM setup_generic.cmd [action]
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -25,8 +25,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -37,16 +37,20 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!LIBSCRIPT_SKIP_SYSTEM_DEPS!"=="" set "LIBSCRIPT_SKIP_SYSTEM_DEPS="
+set "_LS_TMP=%TEMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=%TMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=!LIBSCRIPT_ROOT_DIR!\tests_tmp"
 
 if exist "!SCRIPT_DIR!\env.cmd" call "!SCRIPT_DIR!\env.cmd"
 if "!NEXTCLOUD_VERSION!"=="" set "NEXTCLOUD_VERSION=latest"
@@ -69,8 +73,8 @@ if not "!LIBSCRIPT_SKIP_SYSTEM_DEPS!"=="1" (
 )
 
 if not exist "!NEXTCLOUD_WWWROOT!" mkdir "!NEXTCLOUD_WWWROOT!"
-set "TMP_ZIP=%TEMP%\nextcloud_!RANDOM!.zip"
-set "TMP_EXT=%TEMP%\nc_ext_!RANDOM!"
+set "TMP_ZIP=!_LS_TMP!\nextcloud_!RANDOM!.zip"
+set "TMP_EXT=!_LS_TMP!\nc_ext_!RANDOM!"
 if /I "!NEXTCLOUD_VERSION!"=="latest" (
     set "DL_URL=https://download.nextcloud.com/server/releases/latest.zip"
 ) else (
@@ -82,9 +86,9 @@ if errorlevel 1 exit /b 1
 if not exist "!TMP_EXT!" mkdir "!TMP_EXT!"
 call "!LIBSCRIPT_ROOT_DIR!\engine\common\pkg_mgr.cmd" :libscript_extract_archive "!TMP_ZIP!" "!TMP_EXT!"
 if exist "!TMP_EXT!\nextcloud" (
-    xcopy /E /I /Y "!TMP_EXT!\nextcloud\*" "!NEXTCLOUD_WWWROOT!\" >nul
+    xcopy /E /I /Y "!TMP_EXT!\nextcloud\*" "!NEXTCLOUD_WWWROOT!\." >nul
 ) else (
-    xcopy /E /I /Y "!TMP_EXT!\*" "!NEXTCLOUD_WWWROOT!\" >nul
+    xcopy /E /I /Y "!TMP_EXT!\*" "!NEXTCLOUD_WWWROOT!\." >nul
 )
 del /f /q "!TMP_ZIP!" 2>nul
 rmdir /s /q "!TMP_EXT!" 2>nul
@@ -98,8 +102,8 @@ if not exist "!NEXTCLOUD_WWWROOT!\config\autoconfig.php" call :write_nc_cfg
 echo [OK] Nextcloud setup complete on !NEXTCLOUD_SERVER_NAME! ^(Port !NEXTCLOUD_LISTEN!^).
 exit /b 0
 
-:: ## write_nc_cfg
-:: Writes the initial Nextcloud autoconfig.php file.
+REM ## write_nc_cfg
+REM Writes the initial Nextcloud autoconfig.php file.
 :write_nc_cfg
 echo ^<?php> "!NEXTCLOUD_WWWROOT!\config\autoconfig.php"
 echo $AUTOCONFIG = array(>> "!NEXTCLOUD_WWWROOT!\config\autoconfig.php"

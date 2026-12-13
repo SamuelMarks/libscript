@@ -1,15 +1,15 @@
 @echo off
-:: # setup.cmd
-:: ## Overview
-:: Serves as the primary Windows setup entry point for the Azure Cloud Provider component. Supports tool installation, cloud orchestration verbs, and Tier 3 Azure Managed Image upload/registration.
-:: ## Usage
-:: Call `setup.cmd [action] [args...]` to manage Azure infrastructure.
+REM # setup.cmd
+REM ## Overview
+REM Serves as the primary Windows setup entry point for the Azure Cloud Provider component. Supports tool installation, cloud orchestration verbs, and Tier 3 Azure Managed Image upload/registration.
+REM ## Usage
+REM Call `setup.cmd [action] [args...]` to manage Azure infrastructure.
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -26,8 +26,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -38,16 +38,19 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!AZURE_STORAGE_ACCOUNT!"=="" set "AZURE_STORAGE_ACCOUNT="
+if "!AZURE_CONTAINER!"=="" set "AZURE_CONTAINER="
+if "!AZURE_IMAGE_NAME!"=="" set "AZURE_IMAGE_NAME="
 
 if "%~1"=="--help" (
     echo Usage: %~nx0 [register-image ^<image_path^> [storage_account] [container] [image_name]]
@@ -61,9 +64,9 @@ if "%~1"=="-h" (
 )
 
 set "ACTION=%~1"
-if /i "%ACTION%"=="register-image" goto do_register_image
-if /i "%ACTION%"=="--register-image" goto do_register_image
-if /i "%ACTION%"=="image" goto do_register_image
+if /i "%ACTION%"=="register-image" (call :do_register_image %* & exit /b !errorlevel!)
+if /i "%ACTION%"=="--register-image" (call :do_register_image %* & exit /b !errorlevel!)
+if /i "%ACTION%"=="image" (call :do_register_image %* & exit /b !errorlevel!)
 
 for %%V in (group project network firewall node storage dns auth location) do (
     if /i "%ACTION%"=="%%V" (
@@ -76,8 +79,8 @@ for %%V in (group project network firewall node storage dns auth location) do (
 call "!LIBSCRIPT_ROOT_DIR!\engine\common\setup_base.cmd" %*
 exit /b %ERRORLEVEL%
 
-:: ## do_register_image
-:: Registers the uploaded machine image artifact with the cloud provider compute service.
+REM ## do_register_image
+REM Registers the uploaded machine image artifact with the cloud provider compute service.
 :do_register_image
 set "IMG_PATH=%~2"
 if "%IMG_PATH%"=="" set "IMG_PATH=!LIBSCRIPT_ROOT_DIR!\build\disk.img"

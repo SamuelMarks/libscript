@@ -1,16 +1,16 @@
 @echo off
-:: # route.cmd
-::
-:: ## Overview
-:: Lifecycle script for route.cmd.
-::
-:: ## Usage
-:: See route.cmd for implementation details.
+REM # route.cmd
+REM
+REM ## Overview
+REM Lifecycle script for route.cmd.
+REM
+REM ## Usage
+REM See route.cmd for implementation details.
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -27,8 +27,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -39,23 +39,27 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!PREFIX!"=="" set "PREFIX="
+set "_LS_TMP=%TEMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=%TMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=!LIBSCRIPT_ROOT_DIR!\tests_tmp"
 
 set "DOMAIN=%~1"
 set "LOCATION=%~2"
 set "DESTINATION=%~3"
-if "%DOMAIN%"=="" goto usage
-if "%LOCATION%"=="" goto usage
-if "%DESTINATION%"=="" goto usage
+if "%DOMAIN%"=="" (call :usage & exit /b !errorlevel!)
+if "%LOCATION%"=="" (call :usage & exit /b !errorlevel!)
+if "%DESTINATION%"=="" (call :usage & exit /b !errorlevel!)
 if "!PREFIX!"=="" (
     set "NGINX_CONF_DIR=!LIBSCRIPT_ROOT_DIR!\installed\nginx\conf"
 ) else (
@@ -70,7 +74,7 @@ if not exist "%CONF_FILE%" (
     echo     server_name %DOMAIN%;>> "%CONF_FILE%"
     echo }>> "%CONF_FILE%"
 )
-set "VBS_FILE=%TEMP%\nginx_route_update_%RANDOM%.vbs"
+set "VBS_FILE=!_LS_TMP!\nginx_route_update_%RANDOM%.vbs"
 if exist "%VBS_FILE%" del /q "%VBS_FILE%"
 echo Set objFS = CreateObject("Scripting.FileSystemObject") > "%VBS_FILE%"
 echo Set objFile = objFS.OpenTextFile("%CONF_FILE%", 1) >> "%VBS_FILE%"
@@ -93,14 +97,14 @@ echo objFile.Write strContent >> "%VBS_FILE%"
 echo objFile.Close >> "%VBS_FILE%"
 
 cscript //nologo "%VBS_FILE%"
-move /y "%CONF_FILE%.tmp" "%CONF_FILE%" >nul
+move /y "%CONF_FILE%.tmp" "%CONF_FILE%" >nul || exit /b 1
 del "%VBS_FILE%"
 
 copy /y "%CONF_FILE%" "%NGINX_CONF_DIR%\sites-enabled\%DOMAIN%.conf" >nul
 echo Route updated: %DOMAIN%%LOCATION% -^> %DESTINATION%
 exit /b 0
-:: ## usage
-:: Displays command-line usage instructions and available options.
+REM ## usage
+REM Displays command-line usage instructions and available options.
 :usage
 echo Usage: libscript.cmd route nginx ^<version^> ^<domain^> ^<location^> ^<destination^> 1^>^&2
 exit /b 1

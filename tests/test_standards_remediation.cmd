@@ -1,17 +1,17 @@
 @echo off
-:: # test_standards_remediation.cmd
-::
-:: ## Overview
-:: Windows Batch regression suite verifying URL parser parity, catalog.cmd JSON/clean-base output,
-:: partitionary.cmd 2x image layout idempotency, and preload_assets.cmd component staging.
-::
-:: ## Usage
-:: tests\test_standards_remediation.cmd
+REM # test_standards_remediation.cmd
+REM
+REM ## Overview
+REM Windows Batch regression suite verifying URL parser parity, catalog.cmd JSON/clean-base output,
+REM partitionary.cmd 2x image layout idempotency, and preload_assets.cmd component staging.
+REM
+REM ## Usage
+REM tests\test_standards_remediation.cmd
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -28,8 +28,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -40,22 +40,26 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+set "_LS_TMP=%TEMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=%TMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=!LIBSCRIPT_ROOT_DIR!\tests_tmp"
 
-set "TEST_TMP=%TEMP%\ls_remediation_%RANDOM%"
+set "TEST_TMP=!_LS_TMP!\ls_remediation_%RANDOM%"
 if not exist "!TEST_TMP!" mkdir "!TEST_TMP!"
 
 echo ==^> [1/3] Testing url_parser.cmd...
 set "STACK="
+set "repo="
 call "!LIBSCRIPT_ROOT_DIR!\engine\common\url_parser.cmd" :git_args_from_url "https://github.com/SamuelMarks/libscript.git" "master" >nul
 if not "!repo!"=="https://github.com/SamuelMarks/libscript.git" (
     echo [FAIL] url_parser.cmd repo mismatch: !repo! >&2
@@ -177,12 +181,14 @@ call "!LIBSCRIPT_ROOT_DIR!\_lib\web-servers\nginx\test_merge.cmd" >nul || (
 )
 
 set "STACK="
+REM wincheck disable=CMD2013
 set "PHP_FPM_LISTEN=unix:/run/php/php-fpm.sock"
 call "!LIBSCRIPT_ROOT_DIR!\_lib\web-servers\httpd\create_server_block.cmd" > "!TEST_TMP!\httpd_vhost.conf" || (
     echo [FAIL] httpd create_server_block.cmd failed >&2
     rmdir /s /q "!TEST_TMP!" >nul 2>&1
     exit /b 1
 )
+REM wincheck disable=CMD2013
 set "PHP_FPM_LISTEN="
 findstr /C:"proxy:unix:/run/php/php-fpm.sock|fcgi://localhost" "!TEST_TMP!\httpd_vhost.conf" >nul 2>&1 || (
     echo [FAIL] httpd create_server_block.cmd missing unix socket SetHandler >&2
@@ -206,11 +212,11 @@ call "!LIBSCRIPT_ROOT_DIR!\devtools\audit\audit_schema_vars.cmd" "!LIBSCRIPT_ROO
     echo set -feu
     echo if [ "${SCRIPT_NAME-}" ]; then THIS_FILE="${SCRIPT_NAME}"; elif [ "${ZSH_VERSION-}" ]; then
     echo   # shellcheck disable=SC2296
-    echo   THIS_FILE="${^(%^):-%x}"
+    echo   THIS_FILE="${(%):-%x}"
     echo else THIS_FILE="${0}"; fi
     echo case "${STACK+x}" in *':'"${THIS_FILE}"':'*^) exit 0 ;; esac
     echo export STACK="${STACK:-}${THIS_FILE}"':'
-    echo SCRIPT_DIR=$^(cd -- "$^(dirname -- "${THIS_FILE}"^)" ^&^& pwd^)
+    echo SCRIPT_DIR=$^(cd -- "$(dirname -- "${THIS_FILE}")" ^&^& pwd^)
     echo : "${LIBSCRIPT_ROOT_DIR:=${SCRIPT_DIR}}"
     echo printf 'cat ^<^< GEN_H ^> out.sh\n' ^>/dev/null
     echo ln -s src dst
@@ -226,14 +232,14 @@ if not errorlevel 1 (
 
 echo ==^> [10/10] Testing BATCH_ESCAPED_PIPE, DISALLOWED_VERSION_MANAGER, and list.cmd discovery...
 > "!TEST_TMP!\bad_pipe.cmd" echo @echo off
->> "!TEST_TMP!\bad_pipe.cmd" echo :: # bad_pipe.cmd
->> "!TEST_TMP!\bad_pipe.cmd" echo :: ## Overview
->> "!TEST_TMP!\bad_pipe.cmd" echo :: Synthetic fixture verifying BATCH_ESCAPED_PIPE and DISALLOWED_VERSION_MANAGER.
->> "!TEST_TMP!\bad_pipe.cmd" echo :: ## Usage
->> "!TEST_TMP!\bad_pipe.cmd" echo :: bad_pipe.cmd
+>> "!TEST_TMP!\bad_pipe.cmd" echo REM # bad_pipe.cmd
+>> "!TEST_TMP!\bad_pipe.cmd" echo REM ## Overview
+>> "!TEST_TMP!\bad_pipe.cmd" echo REM Synthetic fixture verifying BATCH_ESCAPED_PIPE and DISALLOWED_VERSION_MANAGER.
+>> "!TEST_TMP!\bad_pipe.cmd" echo REM ## Usage
+>> "!TEST_TMP!\bad_pipe.cmd" echo REM bad_pipe.cmd
 >> "!TEST_TMP!\bad_pipe.cmd" echo setlocal EnableDelayedExpansion
 >> "!TEST_TMP!\bad_pipe.cmd" echo set "THIS_FILE=%%~f0"
->> "!TEST_TMP!\bad_pipe.cmd" echo if defined STACK echo "^!STACK^!" ^| findstr /I /C:":^!THIS_FILE^!:" ^>nul 2^>^&1
+>> "!TEST_TMP!\bad_pipe.cmd" echo if defined STACK echo "%%STACK%%" ^| findstr /I /C:":%%THIS_FILE%%:" ^>nul 2^>^&1
 >> "!TEST_TMP!\bad_pipe.cmd" echo set "LIBSCRIPT_ROOT_DIR=."
 >> "!TEST_TMP!\bad_pipe.cmd" echo git ls-remote --tags "https://example.invalid/repo" 2^^^>nul ^^^| findstr /R "[0-9]"
 >> "!TEST_TMP!\bad_pipe.cmd" echo exit /b 0

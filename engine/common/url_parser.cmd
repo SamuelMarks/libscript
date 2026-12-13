@@ -1,14 +1,14 @@
 @echo off
-:: # url_parser.cmd
-:: ## Overview
-:: Provides URL parsing capabilities in Windows Batch (`:libscript_url_parser`, `:parse_url`, `:git_args_from_url`), decomposing a URL into `protocol`, `user`, `pass`, `host`, `port`, and `path`.
-:: ## Usage
-:: call "%LIBSCRIPT_ROOT_DIR%\engine\common\url_parser.cmd" :parse_url "<url>"
+REM # url_parser.cmd
+REM ## Overview
+REM Provides URL parsing capabilities in Windows Batch (`:libscript_url_parser`, `:parse_url`, `:git_args_from_url`), decomposing a URL into `protocol`, `user`, `pass`, `host`, `port`, and `path`.
+REM ## Usage
+REM call "%LIBSCRIPT_ROOT_DIR%\engine\common\url_parser.cmd" :parse_url "<url>"
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         if "%LIBSCRIPT_DEBUG%"=="1" echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -25,8 +25,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -37,35 +37,38 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!LIBSCRIPT_DEBUG!"=="" set "LIBSCRIPT_DEBUG="
 
 if "%~1"=="" exit /b 0
 if /i "%~1"==":parse_url" (
     call :libscript_url_parser "%~2"
-    goto :export_out
-)
-if /i "%~1"==":libscript_url_parser" (
+) else if /i "%~1"==":libscript_url_parser" (
     call :libscript_url_parser "%~2"
-    goto :export_out
-)
-if /i "%~1"==":git_args_from_url" (
+) else if /i "%~1"==":git_args_from_url" (
     call :git_args_from_url "%~2" "%~3"
-    goto :export_out
+) else (
+    call :libscript_url_parser "%~1"
 )
-call :libscript_url_parser "%~1"
 goto :export_out
 
-:: ## libscript_url_parser
-:: Breaks a URL into protocol, user, pass, host, port, and path.
+REM ## _up_contains
+REM Returns 0 if string (%~1) contains literal character or substring (%~2).
+:_up_contains
+echo "%~1" | findstr /C:"%~2" >nul 2>&1
+exit /b !errorlevel!
+
+REM ## libscript_url_parser
+REM Breaks a URL into protocol, user, pass, host, port, and path.
 :libscript_url_parser
 set "url=%~1"
 set "protocol="
@@ -94,13 +97,13 @@ for /f "tokens=1* delims=/" %%A in ("!_rest!") do (
     set "path=%%B"
 )
 
-echo "!_authority!" | findstr /C:"@" >nul 2>&1
+call :_up_contains "!_authority!" "@"
 if not errorlevel 1 (
     for /f "tokens=1* delims=@" %%U in ("!_authority!") do (
         set "_userpass=%%U"
         set "_hostport=%%V"
     )
-    echo "!_userpass!" | findstr /C:":" >nul 2>&1
+    call :_up_contains "!_userpass!" ":"
     if not errorlevel 1 (
         for /f "tokens=1* delims=:" %%X in ("!_userpass!") do (
             set "user=%%X"
@@ -113,7 +116,7 @@ if not errorlevel 1 (
     set "_hostport=!_authority!"
 )
 
-echo "!_hostport!" | findstr /C:":" >nul 2>&1
+call :_up_contains "!_hostport!" ":"
 if not errorlevel 1 (
     for /f "tokens=1* delims=:" %%H in ("!_hostport!") do (
         set "host=%%H"
@@ -130,8 +133,8 @@ echo path = "!path!"
 if not "!user!"=="" echo user = "!user!"
 exit /b 0
 
-:: ## git_args_from_url
-:: Converts a repository URL and optional branch into repo and branch variables.
+REM ## git_args_from_url
+REM Converts a repository URL and optional branch into repo and branch variables.
 :git_args_from_url
 call :libscript_url_parser "%~1"
 if not "!path!"=="" (
@@ -143,8 +146,8 @@ set "branch=%~2"
 echo.!repo!
 exit /b 0
 
-:: ## export_out
-:: Propagates parsed URL variables to the caller scope.
+REM ## export_out
+REM Propagates parsed URL variables to the caller scope.
 :export_out
 endlocal & (
     set "url=%url%"

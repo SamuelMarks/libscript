@@ -1,15 +1,15 @@
 @echo off
-:: # render.cmd
-:: ## Overview
-:: Delegates safe template rendering to engine\common\envsubst_safe.cmd and find_replace.cmd on Windows.
-:: ## Usage
-:: traits\secrets\render.cmd <template_file> <output_file> [secrets_kv_file]
+REM # render.cmd
+REM ## Overview
+REM Delegates safe template rendering to engine\common\envsubst_safe.cmd and find_replace.cmd on Windows.
+REM ## Usage
+REM traits\secrets\render.cmd <template_file> <output_file> [secrets_kv_file]
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -26,8 +26,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -38,39 +38,62 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
 set "TPL_FILE="
 set "OUT_FILE="
 set "SECRETS_FILE="
-goto :parse_render_args
+set "_REN_HELP=0"
+call :parse_render_args %*
+if "!_REN_HELP!"=="1" (
+    call :help
+    exit /b !errorlevel!
+)
+goto :render_ready
 
-:: ## parse_render_args
-:: Parses positional or named template, output, and optional secrets KV arguments.
+REM ## parse_render_args
+REM Parses positional or named template, output, and optional secrets KV arguments.
 :parse_render_args
-if "%~1"=="" goto :render_ready
+if "%~1"=="" exit /b 0
 set "_ra=%~1"
-if /i "!_ra!"=="--help" goto :help
-if /i "!_ra!"=="-h" goto :help
-if /i "!_ra!"=="--template" ( set "TPL_FILE=%~2" & shift & shift & goto :parse_render_args )
-if /i "!_ra:~0,11!"=="--template=" ( set "TPL_FILE=!_ra:~11!" & shift & goto :parse_render_args )
-if /i "!_ra!"=="--out" ( set "OUT_FILE=%~2" & shift & shift & goto :parse_render_args )
-if /i "!_ra!"=="--output" ( set "OUT_FILE=%~2" & shift & shift & goto :parse_render_args )
-if /i "!_ra:~0,6!"=="--out=" ( set "OUT_FILE=!_ra:~6!" & shift & goto :parse_render_args )
-if /i "!_ra:~0,9!"=="--output=" ( set "OUT_FILE=!_ra:~9!" & shift & goto :parse_render_args )
-if /i "!_ra!"=="--source" ( set "SECRETS_FILE=%~2" & shift & shift & goto :parse_render_args )
-if /i "!_ra!"=="--secrets" ( set "SECRETS_FILE=%~2" & shift & shift & goto :parse_render_args )
-if /i "!_ra:~0,9!"=="--source=" ( set "SECRETS_FILE=!_ra:~9!" & shift & goto :parse_render_args )
-if /i "!_ra:~0,10!"=="--secrets=" ( set "SECRETS_FILE=!_ra:~10!" & shift & goto :parse_render_args )
-if "!TPL_FILE!"=="" (
+if /i "!_ra!"=="--help" set "_REN_HELP=1"
+if /i "!_ra!"=="-h" set "_REN_HELP=1"
+if "!_REN_HELP!"=="1" exit /b 0
+set "_REN_SH=1"
+if /i "!_ra!"=="--template" (
+    set "TPL_FILE=%~2"
+    set "_REN_SH=2"
+) else if /i "!_ra:~0,11!"=="--template=" (
+    set "TPL_FILE=!_ra:~11!"
+) else if /i "!_ra!"=="--out" (
+    set "OUT_FILE=%~2"
+    set "_REN_SH=2"
+) else if /i "!_ra!"=="--output" (
+    set "OUT_FILE=%~2"
+    set "_REN_SH=2"
+) else if /i "!_ra:~0,6!"=="--out=" (
+    set "OUT_FILE=!_ra:~6!"
+) else if /i "!_ra:~0,9!"=="--output=" (
+    set "OUT_FILE=!_ra:~9!"
+) else if /i "!_ra!"=="--source" (
+    set "SECRETS_FILE=%~2"
+    set "_REN_SH=2"
+) else if /i "!_ra!"=="--secrets" (
+    set "SECRETS_FILE=%~2"
+    set "_REN_SH=2"
+) else if /i "!_ra:~0,9!"=="--source=" (
+    set "SECRETS_FILE=!_ra:~9!"
+) else if /i "!_ra:~0,10!"=="--secrets=" (
+    set "SECRETS_FILE=!_ra:~10!"
+) else if "!TPL_FILE!"=="" (
     set "TPL_FILE=!_ra!"
 ) else if "!OUT_FILE!"=="" (
     set "OUT_FILE=!_ra!"
@@ -78,13 +101,14 @@ if "!TPL_FILE!"=="" (
     set "SECRETS_FILE=!_ra!"
 )
 shift
+if "!_REN_SH!"=="2" shift
 goto :parse_render_args
 
-:: ## render_ready
-:: Validates inputs and renders either via find_replace.cmd (secrets KV) or envsubst_safe.cmd.
+REM ## render_ready
+REM Validates inputs and renders either via find_replace.cmd (secrets KV) or envsubst_safe.cmd.
 :render_ready
-if "!TPL_FILE!"=="" goto :help_err
-if "!OUT_FILE!"=="" goto :help_err
+if "!TPL_FILE!"=="" (call :help_err & exit /b !errorlevel!)
+if "!OUT_FILE!"=="" (call :help_err & exit /b !errorlevel!)
 
 for %%D in ("!OUT_FILE!") do set "_OUT_DIR=%%~dpD"
 if not "!_OUT_DIR!"=="" if not exist "!_OUT_DIR!" mkdir "!_OUT_DIR!"
@@ -98,7 +122,7 @@ if not "!SECRETS_FILE!"=="" if exist "!SECRETS_FILE!" (
                 del /f /q "!OUT_FILE!.tmp" >nul 2>&1
                 exit /b 1
             )
-            move /y "!OUT_FILE!.tmp" "!OUT_FILE!" >nul
+            move /y "!OUT_FILE!.tmp" "!OUT_FILE!" >nul || exit /b 1
         )
     )
     exit /b 0
@@ -107,14 +131,14 @@ if not "!SECRETS_FILE!"=="" if exist "!SECRETS_FILE!" (
 call "!LIBSCRIPT_ROOT_DIR!\engine\common\envsubst_safe.cmd" "!TPL_FILE!" "!OUT_FILE!"
 exit /b !errorlevel!
 
-:: ## help
-:: Prints usage help for render.cmd.
+REM ## help
+REM Prints usage help for render.cmd.
 :help
 echo Usage: render.cmd ^<template_file^> ^<output_file^> [secrets_kv_file]
 exit /b 0
 
-:: ## help_err
-:: Prints usage help and exits with code 1.
+REM ## help_err
+REM Prints usage help and exits with code 1.
 :help_err
 echo Usage: render.cmd ^<template_file^> ^<output_file^> [secrets_kv_file] 1>&2
 exit /b 1

@@ -1,16 +1,16 @@
 @echo off
-:: # nsis.cmd
-::
-:: ## Overview
-:: Implements packaging logic for the 'nsis' format on Windows.
-::
-:: ## Usage
-:: Called by the packaging system to produce NSIS installer scripts.
+REM # nsis.cmd
+REM
+REM ## Overview
+REM Implements packaging logic for the 'nsis' format on Windows.
+REM
+REM ## Usage
+REM Called by the packaging system to produce NSIS installer scripts.
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         if "%LIBSCRIPT_DEBUG%"=="1" echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -27,8 +27,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -39,16 +39,32 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!LIBSCRIPT_DEBUG!"=="" set "LIBSCRIPT_DEBUG="
+if "!pkg_type!"=="" set "pkg_type="
+if "!pos_args!"=="" set "pos_args="
+if "!OUT_FILE!"=="" set "OUT_FILE="
+if "!APP_NAME!"=="" set "APP_NAME="
+if "!APP_VERSION!"=="" set "APP_VERSION="
+if "!APP_PUBLISHER!"=="" set "APP_PUBLISHER="
+if "!nsis_admin!"=="" set "nsis_admin="
+if "!WELCOME_TEXT!"=="" set "WELCOME_TEXT="
+if "!ICON_PATH!"=="" set "ICON_PATH="
+if "!LIBSCRIPT_VARIANT!"=="" set "LIBSCRIPT_VARIANT="
+if "!LIBSCRIPT_CLI_VARIANT!"=="" set "LIBSCRIPT_CLI_VARIANT="
+if "!LIBSCRIPT_DISTRO_COMPONENTS!"=="" set "LIBSCRIPT_DISTRO_COMPONENTS="
+set "_LS_TMP=%TEMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=%TMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=!LIBSCRIPT_ROOT_DIR!\tests_tmp"
 if not defined pkg_type set "pkg_type=nsis"
 call "!SCRIPT_DIR!\_common_installer_args.cmd" %*
 
@@ -60,8 +76,9 @@ if defined pos_args (
 )
 
 set "nsi_file=%OUT_FILE%.nsi"
+set "_NSI_DIR="
 for %%F in ("%nsi_file%") do set "_NSI_DIR=%%~dpF"
-if "!_NSI_DIR:~-1!"=="\" set "_NSI_DIR=!_NSI_DIR:~0,-1!"
+if defined _NSI_DIR if "!_NSI_DIR:~-1!"=="\" set "_NSI_DIR=!_NSI_DIR:~0,-1!"
 if not "!_NSI_DIR!"=="" if not exist "!_NSI_DIR!" mkdir "!_NSI_DIR!" 2>nul
 
 set "_NSIS_ROOT=!LIBSCRIPT_ROOT_DIR!"
@@ -111,25 +128,26 @@ if not errorlevel 1 (
 )
 exit /b 0
 
-:: ## collect_pos_deps
-:: Normalizes positional component and optional version tokens into DEPS_LIST.
+REM ## collect_pos_deps
+REM Normalizes positional component and optional version tokens into DEPS_LIST.
 :collect_pos_deps
 if "%~1"=="" exit /b 0
 if "%~2"=="" (
     if defined DEPS_LIST ( set "DEPS_LIST=!DEPS_LIST! %~1 latest" ) else ( set "DEPS_LIST=%~1 latest" )
-    shift
-    goto :collect_pos_deps
+    set "_CPD_SHIFT=1"
+) else (
+    if defined DEPS_LIST ( set "DEPS_LIST=!DEPS_LIST! %~1 %~2" ) else ( set "DEPS_LIST=%~1 %~2" )
+    set "_CPD_SHIFT=2"
 )
-if defined DEPS_LIST ( set "DEPS_LIST=!DEPS_LIST! %~1 %~2" ) else ( set "DEPS_LIST=%~1 %~2" )
 shift
-shift
+if "!_CPD_SHIFT!"=="2" shift
 goto :collect_pos_deps
 
-:: ## resolve_json_deps
-:: Resolves component/version pairs from libscript.json via resolve_stack.cmd.
+REM ## resolve_json_deps
+REM Resolves component/version pairs from libscript.json via resolve_stack.cmd.
 :resolve_json_deps
 set "_RJD_CFG=%~1"
-set "_RJD_TMP=%TEMP%\ls_nsis_plan_!RANDOM!_!RANDOM!.json"
+set "_RJD_TMP=!_LS_TMP!\ls_nsis_plan_!RANDOM!_!RANDOM!.json"
 set "STACK="
 call "!LIBSCRIPT_ROOT_DIR!\engine\solver\resolve_stack.cmd" "!_RJD_CFG!" "!_RJD_TMP!" >nul 2>&1
 if not exist "!_RJD_TMP!" exit /b 0
@@ -139,7 +157,7 @@ if errorlevel 1 (
 )
 where jq >nul 2>&1
 if not errorlevel 1 (
-    for /f "usebackq tokens=1,2 delims=:" %%A in (`jq -r ".selected[]? | \"\(.name):\(.version // \"latest\")\"" "!_RJD_TMP!" 2^>nul`) do (
+    for /f "usebackq tokens=1,2 delims=:" %%A in (`""jq" -r --arg d "latest" --arg s ":" ".selected[]? | (.name + $s + (.version // $d))" "!_RJD_TMP!""`) do (
         if defined DEPS_LIST ( set "DEPS_LIST=!DEPS_LIST! %%A %%B" ) else ( set "DEPS_LIST=%%A %%B" )
     )
 )

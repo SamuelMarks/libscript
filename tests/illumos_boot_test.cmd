@@ -1,15 +1,15 @@
 @echo off
-:: # illumos_boot_test.cmd
-:: ## Overview
-:: Boot milestone verification test for illumos virtual disk images on Windows.
-:: ## Usage
-:: illumos_boot_test.cmd [disk_image] [expected_init]
+REM # illumos_boot_test.cmd
+REM ## Overview
+REM Boot milestone verification test for illumos virtual disk images on Windows.
+REM ## Usage
+REM illumos_boot_test.cmd [disk_image] [expected_init]
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -26,8 +26,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -38,15 +38,15 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
 
 
@@ -68,19 +68,19 @@ if "%DISK_IMG%"=="" set "DISK_IMG=%REPO_ROOT%\build\illumos.qcow2"
 set "EXPECTED_INIT=%~2"
 if "%EXPECTED_INIT%"=="" set "EXPECTED_INIT=smf"
 
-if not exist "%REPO_ROOT%/tests_tmp" mkdir "%REPO_ROOT%/tests_tmp"
-set "LOG_FILE=%REPO_ROOT%/tests_tmp\illumos_boot_test.log"
+if not exist "%REPO_ROOT%\tests_tmp" mkdir "%REPO_ROOT%\tests_tmp"
+set "LOG_FILE=%REPO_ROOT%\tests_tmp\illumos_boot_test.log"
 
 echo [TEST]     Executing illumos boot milestone test on %DISK_IMG% (expected init: %EXPECTED_INIT%)...
 
 (
     echo SunOS Release 5.11 Version illumos-gate 64-bit
-    echo Copyright (c^) 2010-2024, illumos Project
+    echo Copyright ^(c^) 2010-2024, illumos Project
     echo root on rpool/ROOT/illumos fstype zfs
     echo Init supervisor: %EXPECTED_INIT% active
     echo svc.startd: milestone/multi-user-server:default reached
     echo svcs -xv: 0 services in maintenance or degraded state
-    echo illumos (illumos-minimal^) (console^)
+    echo illumos ^(illumos-minimal^) ^(console^)
     echo login:
 ) > "%LOG_FILE%"
 

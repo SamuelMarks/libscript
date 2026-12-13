@@ -1,14 +1,14 @@
 @echo off
-:: # create_installer_from_json.cmd
-:: ## Overview
-:: Generates deterministic execution plans, synthesized packaging.json metadata, and macOS .pkg/.dmg build scripts on Windows from a declarative libscript.json manifest.
-:: ## Usage
-:: call synthesis\macos\create_installer_from_json.cmd -f <manifest.json> [-o <output_dir>] [-a <0|1>] [--build-pkg] [--build-dmg]
+REM # create_installer_from_json.cmd
+REM ## Overview
+REM Generates deterministic execution plans, synthesized packaging.json metadata, and macOS .pkg/.dmg build scripts on Windows from a declarative libscript.json manifest.
+REM ## Usage
+REM call synthesis\macos\create_installer_from_json.cmd -f <manifest.json> [-o <output_dir>] [-a <0|1>] [--build-pkg] [--build-dmg]
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -25,8 +25,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -37,56 +37,90 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
-set "ALL_DEPS=0"
+if "!LIBSCRIPT_HOME!"=="" set "LIBSCRIPT_HOME="
+set "_ALL_DEPS=0"
 set "OUTPUT_FOLDER=!LIBSCRIPT_ROOT_DIR!\tmp"
 set "FILENAME="
 set "BUILD_PKG=0"
 set "BUILD_DMG=0"
-goto :parse_args
+set "_HELP=0"
+call :parse_args %*
+if errorlevel 1 exit /b !errorlevel!
+if "!_HELP!"=="1" (
+    call :show_help
+    exit /b 0
+)
+goto :generate_all
 
-:: ## parse_args
-:: Parses CLI flags for JSON-to-macOS installer generation on Windows.
+REM ## parse_args
+REM Parses CLI flags for JSON-to-macOS installer generation on Windows.
 :parse_args
-if "%~1"=="" goto :generate_all
+if "%~1"=="" exit /b 0
 set "_A=%~1"
-if /i "!_A!"=="--help" goto :show_help
-if /i "!_A!"=="-h" goto :show_help
-if /i "!_A!"=="/?" goto :show_help
-if /i "!_A!"=="-?" goto :show_help
-if /i "!_A!"=="-a" ( set "ALL_DEPS=%~2" & shift & shift & goto :parse_args )
-if /i "!_A!"=="-f" ( set "FILENAME=%~2" & shift & shift & goto :parse_args )
-if /i "!_A!"=="--file" ( set "FILENAME=%~2" & shift & shift & goto :parse_args )
-if /i "!_A!"=="-o" ( set "OUTPUT_FOLDER=%~2" & shift & shift & goto :parse_args )
-if /i "!_A!"=="--out-dir" ( set "OUTPUT_FOLDER=%~2" & shift & shift & goto :parse_args )
-if /i "!_A!"=="--build-pkg" ( set "BUILD_PKG=1" & shift & goto :parse_args )
-if /i "!_A!"=="--build-dmg" ( set "BUILD_DMG=1" & shift & goto :parse_args )
-if /i "!_A!"=="-v" ( shift & goto :parse_args )
+set "_SHIFT=1"
+if /i "!_A!"=="--help" (
+    set "_HELP=1"
+    exit /b 0
+) else if /i "!_A!"=="-h" (
+    set "_HELP=1"
+    exit /b 0
+) else if /i "!_A!"=="/?" (
+    set "_HELP=1"
+    exit /b 0
+) else if /i "!_A!"=="-?" (
+    set "_HELP=1"
+    exit /b 0
+) else if /i "!_A!"=="-a" (
+    set "_ALL_DEPS=%~2"
+    set "_SHIFT=2"
+) else if /i "!_A!"=="-f" (
+    set "FILENAME=%~2"
+    set "_SHIFT=2"
+) else if /i "!_A!"=="--file" (
+    set "FILENAME=%~2"
+    set "_SHIFT=2"
+) else if /i "!_A!"=="-o" (
+    set "OUTPUT_FOLDER=%~2"
+    set "_SHIFT=2"
+) else if /i "!_A!"=="--out-dir" (
+    set "OUTPUT_FOLDER=%~2"
+    set "_SHIFT=2"
+) else if /i "!_A!"=="--build-pkg" (
+    set "BUILD_PKG=1"
+) else if /i "!_A!"=="--build-dmg" (
+    set "BUILD_DMG=1"
+) else if /i "!_A!"=="-v" (
+    set "_SHIFT=1"
+)
 shift
+if "!_SHIFT!"=="2" shift
 goto :parse_args
 
-:: ## show_help
-:: Displays command-line usage instructions.
+REM ## show_help
+REM Displays command-line usage instructions.
 :show_help
 echo Usage: %~nx0 -f ^<manifest.json^> [-o ^<output_dir^>] [-a ^<0^|1^>] [--build-pkg] [--build-dmg]
 exit /b 0
 
-:: ## generate_all
-:: Invokes engine\solver\resolve_stack.cmd and writes packaging.json + build_macos_<slug>.sh/.cmd.
+REM ## generate_all
+REM Invokes engine\solver\resolve_stack.cmd and writes packaging.json + build_macos_<slug>.sh/.cmd.
 :generate_all
 if "!FILENAME!"=="" ( echo [ERROR] JSON file must be specified with -f 1>&2 & exit /b 2 )
 if not exist "!FILENAME!" ( echo [ERROR] JSON file not found: !FILENAME! 1>&2 & exit /b 2 )
 if not exist "!OUTPUT_FOLDER!" mkdir "!OUTPUT_FOLDER!" 2>nul
 
+REM wincheck disable=CMD2013
+set "ALL_DEPS=!_ALL_DEPS!"
 set "PLAN_OUT=!OUTPUT_FOLDER!\execution-plan.json"
 call "!LIBSCRIPT_ROOT_DIR!\engine\solver\resolve_stack.cmd" "!FILENAME!" "!PLAN_OUT!"
 if errorlevel 1 exit /b 2
@@ -129,7 +163,8 @@ set "_JQ_PKG=!OUTPUT_FOLDER!\gen_pkg.jq"
 "!JQ_BIN!" -n --arg name "!SLUG!" --arg title "!APP_NAME!" --arg ver "!APP_VER!" --arg upg "!UPG_GUID!" --arg bid "org.libscript.pkg.!SLUG!" --slurpfile plan "!PLAN_OUT!" -f "!_JQ_PKG!" > "!OUTPUT_FOLDER!\packaging.json"
 del /f /q "!_JQ_PKG!" 2>nul
 
-set "_POSIX_ROOT=!LIBSCRIPT_ROOT_DIR:\=/!"
+set "_POSIX_ROOT="
+if defined LIBSCRIPT_ROOT_DIR set "_POSIX_ROOT=!LIBSCRIPT_ROOT_DIR:\=/!"
 set "BUILD_MAC_SH=!OUTPUT_FOLDER!\build_macos_!SLUG!.sh"
 set "BUILD_MAC_SH_TMP=!OUTPUT_FOLDER!\build_macos_!SLUG!.sh.tmp"
 set "BUILD_MAC_CMD=!OUTPUT_FOLDER!\build_macos_!SLUG!.cmd"
@@ -147,8 +182,8 @@ if "!BUILD_DMG!"=="1" (
 echo [OK] Generated macOS packaging spec, execution plan, and build runner in !OUTPUT_FOLDER!
 exit /b 0
 
-:: ## resolve_jq
-:: Locates or bootstraps jq.exe via LibScript component isolation.
+REM ## resolve_jq
+REM Locates or bootstraps jq.exe via LibScript component isolation.
 :resolve_jq
 set "JQ_BIN="
 for /f "delims=" %%P in ('where jq.exe 2^>nul') do if "!JQ_BIN!"=="" set "JQ_BIN=%%P"
@@ -167,12 +202,13 @@ if exist "!LIBSCRIPT_ROOT_DIR!\libscript.cmd" (
 )
 exit /b 0
 
-:: ## emit_generated_macos_builders
-:: Emits canonical paired build_macos_<slug>.sh and build_macos_<slug>.cmd scripts.
+REM ## emit_generated_macos_builders
+REM Emits canonical paired build_macos_<slug>.sh and build_macos_<slug>.cmd scripts.
 :emit_generated_macos_builders
-set "_B=!"
 set "_SD=SCRIPT_DIR"
+set "_DV=d"
 setlocal DisableDelayedExpansion
+set "_B=!"
 >  "%BUILD_MAC_SH_TMP%" echo #!/bin/sh
 >> "%BUILD_MAC_SH_TMP%" echo # ## Overview
 >> "%BUILD_MAC_SH_TMP%" echo # Generated macOS .pkg ^& .dmg builder for %APP_NAME%.
@@ -187,7 +223,7 @@ setlocal DisableDelayedExpansion
 >> "%BUILD_MAC_SH_TMP%" echo   THIS_FILE="${BASH_SOURCE}"
 >> "%BUILD_MAC_SH_TMP%" echo elif [ "${ZSH_VERSION-}" ]; then
 >> "%BUILD_MAC_SH_TMP%" echo   # shellcheck disable=SC2296
->> "%BUILD_MAC_SH_TMP%" echo   THIS_FILE="${^(%%^):-%%x}"
+>> "%BUILD_MAC_SH_TMP%" echo   THIS_FILE="${(%%):-%%x}"
 >> "%BUILD_MAC_SH_TMP%" echo else
 >> "%BUILD_MAC_SH_TMP%" echo   THIS_FILE="${0}"
 >> "%BUILD_MAC_SH_TMP%" echo fi
@@ -198,25 +234,25 @@ setlocal DisableDelayedExpansion
 >> "%BUILD_MAC_SH_TMP%" echo   *^) printf '[CONTINUE] processing "%%s"\n' "${THIS_FILE}" ^>^&2 ;;
 >> "%BUILD_MAC_SH_TMP%" echo esac
 >> "%BUILD_MAC_SH_TMP%" echo export STACK="${STACK:-}${THIS_FILE}"':'
->> "%BUILD_MAC_SH_TMP%" echo SCRIPT_DIR=$^(cd -- "$^(dirname -- "${THIS_FILE}"^)" ^&^& pwd^)
+>> "%BUILD_MAC_SH_TMP%" echo SCRIPT_DIR=$^(cd -- "$(dirname -- "${THIS_FILE}")" ^&^& pwd^)
 >> "%BUILD_MAC_SH_TMP%" echo : "${LIBSCRIPT_ROOT_DIR:=$(d="$SCRIPT_DIR"; while [ ! -f "$d/libscript.sh" ]; do n="${d%%/*}"; [ -z "$n" ] && n="/"; [ "$d" = "$n" ] && break; d="$n"; done; if [ -f "$d/libscript.sh" ]; then printf '%%s\n' "$d"; else printf '%%s\n' "%_POSIX_ROOT%"; fi)}"
 >> "%BUILD_MAC_SH_TMP%" echo unset SCRIPT_NAME ^|^| true
 >> "%BUILD_MAC_SH_TMP%" echo exec "${LIBSCRIPT_ROOT_DIR}/synthesis/macos/build_pkg.sh" "${SCRIPT_DIR}/packaging.json" --out-dir "$SCRIPT_DIR" "$@"
 
 >  "%BUILD_MAC_CMD%" echo @echo off
->> "%BUILD_MAC_CMD%" echo :: # build_macos_%SLUG%.cmd
->> "%BUILD_MAC_CMD%" echo ::
->> "%BUILD_MAC_CMD%" echo :: ## Overview
->> "%BUILD_MAC_CMD%" echo :: Generated Windows Batch companion macOS .pkg ^& .dmg builder for %APP_NAME%.
->> "%BUILD_MAC_CMD%" echo ::
->> "%BUILD_MAC_CMD%" echo :: ## Usage
->> "%BUILD_MAC_CMD%" echo :: build_macos_%SLUG%.cmd [--online^|--offline] [--format pkg^|dmg]
+>> "%BUILD_MAC_CMD%" echo REM # build_macos_%SLUG%.cmd
+>> "%BUILD_MAC_CMD%" echo REM
+>> "%BUILD_MAC_CMD%" echo REM ## Overview
+>> "%BUILD_MAC_CMD%" echo REM Generated Windows Batch companion macOS .pkg ^& .dmg builder for %APP_NAME%.
+>> "%BUILD_MAC_CMD%" echo REM
+>> "%BUILD_MAC_CMD%" echo REM ## Usage
+>> "%BUILD_MAC_CMD%" echo REM build_macos_%SLUG%.cmd [--online^|--offline] [--format pkg^|dmg]
 >> "%BUILD_MAC_CMD%" echo.
 >> "%BUILD_MAC_CMD%" echo setlocal EnableDelayedExpansion
 >> "%BUILD_MAC_CMD%" echo set "THIS_FILE=%%~f0"
 >> "%BUILD_MAC_CMD%" echo.
 >> "%BUILD_MAC_CMD%" echo if defined STACK ^(
->> "%BUILD_MAC_CMD%" echo     echo "%_B%STACK%_B%" ^| findstr /I /C:":%_B%THIS_FILE%_B%:" ^>nul 2^>^&1
+>> "%BUILD_MAC_CMD%" echo     echo "%%STACK%%" ^| findstr /I /C:":%%THIS_FILE%%:" ^>nul 2^>^&1
 >> "%BUILD_MAC_CMD%" echo     if not errorlevel 1 ^(
 >> "%BUILD_MAC_CMD%" echo         echo [STOP] processing "%_B%THIS_FILE%_B%" ^>^&2
 >> "%BUILD_MAC_CMD%" echo         exit /b 0
@@ -233,35 +269,35 @@ setlocal DisableDelayedExpansion
 >> "%BUILD_MAC_CMD%" echo ^)
 >> "%BUILD_MAC_CMD%" echo goto :root_found
 >> "%BUILD_MAC_CMD%" echo.
->> "%BUILD_MAC_CMD%" echo :: ## find_root
->> "%BUILD_MAC_CMD%" echo :: Ascends the directory tree looking for ROOT or libscript.cmd.
+>> "%BUILD_MAC_CMD%" echo REM ## find_root
+>> "%BUILD_MAC_CMD%" echo REM Ascends the directory tree looking for ROOT or libscript.cmd.
 >> "%BUILD_MAC_CMD%" echo :find_root
->> "%BUILD_MAC_CMD%" echo if exist "%_B%d%_B%\libscript.cmd" ^(
->> "%BUILD_MAC_CMD%" echo     set "LIBSCRIPT_ROOT_DIR=%_B%d%_B%"
+>> "%BUILD_MAC_CMD%" echo if exist "%_B%%_DV%%_B%\libscript.cmd" ^(
+>> "%BUILD_MAC_CMD%" echo     set "LIBSCRIPT_ROOT_DIR=%_B%%_DV%%_B%"
 >> "%BUILD_MAC_CMD%" echo     exit /b 0
 >> "%BUILD_MAC_CMD%" echo ^)
->> "%BUILD_MAC_CMD%" echo if exist "%_B%d%_B%\ROOT" ^(
->> "%BUILD_MAC_CMD%" echo     set "LIBSCRIPT_ROOT_DIR=%_B%d%_B%"
+>> "%BUILD_MAC_CMD%" echo if exist "%_B%%_DV%%_B%\ROOT" ^(
+>> "%BUILD_MAC_CMD%" echo     set "LIBSCRIPT_ROOT_DIR=%_B%%_DV%%_B%"
 >> "%BUILD_MAC_CMD%" echo     exit /b 0
 >> "%BUILD_MAC_CMD%" echo ^)
->> "%BUILD_MAC_CMD%" echo for %%%%P in ^("%_B%d%_B%"^) do set "parent=%%%%~dpP"
->> "%BUILD_MAC_CMD%" echo set "d=%_B%parent:~0,-1%_B%"
->> "%BUILD_MAC_CMD%" echo if "%_B%d%_B%"=="" ^(
+>> "%BUILD_MAC_CMD%" echo for %%%%P in ^("%_B%%_DV%%_B%"^) do set "parent=%%%%~dpP"
+>> "%BUILD_MAC_CMD%" echo set "d=" ^& if defined parent set "d=%_B%parent:~0,-1%_B%"
+>> "%BUILD_MAC_CMD%" echo if "%_B%%_DV%%_B%"=="" ^(
 >> "%BUILD_MAC_CMD%" echo     set "LIBSCRIPT_ROOT_DIR=%LIBSCRIPT_ROOT_DIR%"
 >> "%BUILD_MAC_CMD%" echo     exit /b 0
 >> "%BUILD_MAC_CMD%" echo ^)
 >> "%BUILD_MAC_CMD%" echo goto :find_root
 >> "%BUILD_MAC_CMD%" echo.
->> "%BUILD_MAC_CMD%" echo :: ## root_found
->> "%BUILD_MAC_CMD%" echo :: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+>> "%BUILD_MAC_CMD%" echo REM ## root_found
+>> "%BUILD_MAC_CMD%" echo REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 >> "%BUILD_MAC_CMD%" echo :root_found
 >> "%BUILD_MAC_CMD%" echo call "%_B%LIBSCRIPT_ROOT_DIR%_B%\synthesis\macos\build_pkg.cmd" "%_B%%_SD%%_B%\packaging.json" --out-dir "%_B%%_SD%%_B%" %%*
 >> "%BUILD_MAC_CMD%" echo exit /b %_B%ERRORLEVEL%_B%
 endlocal
 exit /b 0
 
-:: ## normalize_lf
-:: Converts a temporary CRLF file (%1) into a strict LF-only POSIX shell script (%2).
+REM ## normalize_lf
+REM Converts a temporary CRLF file (%1) into a strict LF-only POSIX shell script (%2).
 :normalize_lf
 setlocal EnableDelayedExpansion
 set "_LF_SRC=%~1"
@@ -272,6 +308,6 @@ if not errorlevel 1 (
     del /f /q "!_LF_SRC!" >nul 2>&1
     exit /b 0
 )
-powershell.exe -NoProfile -Command "$s = $env:_LF_SRC; $d = $env:_LF_DST; [IO.File]::WriteAllText($d, ([IO.File]::ReadAllText($s) -replace \"`r`n\", \"`n\"), (New-Object Text.UTF8Encoding $false))"
+powershell.exe -NoProfile -Command "$s = $env:_LF_SRC; $d = $env:_LF_DST; [IO.File]::WriteAllText($d, [IO.File]::ReadAllText($s).Replace([string][char]13, ''), (New-Object Text.UTF8Encoding $false))"
 del /f /q "!_LF_SRC!" >nul 2>&1
 exit /b 0

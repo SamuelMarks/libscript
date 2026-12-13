@@ -1,14 +1,14 @@
 @echo off
-:: # setup_generic.cmd
-:: ## Overview
-:: Windows setup for ruby
-::
-:: ## Usage
-:: Managed by libscript. Provides download, install, ls, ls-remote, use capabilities.
+REM # setup_generic.cmd
+REM ## Overview
+REM Windows setup for ruby
+REM
+REM ## Usage
+REM Managed by libscript. Provides download, install, ls, ls-remote, use capabilities.
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -25,8 +25,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -37,34 +37,46 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
-goto :arg_parse_loop
+if "!LIBSCRIPT_DEFAULT_INSTALL_METHOD!"=="" set "LIBSCRIPT_DEFAULT_INSTALL_METHOD="
+if "!RUBY_DOWNLOAD_URL!"=="" set "RUBY_DOWNLOAD_URL="
+if "!RUBY_RELEASES_URL!"=="" set "RUBY_RELEASES_URL="
+set "_LS_TMP=%TEMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=%TMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=!LIBSCRIPT_ROOT_DIR!\tests_tmp"
+call :arg_parse_loop %*
+goto :arg_parse_done
 
-:: Parse offline and ruby options
-:: ## arg_parse_loop
-:: Parses command-line arguments and populates configuration variables.
+REM Parse offline and ruby options
+REM ## arg_parse_loop
+REM Parses command-line arguments and populates configuration variables.
 :arg_parse_loop
-if "%~1"=="" goto :arg_parse_done
+if "%~1"=="" exit /b 0
 if /i "%~1"=="--offline" set "LIBSCRIPT_OFFLINE=1"
 if /i "%~1"=="-o" set "LIBSCRIPT_OFFLINE=1"
-if /i "%~1"=="--gem-local" set "GEM_OFFLINE=1"
+if /i "%~1"=="--gem-local" (
+    REM wincheck disable=CMD2013
+    set "GEM_OFFLINE=1"
+)
 shift
 goto :arg_parse_loop
-:: ## arg_parse_done
-:: Continues execution after command-line argument parsing completes.
+REM ## arg_parse_done
+REM Continues execution after command-line argument parsing completes.
 :arg_parse_done
 
 if "%LIBSCRIPT_OFFLINE%"=="1" (
+    REM wincheck disable=CMD2013
     set "GEM_OFFLINE=1"
+    REM wincheck disable=CMD2013
     set "BUNDLE_LOCAL=true"
 )
 
@@ -75,10 +87,10 @@ if "%LIBSCRIPT_HOME%"=="" (
     set "LIBSCRIPT_HOME=%USERPROFILE%\.libscript"
 )
 if "%DOWNLOAD_DIR%"=="" (
-    set "DOWNLOAD_DIR=%TEMP%\libscript_downloads"
+    set "DOWNLOAD_DIR=!_LS_TMP!\libscript_downloads"
 )
 
-:: Resolve install method
+REM Resolve install method
 if "%RUBY_INSTALL_METHOD%"=="" (
     if not "%LIBSCRIPT_DEFAULT_INSTALL_METHOD%"=="" (
         set "RUBY_INSTALL_METHOD=%LIBSCRIPT_DEFAULT_INSTALL_METHOD%"
@@ -87,32 +99,32 @@ if "%RUBY_INSTALL_METHOD%"=="" (
     )
 )
 
-if "%ACTION%"=="ls" goto :action_ls
-if "%ACTION%"=="ls-remote" goto :action_ls_remote
-if "%ACTION%"=="use" goto :action_use
-if "%ACTION%"=="download" goto :action_download
-if "%ACTION%"=="install" goto :action_install
-if "%ACTION%"=="start" goto :action_service
-if "%ACTION%"=="stop" goto :action_service
-if "%ACTION%"=="restart" goto :action_service
-if "%ACTION%"=="status" goto :action_service
-if "%ACTION%"=="health" goto :action_service
-if "%ACTION%"=="logs" goto :action_service
-if "%ACTION%"=="up" goto :action_service
-if "%ACTION%"=="down" goto :action_service
-if "%ACTION%"=="install-service" goto :action_install_service
-if "%ACTION%"=="uninstall-service" goto :action_uninstall_service
+if "%ACTION%"=="ls" (call :action_ls & exit /b !errorlevel!)
+if "%ACTION%"=="ls-remote" (call :action_ls_remote & exit /b !errorlevel!)
+if "%ACTION%"=="use" (call :action_use & exit /b !errorlevel!)
+if "%ACTION%"=="download" (call :action_download & exit /b !errorlevel!)
+if "%ACTION%"=="install" (call :action_install & exit /b !errorlevel!)
+if "%ACTION%"=="start" (call :action_service & exit /b !errorlevel!)
+if "%ACTION%"=="stop" (call :action_service & exit /b !errorlevel!)
+if "%ACTION%"=="restart" (call :action_service & exit /b !errorlevel!)
+if "%ACTION%"=="status" (call :action_service & exit /b !errorlevel!)
+if "%ACTION%"=="health" (call :action_service & exit /b !errorlevel!)
+if "%ACTION%"=="logs" (call :action_service & exit /b !errorlevel!)
+if "%ACTION%"=="up" (call :action_service & exit /b !errorlevel!)
+if "%ACTION%"=="down" (call :action_service & exit /b !errorlevel!)
+if "%ACTION%"=="install-service" (call :action_install_service & exit /b !errorlevel!)
+if "%ACTION%"=="uninstall-service" (call :action_uninstall_service & exit /b !errorlevel!)
 goto :action_install
 
-:: ## action_ls
-:: Lists all locally installed versions of the component under LIBSCRIPT_HOME.
+REM ## action_ls
+REM Lists all locally installed versions of the component under LIBSCRIPT_HOME.
 :action_ls
 if "%RUBY_INSTALL_METHOD%"=="system" ( echo System package manager does not support ls directly here. & exit /b 0 )
 if exist "%LIBSCRIPT_HOME%\ruby" ( dir /b "%LIBSCRIPT_HOME%\ruby" )
 exit /b 0
 
-:: ## action_ls_remote
-:: Lists upstream release versions available for download.
+REM ## action_ls_remote
+REM Lists upstream release versions available for download.
 :action_ls_remote
 if "%RUBY_INSTALL_METHOD%"=="system" ( echo System package manager does not support ls-remote directly here. & exit /b 0 )
 if not "%RUBY_RELEASES_URL%"=="" (
@@ -122,8 +134,8 @@ if not "%RUBY_RELEASES_URL%"=="" (
 )
 exit /b 0
 
-:: ## action_use
-:: Activates the specified component version by updating the active symlink or junction.
+REM ## action_use
+REM Activates the specified component version by updating the active symlink or junction.
 :action_use
 if "%RUBY_INSTALL_METHOD%"=="system" ( echo Cannot 'use' specific version with system package manager. & exit /b 0 )
 
@@ -147,8 +159,8 @@ if not "%TARGET_DIR%"=="%ALIAS_DIR%" (
 )
 exit /b 0
 
-:: ## action_download
-:: Downloads the component release archive into the local offline cache directory.
+REM ## action_download
+REM Downloads the component release archive into the local offline cache directory.
 :action_download
 if "%RUBY_INSTALL_METHOD%"=="libscript_native" (
     echo Downloading ruby %RUBY_VERSION% to %DOWNLOAD_DIR%\ruby...
@@ -161,8 +173,8 @@ if "%RUBY_INSTALL_METHOD%"=="libscript_native" (
 )
 exit /b 0
 
-:: ## action_install
-:: Installs and configures the requested version of the component.
+REM ## action_install
+REM Installs and configures the requested version of the component.
 :action_install
 if "%RUBY_INSTALL_METHOD%"=="system" (
     call "!LIBSCRIPT_ROOT_DIR!\engine\common\pkg_mgr.cmd" :libscript_depends ruby
@@ -181,8 +193,8 @@ if not exist "%TARGET_DIR%\bin" (
         tar -xf "%DOWNLOAD_DIR%\ruby\ruby-%RUBY_VERSION%.tar.gz" -C "%TARGET_DIR%"
     ) else if not "%RUBY_DOWNLOAD_URL%"=="" (
         echo Downloading and extracting...
-        call "!LIBSCRIPT_ROOT_DIR!\engine\common\pkg_mgr.cmd" :libscript_download "%RUBY_DOWNLOAD_URL%" "%TEMP%\ruby.zip"
-        tar -xf "%TEMP%\ruby.zip" -C "%TARGET_DIR%"
+        call "!LIBSCRIPT_ROOT_DIR!\engine\common\pkg_mgr.cmd" :libscript_download "%RUBY_DOWNLOAD_URL%" "!_LS_TMP!\ruby.zip"
+        tar -xf "!_LS_TMP!\ruby.zip" -C "%TARGET_DIR%"
     ) else (
         echo No download URL or cache available for ruby.
         exit /b 1
@@ -201,17 +213,17 @@ if not "%TARGET_DIR%"=="%ALIAS_DIR%" (
 )
 exit /b 0
 
-:: ## action_service
-:: Routes service daemon control actions (start, stop, restart, status) to the common handler.
+REM ## action_service
+REM Routes service daemon control actions (start, stop, restart, status) to the common handler.
 :action_service
 goto :action_install_service
-:: ## action_install_service
-:: Registers and configures the component as a persistent system service.
+REM ## action_install_service
+REM Registers and configures the component as a persistent system service.
 :action_install_service
 goto :action_uninstall_service
-:: ## action_uninstall_service
-:: Stops and removes the registered system service for the component.
+REM ## action_uninstall_service
+REM Stops and removes the registered system service for the component.
 :action_uninstall_service
 set "STACK="
-call "!LIBSCRIPT_ROOT_DIR!\engine\common\setup_base.cmd" :libscript_handle_generic_action "ruby" "%ACTION%" "%RUBY_VERSION%" "%RUBY_INSTALL_METHOD%" "" "" "" "\"%LIBSCRIPT_HOME%\ruby\%RUBY_VERSION%\\bin\\ruby.exe\"" "%LIBSCRIPT_HOME%\ruby\%RUBY_VERSION%"
+call "!LIBSCRIPT_ROOT_DIR!\engine\common\setup_base.cmd" :libscript_handle_generic_action "ruby" "%ACTION%" "%RUBY_VERSION%" "%RUBY_INSTALL_METHOD%" "" "" "" "%LIBSCRIPT_HOME%\ruby\%RUBY_VERSION%\bin\ruby.exe" "%LIBSCRIPT_HOME%\ruby\%RUBY_VERSION%"
 exit /b !errorlevel!

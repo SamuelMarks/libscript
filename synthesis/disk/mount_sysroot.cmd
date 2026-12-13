@@ -1,14 +1,14 @@
 @echo off
-:: # mount_sysroot.cmd
-:: ## Overview
-:: Hierarchical target mount manager and chroot sysroot preparation engine. Mounts root filesystems, ESP partitions, and virtual filesystems (/dev, /proc, /sys) under /mnt/target, and generates persistent /etc/fstab or /etc/vfstab tables.
-:: ## Usage
-:: Execute this script to mount or unmount target sysroot: ./synthesis/disk/mount_sysroot.cmd [--mount <root_dev> [esp_dev] | --unmount | --fstab <target_dir>]
+REM # mount_sysroot.cmd
+REM ## Overview
+REM Hierarchical target mount manager and chroot sysroot preparation engine. Mounts root filesystems, ESP partitions, and virtual filesystems (/dev, /proc, /sys) under /mnt/target, and generates persistent /etc/fstab or /etc/vfstab tables.
+REM ## Usage
+REM Execute this script to mount or unmount target sysroot: ./synthesis/disk/mount_sysroot.cmd [--mount <root_dev> [esp_dev] | --unmount | --fstab <target_dir>]
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -25,8 +25,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -37,28 +37,28 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
 
 
 
-if /i "%~1"=="--help" goto :show_help
-if /i "%~1"=="-h" goto :show_help
-if /i "%~1"=="/?" goto :show_help
-if /i "%~1"=="-?" goto :show_help
+if /i "%~1"=="--help" (call :show_help & exit /b !errorlevel!)
+if /i "%~1"=="-h" (call :show_help & exit /b !errorlevel!)
+if /i "%~1"=="/?" (call :show_help & exit /b !errorlevel!)
+if /i "%~1"=="-?" (call :show_help & exit /b !errorlevel!)
 
 goto :main
 
-:: ## show_help
-:: Displays usage instructions and command-line options.
+REM ## show_help
+REM Displays usage instructions and command-line options.
 :show_help
 echo Usage: %~nx0 [--mount ^<vhd_path^> [drive_letter] ^| --unmount ^<vhd_path^>]
 echo.
@@ -70,21 +70,21 @@ echo   --unmount ^<path^>        Dismounts virtual hard disk image.
 echo   --help, -h, /?, -?      Show this help message and exit.
 exit /b 0
 
-:: ## main
-:: Executes primary orchestration routine.
+REM ## main
+REM Executes primary orchestration routine.
 :main
 set "ACTION=%~1"
 set "TARGET_PATH=%~2"
 set "DRIVE_LETTER=%~3"
 
-if /i "%ACTION%"=="--mount" goto :do_mount
-if /i "%ACTION%"=="--unmount" goto :do_unmount
+if /i "%ACTION%"=="--mount" ( call :do_mount & exit /b !errorlevel! )
+if /i "%ACTION%"=="--unmount" ( call :do_unmount & exit /b !errorlevel! )
 
 echo [ERROR] Invalid action specified. Use --help for options. >&2
 exit /b 1
 
-:: ## do_mount
-:: Mounts a VHD or VHDX file.
+REM ## do_mount
+REM Mounts a VHD or VHDX file.
 :do_mount
 if "%TARGET_PATH%"=="" (
     echo [ERROR] Target VHD path required for --mount >&2
@@ -104,10 +104,10 @@ if "!errorlevel!" EQU "0" (
     echo [ERROR] Failed to mount %TARGET_PATH%. >&2
     exit /b 1
 )
-:: wincheck disable=CMD3005
+REM wincheck disable=CMD3005
 
-:: ## do_unmount
-:: Dismounts a VHD or VHDX file.
+REM ## do_unmount
+REM Dismounts a VHD or VHDX file.
 :do_unmount
 if "%TARGET_PATH%"=="" (
     echo [ERROR] Target VHD path required for --unmount >&2

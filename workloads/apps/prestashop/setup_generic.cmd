@@ -1,14 +1,14 @@
 @echo off
-:: # setup_generic.cmd
-:: ## Overview
-:: Native zero-PowerShell Windows Batch setup for the PrestaShop e-commerce stack.
-:: ## Usage
-:: setup_generic.cmd [action]
+REM # setup_generic.cmd
+REM ## Overview
+REM Native zero-PowerShell Windows Batch setup for the PrestaShop e-commerce stack.
+REM ## Usage
+REM setup_generic.cmd [action]
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -25,8 +25,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -37,16 +37,20 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!LIBSCRIPT_SKIP_SYSTEM_DEPS!"=="" set "LIBSCRIPT_SKIP_SYSTEM_DEPS="
+set "_LS_TMP=%TEMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=%TMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=!LIBSCRIPT_ROOT_DIR!\tests_tmp"
 
 if exist "!SCRIPT_DIR!\env.cmd" call "!SCRIPT_DIR!\env.cmd"
 if "!PRESTASHOP_VERSION!"=="" set "PRESTASHOP_VERSION=8.1.4"
@@ -69,8 +73,8 @@ if not "!LIBSCRIPT_SKIP_SYSTEM_DEPS!"=="1" (
 )
 
 if not exist "!PRESTASHOP_WWWROOT!" mkdir "!PRESTASHOP_WWWROOT!"
-set "TMP_ZIP=%TEMP%\prestashop_!RANDOM!.zip"
-set "TMP_EXT=%TEMP%\ps_ext_!RANDOM!"
+set "TMP_ZIP=!_LS_TMP!\prestashop_!RANDOM!.zip"
+set "TMP_EXT=!_LS_TMP!\ps_ext_!RANDOM!"
 set "DL_URL=https://github.com/PrestaShop/PrestaShop/releases/download/!PRESTASHOP_VERSION!/prestashop_!PRESTASHOP_VERSION!.zip"
 
 call "!LIBSCRIPT_ROOT_DIR!\engine\common\pkg_mgr.cmd" :libscript_download "!DL_URL!" "!TMP_ZIP!"
@@ -80,7 +84,7 @@ call "!LIBSCRIPT_ROOT_DIR!\engine\common\pkg_mgr.cmd" :libscript_extract_archive
 if exist "!TMP_EXT!\prestashop.zip" (
     call "!LIBSCRIPT_ROOT_DIR!\engine\common\pkg_mgr.cmd" :libscript_extract_archive "!TMP_EXT!\prestashop.zip" "!PRESTASHOP_WWWROOT!"
 ) else (
-    xcopy /E /I /Y "!TMP_EXT!\*" "!PRESTASHOP_WWWROOT!\" >nul
+    xcopy /E /I /Y "!TMP_EXT!\*" "!PRESTASHOP_WWWROOT!\." >nul
 )
 del /f /q "!TMP_ZIP!" 2>nul
 rmdir /s /q "!TMP_EXT!" 2>nul

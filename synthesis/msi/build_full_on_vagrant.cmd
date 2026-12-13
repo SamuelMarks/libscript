@@ -1,16 +1,16 @@
 @echo off
-:: # build_full_on_vagrant.cmd
-::
-:: ## Overview
-:: Builds the Open edX MSIs on the Windows 11 Vagrant guest (full build).
-::
-:: ## Usage
-::   call build_full_on_vagrant.cmd
+REM # build_full_on_vagrant.cmd
+REM
+REM ## Overview
+REM Builds the Open edX MSIs on the Windows 11 Vagrant guest (full build).
+REM
+REM ## Usage
+REM   call build_full_on_vagrant.cmd
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -27,8 +27,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -39,21 +39,21 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
 
 cd /d "!LIBSCRIPT_ROOT_DIR!\vagrant\windows-11"
 
 echo [INFO] Creating directories on VM...
-vagrant ssh -c "powershell -Command \"New-Item -ItemType Directory -Force -Path C:\libscript\""
+vagrant ssh -c "powershell -NoProfile -Command New-Item -ItemType Directory -Force -Path C:\libscript"
 
 cd /d "!LIBSCRIPT_ROOT_DIR!"
 echo [INFO] Archiving repo...
@@ -64,7 +64,7 @@ cd /d "!LIBSCRIPT_ROOT_DIR!\vagrant\windows-11"
 vagrant upload "!LIBSCRIPT_ROOT_DIR!\payload.tar.gz" "C:\libscript\payload.tar.gz"
 
 echo [INFO] Extracting archive on VM...
-vagrant ssh -c "powershell -Command \"cd C:\libscript; tar -xzf payload.tar.gz\""
+vagrant ssh -c "powershell -NoProfile -Command tar -xzf C:\libscript\payload.tar.gz -C C:\libscript"
 
 echo [INFO] Generating build script...
 (
@@ -80,7 +80,7 @@ echo [INFO] Running build script...
 vagrant ssh -c "powershell -ExecutionPolicy Bypass -File C:\libscript\build.ps1"
 
 echo [INFO] Downloading MSIs...
-vagrant ssh -c "powershell -Command \"Copy-Item C:\libscript\*.msi C:\vagrant\ -Force\""
+vagrant ssh -c "powershell -NoProfile -Command Copy-Item C:\libscript\*.msi C:\vagrant\ -Force"
 copy /y "!LIBSCRIPT_ROOT_DIR!\vagrant\windows-11\OpenEdX-Setup.msi" "!LIBSCRIPT_ROOT_DIR!\synthesis\msi\"
 copy /y "!LIBSCRIPT_ROOT_DIR!\vagrant\windows-11\OpenEdX-Setup-Offline.msi" "!LIBSCRIPT_ROOT_DIR!\synthesis\msi\"
 

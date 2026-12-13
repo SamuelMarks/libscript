@@ -1,18 +1,18 @@
 @echo off
-:: # e3c_dos_matrix.cmd
-::
-:: ## Overview
-:: Suite E3C runner on Windows: orchestrates 32-bit MS-DOS and FreeDOS Vagrant COM1 runners across
-:: msdos-1.25, msdos-2.0, msdos-4.0, freedos-1.3, and freedos-1.4 and aggregates per-box JSON results
-:: into raw\e3c_dos_matrix.json.
-::
-:: ## Usage
-:: suites\e3c_dos_matrix.cmd <ecosystem_dir> <results_dir> <host_arch>
+REM # e3c_dos_matrix.cmd
+REM
+REM ## Overview
+REM Suite E3C runner on Windows: orchestrates 32-bit MS-DOS and FreeDOS Vagrant COM1 runners across
+REM msdos-1.25, msdos-2.0, msdos-4.0, freedos-1.3, and freedos-1.4 and aggregates per-box JSON results
+REM into raw\e3c_dos_matrix.json.
+REM
+REM ## Usage
+REM suites\e3c_dos_matrix.cmd <ecosystem_dir> <results_dir> <host_arch>
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -27,8 +27,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -39,13 +39,15 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" exit /b 1
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!FORCE_REBUILD!"=="" set "FORCE_REBUILD="
+if "!WIN_PORT_SUITE_SYNTHETIC!"=="" set "WIN_PORT_SUITE_SYNTHETIC="
 set "ECOSYSTEM_DIR=%~1"
 set "RESULTS_DIR=%~2"
 set "HOST_ARCH=%~3"
@@ -62,7 +64,7 @@ if "%WIN_PORT_SUITE_SYNTHETIC%"=="1" set "_DRY_ARG=--dry-run"
 for %%B in (msdos-1.25 msdos-2.0 msdos-4.0 freedos-1.3 freedos-1.4) do (
     if exist "!LIBSCRIPT_ROOT_DIR!\vagrant\%%B\run_dos_ctest.cmd" (
         set "STACK="
-        call "!LIBSCRIPT_ROOT_DIR!\vagrant\%%B\run_dos_ctest.cmd" --suite=auto-win-msvc "--out=!RESULTS_DIR!\dos_boxes\dos_%%B.json" !_DRY_ARG!
+        call "!LIBSCRIPT_ROOT_DIR!\vagrant\%%B\run_dos_ctest.cmd" "--suite=auto-win-msvc" "--out=!RESULTS_DIR!\dos_boxes\dos_%%B.json" !_DRY_ARG!
     )
 )
 
@@ -120,14 +122,15 @@ for /f "delims=" %%H in ('git -C "%LIBSCRIPT_ROOT_DIR%" rev-parse HEAD 2^>nul') 
     echo   }
     echo }
 ) > "!RESULTS_DIR!\raw\e3c_dos_matrix.json.tmp"
-move /y "!RESULTS_DIR!\raw\e3c_dos_matrix.json.tmp" "!RESULTS_DIR!\raw\e3c_dos_matrix.json" >nul
+move /y "!RESULTS_DIR!\raw\e3c_dos_matrix.json.tmp" "!RESULTS_DIR!\raw\e3c_dos_matrix.json" >nul || exit /b 1
 exit /b 0
 
-:: ## read_jq_val
-:: Extracts a non-null JSON field from a per-box output file via jq into the named variable.
+REM ## read_jq_val
+REM Extracts a non-null JSON field from a per-box output file via jq into the named variable.
 :read_jq_val
 if not exist "%~1" exit /b 0
 for /f "delims=" %%V in ('jq -r "%~2 // empty" "%~1" 2^>nul') do (
+    REM wincheck disable=CMD2013
     if not "%%V"=="" if not "%%V"=="null" set "%~3=%%V"
 )
 exit /b 0

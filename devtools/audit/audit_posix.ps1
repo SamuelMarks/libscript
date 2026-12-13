@@ -229,12 +229,12 @@ function Test-BatchHeaderInvariants {
         if ($ln -notmatch '(?i)^\s*(::|rem(\s|$))') {
             if ($ln -match '(?i)^\s*setlocal\s+enabledelayedexpansion') { $hasDel = $true }
             if ($ln -match '(?i)this_file=') { $hasThis = $true }
-            if ($ln -match '(?i)echo \x22!stack!\x22 \| findstr /i /c:\x22:') { $hasStackGuard = $true }
+            if ($ln -match '(?i)echo \x22[%!]stack[%!]\x22 \| findstr /i /c:\x22:') { $hasStackGuard = $true }
         }
     }
     if (-not $hasDel) { Add-AuditError -File $norm -Message 'Windows companion missing EnableDelayedExpansion' }
     if (-not $hasThis) { Add-AuditError -File $norm -Message 'Windows companion missing THIS_FILE= definition' }
-    if (-not $hasStackGuard) { Add-AuditError -File $norm -Message 'Windows companion missing quoted case-insensitive STACK guard (echo "!STACK!" | findstr /I)' }
+    if (-not $hasStackGuard) { Add-AuditError -File $norm -Message 'Windows companion missing quoted case-insensitive STACK guard (echo "%STACK%" | findstr /I)' }
 }
 
 if ($args -contains '--staged') {

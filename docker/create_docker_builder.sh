@@ -42,7 +42,7 @@ DOCKER_BUILDER_CMD='docker_builder.cmd'
 DOCKER_BUILDER_PARALLEL='docker_builder_parallel.sh'
 DOCKER_BUILDER_PARALLEL_CMD='docker_builder_parallel.cmd'
 HEADER_TPL='###################\n#\t\t%s\t#\n###################\n\n'
-HEADER_CMD_TPL=':: ###################\r\n:: #\t%s #\r\n:: ###################\r\n\r\n'
+HEADER_CMD_TPL='REM ###################\r\nREM #\t%s #\r\nREM ###################\r\n\r\n'
 
 VERBOSE=0
 INPUT_DIRECTORY=
@@ -135,16 +135,16 @@ emit_cmd_header() {
   _desc_cmd="$2"
   awk -v name="${_out_cmd}" -v desc="${_desc_cmd}" 'BEGIN {
     lines[1]  = "@echo off"
-    lines[2]  = ":: # " name
-    lines[3]  = ":: ## Overview"
-    lines[4]  = ":: " desc
-    lines[5]  = ":: ## Usage"
-    lines[6]  = ":: " name
+    lines[2]  = "REM # " name
+    lines[3]  = "REM ## Overview"
+    lines[4]  = "REM " desc
+    lines[5]  = "REM ## Usage"
+    lines[6]  = "REM " name
     lines[7]  = ""
     lines[8]  = "setlocal EnableDelayedExpansion"
     lines[9]  = "set \"THIS_FILE=%~f0\""
     lines[10] = "if defined STACK ("
-    lines[11] = "    echo \"!STACK!\" | findstr /I /C:\":!THIS_FILE!:\" >nul 2>&1"
+    lines[11] = "    echo \"%STACK%\" | findstr /I /C:\":%THIS_FILE%:\" >nul 2>&1"
     lines[12] = "    if not errorlevel 1 ("
     lines[13] = "        echo [STOP] processing \"!THIS_FILE!\" >&2"
     lines[14] = "        exit /b 0"
@@ -159,8 +159,8 @@ emit_cmd_header() {
     lines[23] = ")"
     lines[24] = "goto :root_found"
     lines[25] = ""
-    lines[26] = ":: ## find_root"
-    lines[27] = ":: Ascends the directory tree looking for ROOT or libscript.cmd."
+    lines[26] = "REM ## find_root"
+    lines[27] = "REM Ascends the directory tree looking for ROOT or libscript.cmd."
     lines[28] = ":find_root"
     lines[29] = "if exist \"!d!\\libscript.cmd\" ("
     lines[30] = "    set \"LIBSCRIPT_ROOT_DIR=!d!\""
@@ -171,15 +171,15 @@ emit_cmd_header() {
     lines[35] = "    exit /b 0"
     lines[36] = ")"
     lines[37] = "for %%P in (\"!d!\") do set \"parent=%%~dpP\""
-    lines[38] = "set \"d=!parent:~0,-1!\""
+    lines[38] = "set \"d=\" & if defined parent set \"d=!parent:~0,-1!\""
     lines[39] = "if \"!d!\"==\"\" ("
     lines[40] = "    echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2"
     lines[41] = "    exit /b 1"
     lines[42] = ")"
     lines[43] = "goto :find_root"
     lines[44] = ""
-    lines[45] = ":: ## root_found"
-    lines[46] = ":: Continues execution once LIBSCRIPT_ROOT_DIR is verified."
+    lines[45] = "REM ## root_found"
+    lines[46] = "REM Continues execution once LIBSCRIPT_ROOT_DIR is verified."
     lines[47] = ":root_found"
     lines[48] = ""
     for (i = 1; i <= 48; i++) {
@@ -307,12 +307,14 @@ for section in "${TOOLCHAIN_DFS}" "${SERVER_DFS}" "${STORAGE_DFS}" "${THIRD_PART
     process_one_dockerfile "${dockerfile}" "${NL}" "'" >> "${DOCKER_BUILDER}"
     process_one_dockerfile "${dockerfile}" "${NL}" '"' >> "${DOCKER_BUILDER_CMD}"
     printf 'start "" /b ' >> "${DOCKER_BUILDER_PARALLEL_CMD}"
-    process_one_dockerfile "${dockerfile}" "${NL}" '"' >> "${DOCKER_BUILDER_PARALLEL_CMD}"
+    process_one_dockerfile "${dockerfile}" " <NUL${NL}" '"' >> "${DOCKER_BUILDER_PARALLEL_CMD}"
   done
   printf 'wait\n\n' >> "${DOCKER_BUILDER_PARALLEL}"
   printf '\n' >> "${DOCKER_BUILDER}"
   printf '\n' | tee -a "${DOCKER_BUILDER_CMD}" "${DOCKER_BUILDER_PARALLEL_CMD}" >/dev/null
 done
+
+printf 'endlocal\nexit /b 0\n' | tee -a "${DOCKER_BUILDER_CMD}" "${DOCKER_BUILDER_PARALLEL_CMD}" >/dev/null
 
 for _gen_cmd in "${DOCKER_BUILDER_CMD}" "${DOCKER_BUILDER_PARALLEL_CMD}"; do
   awk '{ sub(/\r$/, "", $0); printf "%s\r\n", $0 }' "${_gen_cmd}" > "${_gen_cmd}.tmp" && mv "${_gen_cmd}.tmp" "${_gen_cmd}"

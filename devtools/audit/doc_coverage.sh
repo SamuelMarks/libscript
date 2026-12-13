@@ -390,7 +390,7 @@ _dc_cmd_batch() {
   awk -v root="${TARGET_ROOT}/" '
     FNR == 1 { has_doc = 0; prev_hdr = ""; rel = FILENAME; sub("^" root, "", rel) }
     { sub(/\r$/, "", $0) }
-    /^[[:space:]]*:: ## / {
+    /^[[:space:]]*(::|[Rr][Ee][Mm])[[:space:]]+## / {
       if ($0 == prev_hdr) {
         print rel "\t" rel ":" FNR " (duplicate docstring header)"
       }
@@ -398,7 +398,7 @@ _dc_cmd_batch() {
       has_doc = 1
       next
     }
-    /^[[:space:]]*:: (Executes .* (functionality|logic)|Performs the .* operation and updates component state)\.$/ {
+    /^[[:space:]]*(::|[Rr][Ee][Mm])[[:space:]]+(Executes .* (functionality|logic)|Performs the .* operation and updates component state)\.$/ {
       print rel "\t" rel ":" FNR " (placeholder docstring)"
     }
     /^[[:space:]]*:[A-Za-z0-9_.-]+/ && !/^[[:space:]]*:EOF([[:space:]]|$)/ && !/^[[:space:]]*:eof([[:space:]]|$)/ {
@@ -409,7 +409,7 @@ _dc_cmd_batch() {
       prev_hdr = ""
       next
     }
-    /^[[:space:]]*::/ || NF == 0 { next }
+    /^[[:space:]]*(::|[Rr][Ee][Mm]([[:space:]]|$))/ || NF == 0 { next }
     { has_doc = 0; prev_hdr = "" }
   ' "$@" >> "${DC_CMD_SHARD_OUT}"
 }

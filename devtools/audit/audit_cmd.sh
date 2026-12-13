@@ -43,10 +43,10 @@ Audits Windows Batch (.cmd and .bat) scripts using wincheck (_lib/toolchains/win
 Options:
   --all                 Audit all tracked .cmd and .bat scripts (default).
   --staged              Audit only git-staged .cmd and .bat scripts.
-  --severity <level>    Minimum severity: error, warning, info, style (default: warning).
-  --dialect <dialect>   Target dialect: cmd, win9x, dos (default: cmd).
-  --format <fmt>        Output format: text, json, sarif (default: text).
-  --exclude <rules>     Comma-separated rule IDs to suppress (default: CMD1002,CMD2001,CMD2012,CMD2013,CMD3009,CMD4010).
+  --severity <level>    Minimum severity: error, warning, info, style (default: style).
+  --dialect <dialect>   Target dialect: cmd, dos622, freedos (default: cmd).
+  --format <fmt>        Output format: tty, gcc, json, sarif (default: tty).
+  --exclude <rules>     Comma-separated rule IDs to suppress (default: none).
   --include <rules>     Comma-separated rule IDs to include exclusively.
   -h, --help, /?, -?    Show this help message and exit.
 EOH
@@ -73,13 +73,27 @@ load_wincheck_env() {
 }
 
 # ## ensure_wincheck_bootstrapped
-# Ensures wincheck is available on PATH, auto-installing via LibScript win-cmd-rs if missing.
+# Ensures wincheck (>= 0.0.2 when online and unpinned) is available on PATH, auto-installing via LibScript win-cmd-rs if missing.
 ensure_wincheck_bootstrapped() {
   load_wincheck_env
-  if command -v wincheck >/dev/null 2>&1 && wincheck --version </dev/null >/dev/null 2>&1; then
-    return 0
+  if command -v wincheck >/dev/null 2>&1; then
+    _wc_ver_out=$(wincheck --version </dev/null 2>/dev/null || true)
+    if [ -n "${_wc_ver_out}" ]; then
+      case "${_wc_ver_out}" in
+        *' 0.0.1'|*' 0.0.1'*)
+          if [ -n "${WIN_CMD_RS_VERSION:-}" ] || [ "${LIBSCRIPT_OFFLINE:-0}" = '1' ] || [ "${LIBSCRIPT_FORCE_OFFLINE:-0}" = '1' ]; then
+            return 0
+          fi
+          printf '%s\n' '[BOOTSTRAP] Upgrading wincheck from 0.0.1 to latest via LibScript win-cmd-rs component...' >&2
+          ;;
+        *)
+          return 0
+          ;;
+      esac
+    fi
+  else
+    printf '%s\n' '[BOOTSTRAP] wincheck not found on PATH; installing via LibScript win-cmd-rs component...' >&2
   fi
-  printf '%s\n' '[BOOTSTRAP] wincheck not found on PATH; installing via LibScript win-cmd-rs component...' >&2
   if ! STACK='' "${LIBSCRIPT_ROOT_DIR}/libscript.sh" install win-cmd-rs "${WIN_CMD_RS_VERSION:-latest}"; then
     printf '%s\n' '[ERROR] Failed to bootstrap wincheck via LibScript win-cmd-rs.' >&2
     return 1
@@ -96,8 +110,8 @@ MODE='all'
 WC_SEVERITY="${LIBSCRIPT_WINCHECK_SEVERITY:-style}"
 WC_DIALECT="${LIBSCRIPT_WINCHECK_DIALECT:-cmd}"
 WC_FORMAT="${LIBSCRIPT_WINCHECK_FORMAT:-tty}"
-WC_EXCLUDE="${LIBSCRIPT_WINCHECK_EXCLUDE:-CMD1002,CMD2001,CMD2012,CMD2013,CMD3009,CMD4010}"
-WC_INCLUDE="${LIBSCRIPT_WINCHECK_INCLUDE:-}" 
+WC_EXCLUDE="${LIBSCRIPT_WINCHECK_EXCLUDE:-}"
+WC_INCLUDE="${LIBSCRIPT_WINCHECK_INCLUDE:-}"
 AC_WORK=$(libscript_make_tmpdir 'batch')
 EXPLICIT_LIST="${AC_WORK}/EXPLICIT.TXT"
 CANDIDATE_LIST="${AC_WORK}/CANDIDATES.TXT"
@@ -119,7 +133,7 @@ while [ "$#" -gt 0 ]; do
       MODE='staged'
       shift
       ;;
-    -s|--severity)
+    -s|-S|--severity)
       WC_SEVERITY="$2"
       shift 2
       ;;
@@ -223,7 +237,7 @@ ensure_wincheck_bootstrapped
 
 # shellcheck disable=SC2329
 # ## _run_wincheck_chunk
-# Invokes wincheck on a single batch of .cmd/.bat file paths.
+# Invokes wincheck on a single batch of .cmd/.bat file paths with all lints enabled by default.
 _run_wincheck_chunk() {
   _wc_rc=0
   if [ -n "${WC_EXCLUDE}" ] && [ -n "${WC_INCLUDE}" ]; then
@@ -234,11 +248,6 @@ _run_wincheck_chunk() {
     wincheck --severity "${WC_SEVERITY}" --dialect "${WC_DIALECT}" --format "${WC_FORMAT}" --include "${WC_INCLUDE}" "$@" </dev/null || _wc_rc=1
   else
     wincheck --severity "${WC_SEVERITY}" --dialect "${WC_DIALECT}" --format "${WC_FORMAT}" "$@" </dev/null || _wc_rc=1
-  fi
-  _wc_long=$(wincheck --dialect "${WC_DIALECT}" --format tty --include CMD1002 "$@" </dev/null 2>&1 | grep 'The input line is too long' || true)
-  if [ -n "${_wc_long}" ]; then
-    printf '%s\n' "${_wc_long}" >&2
-    _wc_rc=1
   fi
   return "${_wc_rc}"
 }

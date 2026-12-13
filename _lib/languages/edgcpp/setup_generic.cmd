@@ -1,15 +1,15 @@
 @echo off
-:: # setup_generic.cmd
-:: ## Overview
-:: Generic Windows setup and lifecycle implementation for the EDG C/C++ Compiler Frontend (edgcpp). Supports downloading official v7.0.2 and v7.0.1 Windows x86_64/arm64 release archives across edgcpp+llvm+gcc, edgcpp+llvm, and edgcpp+gcc flavors, building from source, and staging edgcpp/edg-cc/edg-c++ compiler driver wrappers.
-:: ## Usage
-:: setup_generic.cmd [ACTION]
+REM # setup_generic.cmd
+REM ## Overview
+REM Generic Windows setup and lifecycle implementation for the EDG C/C++ Compiler Frontend (edgcpp). Supports downloading official v7.0.2 and v7.0.1 Windows x86_64/arm64 release archives across edgcpp+llvm+gcc, edgcpp+llvm, and edgcpp+gcc flavors, building from source, and staging edgcpp/edg-cc/edg-c++ compiler driver wrappers.
+REM ## Usage
+REM setup_generic.cmd [ACTION]
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -26,8 +26,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -38,16 +38,20 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!EDG_REPO!"=="" set "EDG_REPO="
+if "!EDGCPP_DOWNLOAD_URL!"=="" set "EDGCPP_DOWNLOAD_URL="
+if "!EDGCPP_SOURCE_DIR!"=="" set "EDGCPP_SOURCE_DIR="
+if "!FORCE_REBUILD!"=="" set "FORCE_REBUILD="
 
 if "%ACTION%"=="" set "ACTION=install"
 if "%EDGCPP_VERSION%"=="" set "EDGCPP_VERSION=7.0.2"
@@ -78,18 +82,18 @@ if not "%EDGCPP_DOWNLOAD_URL%"=="" (
     if /i "%EDGCPP_ASSET_NAME%"=="edgcpp+gcc-v7.0.2-windows-arm64.zip" set "EDGCPP_ASSET_SHA256=cc326365f4b55761cdd435baa50e70def976f70c948765fec7f4e40ebabc0c09"
 )
 
-if /i "%ACTION%"=="ls" goto :action_ls
-if /i "%ACTION%"=="ls-remote" goto :action_ls_remote
-if /i "%ACTION%"=="use" goto :action_use
-if /i "%ACTION%"=="download" goto :action_download
-if /i "%ACTION%"=="verify-modes" goto :action_verify_modes
-if /i "%ACTION%"=="build-coverage" goto :action_build_coverage
-if /i "%ACTION%"=="build-bug4-ablation" goto :action_build_bug4
-if /i "%ACTION%"=="uninstall" goto :action_uninstall
+if /i "%ACTION%"=="ls" (call :action_ls & exit /b !errorlevel!)
+if /i "%ACTION%"=="ls-remote" (call :action_ls_remote & exit /b !errorlevel!)
+if /i "%ACTION%"=="use" (call :action_use & exit /b !errorlevel!)
+if /i "%ACTION%"=="download" (call :action_download & exit /b !errorlevel!)
+if /i "%ACTION%"=="verify-modes" (call :action_verify_modes & exit /b !errorlevel!)
+if /i "%ACTION%"=="build-coverage" (call :action_build_coverage & exit /b !errorlevel!)
+if /i "%ACTION%"=="build-bug4-ablation" (call :action_build_bug4 & exit /b !errorlevel!)
+if /i "%ACTION%"=="uninstall" (call :action_uninstall & exit /b !errorlevel!)
 goto :action_install
 
-:: ## resolve_latest_edgcpp_release
-:: Resolves semantic version aliases ('latest', 'stable', '7.0', 'v7.0.2', 'v7.0.1') on Windows.
+REM ## resolve_latest_edgcpp_release
+REM Resolves semantic version aliases ('latest', 'stable', '7.0', 'v7.0.2', 'v7.0.1') on Windows.
 :resolve_latest_edgcpp_release
 if /i "%EDGCPP_VERSION%"=="latest" (
     set "EXACT_VERSION=7.0.2"
@@ -106,14 +110,14 @@ if /i "%EDGCPP_VERSION%"=="latest" (
 )
 exit /b 0
 
-:: ## action_ls
-:: Lists installed edgcpp versions under LIBSCRIPT_HOME.
+REM ## action_ls
+REM Lists installed edgcpp versions under LIBSCRIPT_HOME.
 :action_ls
 if exist "%LIBSCRIPT_HOME%\edgcpp" dir /b "%LIBSCRIPT_HOME%\edgcpp"
 exit /b 0
 
-:: ## action_ls_remote
-:: Lists remote edgcpp versions available from GitHub Releases.
+REM ## action_ls_remote
+REM Lists remote edgcpp versions available from GitHub Releases.
 :action_ls_remote
 echo 7.0.0
 echo 7.0.1
@@ -121,27 +125,27 @@ echo 7.0.2
 echo latest
 exit /b 0
 
-:: ## action_use
-:: Updates the active edgcpp version alias junction.
+REM ## action_use
+REM Updates the active edgcpp version alias junction.
 :action_use
 call "!LIBSCRIPT_ROOT_DIR!\engine\common\versioning.cmd" :libscript_symlink_alias "edgcpp" "default" "%EXACT_VERSION%"
 exit /b 0
 
-:: ## action_download
-:: Downloads the edgcpp release archive into the local offline cache.
+REM ## action_download
+REM Downloads the edgcpp release archive into the local offline cache.
 :action_download
 if not exist "!LIBSCRIPT_ROOT_DIR!\cache\downloads\edgcpp" mkdir "!LIBSCRIPT_ROOT_DIR!\cache\downloads\edgcpp"
 call "!LIBSCRIPT_ROOT_DIR!\engine\common\pkg_mgr.cmd" :libscript_download "%EDGCPP_ASSET_URL%" "!LIBSCRIPT_ROOT_DIR!\cache\downloads\edgcpp\%EDGCPP_ASSET_NAME%" "%EDGCPP_ASSET_SHA256%"
 exit /b 0
 
-:: ## action_install
-:: Downloads/extracts the edgcpp release archive (v7.0.2 / v7.0.1), stages driver wrappers, and updates the default junction.
+REM ## action_install
+REM Downloads/extracts the edgcpp release archive (v7.0.2 / v7.0.1), stages driver wrappers, and updates the default junction.
 :action_install
 set "TARGET_DIR=%LIBSCRIPT_HOME%\edgcpp\%EXACT_VERSION%-%EDGCPP_FLAVOR%"
 set "_meta_ok=1"
 if not "%EDGCPP_ASSET_SHA256%"=="" (
     if exist "%TARGET_DIR%\edgcpp-release-metadata.json" (
-        findstr /I /C:"\"asset_sha256\": \"%EDGCPP_ASSET_SHA256%\"" "%TARGET_DIR%\edgcpp-release-metadata.json" >nul 2>&1
+        findstr /I /C:"%EDGCPP_ASSET_SHA256%" "%TARGET_DIR%\edgcpp-release-metadata.json" >nul 2>&1
         if errorlevel 1 set "_meta_ok=0"
     )
 )
@@ -173,7 +177,7 @@ if not exist "!_dl_zip!" (
     call "!LIBSCRIPT_ROOT_DIR!\engine\common\pkg_mgr.cmd" :libscript_download "%EDGCPP_ASSET_URL%" "!_dl_zip!" "%EDGCPP_ASSET_SHA256%"
 )
 if exist "!_dl_zip!" (
-    tar -xf "!_dl_zip!" --strip-components=1 -C "%TARGET_DIR%" 2>nul
+    tar -xf "!_dl_zip!" "--strip-components=1" -C "%TARGET_DIR%" 2>nul
     if errorlevel 1 (
         powershell -NoProfile -ExecutionPolicy Bypass -Command "Expand-Archive -Path '!_dl_zip!' -DestinationPath '%TARGET_DIR%' -Force" 2>nul
     )
@@ -229,48 +233,48 @@ if not exist "%TARGET_DIR%\include_c99\stddef.h" (
     echo   "repository": "https://github.com/SamuelMarks/edgcpp-compiler"
     echo }
 ) > "%TARGET_DIR%\edgcpp-release-metadata.json.tmp"
-move /y "%TARGET_DIR%\edgcpp-release-metadata.json.tmp" "%TARGET_DIR%\edgcpp-release-metadata.json" >nul
+move /y "%TARGET_DIR%\edgcpp-release-metadata.json.tmp" "%TARGET_DIR%\edgcpp-release-metadata.json" >nul || exit /b 1
 call "!LIBSCRIPT_ROOT_DIR!\engine\common\versioning.cmd" :libscript_symlink_alias "edgcpp" "%EXACT_VERSION%" "%EXACT_VERSION%-%EDGCPP_FLAVOR%"
 call "!LIBSCRIPT_ROOT_DIR!\engine\common\versioning.cmd" :libscript_symlink_alias "edgcpp" "%EDGCPP_FLAVOR%" "%EXACT_VERSION%-%EDGCPP_FLAVOR%"
 call "!LIBSCRIPT_ROOT_DIR!\engine\common\versioning.cmd" :libscript_symlink_alias "edgcpp" "%EDGCPP_VERSION%" "%EXACT_VERSION%-%EDGCPP_FLAVOR%"
 call "!LIBSCRIPT_ROOT_DIR!\engine\common\versioning.cmd" :libscript_symlink_alias "edgcpp" "default" "%EXACT_VERSION%-%EDGCPP_FLAVOR%"
 exit /b 0
 
-:: ## action_verify_modes
-:: Builds all 4 backend configurations of edgcpp-compiler-multibackend on Windows via CMake.
+REM ## action_verify_modes
+REM Builds all 4 backend configurations of edgcpp-compiler-multibackend on Windows via CMake.
 :action_verify_modes
 set "_src_repo=%EDGCPP_SOURCE_DIR%"
 if "!_src_repo!"=="" set "_src_repo=%EDG_REPO%"
 if not exist "!_src_repo!\CMakeLists.txt" exit /b 1
-cmake -S "!_src_repo!" -B "!LIBSCRIPT_ROOT_DIR!\build\edgcpp-modes\both" -DCMAKE_BUILD_TYPE=Release -DEDG_ENABLE_LLVM_BACKEND=ON -DEDG_ENABLE_GCC_BACKEND=ON -DBUILD_TESTING=ON
+cmake -S "!_src_repo!" -B "!LIBSCRIPT_ROOT_DIR!\build\edgcpp-modes\both" "-DCMAKE_BUILD_TYPE=Release" "-DEDG_ENABLE_LLVM_BACKEND=ON" "-DEDG_ENABLE_GCC_BACKEND=ON" "-DBUILD_TESTING=ON"
 if errorlevel 1 exit /b 1
 cmake --build "!LIBSCRIPT_ROOT_DIR!\build\edgcpp-modes\both"
 exit /b !errorlevel!
 
-:: ## action_build_coverage
-:: Builds coverage-instrumented edgcpp-compiler-multibackend binaries on Windows.
+REM ## action_build_coverage
+REM Builds coverage-instrumented edgcpp-compiler-multibackend binaries on Windows.
 :action_build_coverage
 set "_src_repo=%EDGCPP_SOURCE_DIR%"
 if "!_src_repo!"=="" set "_src_repo=%EDG_REPO%"
 if not exist "!_src_repo!\CMakeLists.txt" exit /b 1
-cmake -S "!_src_repo!" -B "!LIBSCRIPT_ROOT_DIR!\build\edgcpp-llvm-cov" -DCMAKE_BUILD_TYPE=Debug -DEDG_ENABLE_LLVM_BACKEND=ON -DBUILD_TESTING=ON
+cmake -S "!_src_repo!" -B "!LIBSCRIPT_ROOT_DIR!\build\edgcpp-llvm-cov" "-DCMAKE_BUILD_TYPE=Debug" "-DEDG_ENABLE_LLVM_BACKEND=ON" "-DBUILD_TESTING=ON"
 if errorlevel 1 exit /b 1
 cmake --build "!LIBSCRIPT_ROOT_DIR!\build\edgcpp-llvm-cov"
 exit /b !errorlevel!
 
-:: ## action_build_bug4
-:: Builds isolated Bug #4 legacy array-decay ablation binary on Windows.
+REM ## action_build_bug4
+REM Builds isolated Bug #4 legacy array-decay ablation binary on Windows.
 :action_build_bug4
 set "_src_repo=%EDGCPP_SOURCE_DIR%"
 if "!_src_repo!"=="" set "_src_repo=%EDG_REPO%"
 if not exist "!_src_repo!\CMakeLists.txt" exit /b 1
-cmake -S "!_src_repo!" -B "!LIBSCRIPT_ROOT_DIR!\build\edgcpp-bug4-legacy" -DCMAKE_BUILD_TYPE=Release -DEDG_ENABLE_LLVM_BACKEND=ON -DCMAKE_C_FLAGS="-DEDG_BENCH_LEGACY_ARRAY_DECAY_LOAD=1" -DCMAKE_CXX_FLAGS="-DEDG_BENCH_LEGACY_ARRAY_DECAY_LOAD=1"
+cmake -S "!_src_repo!" -B "!LIBSCRIPT_ROOT_DIR!\build\edgcpp-bug4-legacy" "-DCMAKE_BUILD_TYPE=Release" "-DEDG_ENABLE_LLVM_BACKEND=ON" "-DCMAKE_C_FLAGS=-DEDG_BENCH_LEGACY_ARRAY_DECAY_LOAD=1" "-DCMAKE_CXX_FLAGS=-DEDG_BENCH_LEGACY_ARRAY_DECAY_LOAD=1"
 if errorlevel 1 exit /b 1
 cmake --build "!LIBSCRIPT_ROOT_DIR!\build\edgcpp-bug4-legacy"
 exit /b !errorlevel!
 
-:: ## action_uninstall
-:: Removes the installed edgcpp version directory.
+REM ## action_uninstall
+REM Removes the installed edgcpp version directory.
 :action_uninstall
 if exist "%LIBSCRIPT_HOME%\edgcpp\%EXACT_VERSION%-%EDGCPP_FLAVOR%" rmdir /s /q "%LIBSCRIPT_HOME%\edgcpp\%EXACT_VERSION%-%EDGCPP_FLAVOR%"
 if exist "%LIBSCRIPT_HOME%\edgcpp\%EXACT_VERSION%" rmdir /s /q "%LIBSCRIPT_HOME%\edgcpp\%EXACT_VERSION%"

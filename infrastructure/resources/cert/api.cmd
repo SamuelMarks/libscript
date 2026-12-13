@@ -1,16 +1,16 @@
 @echo off
-:: # api.cmd
-::
-:: ## Overview
-:: API implementation for SSL Certificate operations on Windows. Wraps native cloud CLIs.
-::
-:: ## Usage
-:: call "%~dp0api.cmd" :libscript_cert_create aws example.com
+REM # api.cmd
+REM
+REM ## Overview
+REM API implementation for SSL Certificate operations on Windows. Wraps native cloud CLIs.
+REM
+REM ## Usage
+REM call "%~dp0api.cmd" :libscript_cert_create aws example.com
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -27,8 +27,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -39,21 +39,28 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!LIBSCRIPT_TAG_ENABLE!"=="" set "LIBSCRIPT_TAG_ENABLE="
+if "!LIBSCRIPT_TAG_KEY!"=="" set "LIBSCRIPT_TAG_KEY="
+if "!LIBSCRIPT_TAG_VALUE!"=="" set "LIBSCRIPT_TAG_VALUE="
+if "!CERT_STORE_DIR!"=="" set "CERT_STORE_DIR="
+if "!LETSENCRYPT_EMAIL!"=="" set "LETSENCRYPT_EMAIL="
+if "!DATA_DISK_MOUNT!"=="" set "DATA_DISK_MOUNT="
+if "!DATA_MOUNT_DIR!"=="" set "DATA_MOUNT_DIR="
 
 goto :%1
 
-:: ## libscript_cert_create
-:: Requests or imports a TLS/SSL certificate in the cloud certificate manager.
+REM ## libscript_cert_create
+REM Requests or imports a TLS/SSL certificate in the cloud certificate manager.
 :libscript_cert_create
 set "provider=%~2"
 set "domain=%~3"
@@ -85,8 +92,8 @@ if "%provider%"=="aws" (
 )
 exit /b 0
 
-:: ## libscript_cert_delete
-:: Deletes a TLS/SSL certificate from the cloud certificate manager.
+REM ## libscript_cert_delete
+REM Deletes a TLS/SSL certificate from the cloud certificate manager.
 :libscript_cert_delete
 set "provider=%~2"
 set "domain=%~3"
@@ -136,8 +143,8 @@ if "%provider%"=="aws" (
 )
 exit /b 0
 
-:: ## libscript_cert_list
-:: Lists TLS/SSL certificates registered in the cloud certificate manager.
+REM ## libscript_cert_list
+REM Lists TLS/SSL certificates registered in the cloud certificate manager.
 :libscript_cert_list
 set "provider=%~2"
 

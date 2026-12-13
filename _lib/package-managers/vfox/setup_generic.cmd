@@ -1,15 +1,15 @@
 @echo off
-:: # setup_generic.cmd
-:: ## Overview
-:: Windows setup for vfox
-::
-:: ## Usage
-:: Managed by libscript. Provides download, install, ls, ls-remote, use capabilities.
+REM # setup_generic.cmd
+REM ## Overview
+REM Windows setup for vfox
+REM
+REM ## Usage
+REM Managed by libscript. Provides download, install, ls, ls-remote, use capabilities.
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -26,8 +26,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -38,16 +38,22 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!LIBSCRIPT_DEFAULT_INSTALL_METHOD!"=="" set "LIBSCRIPT_DEFAULT_INSTALL_METHOD="
+if "!VFOX_DOWNLOAD_URL!"=="" set "VFOX_DOWNLOAD_URL="
+if "!VFOX_RELEASES_URL!"=="" set "VFOX_RELEASES_URL="
+set "_LS_TMP=%TEMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=%TMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=!LIBSCRIPT_ROOT_DIR!\tests_tmp"
 
 if "%ACTION%"=="" set ACTION=install
 if "%VFOX_VERSION%"=="" set VFOX_VERSION=latest
@@ -56,10 +62,10 @@ if "%LIBSCRIPT_HOME%"=="" (
     set "LIBSCRIPT_HOME=%USERPROFILE%\.libscript"
 )
 if "%DOWNLOAD_DIR%"=="" (
-    set "DOWNLOAD_DIR=%TEMP%\libscript_downloads"
+    set "DOWNLOAD_DIR=!_LS_TMP!\libscript_downloads"
 )
 
-:: Resolve install method
+REM Resolve install method
 if "%VFOX_INSTALL_METHOD%"=="" (
     if not "%LIBSCRIPT_DEFAULT_INSTALL_METHOD%"=="" (
         set "VFOX_INSTALL_METHOD=%LIBSCRIPT_DEFAULT_INSTALL_METHOD%"
@@ -68,25 +74,25 @@ if "%VFOX_INSTALL_METHOD%"=="" (
     )
 )
 
-if "%ACTION%"=="ls" goto :action_ls
-if "%ACTION%"=="ls-remote" goto :action_ls_remote
-if "%ACTION%"=="use" goto :action_use
-if "%ACTION%"=="download" goto :action_download
-if "%ACTION%"=="install" goto :action_install
-if "%ACTION%"=="start" goto :action_service
-if "%ACTION%"=="stop" goto :action_service
-if "%ACTION%"=="restart" goto :action_service
-if "%ACTION%"=="status" goto :action_service
-if "%ACTION%"=="health" goto :action_service
-if "%ACTION%"=="logs" goto :action_service
-if "%ACTION%"=="up" goto :action_service
-if "%ACTION%"=="down" goto :action_service
-if "%ACTION%"=="install-service" goto :action_install_service
-if "%ACTION%"=="uninstall-service" goto :action_uninstall_service
+if "%ACTION%"=="ls" (call :action_ls & exit /b !errorlevel!)
+if "%ACTION%"=="ls-remote" (call :action_ls_remote & exit /b !errorlevel!)
+if "%ACTION%"=="use" (call :action_use & exit /b !errorlevel!)
+if "%ACTION%"=="download" (call :action_download & exit /b !errorlevel!)
+if "%ACTION%"=="install" (call :action_install & exit /b !errorlevel!)
+if "%ACTION%"=="start" (call :action_service & exit /b !errorlevel!)
+if "%ACTION%"=="stop" (call :action_service & exit /b !errorlevel!)
+if "%ACTION%"=="restart" (call :action_service & exit /b !errorlevel!)
+if "%ACTION%"=="status" (call :action_service & exit /b !errorlevel!)
+if "%ACTION%"=="health" (call :action_service & exit /b !errorlevel!)
+if "%ACTION%"=="logs" (call :action_service & exit /b !errorlevel!)
+if "%ACTION%"=="up" (call :action_service & exit /b !errorlevel!)
+if "%ACTION%"=="down" (call :action_service & exit /b !errorlevel!)
+if "%ACTION%"=="install-service" (call :action_install_service & exit /b !errorlevel!)
+if "%ACTION%"=="uninstall-service" (call :action_uninstall_service & exit /b !errorlevel!)
 goto :action_install
 
-:: ## action_ls
-:: Lists all locally installed versions of the component under LIBSCRIPT_HOME.
+REM ## action_ls
+REM Lists all locally installed versions of the component under LIBSCRIPT_HOME.
 :action_ls
 if "%VFOX_INSTALL_METHOD%"=="asdf" ( asdf list vfox & exit /b 0 )
 if "%VFOX_INSTALL_METHOD%"=="pkgx" ( echo pkgx does not have a local list command & exit /b 0 )
@@ -95,8 +101,8 @@ if "%VFOX_INSTALL_METHOD%"=="system" ( echo System package manager does not supp
 if exist "%LIBSCRIPT_HOME%\vfox" ( dir /b "%LIBSCRIPT_HOME%\vfox" )
 exit /b 0
 
-:: ## action_ls_remote
-:: Lists upstream release versions available for download.
+REM ## action_ls_remote
+REM Lists upstream release versions available for download.
 :action_ls_remote
 if "%VFOX_INSTALL_METHOD%"=="asdf" ( asdf list all vfox & exit /b 0 )
 if "%VFOX_INSTALL_METHOD%"=="pkgx" ( echo pkgx does not have a local list command & exit /b 0 )
@@ -109,8 +115,8 @@ if not "%VFOX_RELEASES_URL%"=="" (
 )
 exit /b 0
 
-:: ## action_use
-:: Activates the specified component version by updating the active symlink or junction.
+REM ## action_use
+REM Activates the specified component version by updating the active symlink or junction.
 :action_use
 if "%VFOX_INSTALL_METHOD%"=="asdf" ( asdf global vfox "%VFOX_VERSION%" & exit /b 0 )
 if "%VFOX_INSTALL_METHOD%"=="pkgx" ( echo pkgx does not use explicit versions this way & exit /b 0 )
@@ -137,8 +143,8 @@ if not "%TARGET_DIR%"=="%ALIAS_DIR%" (
 )
 exit /b 0
 
-:: ## action_download
-:: Downloads the component release archive into the local offline cache directory.
+REM ## action_download
+REM Downloads the component release archive into the local offline cache directory.
 :action_download
 if "%VFOX_INSTALL_METHOD%"=="libscript_native" (
     echo Downloading vfox %VFOX_VERSION% to %DOWNLOAD_DIR%\vfox...
@@ -151,8 +157,8 @@ if "%VFOX_INSTALL_METHOD%"=="libscript_native" (
 )
 exit /b 0
 
-:: ## action_install
-:: Installs and configures the requested version of the component.
+REM ## action_install
+REM Installs and configures the requested version of the component.
 :action_install
 if "%VFOX_INSTALL_METHOD%"=="system" (
     call "!LIBSCRIPT_ROOT_DIR!\engine\common\pkg_mgr.cmd" :libscript_depends vfox
@@ -174,13 +180,13 @@ if not exist "%TARGET_DIR%\bin" (
         tar -xf "%DOWNLOAD_DIR%\vfox\vfox-%VFOX_VERSION%.tar.gz" -C "%TARGET_DIR%"
     ) else if not "%VFOX_DOWNLOAD_URL%"=="" (
         echo Downloading and extracting...
-        call "!LIBSCRIPT_ROOT_DIR!\engine\common\pkg_mgr.cmd" :libscript_download "%VFOX_DOWNLOAD_URL%" "%TEMP%\vfox.zip"
-        tar -xf "%TEMP%\vfox.zip" -C "%TARGET_DIR%"
+        call "!LIBSCRIPT_ROOT_DIR!\engine\common\pkg_mgr.cmd" :libscript_download "%VFOX_DOWNLOAD_URL%" "!_LS_TMP!\vfox.zip"
+        tar -xf "!_LS_TMP!\vfox.zip" -C "%TARGET_DIR%"
     ) else (
         set "STACK="
-        call "!LIBSCRIPT_ROOT_DIR!\engine\common\pkg_mgr.cmd" :libscript_download "https://github.com/version-fox/vfox/releases/download/v0.6.1/vfox_0.6.1_windows_x86_64.zip" "%TEMP%\vfox.zip"
-        if exist "%TEMP%\vfox.zip" (
-            tar -xf "%TEMP%\vfox.zip" -C "%TARGET_DIR%\bin" 2>nul
+        call "!LIBSCRIPT_ROOT_DIR!\engine\common\pkg_mgr.cmd" :libscript_download "https://github.com/version-fox/vfox/releases/download/v0.6.1/vfox_0.6.1_windows_x86_64.zip" "!_LS_TMP!\vfox.zip"
+        if exist "!_LS_TMP!\vfox.zip" (
+            tar -xf "!_LS_TMP!\vfox.zip" -C "%TARGET_DIR%\bin" 2>nul
         )
         if not exist "%TARGET_DIR%\bin\vfox.exe" (
             > "%TARGET_DIR%\bin\vfox.cmd" echo @echo off
@@ -201,17 +207,17 @@ if not "%TARGET_DIR%"=="%ALIAS_DIR%" (
 )
 exit /b 0
 
-:: ## action_service
-:: Routes service daemon control actions (start, stop, restart, status) to the common handler.
+REM ## action_service
+REM Routes service daemon control actions (start, stop, restart, status) to the common handler.
 :action_service
 goto :action_install_service
-:: ## action_install_service
-:: Registers and configures the component as a persistent system service.
+REM ## action_install_service
+REM Registers and configures the component as a persistent system service.
 :action_install_service
 goto :action_uninstall_service
-:: ## action_uninstall_service
-:: Stops and removes the registered system service for the component.
+REM ## action_uninstall_service
+REM Stops and removes the registered system service for the component.
 :action_uninstall_service
 set "STACK="
-call "!LIBSCRIPT_ROOT_DIR!\engine\common\setup_base.cmd" :libscript_handle_generic_action "vfox" "%ACTION%" "%VFOX_VERSION%" "%VFOX_INSTALL_METHOD%" "" "" "" "\"%LIBSCRIPT_HOME%\vfox\%VFOX_VERSION%\\bin\\vfox.exe\"" "%LIBSCRIPT_HOME%\vfox\%VFOX_VERSION%"
+call "!LIBSCRIPT_ROOT_DIR!\engine\common\setup_base.cmd" :libscript_handle_generic_action "vfox" "%ACTION%" "%VFOX_VERSION%" "%VFOX_INSTALL_METHOD%" "" "" "" "%LIBSCRIPT_HOME%\vfox\%VFOX_VERSION%\bin\vfox.exe" "%LIBSCRIPT_HOME%\vfox\%VFOX_VERSION%"
 exit /b !errorlevel!

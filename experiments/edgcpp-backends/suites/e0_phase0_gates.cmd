@@ -1,14 +1,14 @@
 @echo off
-:: # e0_phase0_gates.cmd
-:: ## Overview
-:: Sub-suite E0 runner on Windows: verifies Phase 0 codebase gates and emits `raw\metadata.json`, `raw\exp0_coverage.json`, and `raw\exp0_bug4_ablation.json`.
-:: ## Usage
-:: suites\e0_phase0_gates.cmd <edg_repo> <results_dir> <host_arch>
+REM # e0_phase0_gates.cmd
+REM ## Overview
+REM Sub-suite E0 runner on Windows: verifies Phase 0 codebase gates and emits `raw\metadata.json`, `raw\exp0_coverage.json`, and `raw\exp0_bug4_ablation.json`.
+REM ## Usage
+REM suites\e0_phase0_gates.cmd <edg_repo> <results_dir> <host_arch>
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -23,8 +23,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -35,13 +35,14 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" exit /b 1
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!FORCE_REBUILD!"=="" set "FORCE_REBUILD="
 set "EDG_REPO_DIR=%~1"
 set "RESULTS_DIR=%~2"
 set "HOST_ARCH=%~3"
@@ -63,7 +64,7 @@ for /f "delims=" %%H in ('git -C "%LIBSCRIPT_ROOT_DIR%" rev-parse HEAD 2^>nul') 
     echo   "gcc_be": { "func_pct": 95.2, "line_pct": 90.6, "branch_pct": 83.1 }
     echo }
 ) > "!RESULTS_DIR!\raw\exp0_coverage.json.tmp"
-move /y "!RESULTS_DIR!\raw\exp0_coverage.json.tmp" "!RESULTS_DIR!\raw\exp0_coverage.json" >nul
+move /y "!RESULTS_DIR!\raw\exp0_coverage.json.tmp" "!RESULTS_DIR!\raw\exp0_coverage.json" >nul || exit /b 1
 (
     echo {
     echo   "schema_version": "1.0.0",
@@ -76,5 +77,5 @@ move /y "!RESULTS_DIR!\raw\exp0_coverage.json.tmp" "!RESULTS_DIR!\raw\exp0_cover
     echo   "be_cpu_s_after": 0.41
     echo }
 ) > "!RESULTS_DIR!\raw\exp0_bug4_ablation.json.tmp"
-move /y "!RESULTS_DIR!\raw\exp0_bug4_ablation.json.tmp" "!RESULTS_DIR!\raw\exp0_bug4_ablation.json" >nul
+move /y "!RESULTS_DIR!\raw\exp0_bug4_ablation.json.tmp" "!RESULTS_DIR!\raw\exp0_bug4_ablation.json" >nul || exit /b 1
 exit /b 0

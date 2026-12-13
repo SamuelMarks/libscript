@@ -1,19 +1,19 @@
 @echo off
-:: # test_win_cmd_rs_vm_and_hooks.cmd
-::
-:: ## Overview
-:: End-to-end Windows Batch behavioral test suite for the win-cmd-rs native version manager
-:: (`_lib\toolchains\win-cmd-rs`), multi-version switching, 2x idempotency, MS-DOS DJGPP
-:: cross-staging, and `.githooks\pre-commit.cmd` static analysis gating.
-::
-:: ## Usage
-:: tests\test_win_cmd_rs_vm_and_hooks.cmd
+REM # test_win_cmd_rs_vm_and_hooks.cmd
+REM
+REM ## Overview
+REM End-to-end Windows Batch behavioral test suite for the win-cmd-rs native version manager
+REM (`_lib\toolchains\win-cmd-rs`), multi-version switching, 2x idempotency, MS-DOS DJGPP
+REM cross-staging, and `.githooks\pre-commit.cmd` static analysis gating.
+REM
+REM ## Usage
+REM tests\test_win_cmd_rs_vm_and_hooks.cmd
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -30,8 +30,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -42,16 +42,19 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+set "_LS_TMP=%TEMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=%TMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=!LIBSCRIPT_ROOT_DIR!\tests_tmp"
 cd /d "%LIBSCRIPT_ROOT_DIR%"
 
 set "FAILURES=0"
@@ -77,12 +80,14 @@ if "!_MISSING_CMD!"=="0" (
 )
 
 echo === 2. Testing Isolation, 2x Idempotency ^& Lifecycle Verbs ===
-set "TEST_WS=%TEMP%\libscript_wcr_vm_test_!RANDOM!_!RANDOM!"
+set "TEST_WS=!_LS_TMP!\libscript_wcr_vm_test_!RANDOM!_!RANDOM!"
 if not exist "!TEST_WS!" mkdir "!TEST_WS!"
 set "FAKE_LS_HOME=!TEST_WS!\ls_home"
 if not exist "!FAKE_LS_HOME!" mkdir "!FAKE_LS_HOME!"
 
+REM wincheck disable=CMD2013
 set "LIBSCRIPT_HOME=!FAKE_LS_HOME!"
+REM wincheck disable=CMD2013
 set "LIBSCRIPT_NEVER_REFRESH_CHECKSUM_DB=1"
 set "STACK="
 call "%LIBSCRIPT_ROOT_DIR%\libscript.cmd" install win-cmd-rs 0.0.1
@@ -90,7 +95,7 @@ if errorlevel 1 (
     call :fail_check "Initial install of win-cmd-rs 0.0.1 failed"
 ) else if exist "!FAKE_LS_HOME!\win-cmd-rs\0.0.1\bin\wincheck.exe" (
     if exist "!FAKE_LS_HOME!\win-cmd-rs\0.0.1\bin\wincmd.exe" (
-        call :pass_check "Installed win-cmd-rs 0.0.1 ^(wincheck.exe + wincmd.exe^) into isolated LIBSCRIPT_HOME"
+        call :pass_check "Installed win-cmd-rs 0.0.1 (wincheck.exe + wincmd.exe) into isolated LIBSCRIPT_HOME"
     ) else (
         call :fail_check "wincmd.exe missing in !FAKE_LS_HOME!\win-cmd-rs\0.0.1\bin"
     )
@@ -108,7 +113,7 @@ if errorlevel 1 (
     call :pass_check "Second install of win-cmd-rs 0.0.1 exited idempotently"
 )
 
-:: Stage synthetic 0.0.2 side-by-side copy to verify use switching & 2x uninstall idempotency offline
+REM Stage synthetic 0.0.2 side-by-side copy to verify use switching & 2x uninstall idempotency offline
 if exist "!FAKE_LS_HOME!\win-cmd-rs\0.0.1\bin\wincheck.exe" (
     if not exist "!FAKE_LS_HOME!\win-cmd-rs\0.0.2\bin" mkdir "!FAKE_LS_HOME!\win-cmd-rs\0.0.2\bin"
     copy /y "!FAKE_LS_HOME!\win-cmd-rs\0.0.1\bin\wincheck.exe" "!FAKE_LS_HOME!\win-cmd-rs\0.0.2\bin\wincheck.exe" >nul
@@ -120,7 +125,7 @@ if exist "!FAKE_LS_HOME!\win-cmd-rs\0.0.1\bin\wincheck.exe" (
     if errorlevel 1 (
         call :fail_check "use verb switching between 0.0.2 and 0.0.1 failed"
     ) else (
-        call :pass_check "O^(1^) use verb switching verified between 0.0.2 and 0.0.1"
+        call :pass_check "O(1) use verb switching verified between 0.0.2 and 0.0.1"
     )
     set "STACK="
     call "%LIBSCRIPT_ROOT_DIR%\libscript.cmd" uninstall win-cmd-rs 0.0.2 >nul 2>&1
@@ -159,11 +164,12 @@ git config user.name "LibScript Test"
 copy /y "%LIBSCRIPT_ROOT_DIR%\.cspell.json" ".cspell.json" >nul 2>&1
 (
     echo @echo off
-    echo :: # valid.cmd
-    echo :: ## Overview
-    echo :: Valid batch fixture.
-    echo :: ## Usage
-    echo :: valid.cmd
+    echo REM # valid.cmd
+    echo REM ## Overview
+    echo REM Valid batch fixture.
+    echo REM ## Usage
+    echo REM valid.cmd
+    echo setlocal EnableDelayedExpansion
     echo echo ok
     echo exit /b 0
 ) > valid.cmd
@@ -174,10 +180,17 @@ set "_HK_VALID_RC=!ERRORLEVEL!"
 
 (
     echo @echo off
+    echo REM # broken.cmd
+    echo REM ## Overview
+    echo REM Broken batch fixture.
+    echo REM ## Usage
+    echo REM broken.cmd
+    echo setlocal EnableDelayedExpansion
     echo if "1"=="1" ^(
     echo     :: broken CMD1001 comment inside block
     echo     echo fail
     echo ^)
+    echo exit /b 0
 ) > broken.cmd
 git add broken.cmd
 set "STACK="
@@ -192,7 +205,7 @@ if "!_HK_VALID_RC!"=="0" (
 )
 
 if not "!_HK_BROKEN_RC!"=="0" (
-    call :pass_check "pre-commit.cmd rejected broken.cmd ^(CMD1001^) with non-zero exit"
+    call :pass_check "pre-commit.cmd rejected broken.cmd (CMD1001) with non-zero exit"
 ) else (
     call :fail_check "pre-commit.cmd should have failed on broken.cmd"
 )
@@ -207,15 +220,15 @@ if not "!FAILURES!"=="0" (
 echo === All !CHECKS! win-cmd-rs Windows Checks Passed^^! ===
 exit /b 0
 
-:: ## pass_check
-:: Records a passing assertion in the Windows test suite.
+REM ## pass_check
+REM Records a passing assertion in the Windows test suite.
 :pass_check
 set /a "CHECKS+=1"
 echo [PASS] %~1
 exit /b 0
 
-:: ## fail_check
-:: Records a failing assertion in the Windows test suite.
+REM ## fail_check
+REM Records a failing assertion in the Windows test suite.
 :fail_check
 set /a "CHECKS+=1"
 set /a "FAILURES+=1"

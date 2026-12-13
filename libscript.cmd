@@ -1,18 +1,18 @@
 @echo off
-:: # libscript.cmd
-::
-:: ## Overview
-:: Main entry point for the libscript framework.
-:: 
-:: ## Usage
-:: Execute this script to access global libscript functionality.
+REM # libscript.cmd
+REM
+REM ## Overview
+REM Main entry point for the libscript framework.
+REM
+REM ## Usage
+REM Execute this script to access global libscript functionality.
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
-        if "%LIBSCRIPT_DEBUG%"=="1" echo [STOP] processing "!THIS_FILE!" >&2
+        echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
     )
 )
@@ -27,8 +27,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -39,30 +39,31 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!LIBSCRIPT_VERSION!"=="" set "LIBSCRIPT_VERSION="
+if "!LIBSCRIPT_INTERNAL_START!"=="" set "LIBSCRIPT_INTERNAL_START="
 
-:: Source logging (must be after SCRIPT_DIR)
-set "LOG_CMD=!SCRIPT_DIR!\engine\common\log.cmd"
 set "_REM_ARGS=%*"
-goto :opt_loop
+call :opt_loop
+goto :run_cmd
 
-:: Global Option Parsing
-:: ## opt_loop
-:: Parses leading global CLI flags before dispatching the subcommand.
+REM Global Option Parsing
+REM ## opt_loop
+REM Parses leading global CLI flags before dispatching the subcommand.
 :opt_loop
 set "_NCT_LINE=!_REM_ARGS!"
 call :next_cli_token
 set "arg=!_NCT_VAL!"
-if "!arg!"=="" goto :run_cmd
+if "!arg!"=="" exit /b 0
 set "_AFTER_OPT=!_NCT_REST!"
 set "is_opt=0"
 if /i "!arg!"=="--offline" (
@@ -264,24 +265,23 @@ if /i "!arg!"=="--no-variant-fallback" (
     set "is_opt=1"
 )
 
-if "!is_opt!"=="1" (
-    set "_REM_ARGS=!_AFTER_OPT!"
-    goto :opt_loop
-)
-:: wincheck disable=CMD3005
+if "!is_opt!"=="0" exit /b 0
+set "_REM_ARGS=!_AFTER_OPT!"
+goto :opt_loop
 
-:: ## run_cmd
-:: Dispatches the requested CLI verb to the resolved component script.
+REM ## run_cmd
+REM Dispatches the requested CLI verb to the resolved component script.
 :run_cmd
+if "!LIBSCRIPT_OFFLINE!!LIBSCRIPT_FORCE_OFFLINE!!LIBSCRIPT_CACHE_DIR!!DOWNLOAD_DIR!!LIBSCRIPT_DOWNLOAD_DIR!!PREFIX!!LIBSCRIPT_LOG_FORMAT!!LIBSCRIPT_LOG_LEVEL!!LIBSCRIPT_LOG_FILE!!LIBSCRIPT_SERVICE_NAME!!LIBSCRIPT_LISTEN_PORT!!LIBSCRIPT_LISTEN_ADDRESS!!LIBSCRIPT_LISTEN_SOCKET!!LIBSCRIPT_SECRETS!!LIBSCRIPT_CLI_VARIANT!!LIBSCRIPT_VARIANT!!LIBSCRIPT_CLI_VERSION_POLICY!!LIBSCRIPT_VERSION_POLICY!!LIBSCRIPT_STRICT_VARIANT!!LIBSCRIPT_CLI_VARIANT_FALLBACK!!LIBSCRIPT_VARIANT_FALLBACK!"=="" rem exported to child scripts
 set "_SHIFTED_ARGS=!_REM_ARGS!"
 set "cmd=!arg!"
 set "_REST_ARGS=!_AFTER_OPT!"
-if "!cmd!"=="" goto show_help
-if /i "!cmd!"=="help" goto show_help
-if /i "!cmd!"=="--help" goto show_help
-if /i "!cmd!"=="-h" goto show_help
-if /i "!cmd!"=="/?" goto show_help
-if /i "!cmd!"=="-?" goto show_help
+if "!cmd!"=="" (call :show_help & exit /b !errorlevel!)
+if /i "!cmd!"=="help" (call :show_help & exit /b !errorlevel!)
+if /i "!cmd!"=="--help" (call :show_help & exit /b !errorlevel!)
+if /i "!cmd!"=="-h" (call :show_help & exit /b !errorlevel!)
+if /i "!cmd!"=="/?" (call :show_help & exit /b !errorlevel!)
+if /i "!cmd!"=="-?" (call :show_help & exit /b !errorlevel!)
 
 if /i "!cmd!"=="--version" (
     if defined LIBSCRIPT_VERSION (
@@ -318,7 +318,7 @@ for %%Q in (ls-remote ls which env info search db-search list semver) do (
     if /i "!cmd!"=="%%Q" set "STACK="
 )
 
-:: Delegate commands to sub-scripts
+REM Delegate commands to sub-scripts
 if /i "!cmd!"=="list" ( call "!SCRIPT_DIR!\cli\commands\core\list.cmd" !_SHIFTED_ARGS! & exit /b !errorlevel! )
 if /i "!cmd!"=="search" ( call "!SCRIPT_DIR!\cli\commands\core\search.cmd" !_SHIFTED_ARGS! & exit /b !errorlevel! )
 if /i "!cmd!"=="process-downloads" ( call "!SCRIPT_DIR!\cli\commands\deps\process_downloads.cmd" !_REST_ARGS! & exit /b !errorlevel! )
@@ -385,7 +385,10 @@ if /i "!cmd!"=="env" (
     if /i "!_ARG2:~0,9!"=="--format=" set "_IS_MANIFEST_ENV=1"
     if /i "!_ARG2!"=="--format" set "_IS_MANIFEST_ENV=1"
     if not "!_ARG2!"=="" if exist "!_ARG2!" if not exist "!_ARG2!\*" set "_IS_MANIFEST_ENV=1"
-    if "!_IS_MANIFEST_ENV!"=="1" goto :run_manifest_env
+    if "!_IS_MANIFEST_ENV!"=="1" (
+        call :run_manifest_env
+        exit /b !errorlevel!
+    )
 )
 
 set "is_docker_cmd=0"
@@ -404,8 +407,10 @@ if /i "!cmd!"=="prepare-storage" set "is_docker_cmd=1"
 if /i "!cmd!"=="uninstall-service" (
     if "!_ARG2!"=="" set "is_docker_cmd=1"
     if /i "!_ARG2!"=="libscript.json" set "is_docker_cmd=1"
-    if "!_ARG2:~0,2!"=="--" set "is_docker_cmd=1"
-    echo.!_ARG2! | findstr /i "\.json$" >nul && set "is_docker_cmd=1"
+    if defined _ARG2 (
+        if "!_ARG2:~0,2!"=="--" set "is_docker_cmd=1"
+        if /i "!_ARG2:~-5!"==".json" set "is_docker_cmd=1"
+    )
 )
 
 if "!is_docker_cmd!"=="1" (
@@ -449,10 +454,10 @@ if /i "!cmd!"=="target-rm" set "is_action=1"
 if /i "!cmd!"=="target-ls" set "is_action=1"
 if /i "!cmd!"=="component-add" set "is_action=1"
 if /i "!cmd!"=="component-ls" set "is_action=1"
-if /i "!cmd!"=="list-managed" ( set "action_pkg=cloud" & goto match_component )
-if /i "!cmd!"=="backup" ( set "action_pkg=cloud" & goto match_component )
-if /i "!cmd!"=="restore" ( set "action_pkg=cloud" & goto match_component )
-if /i "!cmd!"=="diff" ( set "action_pkg=cloud" & goto match_component )
+if /i "!cmd!"=="list-managed" ( set "action_pkg=cloud" & call :match_component & exit /b !errorlevel! )
+if /i "!cmd!"=="backup" ( set "action_pkg=cloud" & call :match_component & exit /b !errorlevel! )
+if /i "!cmd!"=="restore" ( set "action_pkg=cloud" & call :match_component & exit /b !errorlevel! )
+if /i "!cmd!"=="diff" ( set "action_pkg=cloud" & call :match_component & exit /b !errorlevel! )
 
 
 if "%is_action%"=="1" (
@@ -467,85 +472,84 @@ if "%is_action%"=="1" (
         )
     )
     set "action_pkg=!_ARG2!"
-    goto match_component
 ) else (
     set "action_pkg=!cmd!"
-    goto match_component
 )
-:: wincheck disable=CMD3005
+goto :match_component
 
-:: ## run_manifest_env
-:: Resolves manifest path and format flags for `libscript.cmd env [--manifest] [<stack.json>]` and delegates to env_printer.cmd.
+REM ## run_manifest_env
+REM Resolves manifest path and format flags for `libscript.cmd env [--manifest] [<stack.json>]` and delegates to env_printer.cmd.
 :run_manifest_env
 set "_ENV_MANIFEST=libscript.json"
 set "_ENV_FMT=cmd"
 set "_ENV_REM=!_REST_ARGS!"
-goto :manifest_env_loop
+call :manifest_env_loop
+goto :manifest_env_exec
 
-:: ## manifest_env_loop
-:: Parses arguments passed after `env` when operating in manifest mode.
+REM ## manifest_env_loop
+REM Parses arguments passed after `env` when operating in manifest mode.
 :manifest_env_loop
 set "_NCT_LINE=!_ENV_REM!"
 call :next_cli_token
-if "!_NCT_VAL!"=="" goto :manifest_env_exec
+if "!_NCT_VAL!"=="" exit /b 0
 set "_EV_TOK=!_NCT_VAL!"
 set "_ENV_REM=!_NCT_REST!"
+set "_EV_HANDLED=0"
 if /i "!_EV_TOK!"=="--manifest" (
+    set "_EV_HANDLED=1"
     set "_NCT_LINE=!_ENV_REM!"
     call :next_cli_token
     if not "!_NCT_VAL!"=="" if not "!_NCT_VAL:~0,2!"=="--" (
         set "_ENV_MANIFEST=!_NCT_VAL!"
         set "_ENV_REM=!_NCT_REST!"
     )
-    goto :manifest_env_loop
-)
-if /i "!_EV_TOK:~0,11!"=="--manifest=" (
+) else if /i "!_EV_TOK:~0,11!"=="--manifest=" (
+    set "_EV_HANDLED=1"
     set "_ENV_MANIFEST=!_EV_TOK:~11!"
-    goto :manifest_env_loop
-)
-if /i "!_EV_TOK:~0,9!"=="--format=" (
+) else if /i "!_EV_TOK:~0,9!"=="--format=" (
+    set "_EV_HANDLED=1"
     set "_ENV_FMT=!_EV_TOK:~9!"
-    goto :manifest_env_loop
-)
-if /i "!_EV_TOK!"=="--format" (
+) else if /i "!_EV_TOK!"=="--format" (
+    set "_EV_HANDLED=1"
     set "_NCT_LINE=!_ENV_REM!"
     call :next_cli_token
     if not "!_NCT_VAL!"=="" (
         set "_ENV_FMT=!_NCT_VAL!"
         set "_ENV_REM=!_NCT_REST!"
     )
-    goto :manifest_env_loop
-)
-if /i "!_EV_TOK:~0,16!"=="--output-format=" (
+) else if /i "!_EV_TOK:~0,16!"=="--output-format=" (
+    set "_EV_HANDLED=1"
     set "_ENV_FMT=!_EV_TOK:~16!"
-    goto :manifest_env_loop
-)
-if /i "!_EV_TOK!"=="--output-format" (
+) else if /i "!_EV_TOK!"=="--output-format" (
+    set "_EV_HANDLED=1"
     set "_NCT_LINE=!_ENV_REM!"
     call :next_cli_token
     if not "!_NCT_VAL!"=="" (
         set "_ENV_FMT=!_NCT_VAL!"
         set "_ENV_REM=!_NCT_REST!"
     )
-    goto :manifest_env_loop
 )
-for %%F in (sh bash zsh fish cmd powershell ps1 docker dockerfile docker_compose dotenv envfile systemd json) do (
-    if /i "!_EV_TOK!"=="%%F" (
-        set "_ENV_FMT=!_EV_TOK!"
-        goto :manifest_env_loop
+if "!_EV_HANDLED!"=="0" (
+    for %%F in (sh bash zsh fish cmd powershell ps1 docker dockerfile docker_compose dotenv envfile systemd json) do (
+        if /i "!_EV_TOK!"=="%%F" (
+            set "_EV_HANDLED=1"
+            set "_ENV_FMT=!_EV_TOK!"
+        )
     )
 )
-if exist "!_EV_TOK!" if not exist "!_EV_TOK!\*" set "_ENV_MANIFEST=!_EV_TOK!"
+if "!_EV_HANDLED!"=="0" (
+    if exist "!_EV_TOK!" if not exist "!_EV_TOK!\*" set "_ENV_MANIFEST=!_EV_TOK!"
+)
 goto :manifest_env_loop
 
-:: ## manifest_env_exec
-:: Invokes env_printer.cmd in --manifest mode with the parsed manifest file and format.
+REM ## manifest_env_exec
+REM Invokes env_printer.cmd in --manifest mode with the parsed manifest file and format.
 :manifest_env_exec
 call "!SCRIPT_DIR!\engine\common\env_printer.cmd" --manifest "!_ENV_MANIFEST!" "!_ENV_FMT!"
 exit /b !errorlevel!
 
-:: ## append_distro_components
-:: Appends comma-separated component names to LIBSCRIPT_DISTRO_COMPONENTS.
+REM ## append_distro_components
+REM Appends comma-separated component names to LIBSCRIPT_DISTRO_COMPONENTS.
 :append_distro_components
 if "%~1"=="" exit /b 0
 if defined LIBSCRIPT_DISTRO_COMPONENTS (
@@ -557,8 +561,8 @@ if defined LIBSCRIPT_DISTRO_COMPONENTS (
 set "LIBSCRIPT_DISTRO_COMPONENTS=%~1"
 exit /b 0
 
-:: ## append_libscript_components
-:: Appends comma-separated component names to LIBSCRIPT_LIBSCRIPT_COMPONENTS.
+REM ## append_libscript_components
+REM Appends comma-separated component names to LIBSCRIPT_LIBSCRIPT_COMPONENTS.
 :append_libscript_components
 if "%~1"=="" exit /b 0
 if defined LIBSCRIPT_LIBSCRIPT_COMPONENTS (
@@ -570,8 +574,8 @@ if defined LIBSCRIPT_LIBSCRIPT_COMPONENTS (
 set "LIBSCRIPT_LIBSCRIPT_COMPONENTS=%~1"
 exit /b 0
 
-:: ## apply_listen_opt
-:: Parses a --listen value (unix:socket, addr:port, or port) into LIBSCRIPT_LISTEN_* variables.
+REM ## apply_listen_opt
+REM Parses a --listen value (unix:socket, addr:port, or port) into LIBSCRIPT_LISTEN_* variables.
 :apply_listen_opt
 set "_ALO_STR=%~1"
 if "!_ALO_STR!"=="" exit /b 0
@@ -584,23 +588,23 @@ if not "!_ALO_STR::=!"=="!_ALO_STR!" (
         set "LIBSCRIPT_LISTEN_ADDRESS=%%A"
         set "_ALO_TAIL=%%B"
     )
-    goto :alo_last_colon
+    call :alo_last_colon
+    set "LIBSCRIPT_LISTEN_PORT=!_ALO_TAIL!"
+    exit /b 0
 )
 set "LIBSCRIPT_LISTEN_PORT=!_ALO_STR!"
 exit /b 0
 
-:: ## alo_last_colon
-:: Extracts the trailing port segment after the final colon in _ALO_TAIL.
+REM ## alo_last_colon
+REM Extracts the trailing port segment after the final colon in _ALO_TAIL.
 :alo_last_colon
-if not "!_ALO_TAIL::=!"=="!_ALO_TAIL!" (
-    for /f "tokens=1* delims=:" %%A in ("!_ALO_TAIL!") do set "_ALO_TAIL=%%B"
-    goto :alo_last_colon
-)
-set "LIBSCRIPT_LISTEN_PORT=!_ALO_TAIL!"
-exit /b 0
+if not defined _ALO_TAIL exit /b 0
+if "!_ALO_TAIL::=!"=="!_ALO_TAIL!" exit /b 0
+for /f "tokens=1* delims=:" %%A in ("!_ALO_TAIL!") do set "_ALO_TAIL=%%B"
+goto :alo_last_colon
 
-:: ## prescan_trailing
-:: Pre-scans trailing arguments after the command verb for global offline and variant flags.
+REM ## prescan_trailing
+REM Pre-scans trailing arguments after the command verb for global offline and variant flags.
 :prescan_trailing
 set "_NCT_LINE=!_SCAN_LINE!"
 call :next_cli_token
@@ -651,28 +655,16 @@ if /i "!_PS_ARG:~0,10!"=="--variant=" (
 )
 goto :prescan_trailing
 
-:: ## next_cli_token
-:: Extracts the next whitespace-delimited CLI token (respecting double quotes) from _NCT_LINE into _NCT_RAW and _NCT_VAL, updating _NCT_REST.
+REM ## next_cli_token
+REM Extracts the next whitespace-delimited CLI token (respecting double quotes) from _NCT_LINE into _NCT_RAW and _NCT_VAL, updating _NCT_REST.
 :next_cli_token
 set "_NCT_RAW="
 set "_NCT_VAL="
 set "_NCT_REST=!_NCT_LINE!"
 set _NCT_PAIR=""
 set "_NCT_DQ=!_NCT_PAIR:~0,1!"
-goto :nct_trim
-
-:: ## nct_trim
-:: Strips leading spaces and tabs from _NCT_REST before token extraction.
-:nct_trim
+call :nct_trim_ws
 if "!_NCT_REST!"=="" exit /b 0
-if "!_NCT_REST:~0,1!"==" " (
-    set "_NCT_REST=!_NCT_REST:~1!"
-    goto :nct_trim
-)
-if "!_NCT_REST:~0,1!"=="	" (
-    set "_NCT_REST=!_NCT_REST:~1!"
-    goto :nct_trim
-)
 set "_NCT_NOQ=!_NCT_REST!"
 for /f "delims=" %%Q in ("!_NCT_DQ!") do set "_NCT_NOQ=!_NCT_REST:%%Q=!"
 if "!_NCT_NOQ!"=="!_NCT_REST!" (
@@ -686,16 +678,27 @@ if "!_NCT_NOQ!"=="!_NCT_REST!" (
     exit /b 0
 )
 set "_NCT_IN_Q=0"
-goto :nct_scan
+call :nct_scan
+set "_NCT_VAL=!_NCT_RAW!"
+if defined _NCT_RAW for /f "delims=" %%Q in ("!_NCT_DQ!") do set "_NCT_VAL=!_NCT_RAW:%%Q=!"
+call :nct_trim_ws
+exit /b 0
 
-:: ## nct_scan
-:: Scans _NCT_REST character-by-character when double quotes are present until unquoted whitespace is reached.
+REM ## nct_trim_ws
+REM Strips leading spaces and tabs from _NCT_REST.
+:nct_trim_ws
+if "!_NCT_REST!"=="" exit /b 0
+set "_NCT_WS=0"
+if "!_NCT_REST:~0,1!"==" " set "_NCT_WS=1"
+if "!_NCT_REST:~0,1!"=="	" set "_NCT_WS=1"
+if "!_NCT_WS!"=="0" exit /b 0
+set "_NCT_REST=!_NCT_REST:~1!"
+goto :nct_trim_ws
+
+REM ## nct_scan
+REM Scans _NCT_REST character-by-character when double quotes are present until unquoted whitespace is reached.
 :nct_scan
-if "!_NCT_REST!"=="" (
-    set "_NCT_VAL=!_NCT_RAW!"
-    for /f "delims=" %%Q in ("!_NCT_DQ!") do set "_NCT_VAL=!_NCT_RAW:%%Q=!"
-    exit /b 0
-)
+if "!_NCT_REST!"=="" exit /b 0
 set "_NCT_CH=!_NCT_REST:~0,1!"
 set "_NCT_CH_NOQ=!_NCT_CH!"
 for /f "delims=" %%Q in ("!_NCT_DQ!") do set "_NCT_CH_NOQ=!_NCT_CH:%%Q=!"
@@ -707,101 +710,77 @@ if "!_NCT_CH_NOQ!"=="" (
     ) else (
         set "_NCT_IN_Q=0"
     )
-    goto :nct_scan
+) else (
+    if "!_NCT_IN_Q!"=="0" (
+        if "!_NCT_CH!"==" " exit /b 0
+        if "!_NCT_CH!"=="	" exit /b 0
+    )
+    set "_NCT_RAW=!_NCT_RAW!!_NCT_CH!"
+    set "_NCT_REST=!_NCT_REST:~1!"
 )
-if "!_NCT_IN_Q!"=="0" (
-    if "!_NCT_CH!"==" " goto :nct_scan_done
-    if "!_NCT_CH!"=="	" goto :nct_scan_done
-)
-set "_NCT_RAW=!_NCT_RAW!!_NCT_CH!"
-set "_NCT_REST=!_NCT_REST:~1!"
 goto :nct_scan
 
-:: ## nct_scan_done
-:: Finalizes unquoted token value and trims trailing token delimiter spaces.
-:nct_scan_done
-set "_NCT_VAL=!_NCT_RAW!"
-for /f "delims=" %%Q in ("!_NCT_DQ!") do set "_NCT_VAL=!_NCT_RAW:%%Q=!"
-goto :nct_trim_after
+REM ## cname_matches
+REM Checks whether component name %~1 contains substring %~2 case-insensitively without delayed vars in a pipe.
+:cname_matches
+echo "%~1" | findstr /i /c:"%~2" >nul 2>&1
+exit /b %errorlevel%
 
-:: ## nct_trim_after
-:: Strips spaces and tabs following the extracted quoted token from _NCT_REST.
-:nct_trim_after
-if "!_NCT_REST!"=="" exit /b 0
-if "!_NCT_REST:~0,1!"==" " (
-    set "_NCT_REST=!_NCT_REST:~1!"
-    goto :nct_trim_after
-)
-if "!_NCT_REST:~0,1!"=="	" (
-    set "_NCT_REST=!_NCT_REST:~1!"
-    goto :nct_trim_after
-)
-exit /b 0
-:: wincheck disable=CMD3005
-
-:: ## match_component
-:: Resolves a short component name to its relative category/component path under _lib/.
+REM ## match_component
+REM Resolves a short component name to its relative category/component path under _lib/.
 :match_component
 set "target="
-set "action_pkg_norm=!action_pkg:\=/!"
-set "action_pkg=!action_pkg_norm:/=\!"
+set "action_pkg_norm="
+if defined action_pkg set "action_pkg_norm=!action_pkg:\=/!"
+set "action_pkg="
+if defined action_pkg_norm set "action_pkg=!action_pkg_norm:/=\!"
 if /i "!action_pkg!"=="cloud" (
     set "target=!SCRIPT_DIR!\infrastructure\resources\core"
-    goto run_target
-)
-if exist "!SCRIPT_DIR!\!action_pkg!\cli.cmd" (
+) else if exist "!SCRIPT_DIR!\!action_pkg!\cli.cmd" (
     set "target=!SCRIPT_DIR!\!action_pkg!"
-    goto run_target
-)
-if exist "!SCRIPT_DIR!\_lib\!action_pkg!\cli.cmd" (
+) else if exist "!SCRIPT_DIR!\_lib\!action_pkg!\cli.cmd" (
     set "target=!SCRIPT_DIR!\_lib\!action_pkg!"
-    goto run_target
-)
-if exist "!SCRIPT_DIR!\workloads\apps\!action_pkg!\cli.cmd" (
+) else if exist "!SCRIPT_DIR!\workloads\apps\!action_pkg!\cli.cmd" (
     set "target=!SCRIPT_DIR!\workloads\apps\!action_pkg!"
-    goto run_target
-)
-if exist "!SCRIPT_DIR!\infrastructure\providers\!action_pkg!\cli.cmd" (
+) else if exist "!SCRIPT_DIR!\infrastructure\providers\!action_pkg!\cli.cmd" (
     set "target=!SCRIPT_DIR!\infrastructure\providers\!action_pkg!"
-    goto run_target
-)
-if exist "!SCRIPT_DIR!\engine\common\!action_pkg!\cli.cmd" (
+) else if exist "!SCRIPT_DIR!\engine\common\!action_pkg!\cli.cmd" (
     set "target=!SCRIPT_DIR!\engine\common\!action_pkg!"
-    goto run_target
 )
 
-:: Direct category search: _lib\<cat>\<pkg>\cli.cmd
-for /d %%C in ("!SCRIPT_DIR!\_lib\*") do (
-    if exist "%%C\!action_pkg!\cli.cmd" (
-        set "target=%%C\!action_pkg!"
-        goto run_target
+REM Direct category search: _lib\<cat>\<pkg>\cli.cmd
+if "!target!"=="" (
+    for /d %%C in ("!SCRIPT_DIR!\_lib\*") do (
+        if "!target!"=="" if exist "%%C\!action_pkg!\cli.cmd" (
+            set "target=%%C\!action_pkg!"
+        )
     )
 )
+if not "!target!"=="" (call :run_target & exit /b !errorlevel!)
 
 set "match_count=0"
 set "last_match="
 
 for /d %%C in ("!SCRIPT_DIR!\_lib\*") do (
     for /d %%D in ("%%C\*") do (
-        if exist "%%D\cli.cmd" (
+        if "!target!"=="" if exist "%%D\cli.cmd" (
             set "cname=%%~nxD"
             if "!cname!"=="!action_pkg!" (
                 set "target=%%D"
-                goto run_target
-            )
-            echo "!cname!" | findstr /i /c:"!action_pkg!" >nul 2>&1
-            if not errorlevel 1 (
-                set /a match_count+=1
-                set "last_match=%%D"
+            ) else (
+                call :cname_matches "!cname!" "!action_pkg!"
+                if not errorlevel 1 (
+                    set /a match_count+=1
+                    set "last_match=%%D"
+                )
             )
         )
     )
 )
+if not "!target!"=="" (call :run_target & exit /b !errorlevel!)
 
-if "!match_count!" equ "1" (
-    set "target=!last_match!"
-    goto run_target
-)
+if "!match_count!" equ "1" set "target=!last_match!"
+if not "!target!"=="" (call :run_target & exit /b !errorlevel!)
 
 if "!match_count!" equ "0" (
     echo Error: Unknown component '!action_pkg!'. >&2
@@ -813,7 +792,7 @@ for /d %%C in ("!SCRIPT_DIR!\_lib\*") do (
     for /d %%D in ("%%C\*") do (
         if exist "%%D\cli.cmd" (
             set "cname=%%~nxD"
-            echo "!cname!" | findstr /i /c:"!action_pkg!" >nul 2>&1
+            call :cname_matches "!cname!" "!action_pkg!"
             if not errorlevel 1 (
                 echo   %%~nxC\!cname! >&2
             )
@@ -822,11 +801,11 @@ for /d %%C in ("!SCRIPT_DIR!\_lib\*") do (
 )
 exit /b 1
 
-:: ## run_target
-:: Executes the lifecycle action on the matched component directory.
+REM ## run_target
+REM Executes the lifecycle action on the matched component directory.
 :run_target
 if /i "!cmd!"=="use" if exist "!target!\manifest.json" (
-    findstr /r /c:"\"tier\"[ ]*:[ ]*\"T2\"" "!target!\manifest.json" >nul 2>&1
+    findstr /r /c:".tier.[ ]*:[ ]*.T2." "!target!\manifest.json" >nul 2>&1
     if not errorlevel 1 (
         echo Error: Cannot 'use' T2 system/sysroot recipe '!action_pkg!' in unprivileged userland; install into LIBSCRIPT_TARGET_SYSROOT instead. >&2
         exit /b 2
@@ -845,10 +824,10 @@ if exist "!target!\cli.cmd" (
     echo Error: Local CLI not found in "!target!" >&2
     exit /b 1
 )
-:: wincheck disable=CMD3005
+REM wincheck disable=CMD3005
 
-:: ## show_help
-:: Displays command-line usage instructions and available options.
+REM ## show_help
+REM Displays command-line usage instructions and available options.
 :show_help
 echo LibScript Global CLI
 echo ====================

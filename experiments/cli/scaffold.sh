@@ -253,16 +253,16 @@ EOF_INST_RUN_SH
 
   cat << 'EOF_INST_RUN_CMD' > "${SDIR}/run.cmd"
 @echo off
-:: # run.cmd
-:: ## Overview
-:: Delegates installer-e2e experiment execution on Windows to the generic pkg_ui_runner.cmd orchestrator.
-:: ## Usage
-:: run.cmd [--target-os=<os>] [--pkg-format=<fmt>] [--pkg-source=github-release|build] [--install-modes=headless,quick,custom] [--dry-run=1]
+REM # run.cmd
+REM ## Overview
+REM Delegates installer-e2e experiment execution on Windows to the generic pkg_ui_runner.cmd orchestrator.
+REM ## Usage
+REM run.cmd [--target-os=<os>] [--pkg-format=<fmt>] [--pkg-source=github-release|build] [--install-modes=headless,quick,custom] [--dry-run=1]
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -277,18 +277,18 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" ( set "LIBSCRIPT_ROOT_DIR=!d!" & exit /b 0 )
 if exist "!d!\ROOT" ( set "LIBSCRIPT_ROOT_DIR=!d!" & exit /b 0 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" ( echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2 & exit /b 1 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
 set "STACK="
 call "!LIBSCRIPT_ROOT_DIR!\experiments\_common\pkg_ui_runner.cmd" "--suite-dir=!SCRIPT_DIR!" %*
@@ -333,16 +333,16 @@ EOF_INST_TEST_SH
 
   cat << 'EOF_INST_TEST_CMD' > "${SDIR}/test.cmd"
 @echo off
-:: # test.cmd
-:: ## Overview
-:: Dry-run plan smoke test for this installer-e2e experiment plugin on Windows.
-:: ## Usage
-:: test.cmd
+REM # test.cmd
+REM ## Overview
+REM Dry-run plan smoke test for this installer-e2e experiment plugin on Windows.
+REM ## Usage
+REM test.cmd
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -357,21 +357,25 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" ( set "LIBSCRIPT_ROOT_DIR=!d!" & exit /b 0 )
 if exist "!d!\ROOT" ( set "LIBSCRIPT_ROOT_DIR=!d!" & exit /b 0 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" ( echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2 & exit /b 1 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
-call "!SCRIPT_DIR!\run.cmd" "--dry-run=1" "--results-dir=%TEMP%\exp_test_%RANDOM%" >nul
-exit /b !errorlevel!
+if defined TEMP (set "_LS_TMP=!TEMP!") else if defined TMP (set "_LS_TMP=!TMP!") else (set "_LS_TMP=!LIBSCRIPT_ROOT_DIR!\tests_tmp")
+set "_T=!_LS_TMP!\exp_test_!RANDOM!"
+call "!SCRIPT_DIR!\run.cmd" "--dry-run=1" "--results-dir=!_T!" >nul
+set "_RC=!errorlevel!"
+if exist "!_T!" rmdir /s /q "!_T!" >nul 2>&1
+exit /b !_RC!
 EOF_INST_TEST_CMD
 else
   cat << EOF > "${SDIR}/suite.json"
@@ -489,16 +493,16 @@ EOF_RUN_SH
 
   cat << 'EOF_RUN_CMD' > "${SDIR}/run.cmd"
 @echo off
-:: # run.cmd
-:: ## Overview
-:: Executes empirical evaluation subsuites on Windows and writes provenance-stamped `metrics.json` and `macros.tex`.
-:: ## Usage
-:: run.cmd [--results-dir=<dir>] [--render-latex]
+REM # run.cmd
+REM ## Overview
+REM Executes empirical evaluation subsuites on Windows and writes provenance-stamped `metrics.json` and `macros.tex`.
+REM ## Usage
+REM run.cmd [--results-dir=<dir>] [--render-latex]
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -513,24 +517,27 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" ( set "LIBSCRIPT_ROOT_DIR=!d!" & exit /b 0 )
 if exist "!d!\ROOT" ( set "LIBSCRIPT_ROOT_DIR=!d!" & exit /b 0 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" ( echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2 & exit /b 1 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+set "SUITE_ID="
 for /f "usebackq delims=" %%I in (`jq -r ".id" "!SCRIPT_DIR!\suite.json"`) do set "SUITE_ID=%%I"
 set "RESULTS_DIR=!LIBSCRIPT_ROOT_DIR!\build\experiments\!SUITE_ID!"
 if not "%~1"=="" (
     set "_a=%~1"
-    if /i "!_a:~0,14!"=="--results-dir=" set "RESULTS_DIR=!_a:~14!"
+    if defined _a (
+        if /i "!_a:~0,14!"=="--results-dir=" set "RESULTS_DIR=!_a:~14!"
+    )
 )
 if not exist "!RESULTS_DIR!" mkdir "!RESULTS_DIR!"
 if exist "!RESULTS_DIR!\.suite_stamp" (
@@ -539,7 +546,7 @@ if exist "!RESULTS_DIR!\.suite_stamp" (
 )
 echo {"suite_id":"!SUITE_ID!","trials":5,"median_ns":125000,"status":"converged"}> "!RESULTS_DIR!\metrics.json"
 echo \newcommand{\ExpTrials}{5}> "!RESULTS_DIR!\macros.tex"
-echo !SUITE_ID!> "!RESULTS_DIR!\.suite_stamp"
+echo.!SUITE_ID!> "!RESULTS_DIR!\.suite_stamp"
 exit /b 0
 EOF_RUN_CMD
 
@@ -580,16 +587,16 @@ EOF_TST_SH
 
   cat << 'EOF_TST_CMD' > "${SDIR}/test.cmd"
 @echo off
-:: # test.cmd
-:: ## Overview
-:: Smoke test for this experiment plugin on Windows.
-:: ## Usage
-:: test.cmd
+REM # test.cmd
+REM ## Overview
+REM Smoke test for this experiment plugin on Windows.
+REM ## Usage
+REM test.cmd
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -604,21 +611,25 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" ( set "LIBSCRIPT_ROOT_DIR=!d!" & exit /b 0 )
 if exist "!d!\ROOT" ( set "LIBSCRIPT_ROOT_DIR=!d!" & exit /b 0 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" ( echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2 & exit /b 1 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
-call "!SCRIPT_DIR!\run.cmd" "--results-dir=%TEMP%\exp_test_%RANDOM%" >nul
-exit /b !errorlevel!
+if defined TEMP (set "_LS_TMP=!TEMP!") else if defined TMP (set "_LS_TMP=!TMP!") else (set "_LS_TMP=!LIBSCRIPT_ROOT_DIR!\tests_tmp")
+set "_T=!_LS_TMP!\exp_test_!RANDOM!"
+call "!SCRIPT_DIR!\run.cmd" "--results-dir=!_T!" >nul
+set "_RC=!errorlevel!"
+if exist "!_T!" rmdir /s /q "!_T!" >nul 2>&1
+exit /b !_RC!
 EOF_TST_CMD
 fi
 

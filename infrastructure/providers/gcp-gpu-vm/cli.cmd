@@ -1,15 +1,15 @@
 @echo off
-:: # cli.cmd
-:: ## Overview
-:: Command-line interface for managing GCP GPU virtual machines on Windows.
-:: ## Usage
-:: Wraps `gcloud compute instances` to provision, start, stop, and SSH into GPU VMs. Run `libscript gcp-gpu-vm <action> [args...]`.
+REM # cli.cmd
+REM ## Overview
+REM Command-line interface for managing GCP GPU virtual machines on Windows.
+REM ## Usage
+REM Wraps `gcloud compute instances` to provision, start, stop, and SSH into GPU VMs. Run `libscript gcp-gpu-vm <action> [args...]`.
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -26,8 +26,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -38,16 +38,22 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!GPU_ZONE!"=="" set "GPU_ZONE="
+if "!GCP_PROJECT_ID!"=="" set "GCP_PROJECT_ID="
+if "!GPU_DATA_DISK_SIZE!"=="" set "GPU_DATA_DISK_SIZE="
+if "!LIBSCRIPT_TAG_ENABLE!"=="" set "LIBSCRIPT_TAG_ENABLE="
+if "!LIBSCRIPT_TAG_KEY!"=="" set "LIBSCRIPT_TAG_KEY="
+if "!LIBSCRIPT_TAG_VALUE!"=="" set "LIBSCRIPT_TAG_VALUE="
 
 set "LOG_CMD=!LIBSCRIPT_ROOT_DIR!\engine\common\log.cmd"
 if not exist "!LOG_CMD!" (
@@ -57,19 +63,6 @@ if not exist "!LOG_CMD!" (
 
 set "ACTION=%~1"
 set "GPU_NAME=%~2"
-set "REST_ARGS="
-goto :parse_args
-
-:: ## parse_args
-:: Parses command-line arguments and populates configuration variables.
-:parse_args
-if "%~3"=="" goto :done_parse
-set "REST_ARGS=%REST_ARGS% %3"
-shift
-goto :parse_args
-:: ## done_parse
-:: Finishes command-line option parsing and dispatches the selected subcommand.
-:done_parse
 
 if "%ACTION%"=="--help" (
     echo Usage: gcp-gpu-vm ^<create^|delete^|start^|stop^|ssh^|install^|test^> [name]
@@ -116,17 +109,17 @@ if "%GPU_IMAGE_FAMILY%"=="" set "GPU_IMAGE_FAMILY=common-cu121-debian-11"
 
 if "%GPU_DATA_DISK_TYPE%"=="" set "GPU_DATA_DISK_TYPE=pd-balanced"
 
-if "%ACTION%"=="create" goto :create
-if "%ACTION%"=="delete" goto :delete
-if "%ACTION%"=="start" goto :start
-if "%ACTION%"=="stop" goto :stop
-if "%ACTION%"=="ssh" goto :ssh
+if "%ACTION%"=="create" (call :create & exit /b !errorlevel!)
+if "%ACTION%"=="delete" (call :delete & exit /b !errorlevel!)
+if "%ACTION%"=="start" (call :start & exit /b !errorlevel!)
+if "%ACTION%"=="stop" (call :stop & exit /b !errorlevel!)
+if "%ACTION%"=="ssh" (call :ssh %* & exit /b !errorlevel!)
 
 call "!LOG_CMD!" :log_error "Unknown or missing action: %ACTION%. Supported: create, delete, start, stop, ssh."
 exit /b 1
 
-:: ## create
-:: Creates and provisions the requested cloud or storage resource.
+REM ## create
+REM Creates and provisions the requested cloud or storage resource.
 :create
 if "%GPU_NAME%"=="" (
     call "!LOG_CMD!" :log_error "Usage: gpu-vm create <name>"
@@ -168,13 +161,13 @@ if "%errorlevel%" equ "0" (
         )
     )
     
-    gcloud compute instances create "%GPU_NAME%" --zone="%GPU_ZONE%" --machine-type="%GPU_MACHINE_TYPE%" --accelerator="%GPU_ACCELERATOR%" --image-project="%GPU_IMAGE_PROJECT%" --image-family="%GPU_IMAGE_FAMILY%" --maintenance-policy=TERMINATE %DISK_FLAG% %PROJECT_FLAG% !TAGS_ARG!
+    gcloud compute instances create "%GPU_NAME%" --zone="%GPU_ZONE%" --machine-type="%GPU_MACHINE_TYPE%" --accelerator="%GPU_ACCELERATOR%" --image-project="%GPU_IMAGE_PROJECT%" --image-family="%GPU_IMAGE_FAMILY%" "--maintenance-policy=TERMINATE" %DISK_FLAG% %PROJECT_FLAG% !TAGS_ARG!
     call "!LOG_CMD!" :log_info "GPU VM %GPU_NAME% created successfully."
 )
 exit /b 0
 
-:: ## delete
-:: Deletes the specified cloud or storage resource.
+REM ## delete
+REM Deletes the specified cloud or storage resource.
 :delete
 if "%GPU_NAME%"=="" (
     call "!LOG_CMD!" :log_error "Usage: gpu-vm delete <name>"
@@ -203,8 +196,8 @@ if "%errorlevel%" equ "0" (
 )
 exit /b 0
 
-:: ## start
-:: Starts the stopped cloud virtual machine instance.
+REM ## start
+REM Starts the stopped cloud virtual machine instance.
 :start
 if "%GPU_NAME%"=="" (
     call "!LOG_CMD!" :log_error "Usage: gpu-vm start <name>"
@@ -214,8 +207,8 @@ call "!LOG_CMD!" :log_info "Starting GPU VM %GPU_NAME% in zone %GPU_ZONE%..."
 gcloud compute instances start "%GPU_NAME%" --zone="%GPU_ZONE%" %PROJECT_FLAG%
 exit /b 0
 
-:: ## stop
-:: Stops the running cloud virtual machine instance.
+REM ## stop
+REM Stops the running cloud virtual machine instance.
 :stop
 if "%GPU_NAME%"=="" (
     call "!LOG_CMD!" :log_error "Usage: gpu-vm stop <name>"
@@ -225,60 +218,63 @@ call "!LOG_CMD!" :log_info "Stopping GPU VM %GPU_NAME% in zone %GPU_ZONE%..."
 gcloud compute instances stop "%GPU_NAME%" --zone="%GPU_ZONE%" %PROJECT_FLAG%
 exit /b 0
 
-:: ## ssh
-:: Opens an interactive SSH session or runs a remote command on the target cloud VM.
+REM ## ssh
+REM Opens an interactive SSH session or runs a remote command on the target cloud VM.
 :ssh
 if "%GPU_NAME%"=="" (
     call "!LOG_CMD!" :log_error "Usage: gpu-vm ssh <name> [--detached] [--forward-port <local>:<remote>] [command]"
     exit /b 1
 )
-shift
-shift
 set "DETACHED="
 set "FORWARD_PORT="
-goto :arg_loop
-:: ## arg_loop
-:: Parses command-line arguments and populates configuration variables.
-:arg_loop
-if "%~1"=="--detached" (
-    set "DETACHED=true"
-    shift
-    goto :arg_loop
-)
-if "%~1"=="--forward-port" (
-    set "FORWARD_PORT=%~2"
-    shift
-    shift
-    goto :arg_loop
-)
-
-set "SSH_FLAGS="
-if not "%FORWARD_PORT%"=="" (
-    set "SSH_FLAGS=--ssh-flag=-L%FORWARD_PORT%"
-    call "!LOG_CMD!" :log_info "Forwarding port %FORWARD_PORT%..."
-)
-
 set "REST_ARGS="
-goto :gather_ssh_args
-:: ## gather_ssh_args
-:: Collects remaining command-line arguments to forward to the remote SSH invocation.
-:gather_ssh_args
-if "%~1"=="" goto :done_ssh_args
-set "REST_ARGS=%REST_ARGS% %1"
-shift
-goto :gather_ssh_args
-:: ## done_ssh_args
-:: Executes the SSH command once all passthrough arguments have been collected.
-:done_ssh_args
+set "_SSH_POS=0"
+set "_IN_CMD=0"
+call :arg_loop %*
+goto :done_ssh_args
 
-if "%REST_ARGS%"=="" (
-    gcloud compute ssh "%GPU_NAME%" --zone="%GPU_ZONE%" %PROJECT_FLAG% %SSH_FLAGS%
+REM ## arg_loop
+REM Parses command-line arguments and populates configuration variables.
+:arg_loop
+if "%~1"=="" exit /b 0
+set "_SHIFT=1"
+if "!_SSH_POS!"=="0" (
+    set "_SSH_POS=1"
+) else if "!_SSH_POS!"=="1" (
+    set "_SSH_POS=2"
+) else if "!_IN_CMD!"=="1" (
+    set "REST_ARGS=!REST_ARGS! %1"
+) else if "%~1"=="--detached" (
+    set "DETACHED=true"
+) else if "%~1"=="--forward-port" (
+    set "FORWARD_PORT=%~2"
+    set "_SHIFT=2"
 ) else (
-    if "%DETACHED%"=="true" (
+    set "_IN_CMD=1"
+    set "REST_ARGS=!REST_ARGS! %1"
+)
+shift
+if "!_SHIFT!"=="2" shift
+goto :arg_loop
+
+REM ## done_ssh_args
+REM Executes the SSH command once all passthrough arguments have been collected.
+:done_ssh_args
+set "SSH_FLAGS="
+if not "!FORWARD_PORT!"=="" (
+    set "SSH_FLAGS=--ssh-flag=-L!FORWARD_PORT!"
+    call "!LOG_CMD!" :log_info "Forwarding port !FORWARD_PORT!..."
+)
+set "_RCMD_STR="
+if defined REST_ARGS set "_RCMD_STR=!REST_ARGS:~1!"
+if "!_RCMD_STR!"=="" (
+    gcloud compute ssh "%GPU_NAME%" --zone="%GPU_ZONE%" %PROJECT_FLAG% !SSH_FLAGS!
+) else (
+    if "!DETACHED!"=="true" (
         call "!LOG_CMD!" :log_info "Running command in detached tmux session 'ml-session'"
-        gcloud compute ssh "%GPU_NAME%" --zone="%GPU_ZONE%" %PROJECT_FLAG% %SSH_FLAGS% --command "tmux new-session -d -s ml-session '%REST_ARGS:~1%'"
+        gcloud compute ssh "%GPU_NAME%" --zone="%GPU_ZONE%" %PROJECT_FLAG% !SSH_FLAGS! --command "tmux new-session -d -s ml-session '!_RCMD_STR!'"
     ) else (
-        gcloud compute ssh "%GPU_NAME%" --zone="%GPU_ZONE%" %PROJECT_FLAG% %SSH_FLAGS% --command "%REST_ARGS:~1%"
+        gcloud compute ssh "%GPU_NAME%" --zone="%GPU_ZONE%" %PROJECT_FLAG% !SSH_FLAGS! --command "!_RCMD_STR!"
     )
 )
 exit /b 0

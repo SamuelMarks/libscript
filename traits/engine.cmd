@@ -1,15 +1,15 @@
 @echo off
-:: # engine.cmd
-:: ## Overview
-:: Core Unified Traits Engine on Windows resolving priority order and dispatching all 11 traits,
-:: including 4-role GCS ML storage coordination (`gcs_ml.cmd`).
-:: ## Usage
-:: traits\engine.cmd <list|enable|disable|apply|verify|teardown> [trait_name] [--manifest <libscript.json>]
+REM # engine.cmd
+REM ## Overview
+REM Core Unified Traits Engine on Windows resolving priority order and dispatching all 11 traits,
+REM including 4-role GCS ML storage coordination (`gcs_ml.cmd`).
+REM ## Usage
+REM traits\engine.cmd <list|enable|disable|apply|verify|teardown> [trait_name] [--manifest <libscript.json>]
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -24,19 +24,27 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" ( set "LIBSCRIPT_ROOT_DIR=!d!" & exit /b 0 )
 if exist "!d!\ROOT" ( set "LIBSCRIPT_ROOT_DIR=!d!" & exit /b 0 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" ( echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2 & exit /b 1 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!DRY_RUN!"=="" set "DRY_RUN="
+if "!IS_MSDOS!"=="" set "IS_MSDOS="
+if "!LIBSCRIPT_TARGET_OS!"=="" set "LIBSCRIPT_TARGET_OS="
+if "!TARGET_OS!"=="" set "TARGET_OS="
+if "!LIBSCRIPT_INIT_PROVIDER!"=="" set "LIBSCRIPT_INIT_PROVIDER="
+if "!LIBSCRIPT_DOS_STRATUM!"=="" set "LIBSCRIPT_DOS_STRATUM="
+if "!LIBSCRIPT_TARGET_SYSROOT!"=="" set "LIBSCRIPT_TARGET_SYSROOT="
+if "!LIBSCRIPT_STRICT_TRAITS!"=="" set "LIBSCRIPT_STRICT_TRAITS="
 set "ORDERED_TRAITS=storage secrets mesh firewall discovery tls ingress logging metrics backup maintenance"
 set "ACTION=%~1"
 set "TARGET_TRAIT=%~2"
@@ -45,69 +53,70 @@ if "%ACTION%"=="" set "ACTION=list"
 if "%TARGET_TRAIT%"=="" set "TARGET_TRAIT=all"
 if /i "!TARGET_TRAIT:~0,2!"=="--" set "TARGET_TRAIT=all"
 
-shift
-goto :parse_trait_args
+call :parse_trait_args %*
+goto :done_trait_args
 
-:: ## parse_trait_args
-:: Iterates all remaining CLI arguments via shift without %2..%6 truncation.
+REM ## parse_trait_args
+REM Iterates all remaining CLI arguments via shift without %2..%6 truncation.
 :parse_trait_args
-if "%~1"=="" goto :done_trait_args
+if "%~1"=="" exit /b 0
+shift
+goto :parse_trait_loop
+
+REM ## parse_trait_loop
+REM Processes trait flags after shifting past the initial ACTION argument.
+:parse_trait_loop
+if "%~1"=="" exit /b 0
 set "_ta=%~1"
+set "_TA_SH=1"
 if /i "!_ta!"=="--strict" (
     set "LIBSCRIPT_STRICT_TRAITS=1"
-    shift
-    goto :parse_trait_args
-)
-if /i "!_ta:~0,11!"=="--manifest=" (
+) else if /i "!_ta:~0,11!"=="--manifest=" (
     set "MANIFEST_FILE=!_ta:~11!"
-    shift
-    goto :parse_trait_args
-)
-if /i "!_ta!"=="--manifest" (
+) else if /i "!_ta!"=="--manifest" (
     if not "%~2"=="" (
         set "MANIFEST_FILE=%~2"
-        shift
+        set "_TA_SH=2"
     )
-    shift
-    goto :parse_trait_args
 )
 shift
-goto :parse_trait_args
+if "!_TA_SH!"=="2" shift
+goto :parse_trait_loop
 
-:: ## done_trait_args
-:: Dispatches the resolved trait action once argument parsing completes.
+REM ## done_trait_args
+REM Dispatches the resolved trait action once argument parsing completes.
 :done_trait_args
-if "%ACTION%"=="list" goto :list_traits
-if "%ACTION%"=="enable" goto :enable_trait
-if "%ACTION%"=="disable" goto :disable_trait
-if "%ACTION%"=="apply" goto :exec_trait
-if "%ACTION%"=="verify" goto :exec_trait
-if "%ACTION%"=="teardown" goto :exec_trait
-if "%ACTION%"=="--help" goto :help
-if "%ACTION%"=="-h" goto :help
+if "%ACTION%"=="list" (call :list_traits & exit /b !errorlevel!)
+if "%ACTION%"=="enable" (call :enable_trait & exit /b !errorlevel!)
+if "%ACTION%"=="disable" (call :disable_trait & exit /b !errorlevel!)
+if "%ACTION%"=="apply" (call :exec_trait & exit /b !errorlevel!)
+if "%ACTION%"=="verify" (call :exec_trait & exit /b !errorlevel!)
+if "%ACTION%"=="teardown" (call :exec_trait & exit /b !errorlevel!)
+if "%ACTION%"=="--help" (call :help & exit /b !errorlevel!)
+if "%ACTION%"=="-h" (call :help & exit /b !errorlevel!)
 echo [ERROR] Unknown trait engine command: %ACTION% 1>&2
 exit /b 1
 
-:: ## list_traits
-:: Prints all traits in priority order.
+REM ## list_traits
+REM Prints all traits in priority order.
 :list_traits
 for %%T in (%ORDERED_TRAITS%) do echo %%T
 exit /b 0
 
-:: ## enable_trait
-:: Enables the specified trait.
+REM ## enable_trait
+REM Enables the specified trait.
 :enable_trait
 echo [INFO] Enabled trait: %TARGET_TRAIT%
 exit /b 0
 
-:: ## disable_trait
-:: Disables the specified trait.
+REM ## disable_trait
+REM Disables the specified trait.
 :disable_trait
 echo [INFO] Disabled trait: %TARGET_TRAIT%
 exit /b 0
 
-:: ## exec_trait
-:: Applies, verifies, or tears down traits in deterministic priority order.
+REM ## exec_trait
+REM Applies, verifies, or tears down traits in deterministic priority order.
 :exec_trait
 if "%TARGET_TRAIT%"=="all" (
     for %%T in (%ORDERED_TRAITS%) do (
@@ -120,8 +129,8 @@ if "%TARGET_TRAIT%"=="all" (
 )
 exit /b 0
 
-:: ## run_single_trait
-:: Dispatches a single trait action to its concrete trait script in traits\<name>\.
+REM ## run_single_trait
+REM Dispatches a single trait action to its concrete trait script in traits\<name>\.
 :run_single_trait
 set "_T_NAME=%~1"
 set "_T_ACT=%~2"
@@ -217,8 +226,8 @@ if /i "!_T_NAME!"=="backup" if exist "!SCRIPT_DIR!\backup\orchestrate.cmd" ( set
 if /i "!_T_NAME!"=="maintenance" if exist "!SCRIPT_DIR!\maintenance\schedule.cmd" ( set "STACK=" & call "!SCRIPT_DIR!\maintenance\schedule.cmd" --help >nul 2>&1 )
 exit /b 0
 
-:: ## help
-:: Prints usage help for engine.cmd.
+REM ## help
+REM Prints usage help for engine.cmd.
 :help
 echo Usage: engine.cmd ^<list^|enable^|disable^|apply^|verify^|teardown^> [trait_name] [--manifest ^<libscript.json^>]
 exit /b 0

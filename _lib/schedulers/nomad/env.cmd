@@ -1,15 +1,15 @@
 @echo off
-:: # env.cmd
-:: ## Overview
-:: Environment configuration script for HashiCorp Nomad on Windows.
-:: ## Usage
-:: call _lib\schedulers\nomad\env.cmd
+REM # env.cmd
+REM ## Overview
+REM Environment configuration script for HashiCorp Nomad on Windows.
+REM ## Usage
+REM call _lib\schedulers\nomad\env.cmd
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -26,8 +26,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -38,15 +38,15 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
 if "%LIBSCRIPT_HOME%"=="" set "LIBSCRIPT_HOME=%USERPROFILE%\.libscript"
 if "%NOMAD_VERSION%"=="" set "NOMAD_VERSION=latest"
@@ -54,8 +54,9 @@ if "%NOMAD_HTTP_PORT%"=="" set "NOMAD_HTTP_PORT=4646"
 set "NOMAD_HOME=%LIBSCRIPT_HOME%\nomad\%NOMAD_VERSION%"
 set "NOMAD_ADDR=http://127.0.0.1:%NOMAD_HTTP_PORT%"
 set "_CAND_P=%LIBSCRIPT_HOME%\nomad\%NOMAD_VERSION%\bin"
-echo ";!PATH!;" | findstr /I /C:";!_CAND_P!;" >nul 2>&1
+echo ";%PATH%;" | findstr /I /C:";%_CAND_P%;" >nul 2>&1
 if errorlevel 1 set "PATH=!_CAND_P!;!PATH!"
+REM wincheck disable=CMD2013
 set "CALLER_SCRIPT_DIR=%SCRIPT_DIR%"
 call "%LIBSCRIPT_ROOT_DIR%\engine\common\env_base.cmd" "nomad" "%NOMAD_VERSION%"
 endlocal & (

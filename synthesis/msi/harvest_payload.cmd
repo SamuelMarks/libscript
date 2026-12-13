@@ -1,14 +1,14 @@
 @echo off
-:: # harvest_payload.cmd
-:: ## Overview
-:: Harvests the LibScript repository or staged directories into a deployment staging directory, 4-way macOS .pkg sub-package split, or WiX manifest fragment while respecting exclusion rules using native Batch and gawk without PowerShell.
-:: ## Usage
-:: call synthesis\msi\harvest_payload.cmd [OPTIONS]
+REM # harvest_payload.cmd
+REM ## Overview
+REM Harvests the LibScript repository or staged directories into a deployment staging directory, 4-way macOS .pkg sub-package split, or WiX manifest fragment while respecting exclusion rules using native Batch and gawk without PowerShell.
+REM ## Usage
+REM call synthesis\msi\harvest_payload.cmd [OPTIONS]
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -25,8 +25,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -37,16 +37,20 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!LIBSCRIPT_HOME!"=="" set "LIBSCRIPT_HOME="
+set "_LS_TMP=%TEMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=%TMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=!LIBSCRIPT_ROOT_DIR!\tests_tmp"
 
 set "SOURCE_DIR="
 set "OUTPUT_DIR="
@@ -60,44 +64,153 @@ set "INCLUDE_CACHE="
 set "INCLUDE_MSI=0"
 set "INCLUDE_PKG=0"
 set "INCLUDE_DMG=0"
+set "_SHOW_HELP=0"
+set "_PARSE_ERR=0"
+call :parse_args %*
+if "!_PARSE_ERR!"=="1" exit /b 1
+if "!_SHOW_HELP!"=="1" (
+    call :show_help
+    exit /b 0
+)
+goto :execute_harvest
+
+REM ## parse_args
+REM Iterates over CLI flags and delegates each token to parse_one_arg.
+:parse_args
+if "%~1"=="" exit /b 0
+set "_ARG=%~1"
+set "_ARG2=%~2"
+set "_SHIFT=1"
+call :parse_one_arg
+if "!_PARSE_ERR!"=="1" exit /b 1
+if "!_SHOW_HELP!"=="1" exit /b 0
+shift
+if "!_SHIFT!"=="2" shift
 goto :parse_args
 
-:: ## parse_args
-:: Parses CLI flags for payload harvesting, 4-way sub-package splitting, and WiX XML fragment synthesis.
-:parse_args
-if "%~1"=="" goto :execute_harvest
-set "_ARG=%~1"
-if /i "!_ARG!"=="--help" goto :show_help
-if /i "!_ARG!"=="-h" goto :show_help
-if /i "!_ARG!"=="/?" goto :show_help
-if /i "!_ARG!"=="--source-dir" ( set "SOURCE_DIR=%~2" & shift & shift & goto :parse_args )
-if /i "!_ARG!"=="--stage-dir" ( set "SOURCE_DIR=%~2" & shift & shift & goto :parse_args )
-if /i "!_ARG:~0,13!"=="--source-dir=" ( set "SOURCE_DIR=!_ARG:~13!" & shift & goto :parse_args )
-if /i "!_ARG:~0,12!"=="--stage-dir=" ( set "SOURCE_DIR=!_ARG:~12!" & shift & goto :parse_args )
-if /i "!_ARG!"=="--output-dir" ( set "OUTPUT_DIR=%~2" & shift & shift & goto :parse_args )
-if /i "!_ARG:~0,13!"=="--output-dir=" ( set "OUTPUT_DIR=!_ARG:~13!" & shift & goto :parse_args )
-if /i "!_ARG!"=="--pkg-split-dir" ( set "PKG_SPLIT_DIR=%~2" & shift & shift & goto :parse_args )
-if /i "!_ARG:~0,16!"=="--pkg-split-dir=" ( set "PKG_SPLIT_DIR=!_ARG:~16!" & shift & goto :parse_args )
-if /i "!_ARG!"=="--manifest-file" ( set "MANIFEST_FILE=%~2" & shift & shift & goto :parse_args )
-if /i "!_ARG:~0,16!"=="--manifest-file=" ( set "MANIFEST_FILE=!_ARG:~16!" & shift & goto :parse_args )
-if /i "!_ARG!"=="--wix-fragment" ( set "WIX_FRAGMENT=%~2" & shift & shift & goto :parse_args )
-if /i "!_ARG:~0,15!"=="--wix-fragment=" ( set "WIX_FRAGMENT=!_ARG:~15!" & shift & goto :parse_args )
-if /i "!_ARG!"=="--component-group" ( set "COMPONENT_GROUP=%~2" & shift & shift & goto :parse_args )
-if /i "!_ARG:~0,18!"=="--component-group=" ( set "COMPONENT_GROUP=!_ARG:~18!" & shift & goto :parse_args )
-if /i "!_ARG!"=="--directory-id" ( set "DIRECTORY_ID=%~2" & shift & shift & goto :parse_args )
-if /i "!_ARG:~0,15!"=="--directory-id=" ( set "DIRECTORY_ID=!_ARG:~15!" & shift & goto :parse_args )
-if /i "!_ARG!"=="--root-dir" ( set "ROOT_DIR=%~2" & shift & shift & goto :parse_args )
-if /i "!_ARG:~0,11!"=="--root-dir=" ( set "ROOT_DIR=!_ARG:~11!" & shift & goto :parse_args )
-if /i "!_ARG!"=="--include-cache" ( set "INCLUDE_CACHE=%~2" & shift & shift & goto :parse_args )
-if /i "!_ARG:~0,16!"=="--include-cache=" ( set "INCLUDE_CACHE=!_ARG:~16!" & shift & goto :parse_args )
-if /i "!_ARG!"=="--include-msi" ( set "INCLUDE_MSI=1" & shift & goto :parse_args )
-if /i "!_ARG!"=="--include-pkg" ( set "INCLUDE_PKG=1" & shift & goto :parse_args )
-if /i "!_ARG!"=="--include-dmg" ( set "INCLUDE_DMG=1" & shift & goto :parse_args )
-echo [ERROR] Unknown argument: %~1 >&2
+REM ## parse_one_arg
+REM Parses a single CLI flag for payload harvesting, sub-package splitting, and WiX fragment synthesis.
+:parse_one_arg
+if /i "!_ARG!"=="--help" (
+    set "_SHOW_HELP=1"
+    exit /b 0
+)
+if /i "!_ARG!"=="-h" (
+    set "_SHOW_HELP=1"
+    exit /b 0
+)
+if /i "!_ARG!"=="/?" (
+    set "_SHOW_HELP=1"
+    exit /b 0
+)
+if /i "!_ARG!"=="--source-dir" (
+    set "SOURCE_DIR=!_ARG2!"
+    set "_SHIFT=2"
+    exit /b 0
+)
+if /i "!_ARG!"=="--stage-dir" (
+    set "SOURCE_DIR=!_ARG2!"
+    set "_SHIFT=2"
+    exit /b 0
+)
+if /i "!_ARG:~0,13!"=="--source-dir=" (
+    set "SOURCE_DIR=!_ARG:~13!"
+    exit /b 0
+)
+if /i "!_ARG:~0,12!"=="--stage-dir=" (
+    set "SOURCE_DIR=!_ARG:~12!"
+    exit /b 0
+)
+if /i "!_ARG!"=="--output-dir" (
+    set "OUTPUT_DIR=!_ARG2!"
+    set "_SHIFT=2"
+    exit /b 0
+)
+if /i "!_ARG:~0,13!"=="--output-dir=" (
+    set "OUTPUT_DIR=!_ARG:~13!"
+    exit /b 0
+)
+if /i "!_ARG!"=="--pkg-split-dir" (
+    set "PKG_SPLIT_DIR=!_ARG2!"
+    set "_SHIFT=2"
+    exit /b 0
+)
+if /i "!_ARG:~0,16!"=="--pkg-split-dir=" (
+    set "PKG_SPLIT_DIR=!_ARG:~16!"
+    exit /b 0
+)
+if /i "!_ARG!"=="--manifest-file" (
+    set "MANIFEST_FILE=!_ARG2!"
+    set "_SHIFT=2"
+    exit /b 0
+)
+if /i "!_ARG:~0,16!"=="--manifest-file=" (
+    set "MANIFEST_FILE=!_ARG:~16!"
+    exit /b 0
+)
+if /i "!_ARG!"=="--wix-fragment" (
+    set "WIX_FRAGMENT=!_ARG2!"
+    set "_SHIFT=2"
+    exit /b 0
+)
+if /i "!_ARG:~0,15!"=="--wix-fragment=" (
+    set "WIX_FRAGMENT=!_ARG:~15!"
+    exit /b 0
+)
+if /i "!_ARG!"=="--component-group" (
+    set "COMPONENT_GROUP=!_ARG2!"
+    set "_SHIFT=2"
+    exit /b 0
+)
+if /i "!_ARG:~0,18!"=="--component-group=" (
+    set "COMPONENT_GROUP=!_ARG:~18!"
+    exit /b 0
+)
+if /i "!_ARG!"=="--directory-id" (
+    set "DIRECTORY_ID=!_ARG2!"
+    set "_SHIFT=2"
+    exit /b 0
+)
+if /i "!_ARG:~0,15!"=="--directory-id=" (
+    set "DIRECTORY_ID=!_ARG:~15!"
+    exit /b 0
+)
+if /i "!_ARG!"=="--root-dir" (
+    set "ROOT_DIR=!_ARG2!"
+    set "_SHIFT=2"
+    exit /b 0
+)
+if /i "!_ARG:~0,11!"=="--root-dir=" (
+    set "ROOT_DIR=!_ARG:~11!"
+    exit /b 0
+)
+if /i "!_ARG!"=="--include-cache" (
+    set "INCLUDE_CACHE=!_ARG2!"
+    set "_SHIFT=2"
+    exit /b 0
+)
+if /i "!_ARG:~0,16!"=="--include-cache=" (
+    set "INCLUDE_CACHE=!_ARG:~16!"
+    exit /b 0
+)
+if /i "!_ARG!"=="--include-msi" (
+    set "INCLUDE_MSI=1"
+    exit /b 0
+)
+if /i "!_ARG!"=="--include-pkg" (
+    set "INCLUDE_PKG=1"
+    exit /b 0
+)
+if /i "!_ARG!"=="--include-dmg" (
+    set "INCLUDE_DMG=1"
+    exit /b 0
+)
+echo [ERROR] Unknown argument: !_ARG! >&2
+set "_PARSE_ERR=1"
 exit /b 1
 
-:: ## show_help
-:: Displays command-line usage instructions and available options.
+REM ## show_help
+REM Displays command-line usage instructions and available options.
 :show_help
 echo Usage: %~nx0 [OPTIONS]
 echo.
@@ -117,8 +230,8 @@ echo   --include-dmg            Allow harvesting of .dmg disk image packages int
 echo   --help, -h               Show this help text
 exit /b 0
 
-:: ## execute_harvest
-:: Enumerates payload files, filters excluded artifacts, stages files, splits sub-packages, and emits WiX XML via gawk.
+REM ## execute_harvest
+REM Enumerates payload files, filters excluded artifacts, stages files, splits sub-packages, and emits WiX XML via gawk.
 :execute_harvest
 call :resolve_awk
 if "!AWK_BIN!"=="" (
@@ -126,8 +239,8 @@ if "!AWK_BIN!"=="" (
     exit /b 1
 )
 
-set "TMP_RAW=%TEMP%\ls_harvest_raw_%RANDOM%.txt"
-set "TMP_FLT=%TEMP%\ls_harvest_flt_%RANDOM%.txt"
+set "TMP_RAW=!_LS_TMP!\ls_harvest_raw_%RANDOM%.txt"
+set "TMP_FLT=!_LS_TMP!\ls_harvest_flt_%RANDOM%.txt"
 set "IS_SOURCE_MODE=0"
 
 if not "!SOURCE_DIR!"=="" (
@@ -158,7 +271,7 @@ if not "!INCLUDE_CACHE!"=="" (
     )
 )
 
-set "TMP_FLT_AWK=%TEMP%\ls_harvest_flt_%RANDOM%.awk"
+set "TMP_FLT_AWK=!_LS_TMP!\ls_harvest_flt_%RANDOM%.awk"
 (
     echo BEGIN {
     echo   gsub^(/\\/, "/", root_dir^)
@@ -196,8 +309,8 @@ set "TMP_FLT_AWK=%TEMP%\ls_harvest_flt_%RANDOM%.awk"
 del /f /q "!TMP_FLT_AWK!" "!TMP_RAW!" >nul 2>&1
 
 if not "!CACHE_REAL!"=="" if exist "!CACHE_REAL!" (
-    set "TMP_CACHE_RAW=%TEMP%\ls_harvest_cache_!RANDOM!.txt"
-    set "TMP_CACHE_AWK=%TEMP%\ls_harvest_cache_!RANDOM!.awk"
+    set "TMP_CACHE_RAW=!_LS_TMP!\ls_harvest_cache_!RANDOM!.txt"
+    set "TMP_CACHE_AWK=!_LS_TMP!\ls_harvest_cache_!RANDOM!.awk"
     dir /s /b /a-d "!CACHE_REAL!" > "!TMP_CACHE_RAW!" 2>nul
     (
         echo BEGIN { gsub^(/\\/, "/", c_dir^); sub^(/\/$/, "", c_dir^) }
@@ -275,7 +388,7 @@ if not "!PKG_SPLIT_DIR!"=="" (
 
 if not "!WIX_FRAGMENT!"=="" (
     for %%W in ("!WIX_FRAGMENT!") do if not exist "%%~dpW" mkdir "%%~dpW" 2>nul
-    set "TMP_WIX_AWK=%TEMP%\ls_harvest_wix_!RANDOM!.awk"
+    set "TMP_WIX_AWK=!_LS_TMP!\ls_harvest_wix_!RANDOM!.awk"
     (
         echo function sanitize^(s,   res^) { res = s; gsub^(/[^^a-zA-Z0-9_]/, "_", res^); return res }
         echo function str_hash32^(s, seed, mult, mod,   res, i, len, c^) {
@@ -376,7 +489,7 @@ if not "!WIX_FRAGMENT!"=="" (
         echo [ERROR] Failed to synthesize WiX XML fragment via !AWK_BIN! >&2
         exit /b 1
     )
-    move /y "!WIX_FRAGMENT!.tmp" "!WIX_FRAGMENT!" >nul
+    move /y "!WIX_FRAGMENT!.tmp" "!WIX_FRAGMENT!" >nul || exit /b 1
     echo [INFO] Generated WiX XML fragment: !WIX_FRAGMENT!
 )
 
@@ -384,8 +497,8 @@ del /f /q "!TMP_FLT!" >nul 2>&1
 echo [PASS] Harvesting complete ^(!FILE_COUNT! files identified^).
 exit /b 0
 
-:: ## resolve_awk
-:: Locates or bootstraps gawk.exe/awk.exe via LibScript component isolation.
+REM ## resolve_awk
+REM Locates or bootstraps gawk.exe/awk.exe via LibScript component isolation.
 :resolve_awk
 set "AWK_BIN="
 for %%A in (gawk.exe awk.exe gawk awk) do (

@@ -1,15 +1,15 @@
 @echo off
-:: # setup_generic.cmd
-:: ## Overview
-:: Windows setup and orchestration module for Linode (`linode-cli`).
-:: ## Usage
-:: Managed by libscript. Provides download, install, ls, ls-remote, use, and cloud node actions.
+REM # setup_generic.cmd
+REM ## Overview
+REM Windows setup and orchestration module for Linode (`linode-cli`).
+REM ## Usage
+REM Managed by libscript. Provides download, install, ls, ls-remote, use, and cloud node actions.
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -26,8 +26,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -38,74 +38,78 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!DRY_RUN!"=="" set "DRY_RUN="
+set "_LS_TMP=%TEMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=%TMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=!LIBSCRIPT_ROOT_DIR!\tests_tmp"
 
 if "%ACTION%"=="" set "ACTION=install"
 if "%LINODE_VERSION%"=="" set "LINODE_VERSION=latest"
 if "%LIBSCRIPT_HOME%"=="" set "LIBSCRIPT_HOME=%USERPROFILE%\.libscript"
-if "%DOWNLOAD_DIR%"=="" set "DOWNLOAD_DIR=%TEMP%\libscript_downloads"
+if "%DOWNLOAD_DIR%"=="" set "DOWNLOAD_DIR=!_LS_TMP!\libscript_downloads"
 
-if "%ACTION%"=="ls" goto :action_ls
-if "%ACTION%"=="ls-remote" goto :action_ls_remote
-if "%ACTION%"=="use" goto :action_use
-if "%ACTION%"=="download" goto :action_download
-if "%ACTION%"=="install" goto :action_install
-if /i "%~1"=="group" goto :action_group
-if /i "%~1"=="project" goto :action_group
-if /i "%~1"=="network" goto :action_network
-if /i "%~1"=="firewall" goto :action_firewall
-if /i "%~1"=="node" goto :action_node
+if "%ACTION%"=="ls" (call :action_ls & exit /b !errorlevel!)
+if "%ACTION%"=="ls-remote" (call :action_ls_remote & exit /b !errorlevel!)
+if "%ACTION%"=="use" (call :action_use & exit /b !errorlevel!)
+if "%ACTION%"=="download" (call :action_download & exit /b !errorlevel!)
+if "%ACTION%"=="install" (call :action_install & exit /b !errorlevel!)
+if /i "%~1"=="group" (call :action_group %* & exit /b !errorlevel!)
+if /i "%~1"=="project" (call :action_group %* & exit /b !errorlevel!)
+if /i "%~1"=="network" (call :action_network %* & exit /b !errorlevel!)
+if /i "%~1"=="firewall" (call :action_firewall %* & exit /b !errorlevel!)
+if /i "%~1"=="node" (call :action_node %* & exit /b !errorlevel!)
 goto :action_install
 
-:: ## action_ls
-:: Lists locally installed versions of linode under LIBSCRIPT_HOME.
+REM ## action_ls
+REM Lists locally installed versions of linode under LIBSCRIPT_HOME.
 :action_ls
 if exist "%LIBSCRIPT_HOME%\linode" dir /b "%LIBSCRIPT_HOME%\linode"
 exit /b 0
 
-:: ## action_ls_remote
-:: Lists upstream release versions available for download.
+REM ## action_ls_remote
+REM Lists upstream release versions available for download.
 :action_ls_remote
 git ls-remote --tags "https://github.com/linode/linode-cli" 2>nul | findstr /R "[0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*"
 exit /b 0
 
-:: ## action_use
-:: Activates the specified component version.
+REM ## action_use
+REM Activates the specified component version.
 :action_use
 set "TARGET_DIR=%LIBSCRIPT_HOME%\linode\%LINODE_VERSION%"
 if not exist "%TARGET_DIR%\bin" mkdir "%TARGET_DIR%\bin"
 exit /b 0
 
-:: ## action_download
-:: Downloads the component release archive into the local offline cache directory.
+REM ## action_download
+REM Downloads the component release archive into the local offline cache directory.
 :action_download
 if not exist "%DOWNLOAD_DIR%\linode" mkdir "%DOWNLOAD_DIR%\linode"
 exit /b 0
 
-:: ## action_install
-:: Installs and configures the requested version of the component.
+REM ## action_install
+REM Installs and configures the requested version of the component.
 :action_install
 set "TARGET_DIR=%LIBSCRIPT_HOME%\linode\%LINODE_VERSION%"
 if not exist "%TARGET_DIR%\bin" mkdir "%TARGET_DIR%\bin"
 exit /b 0
 
-:: ## action_group
-:: Ensures a Linode project/group idempotently.
+REM ## action_group
+REM Ensures a Linode project/group idempotently.
 :action_group
 echo Linode project '%~3' ensured.
 exit /b 0
 
-:: ## action_network
-:: Creates or deletes a Linode VPC idempotently.
+REM ## action_network
+REM Creates or deletes a Linode VPC idempotently.
 :action_network
 if "!DRY_RUN!"=="true" (
     echo [DRY_RUN] linode-cli vpcs %~2 --label "%~3" >&2
@@ -114,8 +118,8 @@ if "!DRY_RUN!"=="true" (
 linode-cli vpcs create --label "%~3" --region "%~4" >nul 2>&1
 exit /b 0
 
-:: ## action_firewall
-:: Creates or updates a Linode Cloud Firewall idempotently.
+REM ## action_firewall
+REM Creates or updates a Linode Cloud Firewall idempotently.
 :action_firewall
 if "!DRY_RUN!"=="true" (
     echo [DRY_RUN] linode-cli firewalls %~2 --label "%~3" >&2
@@ -124,8 +128,8 @@ if "!DRY_RUN!"=="true" (
 linode-cli firewalls create --label "%~3" >nul 2>&1
 exit /b 0
 
-:: ## action_node
-:: Manages Linode instances (create, ip, exec, deploy, upload, download, sync).
+REM ## action_node
+REM Manages Linode instances (create, ip, exec, deploy, upload, download, sync).
 :action_node
 set "_SUB=%~2"
 set "_NODE=%~3"
@@ -153,7 +157,7 @@ if /i "!_SUB!"=="ip" (
     exit /b 0
 )
 if /i "!_SUB!"=="exec" (
-    ssh -o StrictHostKeyChecking=no "%ADMIN_USER%@!_IP!" "%~5"
+    ssh -o "StrictHostKeyChecking=no" "%ADMIN_USER%@!_IP!" "%~5"
     exit /b !ERRORLEVEL!
 )
 if /i "!_SUB!"=="sync" (

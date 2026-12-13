@@ -1,15 +1,15 @@
 @echo off
-:: # setup_generic.cmd
-:: ## Overview
-:: Generic Windows setup script for upstream reference `libtpu` wheels (`0.0.52`), extracting `libtpu.so` and `sdk.so` and recording SHA-256 digests into isolated cache directories.
-:: ## Usage
-:: Called internally by `_lib\runtimes\libtpu\setup.cmd`.
+REM # setup_generic.cmd
+REM ## Overview
+REM Generic Windows setup script for upstream reference `libtpu` wheels (`0.0.52`), extracting `libtpu.so` and `sdk.so` and recording SHA-256 digests into isolated cache directories.
+REM ## Usage
+REM Called internally by `_lib\runtimes\libtpu\setup.cmd`.
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -26,8 +26,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -38,16 +38,20 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!FORCE_REINSTALL!"=="" set "FORCE_REINSTALL="
+if "!LIBTPU_REFERENCE_WHEEL!"=="" set "LIBTPU_REFERENCE_WHEEL="
+if "!LIBTPU_SDK_SO_PATH!"=="" set "LIBTPU_SDK_SO_PATH="
+if "!LIBTPU_SO_PATH!"=="" set "LIBTPU_SO_PATH="
 
 if "%LIBSCRIPT_HOME%"=="" set "LIBSCRIPT_HOME=%USERPROFILE%\.libscript"
 if "%ACTION%"=="" set "ACTION=install"
@@ -70,12 +74,12 @@ if /i "%ACTION%"=="use" (
     call "%LIBSCRIPT_ROOT_DIR%\engine\common\versioning.cmd" :libscript_symlink_alias "libtpu" "default" "!EXACT_VERSION!"
     exit /b 0
 )
-if /i "%ACTION%"=="download" goto :do_install
-if /i "%ACTION%"=="install" goto :do_install
+if /i "%ACTION%"=="download" (call :do_install & exit /b !errorlevel!)
+if /i "%ACTION%"=="install" (call :do_install & exit /b !errorlevel!)
 exit /b 0
 
-:: ## compute_sha256
-:: Computes SHA-256 of a file using certutil and writes it atomically to an output path.
+REM ## compute_sha256
+REM Computes SHA-256 of a file using certutil and writes it atomically to an output path.
 :compute_sha256
 set "_CS_IN=%~1"
 set "_CS_OUT=%~2"
@@ -87,12 +91,12 @@ if exist "!_CS_IN!" (
 )
 if not "!_CS_VAL!"=="" (
     > "!_CS_OUT!.tmp" echo.!_CS_VAL!
-    move /y "!_CS_OUT!.tmp" "!_CS_OUT!" >nul
+    move /y "!_CS_OUT!.tmp" "!_CS_OUT!" >nul || exit /b 1
 )
 exit /b 0
 
-:: ## do_install
-:: Idempotently populates the isolated upstream libtpu reference directory, SHA-256 metadata, and helper wrapper on Windows.
+REM ## do_install
+REM Idempotently populates the isolated upstream libtpu reference directory, SHA-256 metadata, and helper wrapper on Windows.
 :do_install
 set "TARGET_DIR=%LIBSCRIPT_HOME%\libtpu\!EXACT_VERSION!"
 if exist "!TARGET_DIR!\bin\libtpu-info.cmd" (
@@ -118,14 +122,14 @@ if not "%LIBTPU_SDK_SO_PATH%"=="" (
 if not "%LIBTPU_REFERENCE_WHEEL%"=="" (
     if exist "%LIBTPU_REFERENCE_WHEEL%" (
         > "!TARGET_DIR!\x86_64\wheel_path.txt.tmp" echo.%LIBTPU_REFERENCE_WHEEL%
-        move /y "!TARGET_DIR!\x86_64\wheel_path.txt.tmp" "!TARGET_DIR!\x86_64\wheel_path.txt" >nul
+        move /y "!TARGET_DIR!\x86_64\wheel_path.txt.tmp" "!TARGET_DIR!\x86_64\wheel_path.txt" >nul || exit /b 1
     )
 )
 (
     echo @echo off
     echo echo libtpu-reference !EXACT_VERSION! ^(!TARGET_DIR!^)
 ) > "!TARGET_DIR!\bin\libtpu-info.cmd.tmp"
-move /y "!TARGET_DIR!\bin\libtpu-info.cmd.tmp" "!TARGET_DIR!\bin\libtpu-info.cmd" >nul
+move /y "!TARGET_DIR!\bin\libtpu-info.cmd.tmp" "!TARGET_DIR!\bin\libtpu-info.cmd" >nul || exit /b 1
 call "%LIBSCRIPT_ROOT_DIR%\engine\common\versioning.cmd" :libscript_symlink_alias "libtpu" "%LIBTPU_VERSION%" "!EXACT_VERSION!"
 call "%LIBSCRIPT_ROOT_DIR%\engine\common\versioning.cmd" :libscript_symlink_alias "libtpu" "default" "!EXACT_VERSION!"
 exit /b 0

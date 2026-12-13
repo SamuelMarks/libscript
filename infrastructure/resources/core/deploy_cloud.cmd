@@ -1,15 +1,15 @@
 @echo off
-:: # deploy_cloud.cmd
-:: ## Overview
-:: Primary deployment orchestrator for Windows, provisioning infrastructure across AWS, Azure, or GCP, and deploying one or more applications onto a single or shared compute node.
-:: ## Usage
-:: Run `deploy_cloud.cmd [options] <provider> <node> <rg> <loc> [repo] [dest]` or `deploy_cloud.cmd --provider <p> --node <n> --rg <rg> --location <loc> [--app <repo>[:<dest>][@<domain>]]...`
+REM # deploy_cloud.cmd
+REM ## Overview
+REM Primary deployment orchestrator for Windows, provisioning infrastructure across AWS, Azure, or GCP, and deploying one or more applications onto a single or shared compute node.
+REM ## Usage
+REM Run `deploy_cloud.cmd [options] <provider> <node> <rg> <loc> [repo] [dest]` or `deploy_cloud.cmd --provider <p> --node <n> --rg <rg> --location <loc> [--app <repo>[:<dest>][@<domain>]]...`
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -26,8 +26,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -38,21 +38,54 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+set "_LS_TMP=%TEMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=%TMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=!LIBSCRIPT_ROOT_DIR!\tests_tmp"
+if "!FORCE_REINSTALL!"=="" set "FORCE_REINSTALL="
+if "!FORCE_REBUILD!"=="" set "FORCE_REBUILD="
+if "!ONLY_TARGET!"=="" set "ONLY_TARGET="
+if "!DRY_RUN!"=="" set "DRY_RUN="
+if "!CLOUD_PROVIDER!"=="" set "CLOUD_PROVIDER="
+if "!PROVIDER!"=="" set "PROVIDER="
+if "!NODE_NAME!"=="" set "NODE_NAME="
+if "!RG_NAME!"=="" set "RG_NAME="
+if "!LOCATION!"=="" set "LOCATION="
+if "!VM_IMAGE!"=="" set "VM_IMAGE="
+if "!VM_SIZE!"=="" set "VM_SIZE="
+if "!ADMIN_USER!"=="" set "ADMIN_USER="
+if "!REPO_PATH!"=="" set "REPO_PATH="
+if "!DATA_DISK_MOUNT!"=="" set "DATA_DISK_MOUNT="
+if "!DATA_MOUNT_DIR!"=="" set "DATA_MOUNT_DIR="
+if "!OLLAMA_MODELS_DIR!"=="" set "OLLAMA_MODELS_DIR="
+if "!GGML_BACKEND_AMX!"=="" set "GGML_BACKEND_AMX="
+if "!OLLAMA_LLM_LIBRARY!"=="" set "OLLAMA_LLM_LIBRARY="
+if "!OLLAMA_NUM_GPU!"=="" set "OLLAMA_NUM_GPU="
+if "!OLLAMA_FLASH_ATTENTION!"=="" set "OLLAMA_FLASH_ATTENTION="
+if "!OLLAMA_KV_CACHE_TYPE!"=="" set "OLLAMA_KV_CACHE_TYPE="
+if "!OLLAMA_CONTEXT_LENGTH!"=="" set "OLLAMA_CONTEXT_LENGTH="
+if "!OLLAMA_MAX_QUEUE!"=="" set "OLLAMA_MAX_QUEUE="
+if "!OLLAMA_KEEP_ALIVE!"=="" set "OLLAMA_KEEP_ALIVE="
+if "!POSTGRES_DATA_DIR!"=="" set "POSTGRES_DATA_DIR="
+if "!PGDATA!"=="" set "PGDATA="
+if "!VALKEY_DATA_DIR!"=="" set "VALKEY_DATA_DIR="
+if "!REDIS_DATA_DIR!"=="" set "REDIS_DATA_DIR="
+if "!CERT_STORE_DIR!"=="" set "CERT_STORE_DIR="
+if "!LETSENCRYPT_EMAIL!"=="" set "LETSENCRYPT_EMAIL="
+if "!LETSENCRYPT_RENEW_BEFORE_SECONDS!"=="" set "LETSENCRYPT_RENEW_BEFORE_SECONDS="
+if "!LIBSCRIPT_DEBUG!"=="" set "LIBSCRIPT_DEBUG="
+if "!LIBSCRIPT_HOME!"=="" set "LIBSCRIPT_HOME="
+if "!REMOTE_ETC_HOSTS!"=="" set "REMOTE_ETC_HOSTS="
 
-if /i "%~1"=="provision" shift
-
-set "IS_TPU=0"
-set "SHARED_STORAGE=0"
 set "SKIP_INFRA=0"
 set "SKIP_PREPARE=0"
 set "SKIP_VERIFY=0"
@@ -82,58 +115,119 @@ set "_p3="
 set "_p4="
 set "_p5="
 set "_p6="
-goto :parse_args
+set "_FIRST_ARG=1"
+call :parse_args %*
+goto :args_done
 
-:: ## parse_args
-:: Parses command-line flags and positional parameters.
+REM ## parse_args
+REM Parses command-line flags and positional parameters.
 :parse_args
-if "%~1"=="" goto :args_done
+if "%~1"=="" exit /b 0
 set "_A=%~1"
-if /i "!_A!"=="--tpu" ( set "IS_TPU=1" & shift & goto :parse_args )
-if /i "!_A!"=="--accelerator" ( set "IS_TPU=1" & shift & goto :parse_args )
-if /i "!_A!"=="--shared-storage" ( set "SHARED_STORAGE=1" & shift & goto :parse_args )
-if /i "!_A!"=="--skip-infra" ( set "SKIP_INFRA=1" & shift & goto :parse_args )
-if /i "!_A!"=="--skip-prepare" ( set "SKIP_PREPARE=1" & shift & goto :parse_args )
-if /i "!_A!"=="--skip-verify" ( set "SKIP_VERIFY=1" & shift & goto :parse_args )
-if /i "!_A!"=="--force-reinstall" ( set "FORCE_REINSTALL=1" & shift & goto :parse_args )
-if /i "!_A!"=="--force-rebuild" ( set "FORCE_REBUILD=1" & shift & goto :parse_args )
-if /i "!_A!"=="--dry-run" ( set "DRY_RUN_MODE=1" & set "DRY_RUN=true" & shift & goto :parse_args )
-if /i "!_A!"=="-n" ( set "DRY_RUN_MODE=1" & set "DRY_RUN=true" & shift & goto :parse_args )
-if /i "!_A:~0,7!"=="--only=" ( set "ONLY_TARGET=!_A:~7!" & shift & goto :parse_args )
-if /i "!_A!"=="--only" ( set "ONLY_TARGET=%~2" & shift & shift & goto :parse_args )
-if /i "!_A:~0,11!"=="--provider=" ( set "PROVIDER=!_A:~11!" & shift & goto :parse_args )
-if /i "!_A!"=="--provider" ( set "PROVIDER=%~2" & shift & shift & goto :parse_args )
-if /i "!_A:~0,7!"=="--node=" ( set "NODE=!_A:~7!" & shift & goto :parse_args )
-if /i "!_A!"=="--node" ( set "NODE=%~2" & shift & shift & goto :parse_args )
-if /i "!_A:~0,5!"=="--rg=" ( set "RG=!_A:~5!" & shift & goto :parse_args )
-if /i "!_A!"=="--rg" ( set "RG=%~2" & shift & shift & goto :parse_args )
-if /i "!_A:~0,17!"=="--resource-group=" ( set "RG=!_A:~17!" & shift & goto :parse_args )
-if /i "!_A!"=="--resource-group" ( set "RG=%~2" & shift & shift & goto :parse_args )
-if /i "!_A:~0,11!"=="--location=" ( set "LOC=!_A:~11!" & shift & goto :parse_args )
-if /i "!_A!"=="--location" ( set "LOC=%~2" & shift & shift & goto :parse_args )
-if /i "!_A:~0,11!"=="--vm-image=" ( set "VM_OS=!_A:~11!" & shift & goto :parse_args )
-if /i "!_A!"=="--vm-image" ( set "VM_OS=%~2" & shift & shift & goto :parse_args )
-if /i "!_A:~0,7!"=="--size=" ( set "VM_SIZE=!_A:~7!" & shift & goto :parse_args )
-if /i "!_A!"=="--size" ( set "VM_SIZE=%~2" & shift & shift & goto :parse_args )
-if /i "!_A:~0,13!"=="--admin-user=" ( set "ADMIN_USER=!_A:~13!" & shift & goto :parse_args )
-if /i "!_A!"=="--admin-user" ( set "ADMIN_USER=%~2" & shift & shift & goto :parse_args )
-if /i "!_A:~0,12!"=="--repo-root=" ( set "REPO_ROOT_OVERRIDE=!_A:~12!" & shift & goto :parse_args )
-if /i "!_A!"=="--repo-root" ( set "REPO_ROOT_OVERRIDE=%~2" & shift & shift & goto :parse_args )
-if /i "!_A:~0,6!"=="--app=" ( set "APP_SPECS=!APP_SPECS!!_A:~6!|" & shift & goto :parse_args )
-if /i "!_A!"=="--app" ( set "APP_SPECS=!APP_SPECS!%~2|" & shift & shift & goto :parse_args )
-
-if "!_p1!"=="" ( set "_p1=%~1"
-) else if "!_p2!"=="" ( set "_p2=%~1"
-) else if "!_p3!"=="" ( set "_p3=%~1"
-) else if "!_p4!"=="" ( set "_p4=%~1"
-) else if "!_p5!"=="" ( set "_p5=%~1"
-) else if "!_p6!"=="" ( set "_p6=%~1"
+set "_SKIP_POS=0"
+if "!_FIRST_ARG!"=="1" (
+    set "_FIRST_ARG=0"
+    if /i "!_A!"=="provision" set "_SKIP_POS=1"
+)
+set "_SHIFT=1"
+if "!_SKIP_POS!"=="1" (
+    set "_SHIFT=1"
+) else if /i "!_A!"=="--tpu" (
+    set "_SHIFT=1"
+) else if /i "!_A!"=="--accelerator" (
+    set "_SHIFT=1"
+) else if /i "!_A!"=="--shared-storage" (
+    set "_SHIFT=1"
+) else if /i "!_A!"=="--skip-infra" (
+    set "SKIP_INFRA=1"
+) else if /i "!_A!"=="--skip-prepare" (
+    set "SKIP_PREPARE=1"
+) else if /i "!_A!"=="--skip-verify" (
+    set "SKIP_VERIFY=1"
+) else if /i "!_A!"=="--force-reinstall" (
+    set "FORCE_REINSTALL=1"
+) else if /i "!_A!"=="--force-rebuild" (
+    set "FORCE_REBUILD=1"
+) else if /i "!_A!"=="--dry-run" (
+    set "DRY_RUN_MODE=1"
+    set "DRY_RUN=true"
+) else if /i "!_A!"=="-n" (
+    set "DRY_RUN_MODE=1"
+    set "DRY_RUN=true"
+) else if /i "!_A:~0,7!"=="--only=" (
+    set "ONLY_TARGET=!_A:~7!"
+) else if /i "!_A!"=="--only" (
+    set "ONLY_TARGET=%~2"
+    set "_SHIFT=2"
+) else if /i "!_A:~0,11!"=="--provider=" (
+    set "PROVIDER=!_A:~11!"
+) else if /i "!_A!"=="--provider" (
+    set "PROVIDER=%~2"
+    set "_SHIFT=2"
+) else if /i "!_A:~0,7!"=="--node=" (
+    set "NODE=!_A:~7!"
+) else if /i "!_A!"=="--node" (
+    set "NODE=%~2"
+    set "_SHIFT=2"
+) else if /i "!_A:~0,5!"=="--rg=" (
+    set "RG=!_A:~5!"
+) else if /i "!_A!"=="--rg" (
+    set "RG=%~2"
+    set "_SHIFT=2"
+) else if /i "!_A:~0,17!"=="--resource-group=" (
+    set "RG=!_A:~17!"
+) else if /i "!_A!"=="--resource-group" (
+    set "RG=%~2"
+    set "_SHIFT=2"
+) else if /i "!_A:~0,11!"=="--location=" (
+    set "LOC=!_A:~11!"
+) else if /i "!_A!"=="--location" (
+    set "LOC=%~2"
+    set "_SHIFT=2"
+) else if /i "!_A:~0,11!"=="--vm-image=" (
+    set "VM_OS=!_A:~11!"
+) else if /i "!_A!"=="--vm-image" (
+    set "VM_OS=%~2"
+    set "_SHIFT=2"
+) else if /i "!_A:~0,7!"=="--size=" (
+    set "VM_SIZE=!_A:~7!"
+) else if /i "!_A!"=="--size" (
+    set "VM_SIZE=%~2"
+    set "_SHIFT=2"
+) else if /i "!_A:~0,13!"=="--admin-user=" (
+    set "ADMIN_USER=!_A:~13!"
+) else if /i "!_A!"=="--admin-user" (
+    set "ADMIN_USER=%~2"
+    set "_SHIFT=2"
+) else if /i "!_A:~0,12!"=="--repo-root=" (
+    set "REPO_ROOT_OVERRIDE=!_A:~12!"
+) else if /i "!_A!"=="--repo-root" (
+    set "REPO_ROOT_OVERRIDE=%~2"
+    set "_SHIFT=2"
+) else if /i "!_A:~0,6!"=="--app=" (
+    set "APP_SPECS=!APP_SPECS!!_A:~6!|"
+) else if /i "!_A!"=="--app" (
+    set "APP_SPECS=!APP_SPECS!%~2|"
+    set "_SHIFT=2"
+) else if "!_p1!"=="" (
+    set "_p1=%~1"
+) else if "!_p2!"=="" (
+    set "_p2=%~1"
+) else if "!_p3!"=="" (
+    set "_p3=%~1"
+) else if "!_p4!"=="" (
+    set "_p4=%~1"
+) else if "!_p5!"=="" (
+    set "_p5=%~1"
+) else if "!_p6!"=="" (
+    set "_p6=%~1"
 )
 shift
+if "!_SHIFT!"=="2" shift
 goto :parse_args
 
-:: ## args_done
-:: Validates parsed arguments and begins provisioning and deployment.
+REM ## args_done
+REM Validates parsed arguments and begins provisioning and deployment.
 :args_done
 if "!PROVIDER!"=="" set "PROVIDER=!_p1!"
 if "!NODE!"=="" set "NODE=!_p2!"
@@ -158,6 +252,7 @@ call :log "INIT" "Starting !PROVIDER! deployment for !NODE! in !LOC! (target: !O
 
 set "VNET_NAME=!NODE!-vnet"
 set "NSG_NAME=!NODE!-nsg"
+REM wincheck disable=CMD2013
 set "AZURE_LOCATION=!LOC!"
 set "LOCATION=!LOC!"
 
@@ -174,9 +269,9 @@ if /i "!PROVIDER!"=="gcp" call :ensure_cli "gcloud" "google-cloud-sdk"
 
 if "!APP_SPECS!"=="" (
     if exist "!REPO_PATH!\libscript.json" (
-        jq -e ".applications != null and (.applications | length > 0)" "!REPO_PATH!\libscript.json" >nul 2>&1
+        jq -e "(.applications == null | not) and (.applications | length > 0)" "!REPO_PATH!\libscript.json" >nul 2>&1
         if not errorlevel 1 (
-            for /f "delims=" %%M in ('jq -r ".applications[] | \"\(.path // .name):\(.remote_dest // .name)@\(.domain // \"\")\"" "!REPO_PATH!\libscript.json" 2^>nul') do (
+            for /f "delims=" %%M in ('jq -r --arg c ":" --arg a "@" --arg e "" ".applications[] | ((.path // .name) + $c + (.remote_dest // .name) + $a + (.domain // $e))" "!REPO_PATH!\libscript.json" 2^>nul') do (
                 set "_MA_LINE=%%M"
                 for /f "tokens=1* delims=:" %%P in ("!_MA_LINE!") do (
                     set "_MA_P=%%P"
@@ -198,11 +293,13 @@ if "!APP_SPECS!"=="" (
 
 set "MANIFEST_FILES="
 set "_REM_MF=!APP_SPECS!"
-goto :collect_manifests_loop
-:: ## collect_manifests_loop
-:: Collects libscript.json paths across all configured APP_SPECS.
+call :collect_manifests_loop
+goto :collect_manifests_done
+
+REM ## collect_manifests_loop
+REM Collects libscript.json paths across all configured APP_SPECS.
 :collect_manifests_loop
-if "!_REM_MF!"=="" goto :collect_manifests_done
+if "!_REM_MF!"=="" exit /b 0
 for /f "tokens=1* delims=|" %%A in ("!_REM_MF!") do (
     set "_MF_SPEC=%%A"
     set "_REM_MF=%%B"
@@ -213,8 +310,8 @@ if exist "!_SP_REPO!\libscript.json" (
 )
 goto :collect_manifests_loop
 
-:: ## collect_manifests_done
-:: Finalizes manifest collection and extracts node and port configurations.
+REM ## collect_manifests_done
+REM Finalizes manifest collection and extracts node and port configurations.
 :collect_manifests_done
 set "JSON_FILE=!REPO_PATH!\libscript.json"
 if not exist "!JSON_FILE!" (
@@ -239,7 +336,7 @@ if "!ADMIN_USER!"=="" set "ADMIN_USER=azureuser"
 
 set "PORTS=22 80 443 3000 4200 8000 8001"
 if not "!MANIFEST_FILES!"=="" (
-    for /f "delims=" %%P in ('jq -r "([22, 80, 443, .infrastructure.network.ports[]?, (.ingress.listen | if type == \"array\" then .[] elif type == \"number\" or type == \"string\" then . else empty end), (.services | if type == \"object\" then .[].port? elif type == \"array\" then .[].port? else empty end)] | map(select(. != null and . != \"\")) | map(tostring) | unique | join(\" \"))" !MANIFEST_FILES! 2^>nul') do (
+    for /f "delims=" %%P in ('jq -r --arg a "array" --arg n "number" --arg s "string" --arg o "object" --arg e "" --arg sp " " "([22, 80, 443, .infrastructure.network.ports[]?, (.ingress.listen | if type == $a then .[] elif type == $n or type == $s then . else empty end), (.services | if type == $o then .[].port? elif type == $a then .[].port? else empty end)] | map(select((. == null | not) and (. == $e | not))) | map(tostring) | unique | join($sp))" !MANIFEST_FILES! 2^>nul') do (
         if not "%%P"=="" set "PORTS=%%P"
     )
 )
@@ -320,7 +417,7 @@ set "_REMOTE_OLLAMA_ENV=GGML_BACKEND_AMX='!GGML_BACKEND_AMX!' OLLAMA_LLM_LIBRARY
 
 set "PREPARED_STORAGE=0"
 if exist "!REPO_PATH!\libscript.json" (
-    jq -e ".applications != null and (.applications | length > 0)" "!REPO_PATH!\libscript.json" >nul 2>&1
+    jq -e "(.applications == null | not) and (.applications | length > 0)" "!REPO_PATH!\libscript.json" >nul 2>&1
     if not errorlevel 1 (
         set "_ROOT_MF_HASH=0"
         for /f "skip=1 tokens=1" %%H in ('certutil -hashfile "!REPO_PATH!\libscript.json" SHA256 2^>nul') do (
@@ -372,12 +469,14 @@ if "!DRY_RUN_MODE!"=="0" (
     )
 )
 set "REM_SPECS=!APP_SPECS!"
-goto :deploy_loop
+call :deploy_loop
+if errorlevel 1 exit /b 1
+goto :verify_loop
 
-:: ## deploy_loop
-:: Iterates over APP_SPECS and deploys each selected application onto the shared node.
+REM ## deploy_loop
+REM Iterates over APP_SPECS and deploys each selected application onto the shared node.
 :deploy_loop
-if "!REM_SPECS!"=="" goto :verify_loop
+if "!REM_SPECS!"=="" exit /b 0
 for /f "tokens=1* delims=|" %%A in ("!REM_SPECS!") do (
     set "_CUR_SPEC=%%A"
     set "REM_SPECS=%%B"
@@ -386,19 +485,21 @@ call :deploy_one_spec "!_CUR_SPEC!"
 if errorlevel 1 exit /b 1
 goto :deploy_loop
 
-:: ## verify_loop
-:: Discovers node IP, ensures DNS records, and runs post-deployment health and public ingress verification.
+REM ## verify_loop
+REM Discovers node IP, ensures DNS records, and runs post-deployment health and public ingress verification.
 :verify_loop
 if "!IP!"=="" set "IP=203.0.113.10"
-set "REPORT_COUNT=0"
+set "_DC_RPT_FILE=!_LS_TMP!\libscript_dc_rpt_%RANDOM%.tmp"
+if exist "!_DC_RPT_FILE!" del /f /q "!_DC_RPT_FILE!" >nul 2>&1
 set "OVERALL_VERIFY_FAILED=0"
 set "REM_SPECS=!APP_SPECS!"
-goto :verify_next
+call :verify_next
+goto :deploy_done
 
-:: ## verify_next
-:: Iterates through each deployed app for DNS binding, health verification, and report row generation.
+REM ## verify_next
+REM Iterates through each deployed app for DNS binding, health verification, and report row generation.
 :verify_next
-if "!REM_SPECS!"=="" goto :deploy_done
+if "!REM_SPECS!"=="" exit /b 0
 for /f "tokens=1* delims=|" %%A in ("!REM_SPECS!") do (
     set "_CUR_SPEC=%%A"
     set "REM_SPECS=%%B"
@@ -409,10 +510,11 @@ if errorlevel 1 (
 )
 goto :verify_next
 
-:: ## deploy_done
-:: Prints the ASCII deployment summary table and finalizes deployment execution.
+REM ## deploy_done
+REM Prints the ASCII deployment summary table and finalizes deployment execution.
 :deploy_done
 call :print_deployment_report
+if exist "!_DC_RPT_FILE!" del /f /q "!_DC_RPT_FILE!" >nul 2>&1
 if not "!OVERALL_VERIFY_FAILED!"=="0" (
     call :log "ERROR" "One or more deployed applications failed verification. View full logs at !LOG_FILE!"
     exit /b 1
@@ -420,16 +522,18 @@ if not "!OVERALL_VERIFY_FAILED!"=="0" (
 call :log "DONE" "Deployment complete. View full logs at !LOG_FILE!"
 exit /b 0
 
-:: ## print_deployment_report
-:: Renders an ASCII deployment summary table with per-app healthcheck status, DNS records, and public URLs.
+REM ## print_deployment_report
+REM Renders an ASCII deployment summary table with per-app healthcheck status, DNS records, and public URLs.
 :print_deployment_report
 echo +------------------------------------------------------------------------------------------------------------------+
 echo ^| LIBSCRIPT CLOUD DEPLOYMENT REPORT ^(Provider: !PROVIDER! ^| Node: !NODE! ^| Context: !CTX! ^| IP: !IP!^)
 echo +----------------------------+------------------------+----------------------------------+-------------+-----------+
 echo ^| Application                ^| Remote Directory       ^| DNS Name / Public Endpoint       ^| Healthcheck ^| Ingress   ^|
 echo +----------------------------+------------------------+----------------------------------+-------------+-----------+
-for /L %%I in (1,1,!REPORT_COUNT!) do (
-    echo.!REPORT_ROW_%%I!
+if exist "!_DC_RPT_FILE!" (
+    for /f "usebackq delims=" %%I in ("!_DC_RPT_FILE!") do (
+        echo.%%I
+    )
 )
 echo +----------------------------+------------------------+----------------------------------+-------------+-----------+
 echo ^| SSH Access : ssh !ADMIN_USER!@!IP!
@@ -438,15 +542,17 @@ echo +--------------------------------------------------------------------------
 if defined LOG_FILE (
     echo +------------------------------------------------------------------------------------------------------------------+>> "!LOG_FILE!"
     echo ^| LIBSCRIPT CLOUD DEPLOYMENT REPORT ^(Provider: !PROVIDER! ^| Node: !NODE! ^| Context: !CTX! ^| IP: !IP!^)>> "!LOG_FILE!"
-    for /L %%I in (1,1,!REPORT_COUNT!) do (
-        echo.!REPORT_ROW_%%I!>> "!LOG_FILE!"
+    if exist "!_DC_RPT_FILE!" (
+        for /f "usebackq delims=" %%I in ("!_DC_RPT_FILE!") do (
+            echo.%%I>> "!LOG_FILE!"
+        )
     )
     echo +------------------------------------------------------------------------------------------------------------------+>> "!LOG_FILE!"
 )
 exit /b 0
 
-:: ## log
-:: Emits a timestamped stage log message to stdout and appends to LOG_FILE.
+REM ## log
+REM Emits a timestamped stage log message to stdout and appends to LOG_FILE.
 :log
 set "_L_TAG=%~1"
 set "_L_MSG=%~2"
@@ -454,8 +560,8 @@ echo [%_L_TAG%] %_L_MSG%
 if defined LOG_FILE echo !DATE! !TIME! [%_L_TAG%] %_L_MSG%>> "!LOG_FILE!"
 exit /b 0
 
-:: ## run_with_auth_check
-:: Executes a provider CLI command, streams filtered output, logs to LOG_FILE, and retries on auth errors.
+REM ## run_with_auth_check
+REM Executes a provider CLI command, streams filtered output, logs to LOG_FILE, and retries on auth errors.
 :run_with_auth_check
 if "!DRY_RUN_MODE!"=="1" (
     call %*
@@ -493,8 +599,8 @@ if not errorlevel 1 (
 if exist "!_AUTH_TMP!" del /f /q "!_AUTH_TMP!" >nul 2>&1
 exit /b !_RWAC_RC!
 
-:: ## parse_spec
-:: Parses <repo>[:<dest>][@<domain>] into _SP_REPO, _SP_DEST, and _SP_DOMAIN.
+REM ## parse_spec
+REM Parses <repo>[:<dest>][@<domain>] into _SP_REPO, _SP_DEST, and _SP_DOMAIN.
 :parse_spec
 set "_RAW=%~1"
 set "_SP_DOMAIN="
@@ -511,8 +617,8 @@ if "!_SP_DEST!"=="" (
 )
 exit /b 0
 
-:: ## ensure_cli
-:: Ensures a required CLI binary is available in PATH or installs its LibScript package.
+REM ## ensure_cli
+REM Ensures a required CLI binary is available in PATH or installs its LibScript package.
 :ensure_cli
 set "_EC_CMD=%~1"
 set "_EC_PKG=%~2"
@@ -526,10 +632,13 @@ if errorlevel 1 (
     exit /b 1
 )
 if "%LIBSCRIPT_HOME%"=="" set "LIBSCRIPT_HOME=%USERPROFILE%\.libscript"
+set "_EC_P_TMP=!_LS_TMP!\libscript_path_%RANDOM%.tmp"
 for %%C in ("!LIBSCRIPT_HOME!\!_EC_PKG!\default\bin" "!LIBSCRIPT_HOME!\!_EC_PKG!\latest\bin") do (
-    echo ";!PATH!;" | findstr /I /C:";%%~C;" >nul 2>&1
+    > "!_EC_P_TMP!" echo ";!PATH!;"
+    findstr /I /C:";%%~C;" "!_EC_P_TMP!" >nul 2>&1
     if errorlevel 1 set "PATH=%%~C;!PATH!"
 )
+if exist "!_EC_P_TMP!" del /f /q "!_EC_P_TMP!" >nul 2>&1
 for /d %%D in ("!LIBSCRIPT_ROOT_DIR!\_lib\*") do (
     if exist "%%D\!_EC_PKG!\env.cmd" (
         set "STACK="
@@ -538,8 +647,8 @@ for /d %%D in ("!LIBSCRIPT_ROOT_DIR!\_lib\*") do (
 )
 exit /b 0
 
-:: ## attach_manifest_disk
-:: Attaches a declarative data disk from _DISK_OBJ onto the target node.
+REM ## attach_manifest_disk
+REM Attaches a declarative data disk from _DISK_OBJ onto the target node.
 :attach_manifest_disk
 set "_D_SIZE=100"
 set "_D_MOUNT=!_DEPLOY_DATA_MOUNT!"
@@ -547,18 +656,22 @@ if "!_D_MOUNT!"=="" set "_D_MOUNT=%DATA_DISK_MOUNT%"
 if "!_D_MOUNT!"=="" set "_D_MOUNT=%DATA_MOUNT_DIR%"
 if "!_D_MOUNT!"=="" set "_D_MOUNT=/mnt/data"
 set "_D_NAME=data-disk"
-for /f "delims=" %%S in ('echo !_DISK_OBJ! ^| jq -r ".size_gb // 100" 2^>nul') do set "_D_SIZE=%%S"
-for /f "delims=" %%M in ('echo !_DISK_OBJ! ^| jq -r --arg def "!_D_MOUNT!" ".mount_path // $def" 2^>nul') do set "_D_MOUNT=%%M"
-for /f "delims=" %%N in ('echo !_DISK_OBJ! ^| jq -r ".name // \"data-disk\"" 2^>nul') do set "_D_NAME=%%N"
+set "_D_TMP=!_LS_TMP!\libscript_disk_%RANDOM%.json"
+> "!_D_TMP!" echo.!_DISK_OBJ!
+for /f "delims=" %%S in ('jq -r ".size_gb // 100" "!_D_TMP!" 2^>nul') do set "_D_SIZE=%%S"
+for /f "delims=" %%M in ('jq -r --arg def "!_D_MOUNT!" ".mount_path // $def" "!_D_TMP!" 2^>nul') do set "_D_MOUNT=%%M"
+for /f "delims=" %%N in ('jq -r --arg def "data-disk" ".name // $def" "!_D_TMP!" 2^>nul') do set "_D_NAME=%%N"
 set "_FULL_D_NAME=!NODE!-!_D_NAME!"
-echo "!_D_NAME!" | findstr /B /I /C:"!NODE!-" >nul 2>&1
+> "!_D_TMP!" echo.!_D_NAME!
+findstr /B /I /C:"!NODE!-" "!_D_TMP!" >nul 2>&1
 if not errorlevel 1 set "_FULL_D_NAME=!_D_NAME!"
+if exist "!_D_TMP!" del /f /q "!_D_TMP!" >nul 2>&1
 call :log "STORAGE" "Ensuring persistent data disk '!_FULL_D_NAME!' (!_D_SIZE!GB -> !_D_MOUNT!)..."
 call :run_with_auth_check "!CLI!" storage attach-disk "!NODE!" "!CTX!" "!_FULL_D_NAME!" "!_D_SIZE!" "!_D_MOUNT!"
 exit /b 0
 
-:: ## check_only_match
-:: Sets _MATCH=1 if the given remote destination or manifest matches ONLY_TARGET.
+REM ## check_only_match
+REM Sets _MATCH=1 if the given remote destination or manifest matches ONLY_TARGET.
 :check_only_match
 set "_CHK_DEST=%~1"
 set "_CHK_REPO=%~2"
@@ -566,17 +679,19 @@ set "_MATCH=0"
 if /i "!ONLY_TARGET!"=="all" set "_MATCH=1"
 if /i "!ONLY_TARGET!"=="both" set "_MATCH=1"
 if /i "!ONLY_TARGET!"=="!_CHK_DEST!" set "_MATCH=1"
-set "_NORM_TARGET=!ONLY_TARGET:_=-!"
-set "_NORM_DEST=!_CHK_DEST:_=-!"
+set "_NORM_TARGET="
+if defined ONLY_TARGET set "_NORM_TARGET=!ONLY_TARGET:_=-!"
+set "_NORM_DEST="
+if defined _CHK_DEST set "_NORM_DEST=!_CHK_DEST:_=-!"
 if /i "!_NORM_TARGET!"=="!_NORM_DEST!" set "_MATCH=1"
 if "!_MATCH!"=="0" if not "!_CHK_REPO!"=="" if exist "!_CHK_REPO!\libscript.json" (
-    jq -e --arg t "!ONLY_TARGET!" --arg tn "!_NORM_TARGET!" "([.name, .remote_dest, (.aliases // [])[]?] | map(select(. != null) | tostring)) | any(. == $t or (gsub(\"_\"; \"-\") == $tn))" "!_CHK_REPO!\libscript.json" >nul 2>&1
+    jq -e --arg t "!ONLY_TARGET!" --arg tn "!_NORM_TARGET!" --arg u "_" --arg d "-" "([.name, .remote_dest, (.aliases // [])[]?] | map(select((. == null) | not) | tostring)) | any(. == $t or (gsub($u; $d) == $tn))" "!_CHK_REPO!\libscript.json" >nul 2>&1
     if not errorlevel 1 set "_MATCH=1"
 )
 exit /b 0
 
-:: ## deploy_one_spec
-:: Deploys a single application specification onto the shared node across explicit phases.
+REM ## deploy_one_spec
+REM Deploys a single application specification onto the shared node across explicit phases.
 :deploy_one_spec
 call :parse_spec "%~1"
 call :check_only_match "!_SP_DEST!" "!_SP_REPO!"
@@ -589,10 +704,10 @@ if "!FORCE_REBUILD!"=="1" set "_DEPS_FLAGS=!_DEPS_FLAGS! --force-rebuild"
 call :compute_app_checksum "!_SP_REPO!"
 set "_ART_CMD=true"
 if exist "!_SP_REPO!\libscript.json" (
-    for /f "delims=" %%K in ('jq -r "([ (.frontends | if type == \"array\" then .[].artifact_check? elif type == \"object\" then .[].artifact_check? else empty end), (.hooks.build[]?.artifact_check?) ] | map(select(. != null and . != \"\")) | unique)[]?" "!_SP_REPO!\libscript.json" 2^>nul') do (
+    for /f "delims=" %%K in ('jq -r --arg a "array" --arg o "object" --arg e "" "([ (.frontends | if type == $a then .[].artifact_check? elif type == $o then .[].artifact_check? else empty end), (.hooks.build[]?.artifact_check?) ] | map(select((. == null | not) and (. == $e | not))) | unique)[]?" "!_SP_REPO!\libscript.json" 2^>nul') do (
         set "_ART_CMD=!_ART_CMD! && [ -e ~/!_SP_DEST!/%%K ]"
     )
-    for /f "delims=" %%F in ('jq -r "([ (.frontends | if type == \"array\" then .[] elif type == \"object\" then .[] else empty end | (.source_dir // .working_dir // .cwd // \".\")) ] | map(select(. != null and . != \"\")) | unique)[]?" "!_SP_REPO!\libscript.json" 2^>nul') do (
+    for /f "delims=" %%F in ('jq -r --arg a "array" --arg o "object" --arg d "." --arg e "" "([ (.frontends | if type == $a then .[] elif type == $o then .[] else empty end | (.source_dir // .working_dir // .cwd // $d)) ] | map(select((. == null | not) and (. == $e | not))) | unique)[]?" "!_SP_REPO!\libscript.json" 2^>nul') do (
         set "_FE_REL=%%F"
         if "!_FE_REL!"=="." (
             set "_FE_PFX=~/!_SP_DEST!"
@@ -642,9 +757,9 @@ if "!_SKIP_UNCHANGED!"=="1" (
         call :run_with_auth_check "!CLI!" node upload "!NODE!" "!CTX!" "!_SP_REPO!\.env" "!_SP_DEST!/.env"
         if errorlevel 1 exit /b 1
         if "!DRY_RUN_MODE!"=="0" if exist "!_SP_REPO!\libscript.json" (
-            for /f "tokens=1* delims==" %%A in ('jq -r --arg eq "=" "([(.env // {}), (.remote_env // {}), ((.services // .infrastructure.services) | if type == \"object\" then .[] elif type == \"array\" then .[] else empty end | (.env // .environment // {}))] | add // {}) | to_entries[] | {key: .key, def: (if (.value | type) == \"string\" then (.value | sub(\"^\\$\\{[A-Za-z0-9_]+:-\"; \"\") | sub(\"\\}$\"; \"\")) else \"\" end)} | select(.def | test(\"^/[^:]+:/[^:]+\")) | (.key + $eq + .def)" "!_SP_REPO!\libscript.json" 2^>nul') do (
+            for /f "tokens=1* delims==" %%A in ('jq -r --arg eq "=" --arg o "object" --arg a "array" --arg s "string" --arg e "" --arg r1 "^\$\{[A-Za-z0-9_]+:-" --arg r2 "\}$" --arg r3 "^/[^:]+:/[^:]+" "([(.env // {}), (.remote_env // {}), ((.services // .infrastructure.services) | if type == $o then .[] elif type == $a then .[] else empty end | (.env // .environment // {}))] | add // {}) | to_entries[] | {key: .key, def: (if (.value | type) == $s then (.value | sub($r1; $e) | sub($r2; $e)) else $e end)} | select(.def | test($r3)) | (.key + $eq + .def)" "!_SP_REPO!\libscript.json" 2^>nul') do (
                 for /f "tokens=1 delims=:" %%F in ("%%B") do (
-                    call "!CLI!" node exec "!NODE!" "!CTX!" "if [ -f ~/!_SP_DEST!/.env ] && grep -q '^%%A=' ~/!_SP_DEST!/.env && ! grep '^%%A=' ~/!_SP_DEST!/.env | grep -F -q '%%F'; then sed 's|^%%A=.*|%%A=%%B|' ~/!_SP_DEST!/.env > ~/!_SP_DEST!/.env.tmp && mv ~/!_SP_DEST!/.env.tmp ~/!_SP_DEST!/.env; fi" >nul 2>&1
+                    call "!CLI!" node exec "!NODE!" "!CTX!" "if [ -f ~/!_SP_DEST!/.env ] && grep -q '^%%A=' ~/!_SP_DEST!/.env; then if grep '^%%A=' ~/!_SP_DEST!/.env | grep -F -q '%%F'; then :; else sed 's|^%%A=.*|%%A=%%B|' ~/!_SP_DEST!/.env > ~/!_SP_DEST!/.env.tmp && mv ~/!_SP_DEST!/.env.tmp ~/!_SP_DEST!/.env; fi; fi" >nul 2>&1
                 )
             )
         )
@@ -691,8 +806,8 @@ if "!DRY_RUN_MODE!"=="0" (
 )
 exit /b !_ROUTE_RC!
 
-:: ## prepare_remote_jaeb_storage
-:: Ensures the external read-only DuckDB dataset directory exists on the remote node and idempotently stages the local dataset with a symlink and read-only permissions when configured.
+REM ## prepare_remote_jaeb_storage
+REM Ensures the external read-only DuckDB dataset directory exists on the remote node and idempotently stages the local dataset with a symlink and read-only permissions when configured.
 :prepare_remote_jaeb_storage
 if not "!SKIP_PREPARE!"=="0" exit /b 0
 if "!DRY_RUN_MODE!"=="1" exit /b 0
@@ -702,7 +817,7 @@ set "_EXT_BASE=!_DEPLOY_DATA_MOUNT!/!_EXT_SLUG!"
 set "_EXT_VAR=T1"
 set "_EXT_VAR=!_EXT_VAR!D_LOCAL_JAEB_DB"
 set "_LOCAL_JAEB_DB="
-for /f "delims=" %%V in ("!_EXT_VAR!") do set "_LOCAL_JAEB_DB=!%%V!"
+for /f "tokens=1* delims==" %%K in ('set !_EXT_VAR! 2^>nul') do if /i "%%K"=="!_EXT_VAR!" set "_LOCAL_JAEB_DB=%%L"
 call "!CLI!" node exec "!NODE!" "!CTX!" "if [ -d '!_DEPLOY_DATA_MOUNT!' ] || sudo mkdir -p '!_DEPLOY_DATA_MOUNT!' 2>/dev/null; then sudo mkdir -p !_EXT_BASE!/jaeb && sudo chown -R !ADMIN_USER!:!ADMIN_USER! !_EXT_BASE! 2>/dev/null || true; fi" >nul 2>&1
 if not "!_LOCAL_JAEB_DB!"=="" if exist "!_LOCAL_JAEB_DB!" (
     for %%Z in ("!_LOCAL_JAEB_DB!") do set "_LOCAL_JAEB_SZ=%%~zZ"
@@ -720,8 +835,8 @@ if not "!_LOCAL_JAEB_DB!"=="" if exist "!_LOCAL_JAEB_DB!" (
 call "!CLI!" node exec "!NODE!" "!CTX!" "if [ -s !_EXT_BASE!/jaeb/!_EXT_SLUG!.duckdb ]; then sudo ln -sf !_EXT_BASE!/jaeb/!_EXT_SLUG!.duckdb !_EXT_BASE!/!_EXT_SLUG!.duckdb && sudo chown -h !ADMIN_USER!:!ADMIN_USER! !_EXT_BASE!/!_EXT_SLUG!.duckdb 2>/dev/null || true; sudo chown !ADMIN_USER!:!ADMIN_USER! !_EXT_BASE!/jaeb/!_EXT_SLUG!.duckdb 2>/dev/null || true; sudo chmod a+r,u-w,g-w,o-w !_EXT_BASE!/jaeb/!_EXT_SLUG!.duckdb 2>/dev/null || true; fi" >nul 2>&1
 exit /b 0
 
-:: ## ensure_remote_etc_hosts_domain
-:: Idempotently ensures /etc/hosts on the remote node maps 127.0.0.1 to the specified application domain.
+REM ## ensure_remote_etc_hosts_domain
+REM Idempotently ensures /etc/hosts on the remote node maps 127.0.0.1 to the specified application domain.
 :ensure_remote_etc_hosts_domain
 set "_ERHD_DOM=%~1"
 if "!_ERHD_DOM!"=="" exit /b 0
@@ -729,11 +844,11 @@ if "!_ERHD_DOM!"=="null" exit /b 0
 if not "!DRY_RUN_MODE!"=="0" exit /b 0
 set "_ERHD_HOSTS=%REMOTE_ETC_HOSTS%"
 if "!_ERHD_HOSTS!"=="" set "_ERHD_HOSTS=/etc/hosts"
-call "!CLI!" node exec "!NODE!" "!CTX!" "if ! grep -Eq '^[[:space:]]*127\.0\.0\.1[[:space:]].*(^|[[:space:]])!_ERHD_DOM!([[:space:]]|$)' '!_ERHD_HOSTS!' 2>/dev/null; then printf '127.0.0.1 %%s\n' '!_ERHD_DOM!' | sudo tee -a '!_ERHD_HOSTS!' >/dev/null; fi" >nul 2>&1
+call "!CLI!" node exec "!NODE!" "!CTX!" "if grep -Eq '^[[:space:]]*127\.0\.0\.1([[:space:]].*)?[[:space:]]!_ERHD_DOM!([[:space:]]|$)' '!_ERHD_HOSTS!' 2>/dev/null; then :; else printf '127.0.0.1 %%s\n' '!_ERHD_DOM!' | sudo tee -a '!_ERHD_HOSTS!' >/dev/null; fi" >nul 2>&1
 exit /b 0
 
-:: ## verify_one_spec
-:: Verifies DNS, health, and ingress for a single deployed application specification and records report state.
+REM ## verify_one_spec
+REM Verifies DNS, health, and ingress for a single deployed application specification and records report state.
 :verify_one_spec
 call :parse_spec "%~1"
 call :check_only_match "!_SP_DEST!" "!_SP_REPO!"
@@ -748,8 +863,7 @@ if not "!_SP_DOMAIN!"=="" (
     )
 )
 if "!SKIP_VERIFY!"=="1" (
-    set /a REPORT_COUNT+=1
-    set "REPORT_ROW_!REPORT_COUNT!=| !_SP_DEST! | ~/!_SP_DEST! | !_DNS_LABEL! | SKIPPED | SKIPPED |"
+    >> "!_DC_RPT_FILE!" echo ^| !_SP_DEST! ^| ~/!_SP_DEST! ^| !_DNS_LABEL! ^| SKIPPED ^| SKIPPED ^|
     exit /b 0
 )
 set "_PUB_ARG="
@@ -757,21 +871,20 @@ if not "!_SP_DOMAIN!"=="" set "_PUB_ARG= --verify-ingress --public-url=https://!
 call :log "HEALTH" "Verifying '!_SP_DEST!' health and ingress (!NODE!)..."
 call :run_with_auth_check "!CLI!" node exec "!NODE!" "!CTX!" "cd ~/!_SP_DEST! && sudo HOME=$HOME SERVICE_USER='!ADMIN_USER!' REMOTE_USER='!ADMIN_USER!' !_REMOTE_OLLAMA_ENV! REMOTE_HOME=$HOME LIBSCRIPT_HOME=$HOME/.libscript LIBSCRIPT_ROOT_DIR=$HOME/libscript $HOME/libscript/libscript.sh health libscript.json --remediate!_PUB_ARG!"
 set "_V_RC=!ERRORLEVEL!"
-set /a REPORT_COUNT+=1
 if "!_V_RC!"=="0" (
     if not "!_SP_DOMAIN!"=="" (
-        set "REPORT_ROW_!REPORT_COUNT!=| !_SP_DEST! | ~/!_SP_DEST! | !_DNS_LABEL! | PASS (200) | PASS (TLS) |"
+        >> "!_DC_RPT_FILE!" echo ^| !_SP_DEST! ^| ~/!_SP_DEST! ^| !_DNS_LABEL! ^| PASS ^(200^) ^| PASS ^(TLS^) ^|
     ) else (
-        set "REPORT_ROW_!REPORT_COUNT!=| !_SP_DEST! | ~/!_SP_DEST! | !_DNS_LABEL! | PASS (200) | LOCAL |"
+        >> "!_DC_RPT_FILE!" echo ^| !_SP_DEST! ^| ~/!_SP_DEST! ^| !_DNS_LABEL! ^| PASS ^(200^) ^| LOCAL ^|
     )
 ) else (
-    set "REPORT_ROW_!REPORT_COUNT!=| !_SP_DEST! | ~/!_SP_DEST! | !_DNS_LABEL! | FAIL | FAIL |"
+    >> "!_DC_RPT_FILE!" echo ^| !_SP_DEST! ^| ~/!_SP_DEST! ^| !_DNS_LABEL! ^| FAIL ^| FAIL ^|
 )
 exit /b !_V_RC!
 
 
-:: ## validate_shared_node_manifests
-:: Validates that multiple applications deployed to a shared node do not have colliding service names or ports.
+REM ## validate_shared_node_manifests
+REM Validates that multiple applications deployed to a shared node do not have colliding service names or ports.
 :validate_shared_node_manifests
 if "!MANIFEST_FILES!"=="" exit /b 0
 set "_MF_CNT=0"
@@ -779,29 +892,33 @@ for %%F in (!MANIFEST_FILES!) do set /a _MF_CNT+=1
 REM wincheck disable=CMD2003
 if !_MF_CNT! lss 2 exit /b 0
 set "_DUP_PORTS="
-for /f "delims=" %%P in ('jq -s -r "[ .[] | (.services | if type == \"object\" then [to_entries[].value.port? // empty] elif type == \"array\" then [.[].port? // empty] else [] end) | map(tostring) | unique | .[] ] | group_by(.) | map(select(length > 1) | .[0]) | join(\" \")" !MANIFEST_FILES! 2^>nul') do set "_DUP_PORTS=%%P"
+for /f "delims=" %%P in ('jq -s -r --arg o "object" --arg a "array" --arg sp " " "[ .[] | (.services | if type == $o then [to_entries[].value.port? // empty] elif type == $a then [.[].port? // empty] else [] end) | map(tostring) | unique | .[] ] | group_by(.) | map(select(length > 1) | .[0]) | join($sp)" !MANIFEST_FILES! 2^>nul') do set "_DUP_PORTS=%%P"
 if not "!_DUP_PORTS!"=="" (
-    call :log "ERROR" "Shared-node service port collision detected across manifests on port^(s^): !_DUP_PORTS!"
+    call :log "ERROR" "Shared-node service port collision detected across manifests on port(s): !_DUP_PORTS!"
     exit /b 1
 )
 set "_DUP_SVCS="
-for /f "delims=" %%S in ('jq -s -r "[ .[] | (.services | if type == \"object\" then [to_entries[].key] elif type == \"array\" then [.[].name? // empty] else [] end) | unique | .[] ] | group_by(.) | map(select(length > 1) | .[0]) | join(\" \")" !MANIFEST_FILES! 2^>nul') do set "_DUP_SVCS=%%S"
+for /f "delims=" %%S in ('jq -s -r --arg o "object" --arg a "array" --arg sp " " "[ .[] | (.services | if type == $o then [to_entries[].key] elif type == $a then [.[].name? // empty] else [] end) | unique | .[] ] | group_by(.) | map(select(length > 1) | .[0]) | join($sp)" !MANIFEST_FILES! 2^>nul') do set "_DUP_SVCS=%%S"
 if not "!_DUP_SVCS!"=="" (
     call :log "ERROR" "Shared-node service name collision detected across manifests: !_DUP_SVCS!"
     exit /b 1
 )
 exit /b 0
 
-:: ## compute_app_checksum
-:: Computes a deterministic digest of an application repository manifest, env files, git revision, diff content, and untracked files.
+REM ## compute_app_checksum
+REM Computes a deterministic digest of an application repository manifest, env files, git revision, diff content, and untracked files.
 :compute_app_checksum
 set "_CAC_DIR=%~1"
 set "_CAC_GIT=nogit"
 for /f "delims=" %%H in ('git -C "!_CAC_DIR!" rev-parse HEAD 2^>nul') do set "_CAC_GIT=%%H"
-set "_CAC_TMP=%TEMP%\libscript_cac_%RANDOM%.txt"
+set "_CAC_TMP=!_LS_TMP!\libscript_cac_%RANDOM%.txt"
 if exist "!_CAC_TMP!" del /f /q "!_CAC_TMP!" >nul 2>&1
 if not "!_CAC_GIT!"=="nogit" (
-    git -C "!_CAC_DIR!" status --porcelain 2>nul | findstr /V /I /C:".nyc_output" /C:"docs/web" /C:"docs/api" /C:"site/" /C:".vitest" >> "!_CAC_TMP!" 2>nul
+    git -C "!_CAC_DIR!" status --porcelain > "!_CAC_TMP!.st" 2>nul
+    if exist "!_CAC_TMP!.st" (
+        findstr /V /I /C:".nyc_output" /C:"docs/web" /C:"docs/api" /C:"site/" /C:".vitest" "!_CAC_TMP!.st" >> "!_CAC_TMP!" 2>nul
+        del /f /q "!_CAC_TMP!.st" >nul 2>&1
+    )
     git -C "!_CAC_DIR!" diff HEAD -- . ":(exclude).nyc_output" ":(exclude)**/.nyc_output/**" ":(exclude)docs/web" ":(exclude)docs/api" ":(exclude)site" ":(exclude).vitest*" >> "!_CAC_TMP!" 2>nul
     for /f "delims=" %%U in ('git -C "!_CAC_DIR!" ls-files --others --exclude-standard 2^>nul') do (
         echo "%%U" | findstr /I /C:".nyc_output" /C:"docs/web" /C:"docs/api" /C:"site/" /C:".vitest" >nul 2>&1

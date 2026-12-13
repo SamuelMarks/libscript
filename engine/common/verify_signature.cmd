@@ -1,15 +1,15 @@
 @echo off
-:: # verify_signature.cmd
-:: ## Overview
-:: Verifies cryptographic signatures and upstream checksum manifests (such as Node.js SHASUMS256.txt)
-:: for downloaded artifacts on Windows, guarded by `_LIBSCRIPT_IN_VERIFY_SIG=1` against recursion.
-:: ## Usage
-:: Called internally by `pkg_mgr.cmd` (`:libscript_download`) during artifact fetching on Windows.
+REM # verify_signature.cmd
+REM ## Overview
+REM Verifies cryptographic signatures and upstream checksum manifests (such as Node.js SHASUMS256.txt)
+REM for downloaded artifacts on Windows, guarded by `_LIBSCRIPT_IN_VERIFY_SIG=1` against recursion.
+REM ## Usage
+REM Called internally by `pkg_mgr.cmd` (`:libscript_download`) during artifact fetching on Windows.
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         if "%LIBSCRIPT_DEBUG%"=="1" echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -26,8 +26,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -38,22 +38,31 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!LIBSCRIPT_DEBUG!"=="" set "LIBSCRIPT_DEBUG="
+if "!LIBSCRIPT_OFFLINE!"=="" set "LIBSCRIPT_OFFLINE="
+if "!LIBSCRIPT_HOME!"=="" set "LIBSCRIPT_HOME="
 
 call :libscript_verify_signature "%~1" "%~2"
 exit /b !errorlevel!
 
-:: ## libscript_verify_signature
-:: Validates cryptographic signatures and Node.js SHASUMS256.txt digests for downloaded artifacts.
+REM ## vs_url_contains
+REM Checks whether URL %~1 contains case-insensitive substring %~2.
+:vs_url_contains
+echo "%~1" | findstr /I /C:"%~2" >nul 2>&1
+exit /b %errorlevel%
+
+REM ## libscript_verify_signature
+REM Validates cryptographic signatures and Node.js SHASUMS256.txt digests for downloaded artifacts.
 :libscript_verify_signature
 set "_VS_FILE=%~1"
 set "_VS_URL=%~2"
@@ -61,9 +70,9 @@ if "!_VS_FILE!"=="" exit /b 1
 if "!_VS_URL!"=="" exit /b 1
 if not exist "!_VS_FILE!" exit /b 1
 
-echo.!_VS_URL! | findstr /I /C:"nodejs.org/dist/" >nul 2>&1
+call :vs_url_contains "!_VS_URL!" "nodejs.org/dist/"
 if errorlevel 1 exit /b 0
-echo.!_VS_URL! | findstr /I /C:"SHASUMS256.txt" >nul 2>&1
+call :vs_url_contains "!_VS_URL!" "SHASUMS256.txt"
 if not errorlevel 1 exit /b 0
 
 set "_VS_CLEAN_URL=!_VS_URL!"
@@ -82,6 +91,7 @@ if "!_VS_TMP_DIR!"=="" set "_VS_TMP_DIR=!LIBSCRIPT_ROOT_DIR!\tmp"
 if not exist "!_VS_TMP_DIR!" mkdir "!_VS_TMP_DIR!"
 set "_VS_TMP_SUMS=!_VS_TMP_DIR!\libscript_shasums_!RANDOM!_!RANDOM!.txt"
 
+REM wincheck disable=CMD2013
 set "_LIBSCRIPT_IN_VERIFY_SIG=1"
 set "_VS_ST=!STACK!"
 set "STACK="
@@ -114,8 +124,8 @@ if /i not "!_VS_ACTUAL!"=="!_VS_EXPECTED!" (
 )
 exit /b 0
 
-:: ## vs_compute_sha256
-:: Computes lowercase SHA-256 hex digest of %~1 into _VS_ACTUAL using sha256sum, toybox, certutil, or PowerShell.
+REM ## vs_compute_sha256
+REM Computes lowercase SHA-256 hex digest of %~1 into _VS_ACTUAL using sha256sum, toybox, certutil, or PowerShell.
 :vs_compute_sha256
 set "_VCS_F=%~1"
 set "_VS_ACTUAL="

@@ -1,17 +1,17 @@
 @echo off
-:: # synthesize_branding.cmd
-::
-:: ## Overview
-:: Synthesizes Linux package branding, FreeDesktop `.desktop` application entries, SVG icons,
-:: DEP-5 `copyright`, and SPDX license files on Windows build hosts.
-::
-:: ## Usage
-:: call synthesis\linux\synthesize_branding.cmd <PACKAGING_JSON> --output-dir <dir> [--app-id <id>] [--app-title <title>]
+REM # synthesize_branding.cmd
+REM
+REM ## Overview
+REM Synthesizes Linux package branding, FreeDesktop `.desktop` application entries, SVG icons,
+REM DEP-5 `copyright`, and SPDX license files on Windows build hosts.
+REM
+REM ## Usage
+REM call synthesis\linux\synthesize_branding.cmd <PACKAGING_JSON> --output-dir <dir> [--app-id <id>] [--app-title <title>]
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         if "%LIBSCRIPT_DEBUG%"=="1" echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -28,8 +28,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -40,48 +40,67 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!LIBSCRIPT_DEBUG!"=="" set "LIBSCRIPT_DEBUG="
 set "PKG_JSON="
 set "OUT_DIR="
 set "APP_ID_OVR="
 set "APP_TITLE_OVR="
-goto :parse_args
+set "_SHOW_HELP=0"
+call :parse_args %*
+if "!_SHOW_HELP!"=="1" (
+    call :show_help
+    exit /b 0
+)
+call :run_synth
+exit /b !ERRORLEVEL!
 
-:: ## parse_args
-:: Parses CLI options for synthesize_branding.cmd.
+REM ## parse_args
+REM Parses CLI options for synthesize_branding.cmd.
 :parse_args
-if "%~1"=="" goto :run_synth
+if "%~1"=="" exit /b 0
 set "_A=%~1"
-if /i "!_A!"=="--help" goto :show_help
-if /i "!_A!"=="-h" goto :show_help
-if /i "!_A!"=="/?" goto :show_help
-if /i "!_A!"=="--output-dir" ( set "OUT_DIR=%~2" & shift & shift & goto :parse_args )
-if /i "!_A!"=="--out-dir" ( set "OUT_DIR=%~2" & shift & shift & goto :parse_args )
-if /i "!_A:~0,13!"=="--output-dir=" ( set "OUT_DIR=!_A:~13!" & shift & goto :parse_args )
-if /i "!_A:~0,10!"=="--out-dir=" ( set "OUT_DIR=!_A:~10!" & shift & goto :parse_args )
-if /i "!_A!"=="--app-id" ( set "APP_ID_OVR=%~2" & shift & shift & goto :parse_args )
-if /i "!_A!"=="--app-title" ( set "APP_TITLE_OVR=%~2" & shift & shift & goto :parse_args )
-if "!PKG_JSON!"=="" set "PKG_JSON=%~1"
+set "_N=%~2"
+set "_SHIFT=1"
+call :parse_one_arg
+if "!_SHOW_HELP!"=="1" exit /b 0
 shift
+if "!_SHIFT!"=="2" shift
 goto :parse_args
 
-:: ## show_help
-:: Prints usage instructions for synthesize_branding.cmd.
+REM ## parse_one_arg
+REM Evaluates a single CLI token (_A and optional _N) for synthesize_branding.cmd.
+:parse_one_arg
+if not defined _A exit /b 0
+if /i "!_A!"=="--help" ( set "_SHOW_HELP=1" & exit /b 0 )
+if /i "!_A!"=="-h" ( set "_SHOW_HELP=1" & exit /b 0 )
+if /i "!_A!"=="/?" ( set "_SHOW_HELP=1" & exit /b 0 )
+if /i "!_A!"=="--output-dir" ( set "OUT_DIR=!_N!" & set "_SHIFT=2" & exit /b 0 )
+if /i "!_A!"=="--out-dir" ( set "OUT_DIR=!_N!" & set "_SHIFT=2" & exit /b 0 )
+if /i "!_A:~0,13!"=="--output-dir=" ( set "OUT_DIR=!_A:~13!" & exit /b 0 )
+if /i "!_A:~0,10!"=="--out-dir=" ( set "OUT_DIR=!_A:~10!" & exit /b 0 )
+if /i "!_A!"=="--app-id" ( set "APP_ID_OVR=!_N!" & set "_SHIFT=2" & exit /b 0 )
+if /i "!_A!"=="--app-title" ( set "APP_TITLE_OVR=!_N!" & set "_SHIFT=2" & exit /b 0 )
+if "!PKG_JSON!"=="" set "PKG_JSON=!_A!"
+exit /b 0
+
+REM ## show_help
+REM Prints usage instructions for synthesize_branding.cmd.
 :show_help
 echo Usage: %~nx0 ^<PACKAGING_JSON^> --output-dir ^<dir^> [--app-id ^<id^>] [--app-title ^<title^>]
 exit /b 0
 
-:: ## run_synth
-:: Harvests licenses and writes FreeDesktop .desktop and SVG assets.
+REM ## run_synth
+REM Harvests licenses and writes FreeDesktop .desktop and SVG assets.
 :run_synth
 if "!PKG_JSON!"=="" ( echo [ERROR] PACKAGING_JSON is required. 1>&2 & exit /b 1 )
 if exist "!PKG_JSON!\packaging.json" set "PKG_JSON=!PKG_JSON!\packaging.json"

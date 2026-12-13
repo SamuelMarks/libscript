@@ -1,16 +1,16 @@
 @echo off
-:: # LibScript Package Manager Module (Windows Batch)
-:: ## Overview
-:: This module abstracts package management and downloading operations.
-:: ## Usage
-:: ```batch call "!LIBSCRIPT_ROOT_DIR!\\engine\\common\\pkg_mgr.cmd" :libscript_download <url> <dest> ```
+REM # LibScript Package Manager Module (Windows Batch)
+REM ## Overview
+REM This module abstracts package management and downloading operations.
+REM ## Usage
+REM ```batch call "!LIBSCRIPT_ROOT_DIR!\\engine\\common\\pkg_mgr.cmd" :libscript_download <url> <dest> ```
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         if "%LIBSCRIPT_DEBUG%"=="1" echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -27,8 +27,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -39,34 +39,79 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!DOWNLOAD_DIR!"=="" set "DOWNLOAD_DIR="
+if "!FORCE_REINSTALL!"=="" set "FORCE_REINSTALL="
+if "!GITHUB_TOKEN!"=="" set "GITHUB_TOKEN="
+if "!GH_TOKEN!"=="" set "GH_TOKEN="
+if "!IS_MSDOS!"=="" set "IS_MSDOS="
+if "!IS_REACTOS!"=="" set "IS_REACTOS="
+if "!LIBSCRIPT_ARIA2_EXPORT_FILE!"=="" set "LIBSCRIPT_ARIA2_EXPORT_FILE="
+if "!LIBSCRIPT_CACHE_DIR!"=="" set "LIBSCRIPT_CACHE_DIR="
+if "!LIBSCRIPT_CHECKSUM_DB!"=="" set "LIBSCRIPT_CHECKSUM_DB="
+if "!LIBSCRIPT_DEBUG!"=="" set "LIBSCRIPT_DEBUG="
+if "!LIBSCRIPT_DEFAULT_INSTALL_METHOD!"=="" set "LIBSCRIPT_DEFAULT_INSTALL_METHOD="
+if "!LIBSCRIPT_DISABLE_CHECKSUM_TXT_UPDATE!"=="" set "LIBSCRIPT_DISABLE_CHECKSUM_TXT_UPDATE="
+if "!LIBSCRIPT_DOWNLOAD_AUTH_HEADER!"=="" set "LIBSCRIPT_DOWNLOAD_AUTH_HEADER="
+if "!LIBSCRIPT_DOWNLOAD_RETRIES!"=="" set "LIBSCRIPT_DOWNLOAD_RETRIES="
+if "!LIBSCRIPT_DOWNLOAD_RETRY_DELAY!"=="" set "LIBSCRIPT_DOWNLOAD_RETRY_DELAY="
+if "!LIBSCRIPT_DRY_RUN_PKG_MGR!"=="" set "LIBSCRIPT_DRY_RUN_PKG_MGR="
+if "!LIBSCRIPT_FORCE_OFFLINE!"=="" set "LIBSCRIPT_FORCE_OFFLINE="
+if "!LIBSCRIPT_FORCE_SYSTEM_PKG_MGR!"=="" set "LIBSCRIPT_FORCE_SYSTEM_PKG_MGR="
+if "!LIBSCRIPT_GITHUB_API_BASE!"=="" set "LIBSCRIPT_GITHUB_API_BASE="
+if "!LIBSCRIPT_GLOBAL_INSTALL_METHOD!"=="" set "LIBSCRIPT_GLOBAL_INSTALL_METHOD="
+if "!LIBSCRIPT_HOME!"=="" set "LIBSCRIPT_HOME="
+if "!LIBSCRIPT_IMAGE_BUILD!"=="" set "LIBSCRIPT_IMAGE_BUILD="
+if "!LIBSCRIPT_MOCK_PREEXISTING_INSTALLED!"=="" set "LIBSCRIPT_MOCK_PREEXISTING_INSTALLED="
+if "!LIBSCRIPT_NEVER_REFRESH_CHECKSUM_DB!"=="" set "LIBSCRIPT_NEVER_REFRESH_CHECKSUM_DB="
+if "!LIBSCRIPT_OFFLINE!"=="" set "LIBSCRIPT_OFFLINE="
+if "!LIBSCRIPT_PKG_MGR!"=="" set "LIBSCRIPT_PKG_MGR="
+if "!LIBSCRIPT_SKIP_SYSTEM_DEPS!"=="" set "LIBSCRIPT_SKIP_SYSTEM_DEPS="
+if "!LIBSCRIPT_TARGET_SYSROOT!"=="" set "LIBSCRIPT_TARGET_SYSROOT="
+if "!LIBSCRIPT_WINGET_CACHE!"=="" set "LIBSCRIPT_WINGET_CACHE="
+if "!TARGET_OS!"=="" set "TARGET_OS="
+if "!MAPPED_PKG!"=="" set "MAPPED_PKG="
+if "!PACKAGE_NAME!"=="" set "PACKAGE_NAME="
+if "!FREEBSD_USR_BIN_APPLET!"=="" set "FREEBSD_USR_BIN_APPLET="
+if "!_LS_ACTIVE_COMP_DEPS!"=="" set "_LS_ACTIVE_COMP_DEPS="
+if "!_LIBSCRIPT_IN_VERIFY_SIG!"=="" set "_LIBSCRIPT_IN_VERIFY_SIG="
+if "!_LS_BOOTSTRAP_CURL!"=="" set "_LS_BOOTSTRAP_CURL="
+if "!_LS_BOOTSTRAP_TOYBOX!"=="" set "_LS_BOOTSTRAP_TOYBOX="
+if "!_LS_BOOTSTRAP_7ZIP!"=="" set "_LS_BOOTSTRAP_7ZIP="
+set "_LS_TMP=%TEMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=%TMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=!LIBSCRIPT_ROOT_DIR!\tests_tmp"
 
-:: Source logging
+REM Source logging
 set "LOG_CMD=!LIBSCRIPT_ROOT_DIR!\engine\common\log.cmd"
 set "MAPPER_CMD=!LIBSCRIPT_ROOT_DIR!\engine\common\pkg_mapper.cmd"
 
-if not "%~1"=="" (
-    set "_pm_sub=%~1"
-    if "!_pm_sub:~0,1!"==":" (
-        shift
-        goto !_pm_sub!
-    )
-)
-goto :eof
+if "%~1"=="" exit /b 0
+set "_pm_sub=%~1"
+if not "!_pm_sub:~0,1!"==":" exit /b 0
+shift
+goto !_pm_sub!
 
-:: ## libscript_resolve_install_method
-:: Resolves the installation method for a component on Windows, supporting pkg_mgr:<pm>, from-source, libscript_native, and system.
+REM ## _pm_str_contains
+REM Returns 0 if string (%~1) contains literal substring (%~2) case-insensitively.
+:_pm_str_contains
+echo "%~1" | findstr /I /C:"%~2" >nul 2>&1
+exit /b !errorlevel!
+
+REM ## libscript_resolve_install_method
+REM Resolves the installation method for a component on Windows, supporting pkg_mgr:<pm>, from-source, libscript_native, and system.
 :libscript_resolve_install_method
 set "_comp_up=%~1"
+REM wincheck disable=CMD2012
 set "_req=!%_comp_up%_INSTALL_METHOD!"
 if "!_req!"=="" set "_req=%LIBSCRIPT_DEFAULT_INSTALL_METHOD%"
 if "!_req!"=="" set "_req=%LIBSCRIPT_GLOBAL_INSTALL_METHOD%"
@@ -77,15 +122,17 @@ if "!_req:~0,8!"=="pkg_mgr:" (
 if /i not "!_req!"=="libscript_native" if /i not "!_req!"=="system" if /i not "!_req!"=="from-source" (
     set "_req=system"
 )
-endlocal & set "LIBSCRIPT_PKG_MGR=%LIBSCRIPT_PKG_MGR%" & set "RESOLVED_INSTALL_METHOD=%_req%"
-exit /b 0
+goto :_pm_export_install_method
 
-:: ## detect_pkg_mgr
-:: Detects or honors an explicitly requested Windows/ReactOS package manager (rapps, winget, choco, scoop, vcpkg, conan).
+REM ## detect_pkg_mgr
+REM Detects or honors an explicitly requested Windows/ReactOS package manager (rapps, winget, choco, scoop, vcpkg, conan).
 :detect_pkg_mgr
 set "_comp_up=%~1"
 set "_req_pm="
-if not "!_comp_up!"=="" set "_req_pm=!%_comp_up%_PKG_MGR!"
+if not "!_comp_up!"=="" (
+    REM wincheck disable=CMD2012
+    set "_req_pm=!%_comp_up%_PKG_MGR!"
+)
 if "!_req_pm!"=="" if defined LIBSCRIPT_PKG_MGR set "_req_pm=%LIBSCRIPT_PKG_MGR%"
 if /i "!_req_pm!"=="chocolatey" set "_req_pm=choco"
 if /i "!_req_pm!"=="libscript_native" set "_req_pm=libscript"
@@ -128,8 +175,8 @@ if "!errorlevel!" equ "0" (
 set "PKG_MGR=libscript"
 exit /b 0
 
-:: ## libscript_depends_via
-:: Installs one or more packages explicitly using a specified Windows package manager name.
+REM ## libscript_depends_via
+REM Installs one or more packages explicitly using a specified Windows package manager name.
 :libscript_depends_via
 set "_via_pm=%~1"
 shift
@@ -141,21 +188,21 @@ set "_rc=!errorlevel!"
 set "LIBSCRIPT_PKG_MGR=%_saved_pm%"
 exit /b !_rc!
 
-:: ## depends
-:: Shorthand alias for libscript_depends resolving system or component-level dependencies.
+REM ## depends
+REM Shorthand alias for libscript_depends resolving system or component-level dependencies.
 :depends
 goto :libscript_depends
 
-:: ## libscript_depends
-:: Resolves and installs system or component-level dependencies on Windows and MS-DOS.
+REM ## libscript_depends
+REM Resolves and installs system or component-level dependencies on Windows and MS-DOS.
 :libscript_depends
 if "%LIBSCRIPT_SKIP_SYSTEM_DEPS%"=="1" exit /b 0
 if defined LIBSCRIPT_PKG_MGR call :detect_pkg_mgr
 if not defined PKG_MGR call :detect_pkg_mgr
 goto :depends_loop
 
-:: ## is_installed
-:: Checks whether a mapped package is already installed under the active Windows package manager.
+REM ## is_installed
+REM Checks whether a mapped package is already installed under the active Windows package manager.
 :is_installed
 set "_chk_pkg=%~1"
 if /i "!PKG_MGR!"=="libscript" (
@@ -170,15 +217,15 @@ if /i "!PKG_MGR!"=="winget" (
     exit /b !errorlevel!
 )
 if /i "!PKG_MGR!"=="choco" (
-    choco list --local-only "!_chk_pkg!" 2>nul | findstr /I /B /C:"!_chk_pkg! " >nul 2>&1
+    choco list --local-only "%~1" 2>nul | findstr /I /B /C:"%~1 " >nul 2>&1
     exit /b !errorlevel!
 )
 if /i "!PKG_MGR!"=="scoop" (
-    scoop list "!_chk_pkg!" 2>nul | findstr /I /C:"!_chk_pkg!" >nul 2>&1
+    scoop list "%~1" 2>nul | findstr /I /C:"%~1" >nul 2>&1
     exit /b !errorlevel!
 )
 if /i "!PKG_MGR!"=="vcpkg" (
-    vcpkg list 2>nul | findstr /I /B /C:"!_chk_pkg!:" >nul 2>&1
+    vcpkg list 2>nul | findstr /I /B /C:"%~1:" >nul 2>&1
     exit /b !errorlevel!
 )
 if /i "!PKG_MGR!"=="rapps" (
@@ -190,17 +237,24 @@ if /i "!PKG_MGR!"=="rapps" (
 )
 exit /b 1
 
-:: ## depends_loop
-:: Iterates over requested package arguments, mapping and installing each dependency.
+REM ## depends_loop
+REM Iterates over requested package arguments, mapping and installing each dependency.
 :depends_loop
 if "%~1"=="" exit /b 0
+call :_install_one_dep "%~1"
+if errorlevel 1 exit /b !errorlevel!
+shift
+goto :depends_loop
+
+REM ## _install_one_dep
+REM Resolves, checks idempotency, and installs a single requested package dependency (%~1).
+:_install_one_dep
 set "_generic_pkg=%~1"
 if "%LIBSCRIPT_IMAGE_BUILD%"=="1" if defined LIBSCRIPT_TARGET_SYSROOT (
     echo [INFO] [SYSROOT] Recording package dependency '!_generic_pkg!' for offline sysroot !LIBSCRIPT_TARGET_SYSROOT!
     if not exist "!LIBSCRIPT_TARGET_SYSROOT!\var\lib\libscript" mkdir "!LIBSCRIPT_TARGET_SYSROOT!\var\lib\libscript"
     echo.!_generic_pkg!>> "!LIBSCRIPT_TARGET_SYSROOT!\var\lib\libscript\sysroot_deps.list"
-    shift
-    goto :depends_loop
+    exit /b 0
 )
 call :is_native_win_dos_port "!_generic_pkg!"
 set "_is_native_port=!errorlevel!"
@@ -217,21 +271,18 @@ if "!_is_native_port!"=="0" (
 if "!_route_comp_pm!"=="1" (
     call :libscript_install_component_dep "!_generic_pkg!"
     if "!errorlevel!" neq "0" exit /b 1
-    shift
-    goto :depends_loop
+    exit /b 0
 )
 call "%MAPPER_CMD%" :map_package "!_generic_pkg!"
 if "!MAPPED_PKG!"=="" set "MAPPED_PKG=!_generic_pkg!"
 if "%LIBSCRIPT_DRY_RUN_PKG_MGR%"=="1" (
     echo [INFO] [DRY-RUN] ^(!PKG_MGR!^) install !MAPPED_PKG!
-    shift
-    goto :depends_loop
+    exit /b 0
 )
 call :is_installed "!MAPPED_PKG!"
 if "!errorlevel!" equ "0" (
     call "!LOG_CMD!" :log_info "[REUSE] Package '!MAPPED_PKG!' is already installed via !PKG_MGR!."
-    shift
-    goto :depends_loop
+    exit /b 0
 )
 set "_inst_rc=1"
 if /i "!PKG_MGR!"=="winget" (
@@ -279,7 +330,7 @@ if /i "!PKG_MGR!"=="winget" (
     vcpkg install "!MAPPED_PKG!"
     set "_inst_rc=!errorlevel!"
 ) else if /i "!PKG_MGR!"=="conan" (
-    conan install --requires="!MAPPED_PKG!" --build=missing
+    conan install --requires="!MAPPED_PKG!" "--build=missing"
     set "_inst_rc=!errorlevel!"
 ) else if /i "!PKG_MGR!"=="rapps" (
     call :install_via_rapps "!MAPPED_PKG!"
@@ -293,11 +344,10 @@ if /i "!PKG_MGR!"=="winget" (
     )
 )
 if "!_inst_rc!" neq "0" exit /b !_inst_rc!
-shift
-goto :depends_loop
+exit /b 0
 
-:: ## is_native_win_dos_port
-:: Returns 0 if a requested dependency is backed by a dedicated Windows/MS-DOS native component-level package manager.
+REM ## is_native_win_dos_port
+REM Returns 0 if a requested dependency is backed by a dedicated Windows/MS-DOS native component-level package manager.
 :is_native_win_dos_port
 set "_native_pkg=%~1"
 for %%P in (jq jq-windows gawk gawk-windows awk busybox busybox-windows toybox toybox-windows dash dash-windows sh freebsd-usr-bin freebsd-usr-bin-windows sed grep cut tr sort uniq wc head tail xargs find cmp diff patch bmake bsdtar bsdunzip curl 7zip 7za 7z sha256sum file win-cmd-rs wincmd wincheck) do (
@@ -305,8 +355,8 @@ for %%P in (jq jq-windows gawk gawk-windows awk busybox busybox-windows toybox t
 )
 exit /b 1
 
-:: ## libscript_install_component_dep
-:: Installs a dependency via its LibScript component-level package manager on Windows or MS-DOS and updates PATH.
+REM ## libscript_install_component_dep
+REM Installs a dependency via its LibScript component-level package manager on Windows or MS-DOS and updates PATH.
 :libscript_install_component_dep
 set "_lic_req=%~1"
 set "_lic_saved_pm=!PKG_MGR!"
@@ -342,7 +392,7 @@ if /i "!_lic_req!"=="file" set "_lic_bin_chk=toybox"
 if not "%FORCE_REINSTALL%"=="1" (
     for %%V in (default latest) do (
         if exist "!_lic_home!\!_lic_comp!\%%V\bin\!_lic_bin_chk!.exe" (
-            echo ";!PATH!;" | findstr /I /C:";!_lic_home!\!_lic_comp!\%%V\bin;" >nul 2>&1
+            call :_pm_str_contains ";!PATH!;" ";!_lic_home!\!_lic_comp!\%%V\bin;"
             if errorlevel 1 set "PATH=!_lic_home!\!_lic_comp!\%%V\bin;!PATH!"
             exit /b 0
         )
@@ -356,7 +406,7 @@ for /d %%C in ("!LIBSCRIPT_ROOT_DIR!\_lib\*") do (
     )
 )
 if "!_lic_setup!"=="" (
-    call "!LOG_CMD!" :log_warn "No component-level package manager found for '!_lic_comp!' ^(requested: '!_lic_req!'^)"
+    call "!LOG_CMD!" :log_warn "No component-level package manager found for '!_lic_comp!' (requested: '!_lic_req!')"
     exit /b 1
 )
 
@@ -366,7 +416,7 @@ if "%LIBSCRIPT_DRY_RUN_PKG_MGR%"=="1" (
 )
 
 if defined _LS_ACTIVE_COMP_DEPS (
-    echo "!_LS_ACTIVE_COMP_DEPS!" | findstr /I /C:":!_lic_comp!:" >nul 2>&1
+    call :_pm_str_contains "!_LS_ACTIVE_COMP_DEPS!" ":!_lic_comp!:"
     if not errorlevel 1 exit /b 1
 )
 
@@ -377,16 +427,26 @@ set "_lic_saved_app=%FREEBSD_USR_BIN_APPLET%"
 set "_lic_saved_pkg=%PACKAGE_NAME%"
 set "PACKAGE_NAME=!_lic_comp!"
 set "LIBSCRIPT_DEFAULT_INSTALL_METHOD=libscript_native"
+REM wincheck disable=CMD2013
 set "JQ_INSTALL_METHOD=libscript_native"
+REM wincheck disable=CMD2013
 set "GAWK_INSTALL_METHOD=libscript_native"
+REM wincheck disable=CMD2013
 set "BUSYBOX_INSTALL_METHOD=libscript_native"
+REM wincheck disable=CMD2013
 set "TOYBOX_INSTALL_METHOD=libscript_native"
+REM wincheck disable=CMD2013
 set "DASH_INSTALL_METHOD=libscript_native"
+REM wincheck disable=CMD2013
 set "CURL_INSTALL_METHOD=libscript_native"
+REM wincheck disable=CMD2013
 set "7ZIP_INSTALL_METHOD=libscript_native"
+REM wincheck disable=CMD2013
 set "FREEBSD_USR_BIN_INSTALL_METHOD=libscript_native"
+REM wincheck disable=CMD2013
 set "WIN_CMD_RS_INSTALL_METHOD=libscript_native"
 if not "!_lic_applet!"=="" set "FREEBSD_USR_BIN_APPLET=!_lic_applet!"
+REM wincheck disable=CMD2013
 set "ACTION=install"
 set "STACK="
 call "!_lic_setup!"
@@ -399,16 +459,16 @@ if "!_lic_rc!" neq "0" exit /b !_lic_rc!
 
 for %%V in (default latest) do (
     if exist "!_lic_home!\!_lic_comp!\%%V\bin" (
-        echo ";!PATH!;" | findstr /I /C:";!_lic_home!\!_lic_comp!\%%V\bin;" >nul 2>&1
+        call :_pm_str_contains ";!PATH!;" ";!_lic_home!\!_lic_comp!\%%V\bin;"
         if errorlevel 1 set "PATH=!_lic_home!\!_lic_comp!\%%V\bin;!PATH!"
         exit /b 0
     )
 )
 exit /b 0
 
-:: Unified Caching Downloader (Windows)
-:: ## libscript_download
-:: Downloads a remote artifact with offline cache resolution and SHA-256 checksum verification.
+REM Unified Caching Downloader (Windows)
+REM ## libscript_download
+REM Downloads a remote artifact with offline cache resolution and SHA-256 checksum verification.
 :libscript_download
 set "url=%~1"
 set "dest=%~2"
@@ -418,24 +478,19 @@ if "!auth_header!"=="" if defined LIBSCRIPT_DOWNLOAD_AUTH_HEADER set "auth_heade
 
 if "!dest!"=="" for %%F in ("!url!") do set "dest=%%~nxF"
 
-:: 1. Checksum Resolution
+REM 1. Checksum Resolution
 set "checksum_db=%LIBSCRIPT_CHECKSUM_DB%"
 if "!checksum_db!"=="" set "checksum_db=!LIBSCRIPT_ROOT_DIR!\_lib\checksums.txt"
 set "expected_checksum=!provided_checksum!"
 if "!expected_checksum!"=="" (
         if exist "!checksum_db!" (
                 for /f "tokens=2" %%i in ('findstr /L /C:"!url!" "!checksum_db!" 2^>nul') do (
-                        set "expected_checksum=%%i"
-                        goto :found_checksum
+                        if "!expected_checksum!"=="" set "expected_checksum=%%i"
                 )
         )
 )
-:: wincheck disable=CMD3005
-:: ## found_checksum
-:: Verifies the downloaded file SHA-256 digest against the expected checksum.
-:found_checksum
 
-:: 2. Aria2 Export Mode
+REM 2. Aria2 Export Mode
 if defined LIBSCRIPT_ARIA2_EXPORT_FILE (
         set "skip_export="
         if exist "!LIBSCRIPT_ARIA2_EXPORT_FILE!" (
@@ -450,7 +505,7 @@ if defined LIBSCRIPT_ARIA2_EXPORT_FILE (
         exit /b 0
 )
 
-:: 3. Cache Path Resolution
+REM 3. Cache Path Resolution
 set "cache_dir=%LIBSCRIPT_CACHE_DIR%"
 if "!cache_dir!"=="" set "cache_dir=!LIBSCRIPT_ROOT_DIR!\cache\downloads"
 
@@ -469,7 +524,7 @@ if not exist "!dl_dir!" mkdir "!dl_dir!"
 for %%F in ("!url!") do set "filename=%%~nxF"
 set "cache_file=!dl_dir!\!filename!"
 
-:: 4. Cache Check & Download
+REM 4. Cache Check & Download
 set "download_needed=1"
 if exist "!cache_file!" (
         for %%A in ("!cache_file!") do set "_cf_size=%%~zA"
@@ -602,7 +657,7 @@ if "!download_needed!"=="1" (
         )
 )
 
-:: 5. Checksum Validation
+REM 5. Checksum Validation
 if not "!expected_checksum!"=="" (
         if /i not "!expected_checksum!"=="SKIP" (
                 set "clean_expected=!expected_checksum:sha-256=!"
@@ -628,7 +683,7 @@ if not "!expected_checksum!"=="" (
         )
 )
 
-:: Signature Verification (guarded against recursive .sig/.asc/SHASUMS256.txt verification)
+REM Signature Verification (guarded against recursive .sig/.asc/SHASUMS256.txt verification)
 if not "%_LIBSCRIPT_IN_VERIFY_SIG%"=="1" (
         if exist "!LIBSCRIPT_ROOT_DIR!\engine\common\verify_signature.cmd" (
                 set "_LIBSCRIPT_IN_VERIFY_SIG=1"
@@ -646,7 +701,7 @@ if not "%_LIBSCRIPT_IN_VERIFY_SIG%"=="1" (
         )
 )
 
-:: 6. Final Placement
+REM 6. Final Placement
 if not "!dest!"=="" (
         if /i not "!dest!"=="!cache_file!" (
                 for %%D in ("!dest!") do if not exist "%%~dpD" mkdir "%%~dpD"
@@ -670,8 +725,8 @@ if not "!dest!"=="" (
 )
 exit /b 0
 
-:: ## resolve_pkg_mgr_curl
-:: Resolves curl.exe from PATH, LIBSCRIPT_HOME, ReactOS bootstrap bin, or _lib/utilities/curl component bootstrap.
+REM ## resolve_pkg_mgr_curl
+REM Resolves curl.exe from PATH, LIBSCRIPT_HOME, ReactOS bootstrap bin, or _lib/utilities/curl component bootstrap.
 :resolve_pkg_mgr_curl
 set "_curl_bin="
 where curl >nul 2>&1
@@ -708,8 +763,8 @@ if not "%_LS_BOOTSTRAP_CURL%"=="1" (
 )
 exit /b 1
 
-:: ## compute_sha256
-:: Computes the lowercase SHA-256 hex digest of a file into actual_checksum using sha256sum, toybox, certutil, or PowerShell.
+REM ## compute_sha256
+REM Computes the lowercase SHA-256 hex digest of a file into actual_checksum using sha256sum, toybox, certutil, or PowerShell.
 :compute_sha256
 set "_cs_file=%~1"
 set "actual_checksum="
@@ -756,8 +811,8 @@ if "!actual_checksum!"=="" (
 )
 exit /b 0
 
-:: ## install_via_rapps
-:: Installs a package on ReactOS using pre-fetched offline cache installers or rapps.exe /install.
+REM ## install_via_rapps
+REM Installs a package on ReactOS using pre-fetched offline cache installers or rapps.exe /install.
 :install_via_rapps
 set "_rp_id=%~1"
 if "!_rp_id!"=="" exit /b 1
@@ -768,7 +823,7 @@ set "_rp_cache=!_ros_sd!\libscript\cache\!_rp_sub!"
 set "_rp_stamps=!_ros_sd!\libscript\stamps"
 if not exist "!_rp_stamps!" mkdir "!_rp_stamps!"
 if exist "!_rp_cache!\!_rp_id!.msi" (
-    msiexec.exe /i "!_rp_cache!\!_rp_id!.msi" /qn AGREE_ALL_LICENSES=1
+    msiexec.exe /i "!_rp_cache!\!_rp_id!.msi" /qn "AGREE_ALL_LICENSES=1"
     if "!errorlevel!" equ "0" (
         echo installed> "!_rp_stamps!\rapps_!_rp_id!.stamp"
         exit /b 0
@@ -801,8 +856,8 @@ if exist "!LIBSCRIPT_ROOT_DIR!\_lib\package-managers\!_rp_sub!\cli.cmd" (
 )
 exit /b 1
 
-:: ## libscript_extract_archive
-:: Extracts .zip, .7z, .tar.gz, .tgz, or .tar.xz archives using 7za/7z (_lib/utilities/7zip), tar, unzip, or PowerShell fallback.
+REM ## libscript_extract_archive
+REM Extracts .zip, .7z, .tar.gz, .tgz, or .tar.xz archives using 7za/7z (_lib/utilities/7zip), tar, unzip, or PowerShell fallback.
 :libscript_extract_archive
 set "_lea_arc=%~1"
 set "_lea_dest=%~2"
@@ -861,21 +916,21 @@ if "!errorlevel!" equ "0" (
 call "!LOG_CMD!" :log_error "No archive extractor (7za, tar, unzip, or powershell) found to unpack !_lea_arc!"
 exit /b 1
 
-:: ## libscript_fetch
-:: Delegates artifact retrieval to libscript_download.
+REM ## libscript_fetch
+REM Delegates artifact retrieval to libscript_download.
 :libscript_fetch
 call :libscript_download %*
 exit /b %errorlevel%
 
-:: ## resolve_gh_token
-:: Resolves GITHUB_TOKEN or GH_TOKEN into _pm_gh_tok when defined.
+REM ## resolve_gh_token
+REM Resolves GITHUB_TOKEN or GH_TOKEN into _pm_gh_tok when defined.
 :resolve_gh_token
 set "_pm_gh_tok=%GITHUB_TOKEN%"
 if "!_pm_gh_tok!"=="" set "_pm_gh_tok=%GH_TOKEN%"
 exit /b 0
 
-:: ## curl_download_with_retry
-:: Executes curl with -fL HTTP failure gating and bounded transient retry/backoff.
+REM ## curl_download_with_retry
+REM Executes curl with -fL HTTP failure gating and bounded transient retry/backoff.
 :curl_download_with_retry
 set "_cdr_max=%LIBSCRIPT_DOWNLOAD_RETRIES%"
 if "!_cdr_max!"=="" set "_cdr_max=3"
@@ -883,8 +938,8 @@ if /i "!url:~0,7!"=="file://" set "_cdr_max=1"
 set "_cdr_try=1"
 goto :curl_retry_loop
 
-:: ## curl_retry_loop
-:: Performs an individual curl download attempt and checks for non-empty output.
+REM ## curl_retry_loop
+REM Performs an individual curl download attempt and checks for non-empty output.
 :curl_retry_loop
 if exist "!cache_file!" del /f /q "!cache_file!" >nul 2>&1
 if not "!auth_header!"=="" (
@@ -902,18 +957,21 @@ if "!errorlevel!" equ "0" (
         )
     )
 )
-set /a "_cdr_rem=_cdr_max - _cdr_try"
+set /a "_cdr_rem=!_cdr_max! - !_cdr_try!"
 if "!_cdr_rem!"=="0" exit /b 1
 if "!_cdr_rem:~0,1!"=="-" exit /b 1
 if not "%LIBSCRIPT_DOWNLOAD_RETRY_DELAY%"=="0" ping -n 3 127.0.0.1 >nul 2>&1
 set /a "_cdr_try+=1"
 goto :curl_retry_loop
 
-:: ## download_github_authenticated
-:: Rescues GitHub release asset and archive downloads via gh CLI, GitHub REST API, or codeload.github.com.
+REM ## download_github_authenticated
+REM Rescues GitHub release asset and archive downloads via gh CLI, GitHub REST API, or codeload.github.com.
 :download_github_authenticated
 call :resolve_gh_token
 set "_gda_rest=!url:~19!"
+set "_gda_owner="
+set "_gda_repo="
+set "_gda_tail="
 for /f "tokens=1,2* delims=/" %%A in ("!_gda_rest!") do (
     set "_gda_owner=%%A"
     set "_gda_repo=%%B"
@@ -921,6 +979,7 @@ for /f "tokens=1,2* delims=/" %%A in ("!_gda_rest!") do (
 )
 if "!_gda_owner!"=="" exit /b 1
 if "!_gda_repo!"=="" exit /b 1
+if not defined _gda_tail exit /b 1
 if /i "!_gda_tail:~0,18!"=="releases/download/" (
     set "_gda_rel_tail=!_gda_tail:~18!"
     for /f "tokens=1* delims=/" %%T in ("!_gda_rel_tail!") do (
@@ -942,8 +1001,8 @@ if /i "!_gda_tail:~0,8!"=="archive/" (
 )
 exit /b 1
 
-:: ## download_github_release_asset
-:: Downloads a GitHub release asset using gh release download or authenticated api.github.com REST endpoint.
+REM ## download_github_release_asset
+REM Downloads a GitHub release asset using gh release download or authenticated api.github.com REST endpoint.
 :download_github_release_asset
 where gh >nul 2>&1
 if "!errorlevel!" equ "0" (
@@ -987,8 +1046,9 @@ if "!_gda_jq!"=="" (
     if "!_gda_jq!"=="" if exist "!_gda_home!\jq\default\bin\jq.exe" set "_gda_jq=!_gda_home!\jq\default\bin\jq.exe"
 )
 if "!_gda_jq!"=="" exit /b 1
-set "_gda_json=%TEMP%\ls_gh_rel_!RANDOM!_!RANDOM!.json"
-set "_gda_url_out=%TEMP%\ls_gh_url_!RANDOM!_!RANDOM!.txt"
+if not exist "!_LS_TMP!" mkdir "!_LS_TMP!"
+set "_gda_json=!_LS_TMP!\ls_gh_rel_!RANDOM!_!RANDOM!.json"
+set "_gda_url_out=!_LS_TMP!\ls_gh_url_!RANDOM!_!RANDOM!.txt"
 "!_curl_bin!" -fsSL -A "libscript/1.0" -H "Accept: application/vnd.github+json" -H "Authorization: Bearer !_pm_gh_tok!" "!_gda_api_base!/repos/!_gda_owner!/!_gda_repo!/releases/tags/!_gda_tag!" -o "!_gda_json!" 2>nul
 set "_gda_asset_api="
 if exist "!_gda_json!" (
@@ -1014,11 +1074,12 @@ if "!errorlevel!" equ "0" (
 )
 exit /b 1
 
-:: ## download_github_codeload_archive
-:: Downloads a GitHub tag/branch archive directly from codeload.github.com to bypass github.com web 403 limits.
+REM ## download_github_codeload_archive
+REM Downloads a GitHub tag/branch archive directly from codeload.github.com to bypass github.com web 403 limits.
 :download_github_codeload_archive
 if "!_curl_bin!"=="" call :resolve_pkg_mgr_curl
 if "!_curl_bin!"=="" exit /b 1
+if not defined _gda_arch exit /b 1
 set "_gda_cl_url="
 if /i "!_gda_arch:~-7!"==".tar.gz" (
     set "_gda_ref=!_gda_arch:~0,-7!"
@@ -1057,8 +1118,8 @@ if "!errorlevel!" equ "0" (
 )
 exit /b 1
 
-:: ## libscript_fetch_stdout
-:: Fetches the contents of a URL to stdout via curl (_lib/utilities/curl) before falling back to libscript_download.
+REM ## libscript_fetch_stdout
+REM Fetches the contents of a URL to stdout via curl (_lib/utilities/curl) before falling back to libscript_download.
 :libscript_fetch_stdout
 set "_lfs_url=%~1"
 if "!_lfs_url!"=="" exit /b 1
@@ -1080,7 +1141,8 @@ if not "!_curl_bin!"=="" (
     "!_curl_bin!" -fsSL -A "libscript/1.0" "!_lfs_url!" 2>nul
     exit /b !errorlevel!
 )
-set "_lfs_tmp=%TEMP%\libscript_fetch_%RANDOM%.tmp"
+if not exist "!_LS_TMP!" mkdir "!_LS_TMP!"
+set "_lfs_tmp=!_LS_TMP!\libscript_fetch_!RANDOM!_!RANDOM!.tmp"
 call :libscript_download "!_lfs_url!" "!_lfs_tmp!" "SKIP" >nul 2>&1
 if exist "!_lfs_tmp!" (
     type "!_lfs_tmp!"
@@ -1089,8 +1151,8 @@ if exist "!_lfs_tmp!" (
 )
 exit /b 1
 
-:: ## libscript_resolve_github_tag
-:: Resolves the latest release tag_name from a GitHub API releases/latest URL via curl + jq without PowerShell.
+REM ## libscript_resolve_github_tag
+REM Resolves the latest release tag_name from a GitHub API releases/latest URL via curl + jq without PowerShell.
 :libscript_resolve_github_tag
 set "_lrgt_url=%~1"
 if "!_lrgt_url!"=="" exit /b 1
@@ -1108,8 +1170,9 @@ if "!_lrgt_jq!"=="" (
 )
 if not "!_curl_bin!"=="" (
     if not "!_lrgt_jq!"=="" (
-        set "_lrgt_tmp=%TEMP%\ls_gh_tag_!RANDOM!_!RANDOM!.json"
-        set "_lrgt_out=%TEMP%\ls_gh_tag_!RANDOM!_!RANDOM!.out"
+        if not exist "!_LS_TMP!" mkdir "!_LS_TMP!"
+        set "_lrgt_tmp=!_LS_TMP!\ls_gh_tag_!RANDOM!_!RANDOM!.json"
+        set "_lrgt_out=!_LS_TMP!\ls_gh_tag_!RANDOM!_!RANDOM!.out"
         if not "!_pm_gh_tok!"=="" (
             "!_curl_bin!" -fsSL -A "libscript/1.0" -H "Accept: application/vnd.github+json" -H "Authorization: Bearer !_pm_gh_tok!" "!_lrgt_url!" -o "!_lrgt_tmp!" 2>nul
         )
@@ -1139,8 +1202,8 @@ if "!errorlevel!" equ "0" (
 )
 exit /b 1
 
-:: ## libscript_uninstall_pkg
-:: Uninstalls a package using the active Windows/ReactOS package manager (rapps, winget, choco, scoop).
+REM ## libscript_uninstall_pkg
+REM Uninstalls a package using the active Windows/ReactOS package manager (rapps, winget, choco, scoop).
 :libscript_uninstall_pkg
 set "_un_pkg=%~1"
 if "!_un_pkg!"=="" exit /b 0
@@ -1161,8 +1224,8 @@ if /i "!PKG_MGR!"=="scoop" (
 )
 exit /b 0
 
-:: ## libscript_are_distro_pkgs_installed
-:: Checks whether all space-separated Windows package IDs (%2) are already installed via (%1).
+REM ## libscript_are_distro_pkgs_installed
+REM Checks whether all space-separated Windows package IDs (%2) are already installed via (%1).
 :libscript_are_distro_pkgs_installed
 set "_ADP_PM=%~1"
 set "_ADP_PKGS=%~2"
@@ -1179,8 +1242,8 @@ for %%I in (!_ADP_PKGS!) do (
 )
 exit /b 0
 
-:: ## libscript_install_distro_pkgs
-:: Idempotently installs concrete Windows package IDs (%2) via package manager (%1: winget, choco, scoop).
+REM ## libscript_install_distro_pkgs
+REM Idempotently installs concrete Windows package IDs (%2) via package manager (%1: winget, choco, scoop).
 :libscript_install_distro_pkgs
 set "_IDP_PM=%~1"
 set "_IDP_PKGS=%~2"
@@ -1222,8 +1285,8 @@ for %%I in (!_IDP_PKGS!) do (
 )
 exit /b 0
 
-:: ## libscript_uninstall_distro_pkgs
-:: Removes concrete Windows package IDs (%2) via package manager (%1).
+REM ## libscript_uninstall_distro_pkgs
+REM Removes concrete Windows package IDs (%2) via package manager (%1).
 :libscript_uninstall_distro_pkgs
 set "_UDP_PM=%~1"
 set "_UDP_PKGS=%~2"
@@ -1239,8 +1302,8 @@ for %%I in (!_UDP_PKGS!) do (
 )
 exit /b 0
 
-:: ## libscript_http_post_json
-:: Sends an HTTP POST JSON request via curl.exe when available.
+REM ## libscript_http_post_json
+REM Sends an HTTP POST JSON request via curl.exe when available.
 :libscript_http_post_json
 set "_lhp_url=%~1"
 set "_lhp_body=%~2"
@@ -1252,4 +1315,11 @@ if "!errorlevel!" equ "0" (
     curl.exe -sS --connect-timeout 5 --max-time "!_lhp_timeout!" -H "Content-Type: application/json" -d "!_lhp_body!" "!_lhp_url!" >nul 2>&1
     exit /b !errorlevel!
 )
+exit /b 0
+
+REM ## _pm_export_install_method
+REM Unwinds local scope and exports LIBSCRIPT_PKG_MGR and RESOLVED_INSTALL_METHOD to the caller.
+:_pm_export_install_method
+REM wincheck disable=CMD2013
+endlocal & set "LIBSCRIPT_PKG_MGR=%LIBSCRIPT_PKG_MGR%" & set "RESOLVED_INSTALL_METHOD=%_req%"
 exit /b 0

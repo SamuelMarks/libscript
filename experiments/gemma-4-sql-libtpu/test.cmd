@@ -1,14 +1,14 @@
 @echo off
-:: # test.cmd
-:: ## Overview
-:: Smoke validation, Stage A SHA-256 distinctness guard check, and idempotent A/B LaTeX synthesis test for `gemma-4-sql-libtpu` on Windows.
-:: ## Usage
-:: test.cmd
+REM # test.cmd
+REM ## Overview
+REM Smoke validation, Stage A SHA-256 distinctness guard check, and idempotent A/B LaTeX synthesis test for `gemma-4-sql-libtpu` on Windows.
+REM ## Usage
+REM test.cmd
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -23,22 +23,25 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" ( set "LIBSCRIPT_ROOT_DIR=!d!" & exit /b 0 )
 if exist "!d!\ROOT" ( set "LIBSCRIPT_ROOT_DIR=!d!" & exit /b 0 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" ( echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2 & exit /b 1 )
 goto :find_root
 
-:: ## root_found
-:: Validates suite manifest, dry-run, and idempotent A/B synthesis.
+REM ## root_found
+REM Validates suite manifest, dry-run, and idempotent A/B synthesis.
 :root_found
+set "_LS_TMP=%TEMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=%TMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=!LIBSCRIPT_ROOT_DIR!\tests_tmp"
 call "!LIBSCRIPT_ROOT_DIR!\experiments\engine.cmd" validate "gemma-4-sql-libtpu" >nul
 if errorlevel 1 exit /b !errorlevel!
-set "_TMP=%TEMP%\g4s_ab_smoke_!RANDOM!"
+set "_TMP=!_LS_TMP!\g4s_ab_smoke_!RANDOM!"
 if not exist "!_TMP!\out\og\raw" mkdir "!_TMP!\out\og\raw"
 if not exist "!_TMP!\out\rs\raw" mkdir "!_TMP!\out\rs\raw"
 set "STACK="

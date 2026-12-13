@@ -1,14 +1,14 @@
 @echo off
-:: # synthesize_branding.cmd
-:: ## Overview
-:: Universal branding synthesizer generating 24-bit BMP banners, multi-resolution ICO, and aggregated RTF EULA for Windows Installer (MSI) packages on Windows using jq and gawk without PowerShell.
-:: ## Usage
-:: call synthesis\msi\synthesize_branding.cmd <path_to_packaging.json_or_dir> [--output-dir DIR]
+REM # synthesize_branding.cmd
+REM ## Overview
+REM Universal branding synthesizer generating 24-bit BMP banners, multi-resolution ICO, and aggregated RTF EULA for Windows Installer (MSI) packages on Windows using jq and gawk without PowerShell.
+REM ## Usage
+REM call synthesis\msi\synthesize_branding.cmd <path_to_packaging.json_or_dir> [--output-dir DIR]
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -25,8 +25,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -37,38 +37,53 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!LIBSCRIPT_HOME!"=="" set "LIBSCRIPT_HOME="
+set "_LS_TMP=%TEMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=%TMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=!LIBSCRIPT_ROOT_DIR!\tests_tmp"
 
-set "TARGET_SPEC=%~1"
-if "%TARGET_SPEC%"=="" (
+set "TARGET_SPEC="
+set "OUTPUT_DIR="
+call :parse_args %*
+if "!TARGET_SPEC!"=="" (
     echo [ERROR] No stack directory or packaging.json specified >&2
     exit /b 1
 )
-shift
+goto :done_args
 
-set "OUTPUT_DIR="
-goto :arg_loop
-:: ## arg_loop
-:: Parses command-line arguments and populates configuration variables.
-:arg_loop
-if "%~1"=="" goto :done_args
-if /i "%~1"=="--output-dir" ( set "OUTPUT_DIR=%~2" & shift & shift & goto :arg_loop )
-if /i "%~1"=="-o" ( set "OUTPUT_DIR=%~2" & shift & shift & goto :arg_loop )
-set "OUTPUT_DIR=%~1"
+REM ## parse_args
+REM Parses command-line arguments and populates configuration variables.
+:parse_args
+if "%~1"=="" exit /b 0
+set "_A=%~1"
+set "_SHIFT=1"
+if /i "!_A!"=="--output-dir" (
+    set "OUTPUT_DIR=%~2"
+    set "_SHIFT=2"
+) else if /i "!_A!"=="-o" (
+    set "OUTPUT_DIR=%~2"
+    set "_SHIFT=2"
+) else if "!TARGET_SPEC!"=="" (
+    set "TARGET_SPEC=%~1"
+) else (
+    set "OUTPUT_DIR=%~1"
+)
 shift
-goto :arg_loop
+if "!_SHIFT!"=="2" shift
+goto :parse_args
 
-:: ## done_args
-:: Extracts palette colors via jq and synthesizes binary BMP/ICO and RTF assets via gawk.
+REM ## done_args
+REM Extracts palette colors via jq and synthesizes binary BMP/ICO and RTF assets via gawk.
 :done_args
 set "PKG_JSON=%TARGET_SPEC%"
 if exist "%TARGET_SPEC%\packaging.json" set "PKG_JSON=%TARGET_SPEC%\packaging.json"
@@ -99,7 +114,7 @@ set "SECONDARY_HEX=2B88D8"
 set "DARK_HEX=101820"
 set "EULA_COMPS=Application"
 
-set "TMP_BR_JQ=%TEMP%\ls_brand_%RANDOM%.jq"
+set "TMP_BR_JQ=!_LS_TMP!\ls_brand_%RANDOM%.jq"
 (
     echo ^(.name // "app"^) as $name ^|
     echo ^(.title // $name^) as $title ^|
@@ -115,14 +130,17 @@ set "TMP_BR_JQ=%TEMP%\ls_brand_%RANDOM%.jq"
     echo "EULA_COMPS=\($eula_comps)"
 ) > "!TMP_BR_JQ!"
 
-set "TMP_BR_OUT=%TEMP%\ls_brand_%RANDOM%_%RANDOM%.out"
+set "TMP_BR_OUT=!_LS_TMP!\ls_brand_%RANDOM%_%RANDOM%.out"
 "!JQ_BIN!" -r -f "!TMP_BR_JQ!" "!PKG_JSON!" > "!TMP_BR_OUT!"
 if errorlevel 1 (
     del /f /q "!TMP_BR_JQ!" "!TMP_BR_OUT!" >nul 2>&1
     echo [ERROR] Failed to parse !PKG_JSON! with jq >&2
     exit /b 1
 )
-for /f "usebackq tokens=1,* delims==" %%K in ("!TMP_BR_OUT!") do set "%%K=%%L"
+for /f "usebackq tokens=1,* delims==" %%K in ("!TMP_BR_OUT!") do (
+    REM wincheck disable=CMD2013
+    set "%%K=%%L"
+)
 del /f /q "!TMP_BR_JQ!" "!TMP_BR_OUT!" >nul 2>&1
 
 set /a "PR_R=0x!PRIMARY_HEX:~0,2!, PR_G=0x!PRIMARY_HEX:~2,2!, PR_B=0x!PRIMARY_HEX:~4,2!" 2>nul
@@ -133,7 +151,7 @@ set "AWK_BIN_FLAG="
 "!AWK_BIN!" -b "BEGIN{exit 0}" >nul 2>&1
 if not errorlevel 1 set "AWK_BIN_FLAG=-b"
 
-set "TMP_BMP_AWK=%TEMP%\ls_bmp_%RANDOM%.awk"
+set "TMP_BMP_AWK=!_LS_TMP!\ls_bmp_%RANDOM%.awk"
 (
     echo function write_u16^(val^) { printf "%%c%%c", val %% 256, int^(val / 256^) %% 256 }
     echo function write_u32^(val^) { printf "%%c%%c%%c%%c", val %% 256, int^(val / 256^) %% 256, int^(val / 65536^) %% 256, int^(val / 16777216^) %% 256 }
@@ -160,16 +178,16 @@ set "TMP_BMP_AWK=%TEMP%\ls_bmp_%RANDOM%.awk"
     echo }
 ) > "!TMP_BMP_AWK!"
 
-"!AWK_BIN!" !AWK_BIN_FLAG! -v mode=side -v width=164 -v height=312 -v pr_r=!PR_R! -v pr_g=!PR_G! -v pr_b=!PR_B! -v sc_r=!SC_R! -v sc_g=!SC_G! -v sc_b=!SC_B! -v dk_r=!DK_R! -v dk_g=!DK_G! -v dk_b=!DK_B! -f "!TMP_BMP_AWK!" > "!OUTPUT_DIR!\banner_side.bmp"
+"!AWK_BIN!" !AWK_BIN_FLAG! -v "mode=side" -v "width=164" -v "height=312" -v "pr_r=!PR_R!" -v "pr_g=!PR_G!" -v "pr_b=!PR_B!" -v "sc_r=!SC_R!" -v "sc_g=!SC_G!" -v "sc_b=!SC_B!" -v "dk_r=!DK_R!" -v "dk_g=!DK_G!" -v "dk_b=!DK_B!" -f "!TMP_BMP_AWK!" > "!OUTPUT_DIR!\banner_side.bmp"
 if errorlevel 1 ( del /f /q "!TMP_BMP_AWK!" >nul 2>&1 & echo [ERROR] Failed to synthesize banner_side.bmp >&2 & exit /b 1 )
 echo [OK] Generated side banner: !OUTPUT_DIR!\banner_side.bmp ^(164x312^)
 
-"!AWK_BIN!" !AWK_BIN_FLAG! -v mode=top -v width=493 -v height=58 -v pr_r=!PR_R! -v pr_g=!PR_G! -v pr_b=!PR_B! -v sc_r=!SC_R! -v sc_g=!SC_G! -v sc_b=!SC_B! -v dk_r=!DK_R! -v dk_g=!DK_G! -v dk_b=!DK_B! -f "!TMP_BMP_AWK!" > "!OUTPUT_DIR!\banner_top.bmp"
+"!AWK_BIN!" !AWK_BIN_FLAG! -v "mode=top" -v "width=493" -v "height=58" -v "pr_r=!PR_R!" -v "pr_g=!PR_G!" -v "pr_b=!PR_B!" -v "sc_r=!SC_R!" -v "sc_g=!SC_G!" -v "sc_b=!SC_B!" -v "dk_r=!DK_R!" -v "dk_g=!DK_G!" -v "dk_b=!DK_B!" -f "!TMP_BMP_AWK!" > "!OUTPUT_DIR!\banner_top.bmp"
 if errorlevel 1 ( del /f /q "!TMP_BMP_AWK!" >nul 2>&1 & echo [ERROR] Failed to synthesize banner_top.bmp >&2 & exit /b 1 )
 echo [OK] Generated top banner: !OUTPUT_DIR!\banner_top.bmp ^(493x58^)
 del /f /q "!TMP_BMP_AWK!" >nul 2>&1
 
-set "TMP_ICO_AWK=%TEMP%\ls_ico_%RANDOM%.awk"
+set "TMP_ICO_AWK=!_LS_TMP!\ls_ico_%RANDOM%.awk"
 (
     echo function write_u16^(val^) { printf "%%c%%c", val %% 256, int^(val / 256^) %% 256 }
     echo function write_u32^(val^) { printf "%%c%%c%%c%%c", val %% 256, int^(val / 256^) %% 256, int^(val / 65536^) %% 256, int^(val / 16777216^) %% 256 }
@@ -203,7 +221,7 @@ set "TMP_ICO_AWK=%TEMP%\ls_ico_%RANDOM%.awk"
     echo }
 ) > "!TMP_ICO_AWK!"
 
-"!AWK_BIN!" !AWK_BIN_FLAG! -v pr_r=!PR_R! -v pr_g=!PR_G! -v pr_b=!PR_B! -v dk_r=!DK_R! -v dk_g=!DK_G! -v dk_b=!DK_B! -f "!TMP_ICO_AWK!" > "!OUTPUT_DIR!\app.ico"
+"!AWK_BIN!" !AWK_BIN_FLAG! -v "pr_r=!PR_R!" -v "pr_g=!PR_G!" -v "pr_b=!PR_B!" -v "dk_r=!DK_R!" -v "dk_g=!DK_G!" -v "dk_b=!DK_B!" -f "!TMP_ICO_AWK!" > "!OUTPUT_DIR!\app.ico"
 set "_ICO_RC=!ERRORLEVEL!"
 del /f /q "!TMP_ICO_AWK!" >nul 2>&1
 if "!_ICO_RC!" neq "0" ( echo [ERROR] Failed to synthesize app.ico >&2 & exit /b 1 )
@@ -225,8 +243,8 @@ echo [OK] Generated EULA: !OUTPUT_DIR!\license.rtf
 echo [SUCCESS] Branding synthesis complete in !OUTPUT_DIR!
 exit /b 0
 
-:: ## resolve_tools
-:: Resolves jq.exe and gawk.exe from PATH or LibScript component isolation.
+REM ## resolve_tools
+REM Resolves jq.exe and gawk.exe from PATH or LibScript component isolation.
 :resolve_tools
 set "JQ_BIN="
 set "AWK_BIN="

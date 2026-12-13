@@ -1,15 +1,15 @@
 @echo off
-:: # daemonize.cmd
-:: ## Overview
-:: Cross-platform daemonization wrapper for Windows supporting object-map and array service schemas, per-service working directories, isolated environment variables, PID files, uninstallation, and log inspection.
-:: ## Usage
-:: Run `daemonize.cmd <action> <json_file> [--remove] [--verify-ingress] [--public-url=<url>]` where action is `start`, `stop`, `up`, `down`, `status`, `health`, `logs`, or `uninstall`.
+REM # daemonize.cmd
+REM ## Overview
+REM Cross-platform daemonization wrapper for Windows supporting object-map and array service schemas, per-service working directories, isolated environment variables, PID files, uninstallation, and log inspection.
+REM ## Usage
+REM Run `daemonize.cmd <action> <json_file> [--remove] [--verify-ingress] [--public-url=<url>]` where action is `start`, `stop`, `up`, `down`, `status`, `health`, `logs`, or `uninstall`.
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -26,8 +26,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -38,16 +38,41 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!CERT_STORE_DIR!"=="" set "CERT_STORE_DIR="
+if "!DATA_DISK_MOUNT!"=="" set "DATA_DISK_MOUNT="
+if "!DATA_MOUNT_DIR!"=="" set "DATA_MOUNT_DIR="
+if "!LIBSCRIPT_APP_HASH!"=="" set "LIBSCRIPT_APP_HASH="
+if "!LIBSCRIPT_DATA_DIR!"=="" set "LIBSCRIPT_DATA_DIR="
+if "!LIBSCRIPT_ENV!"=="" set "LIBSCRIPT_ENV="
+if "!LIBSCRIPT_PUBLIC_URL!"=="" set "LIBSCRIPT_PUBLIC_URL="
+if "!OLLAMA_HOST!"=="" set "OLLAMA_HOST="
+if "!OLLAMA_MODELS!"=="" set "OLLAMA_MODELS="
+if "!OLLAMA_MODELS_DIR!"=="" set "OLLAMA_MODELS_DIR="
+if "!GGML_BACKEND_AMX!"=="" set "GGML_BACKEND_AMX="
+if "!OLLAMA_FLASH_ATTENTION!"=="" set "OLLAMA_FLASH_ATTENTION="
+if "!OLLAMA_KV_CACHE_TYPE!"=="" set "OLLAMA_KV_CACHE_TYPE="
+if "!OLLAMA_CONTEXT_LENGTH!"=="" set "OLLAMA_CONTEXT_LENGTH="
+if "!OLLAMA_MAX_QUEUE!"=="" set "OLLAMA_MAX_QUEUE="
+if "!OLLAMA_KEEP_ALIVE!"=="" set "OLLAMA_KEEP_ALIVE="
+if "!OLLAMA_MAX_LOADED_MODELS!"=="" set "OLLAMA_MAX_LOADED_MODELS="
+if "!OLLAMA_NUM_PARALLEL!"=="" set "OLLAMA_NUM_PARALLEL="
+if "!OLLAMA_LLM_LIBRARY!"=="" set "OLLAMA_LLM_LIBRARY="
+if "!OLLAMA_NUM_GPU!"=="" set "OLLAMA_NUM_GPU="
+if "!SERVICE_EXTRA_PATH!"=="" set "SERVICE_EXTRA_PATH="
+if "!SERVICE_PATH!"=="" set "SERVICE_PATH="
+set "_LS_TMP=%TEMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=%TMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=!LIBSCRIPT_ROOT_DIR!\tests_tmp"
 
 set "action="
 set "json_file="
@@ -56,53 +81,46 @@ set "VERIFY_INGRESS=0"
 set "PUBLIC_URL=%LIBSCRIPT_PUBLIC_URL%"
 goto :parse_args_loop
 
-:: ## parse_args_loop
-:: Parses positional and flag arguments for daemonize.cmd.
+REM ## parse_args_loop
+REM Parses positional and flag arguments for daemonize.cmd.
 :parse_args_loop
-if "%~1"=="" goto :args_done
-set "_da=%~1"
-if /i "!_da!"=="--remove" (
-    set "REMOVE_UNITS=1"
-    shift
-    goto :parse_args_loop
+set "_DM_NEXT=:parse_args_loop"
+set "_DM_SHIFT=1"
+if "%~1"=="" (
+    set "_DM_NEXT=:args_done"
+    set "_DM_SHIFT=0"
+) else (
+    set "_da=%~1"
+    if /i "!_da!"=="--remove" (
+        set "REMOVE_UNITS=1"
+    ) else if /i "!_da!"=="--uninstall" (
+        set "REMOVE_UNITS=1"
+    ) else if /i "!_da!"=="--verify-ingress" (
+        set "VERIFY_INGRESS=1"
+    ) else if /i "!_da!"=="--remediate" (
+        set "_DM_SHIFT=1"
+    ) else if /i "!_da:~0,13!"=="--public-url=" (
+        set "PUBLIC_URL=!_da:~13!"
+        set "VERIFY_INGRESS=1"
+    ) else if /i "!_da!"=="--public-url" (
+        set "PUBLIC_URL=%~2"
+        set "VERIFY_INGRESS=1"
+        set "_DM_SHIFT=2"
+    ) else if "!action!"=="" (
+        set "action=!_da!"
+    ) else if "!json_file!"=="" (
+        set "json_file=!_da!"
+    )
 )
-if /i "!_da!"=="--uninstall" (
-    set "REMOVE_UNITS=1"
-    shift
-    goto :parse_args_loop
-)
-if /i "!_da!"=="--verify-ingress" (
-    set "VERIFY_INGRESS=1"
-    shift
-    goto :parse_args_loop
-)
-if /i "!_da!"=="--remediate" (
-    shift
-    goto :parse_args_loop
-)
-if /i "!_da:~0,13!"=="--public-url=" (
-    set "PUBLIC_URL=!_da:~13!"
-    set "VERIFY_INGRESS=1"
-    shift
-    goto :parse_args_loop
-)
-if /i "!_da!"=="--public-url" (
-    set "PUBLIC_URL=%~2"
-    set "VERIFY_INGRESS=1"
+if "!_DM_SHIFT!"=="1" shift
+if "!_DM_SHIFT!"=="2" (
     shift
     shift
-    goto :parse_args_loop
 )
-if "!action!"=="" (
-    set "action=!_da!"
-) else if "!json_file!"=="" (
-    set "json_file=!_da!"
-)
-shift
-goto :parse_args_loop
+goto !_DM_NEXT!
 
-:: ## args_done
-:: Finalizes action normalization after argument parsing.
+REM ## args_done
+REM Finalizes action normalization after argument parsing.
 :args_done
 if /i "!action!"=="remove" set "action=uninstall"
 if /i "!action!"=="uninstall-service" set "action=uninstall"
@@ -118,7 +136,7 @@ if "!json_file!"=="" exit /b 0
 if not exist "!json_file!" exit /b 0
 
 for %%P in ("!json_file!") do set "MANIFEST_DIR=%%~dpP"
-if "!MANIFEST_DIR:~-1!"=="\" set "MANIFEST_DIR=!MANIFEST_DIR:~0,-1!"
+if defined MANIFEST_DIR if "!MANIFEST_DIR:~-1!"=="\" set "MANIFEST_DIR=!MANIFEST_DIR:~0,-1!"
 
 if exist "!LIBSCRIPT_ROOT_DIR!\engine\common\env_printer.cmd" (
     set "STACK="
@@ -127,7 +145,7 @@ if exist "!LIBSCRIPT_ROOT_DIR!\engine\common\env_printer.cmd" (
 if defined SERVICE_PATH set "PATH=!SERVICE_PATH!;!PATH!"
 if defined SERVICE_EXTRA_PATH set "PATH=!SERVICE_EXTRA_PATH!;!PATH!"
 
-set "DATA_BASE=%TEMP%\data"
+set "DATA_BASE=!_LS_TMP!\data"
 if defined LIBSCRIPT_DATA_DIR set "DATA_BASE=!LIBSCRIPT_DATA_DIR!"
 if not exist "!DATA_BASE!" mkdir "!DATA_BASE!"
 
@@ -141,11 +159,11 @@ if /i "!action!"=="up" (
 )
 if /i "!action!"=="uninstall" call :cleanup_legacy_services
 
-set "JQ_FILTER=((.services // .infrastructure.services) | if type == \"object\" then to_entries | map(.value + {name: (.value.name // .key)}) elif type == \"array\" then map(. + {name: (.name // .id)}) else [] end)[]?"
+set "JQ_FILTER=((.services // .infrastructure.services) | if type == $t_obj then to_entries | map(.value + {name: (.value.name // .key)}) elif type == $t_arr then map(. + {name: (.name // .id)}) else [] end)[]?"
 
 set "HEALTH_FAILED=0"
 
-for /f "delims=" %%i in ('jq -c "!JQ_FILTER!" "!json_file!" 2^>nul') do (
+for /f "delims=" %%i in ('jq -c --arg t_obj "object" --arg t_arr "array" "!JQ_FILTER!" "!json_file!" 2^>nul') do (
     set "svc=%%i"
     call :process_service
 )
@@ -155,8 +173,8 @@ if /i "!action!"=="health" (
 )
 exit /b 0
 
-:: ## apply_service_overrides
-:: Applies declarative service_overrides from the manifest (including GGML_BACKEND_AMX=0 and OLLAMA_* CPU defaults for ollama).
+REM ## apply_service_overrides
+REM Applies declarative service_overrides from the manifest (including GGML_BACKEND_AMX=0 and OLLAMA_* CPU defaults for ollama).
 :apply_service_overrides
 where jq >nul 2>&1
 if errorlevel 1 exit /b 0
@@ -166,8 +184,8 @@ for /f "delims=" %%S in ('jq -r "((.infrastructure.service_overrides // {}) * (.
 )
 exit /b 0
 
-:: ## apply_one_service_override
-:: Applies overrides and default CPU/AMX safety variables for a single service in _aso_svc.
+REM ## apply_one_service_override
+REM Applies overrides and default CPU/AMX safety variables for a single service in _aso_svc.
 :apply_one_service_override
 if "!_aso_svc!"=="" exit /b 0
 for /f "delims=" %%K in ('jq -r --arg s "!_aso_svc!" --arg eq "=" "((.infrastructure.service_overrides[$s] // {}) * (.service_overrides[$s] // {})) | to_entries[]? | .key + $eq + (.value | tostring)" "!json_file!" 2^>nul') do (
@@ -219,9 +237,10 @@ if /i "!_aso_svc!"=="ollama" (
 )
 exit /b 0
 
-:: ## apply_single_override_kv
-:: Sanitizes and applies a single key=value override pair in _aso_kv for _aso_svc.
+REM ## apply_single_override_kv
+REM Sanitizes and applies a single key=value override pair in _aso_kv for _aso_svc.
 :apply_single_override_kv
+if not defined _aso_kv exit /b 0
 if /i "!_aso_svc!"=="ollama" (
     if /i "!_aso_kv:~0,14!"=="OLLAMA_MODELS=" (
         set "_aso_v=!_aso_kv:~14!"
@@ -241,8 +260,14 @@ set "STACK="
 call "!LIBSCRIPT_ROOT_DIR!\engine\common\service_install.cmd" override-env "!_aso_svc!" "!_aso_kv!" >nul 2>&1
 exit /b 0
 
-:: ## cleanup_legacy_services
-:: Stops and removes any legacy service names declared in the manifest.
+REM ## _dm_path_contains
+REM Returns 0 if semicolon-delimited PATH (%~1) already contains directory (%~2).
+:_dm_path_contains
+echo ";%~1;" | findstr /I /C:";%~2;" >nul 2>&1
+exit /b !errorlevel!
+
+REM ## cleanup_legacy_services
+REM Stops and removes any legacy service names declared in the manifest.
 :cleanup_legacy_services
 for /f "delims=" %%L in ('jq -r "((.legacy_service_names // []) + (.infrastructure.legacy_service_names // [])) | unique | .[]?" "!json_file!" 2^>nul') do (
     set "STACK="
@@ -250,8 +275,8 @@ for /f "delims=" %%L in ('jq -r "((.legacy_service_names // []) + (.infrastructu
 )
 exit /b 0
 
-:: ## process_service
-:: Processes a single service entry for the requested lifecycle action.
+REM ## process_service
+REM Processes a single service entry for the requested lifecycle action.
 :process_service
 set "name="
 set "cmd="
@@ -262,7 +287,7 @@ if /i "%LIBSCRIPT_ENV%"=="development" (
 ) else (
     for /f "delims=" %%c in ('echo !svc! ^| jq -r ".production_command // .command // empty" 2^>nul') do set "cmd=%%c"
 )
-for /f "delims=" %%w in ('echo !svc! ^| jq -r ".working_dir // .working_directory // .cwd // \".\"" 2^>nul') do set "raw_wd=%%w"
+for /f "delims=" %%w in ('echo !svc! ^| jq -r --arg d "." ".working_dir // .working_directory // .cwd // $d" 2^>nul') do set "raw_wd=%%w"
 
 if "!name!"=="" exit /b 0
 
@@ -272,7 +297,10 @@ set "runner_file=!svc_data!\run_!name!.cmd"
 set "log_file=!svc_data!\service.log"
 set "pid_file=!svc_data!\service.pid"
 
-if /i "!action!"=="uninstall" goto :do_uninstall
+if /i "!action!"=="uninstall" (
+    call :do_uninstall
+    exit /b !errorlevel!
+)
 if "!cmd!"=="" exit /b 0
 
 set "svc_workdir=!MANIFEST_DIR!"
@@ -284,17 +312,38 @@ if not "!raw_wd!"=="." (
     )
 )
 
-if /i "!action!"=="start" goto :do_start
-if /i "!action!"=="up" goto :do_start
-if /i "!action!"=="stop" goto :do_stop
-if /i "!action!"=="down" goto :do_stop
-if /i "!action!"=="status" goto :do_status
-if /i "!action!"=="health" goto :do_health
-if /i "!action!"=="logs" goto :do_logs
+if /i "!action!"=="start" (
+    call :do_start
+    exit /b !errorlevel!
+)
+if /i "!action!"=="up" (
+    call :do_start
+    exit /b !errorlevel!
+)
+if /i "!action!"=="stop" (
+    call :do_stop
+    exit /b !errorlevel!
+)
+if /i "!action!"=="down" (
+    call :do_stop
+    exit /b !errorlevel!
+)
+if /i "!action!"=="status" (
+    call :do_status
+    exit /b !errorlevel!
+)
+if /i "!action!"=="health" (
+    call :do_health
+    exit /b !errorlevel!
+)
+if /i "!action!"=="logs" (
+    call :do_logs
+    exit /b !errorlevel!
+)
 exit /b 0
 
-:: ## do_uninstall
-:: Stops and uninstalls the target service and removes its runner and PID files.
+REM ## do_uninstall
+REM Stops and uninstalls the target service and removes its runner and PID files.
 :do_uninstall
 echo [INFO] [DAEMON] [UNINSTALL] Removing service unit '!name!'...
 set "STACK="
@@ -304,8 +353,8 @@ if exist "!runner_file!" del /f /q "!runner_file!" >nul 2>&1
 echo [INFO] [DAEMON] [UNINSTALL] Removed service unit '!name!'.
 exit /b 0
 
-:: ## do_start
-:: Generates an isolated runner script, delegates registration to service_install.cmd, and starts the service.
+REM ## do_start
+REM Generates an isolated runner script, delegates registration to service_install.cmd, and starts the service.
 :do_start
 set "_DM_RT_FP=!cmd!_!LIBSCRIPT_APP_HASH!"
 if exist "!pid_file!" (
@@ -316,6 +365,7 @@ if exist "!pid_file!" (
     echo [INFO] [DAEMON] [START] Starting service '!name!' ^(workdir: !svc_workdir!^)...
 )
 > "!svc_data!\runtime.sha256" echo.!_DM_RT_FP!
+REM wincheck disable=CMD2013
 set "LIBSCRIPT_SERVICE_MANIFEST_DIR=!MANIFEST_DIR!"
 set "LIBSCRIPT_SERVICE_ENV_FILES="
 for /f "delims=" %%f in ('echo !svc! ^| jq -r ".env_files[]?" 2^>nul') do (
@@ -325,19 +375,21 @@ for /f "delims=" %%f in ('echo !svc! ^| jq -r ".env_files[]?" 2^>nul') do (
         set "LIBSCRIPT_SERVICE_ENV_FILES=!LIBSCRIPT_SERVICE_ENV_FILES!;%%f"
     )
 )
+REM wincheck disable=CMD2013
 set "LIBSCRIPT_SERVICE_ENV_JSON=!svc!"
 set "STACK="
 call "!LIBSCRIPT_ROOT_DIR!\engine\common\service_install.cmd" install "!name!" "!cmd!" "!svc_workdir!" "!name! service"
 set "LIBSCRIPT_SERVICE_ENV_FILES="
+REM wincheck disable=CMD2013
 set "LIBSCRIPT_SERVICE_ENV_JSON="
 
-start "!name!" /B cmd.exe /v:on /c "!runner_file!"
+start "!name!" /B cmd.exe /v:on /c "!runner_file!" <nul
 echo running > "!pid_file!"
 echo [INFO] [DAEMON] [ACTIVE] Service '!name!' is running.
 exit /b 0
 
-:: ## do_stop
-:: Stops the target background service via service.cmd and removes its PID marker.
+REM ## do_stop
+REM Stops the target background service via service.cmd and removes its PID marker.
 :do_stop
 echo [INFO] [DAEMON] [STOP] Stopping service '!name!'...
 set "STACK="
@@ -347,8 +399,8 @@ if exist "!pid_file!" del /f /q "!pid_file!" >nul 2>&1
 echo [INFO] [DAEMON] [STOP] Stopped service '!name!'.
 exit /b 0
 
-:: ## do_status
-:: Checks whether the target service is currently active.
+REM ## do_status
+REM Checks whether the target service is currently active.
 :do_status
 if exist "!pid_file!" (
     echo [RUNNING] !name!
@@ -357,8 +409,8 @@ if exist "!pid_file!" (
 )
 exit /b 0
 
-:: ## do_health
-:: Performs deep health checks on the target service (PID, command, URL, expect_json, port).
+REM ## do_health
+REM Performs deep health checks on the target service (PID, command, URL, expect_json, port).
 :do_health
 if not exist "!pid_file!" (
     echo [STOPPED] !name!
@@ -375,13 +427,13 @@ set "hc_interval=2"
 set "hc_timeout=5"
 set "svc_port="
 
-for /f "delims=" %%c in ('echo !svc! ^| jq -r "(.health_check // .healthcheck) as $hc | if ($hc | type) == \"string\" then $hc elif ($hc | type) == \"object\" then ($hc.command // empty) else empty end" 2^>nul') do set "hc_cmd=%%c"
-for /f "delims=" %%u in ('echo !svc! ^| jq -r "(.health_check // .healthcheck) as $hc | if ($hc | type) == \"object\" then ($hc.url // empty) else empty end" 2^>nul') do set "hc_url=%%u"
-for /f "delims=" %%s in ('echo !svc! ^| jq -r "(.health_check // .healthcheck) as $hc | if ($hc | type) == \"object\" then ($hc.expect_status // empty) else empty end" 2^>nul') do set "hc_expect_status=%%s"
-for /f "delims=" %%j in ('echo !svc! ^| jq -r "(.health_check // .healthcheck) as $hc | if ($hc | type) == \"object\" then ($hc.expect_json // empty) else empty end" 2^>nul') do set "hc_expect_json=%%j"
-for /f "delims=" %%r in ('echo !svc! ^| jq -r "(.health_check // .healthcheck) as $hc | if ($hc | type) == \"object\" then ($hc.retries // 15) else 15 end" 2^>nul') do set "hc_retries=%%r"
-for /f "delims=" %%t in ('echo !svc! ^| jq -r "(.health_check // .healthcheck) as $hc | if ($hc | type) == \"object\" then ($hc.interval // 2) else 2 end" 2^>nul') do set "hc_interval=%%t"
-for /f "delims=" %%o in ('echo !svc! ^| jq -r "(.health_check // .healthcheck) as $hc | if ($hc | type) == \"object\" then ($hc.timeout // 5) else 5 end" 2^>nul') do set "hc_timeout=%%o"
+for /f "delims=" %%c in ('echo !svc! ^| jq -r --arg ts "string" --arg to "object" "(.health_check // .healthcheck) as $hc | if ($hc | type) == $ts then $hc elif ($hc | type) == $to then ($hc.command // empty) else empty end" 2^>nul') do set "hc_cmd=%%c"
+for /f "delims=" %%u in ('echo !svc! ^| jq -r --arg to "object" "(.health_check // .healthcheck) as $hc | if ($hc | type) == $to then ($hc.url // empty) else empty end" 2^>nul') do set "hc_url=%%u"
+for /f "delims=" %%s in ('echo !svc! ^| jq -r --arg to "object" "(.health_check // .healthcheck) as $hc | if ($hc | type) == $to then ($hc.expect_status // empty) else empty end" 2^>nul') do set "hc_expect_status=%%s"
+for /f "delims=" %%j in ('echo !svc! ^| jq -r --arg to "object" "(.health_check // .healthcheck) as $hc | if ($hc | type) == $to then ($hc.expect_json // empty) else empty end" 2^>nul') do set "hc_expect_json=%%j"
+for /f "delims=" %%r in ('echo !svc! ^| jq -r --arg to "object" "(.health_check // .healthcheck) as $hc | if ($hc | type) == $to then ($hc.retries // 15) else 15 end" 2^>nul') do set "hc_retries=%%r"
+for /f "delims=" %%t in ('echo !svc! ^| jq -r --arg to "object" "(.health_check // .healthcheck) as $hc | if ($hc | type) == $to then ($hc.interval // 2) else 2 end" 2^>nul') do set "hc_interval=%%t"
+for /f "delims=" %%o in ('echo !svc! ^| jq -r --arg to "object" "(.health_check // .healthcheck) as $hc | if ($hc | type) == $to then ($hc.timeout // 5) else 5 end" 2^>nul') do set "hc_timeout=%%o"
 for /f "delims=" %%p in ('echo !svc! ^| jq -r ".port // empty" 2^>nul') do set "svc_port=%%p"
 
 if not "!hc_cmd!"=="" (
@@ -389,7 +441,10 @@ if not "!hc_cmd!"=="" (
         for /f "usebackq tokens=1* delims==" %%A in ("!MANIFEST_DIR!\.env.libscript") do (
             if not "%%A"=="" (
                 set "_k=%%A"
-                if not "!_k:~0,1!"=="#" set "%%A=%%B"
+                if not "!_k:~0,1!"=="#" (
+                    REM wincheck disable=CMD2013
+                    set "%%A=%%B"
+                )
             )
         )
     )
@@ -398,7 +453,7 @@ if not "!hc_cmd!"=="" (
     )
     for %%B in ("!svc_workdir!\.venv\Scripts" "!svc_workdir!\node_modules\.bin" "!MANIFEST_DIR!\.venv\Scripts" "!MANIFEST_DIR!\node_modules\.bin") do (
         if exist "%%~fB" (
-            echo ";!PATH!;" | findstr /I /C:";%%~fB;" >nul 2>&1
+            call :_dm_path_contains "!PATH!" "%%~fB"
             if errorlevel 1 set "PATH=%%~fB;!PATH!"
         )
     )
@@ -413,73 +468,69 @@ if not "!hc_cmd!"=="" (
 
 if not "!hc_url!"=="" (
     call :poll_hc_url
-    goto :after_hc_net
-)
-if "!hc_cmd!"=="" (
+) else if "!hc_cmd!"=="" (
     if not "!svc_port!"=="" (
         call :poll_svc_port
     )
 )
-goto :after_hc_net
-:: ## after_hc_net
-:: Continues health check completion after URL or port validation.
-:after_hc_net
 exit /b 0
 
-:: ## poll_svc_port
-:: Polls the service TCP/HTTP port with retries and interval backoff.
+REM ## poll_svc_port
+REM Polls the service TCP/HTTP port with retries and interval backoff.
 :poll_svc_port
 where curl >nul 2>&1
 if errorlevel 1 exit /b 0
 set "port_attempt=1"
 goto :poll_port_loop
-:: ## poll_port_loop
-:: Performs a single TCP/HTTP port readiness poll iteration.
+REM ## poll_port_loop
+REM Performs a single TCP/HTTP port readiness poll iteration.
 :poll_port_loop
 curl -s -m !hc_timeout! -o nul "http://127.0.0.1:!svc_port!" 2>nul
 if not errorlevel 1 exit /b 0
+set "_PPL_NEXT=:poll_port_fail"
 if "!port_attempt!" lss "!hc_retries!" (
     timeout /t !hc_interval! /nobreak >nul 2>&1
     set /a port_attempt+=1
-    goto :poll_port_loop
+    set "_PPL_NEXT=:poll_port_loop"
 )
+goto !_PPL_NEXT!
+REM ## poll_port_fail
+REM Records port health check failure when all poll attempts time out.
+:poll_port_fail
 echo [ERROR] Port check failed for service '!name!' on 127.0.0.1:!svc_port! >&2
 set "HEALTH_FAILED=1"
 exit /b 0
 
-:: ## poll_hc_url
-:: Polls the configured health check URL and validates status and JSON payload assertions.
+REM ## poll_hc_url
+REM Polls the configured health check URL and validates status and JSON payload assertions.
 :poll_hc_url
 set "hc_attempt=1"
 set "hc_url_ok=0"
 set "hc_body_file=!svc_data!\hc_body.json"
 goto :poll_hc_loop
-:: ## poll_hc_loop
-:: Performs a single HTTP poll iteration against the service health URL.
+REM ## poll_hc_loop
+REM Performs a single HTTP poll iteration against the service health URL.
 :poll_hc_loop
 if exist "!hc_body_file!" del /f /q "!hc_body_file!" >nul 2>&1
 if not "!hc_expect_status!"=="" (
     set "hc_code=000"
     for /f "delims=" %%k in ('curl -s -m !hc_timeout! -o "!hc_body_file!" -w "%%{http_code}" "!hc_url!" 2^>nul') do set "hc_code=%%k"
-    if "!hc_code!"=="!hc_expect_status!" (
-        set "hc_url_ok=1"
-        goto :poll_hc_done
-    )
+    if "!hc_code!"=="!hc_expect_status!" set "hc_url_ok=1"
 ) else (
     curl -sf -m !hc_timeout! -o "!hc_body_file!" "!hc_url!" 2>nul
-    if not errorlevel 1 (
-        set "hc_url_ok=1"
-        goto :poll_hc_done
+    if not errorlevel 1 set "hc_url_ok=1"
+)
+set "_PHL_NEXT=:poll_hc_done"
+if "!hc_url_ok!"=="0" (
+    if "!hc_attempt!" lss "!hc_retries!" (
+        timeout /t !hc_interval! /nobreak >nul 2>&1
+        set /a hc_attempt+=1
+        set "_PHL_NEXT=:poll_hc_loop"
     )
 )
-if "!hc_attempt!" lss "!hc_retries!" (
-    timeout /t !hc_interval! /nobreak >nul 2>&1
-    set /a hc_attempt+=1
-    goto :poll_hc_loop
-)
-goto :poll_hc_done
-:: ## poll_hc_done
-:: Evaluates final poll results and optional jq JSON assertions.
+goto !_PHL_NEXT!
+REM ## poll_hc_done
+REM Evaluates final poll results and optional jq JSON assertions.
 :poll_hc_done
 if "!hc_url_ok!"=="0" (
     echo [ERROR] Health check URL failed for service '!name!': !hc_url! >&2
@@ -497,8 +548,8 @@ if not "!hc_expect_json!"=="" (
 if exist "!hc_body_file!" del /f /q "!hc_body_file!" >nul 2>&1
 exit /b 0
 
-:: ## verify_public_ingress
-:: Polls the public HTTPS ingress URL and verifies HTML content and public health endpoints when --verify-ingress is set.
+REM ## verify_public_ingress
+REM Polls the public HTTPS ingress URL and verifies HTML content and public health endpoints when --verify-ingress is set.
 :verify_public_ingress
 set "_ing_domain=!PUBLIC_URL!"
 if "!_ing_domain!"=="" (
@@ -564,22 +615,22 @@ if not "!_expect_html!"=="" (
     )
 )
 if exist "!_ing_html_file!" del /f /q "!_ing_html_file!" >nul 2>&1
-for /f "delims=" %%s in ('jq -c "!JQ_FILTER!" "!json_file!" 2^>nul') do (
+for /f "delims=" %%s in ('jq -c --arg t_obj "object" --arg t_arr "array" "!JQ_FILTER!" "!json_file!" 2^>nul') do (
     set "_ing_svc=%%s"
     call :verify_public_service_hc
 )
 exit /b 0
 
-:: ## verify_public_service_hc
-:: Verifies the public HTTPS health check endpoint and expect_json assertion for a single service.
+REM ## verify_public_service_hc
+REM Verifies the public HTTPS health check endpoint and expect_json assertion for a single service.
 :verify_public_service_hc
 set "_s_url="
 set "_s_json="
-for /f "delims=" %%u in ('echo !_ing_svc! ^| jq -r "(.health_check // .healthcheck) as $hc | if ($hc | type) == \"object\" then ($hc.url // empty) else empty end" 2^>nul') do set "_s_url=%%u"
-for /f "delims=" %%j in ('echo !_ing_svc! ^| jq -r "(.health_check // .healthcheck) as $hc | if ($hc | type) == \"object\" then ($hc.expect_json // empty) else empty end" 2^>nul') do set "_s_json=%%j"
+for /f "delims=" %%u in ('echo !_ing_svc! ^| jq -r --arg to "object" "(.health_check // .healthcheck) as $hc | if ($hc | type) == $to then ($hc.url // empty) else empty end" 2^>nul') do set "_s_url=%%u"
+for /f "delims=" %%j in ('echo !_ing_svc! ^| jq -r --arg to "object" "(.health_check // .healthcheck) as $hc | if ($hc | type) == $to then ($hc.expect_json // empty) else empty end" 2^>nul') do set "_s_json=%%j"
 if "!_s_url!"=="" exit /b 0
 set "_s_path="
-for /f "delims=" %%p in ('echo !_s_url! ^| jq -Rr "sub(\"^https?://[^/]+\"; \"\")" 2^>nul') do set "_s_path=%%p"
+for /f "delims=" %%p in ('echo !_s_url! ^| jq -Rr --arg pat "^https?://[^/]+" --arg e "" "sub($pat; $e)" 2^>nul') do set "_s_path=%%p"
 if "!_s_path!"=="" exit /b 0
 if "!_s_path!"=="/" exit /b 0
 set "_pub_hc_url=!_ing_base!!_s_path!"
@@ -603,8 +654,8 @@ if not "!_s_json!"=="" (
 if exist "!_pub_hc_file!" del /f /q "!_pub_hc_file!" >nul 2>&1
 exit /b 0
 
-:: ## do_logs
-:: Outputs the tail of the service log file or Windows Service logs.
+REM ## do_logs
+REM Outputs the tail of the service log file or Windows Service logs.
 :do_logs
 if exist "!log_file!" (
     echo === !name! ^(!log_file!^) ===

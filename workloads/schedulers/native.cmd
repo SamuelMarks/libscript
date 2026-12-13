@@ -1,15 +1,15 @@
 @echo off
-:: # native.cmd
-:: ## Overview
-:: Universal Native Init Scheduler on Windows delegating across sc.exe, systemd, openrc, runit, s6, dinit, sysvinit, bsd-rc, smf, and launchd.
-:: ## Usage
-:: native.cmd <compile|submit|status|logs|stop|destroy> <payload.json_or_id> [--init <init_name>]
+REM # native.cmd
+REM ## Overview
+REM Universal Native Init Scheduler on Windows delegating across sc.exe, systemd, openrc, runit, s6, dinit, sysvinit, bsd-rc, smf, and launchd.
+REM ## Usage
+REM native.cmd <compile|submit|status|logs|stop|destroy> <payload.json_or_id> [--init <init_name>]
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -26,8 +26,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -38,19 +38,20 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!LIBSCRIPT_INIT_SYSTEM!"=="" set "LIBSCRIPT_INIT_SYSTEM="
 
-if "%~1"=="--help" goto :help
-if "%~1"=="-h" goto :help
+if "%~1"=="--help" (call :help & exit /b !errorlevel!)
+if "%~1"=="-h" (call :help & exit /b !errorlevel!)
 
 where jq >nul 2>&1
 if errorlevel 1 (
@@ -62,24 +63,36 @@ if errorlevel 1 (
 set "ACTION=%~1"
 if "!ACTION!"=="" set "ACTION=compile"
 set "TARGET=%~2"
-set "INIT_SYS=%LIBSCRIPT_INIT_SYSTEM%"
+set "INIT_SYS=!LIBSCRIPT_INIT_SYSTEM!"
 if "!INIT_SYS!"=="" set "INIT_SYS=sc"
-shift
-shift
-goto :parse_native_args
+call :parse_native_args %*
+goto :dispatch_native
 
-:: ## parse_native_args
-:: Parses optional --init override flags.
+REM ## parse_native_args
+REM Skips action and target positional arguments before parsing optional flags.
 :parse_native_args
-if "%~1"=="" goto :dispatch_native
-if /i "%~1"=="--init" ( set "INIT_SYS=%~2" & shift & shift & goto :parse_native_args )
-set "_na=%~1"
-if /i "!_na:~0,7!"=="--init=" ( set "INIT_SYS=!_na:~7!" & shift & goto :parse_native_args )
 shift
-goto :parse_native_args
+shift
+goto :parse_native_args_loop
 
-:: ## dispatch_native
-:: Dispatches compile, submit, or lifecycle status actions for native init targets.
+REM ## parse_native_args_loop
+REM Parses optional --init override flags.
+:parse_native_args_loop
+if "%~1"=="" exit /b 0
+set "_na=%~1"
+set "_SHIFT=1"
+if /i "!_na!"=="--init" (
+    set "INIT_SYS=%~2"
+    set "_SHIFT=2"
+) else if defined _na (
+    if /i "!_na:~0,7!"=="--init=" set "INIT_SYS=!_na:~7!"
+)
+shift
+if "!_SHIFT!"=="2" shift
+goto :parse_native_args_loop
+
+REM ## dispatch_native
+REM Dispatches compile, submit, or lifecycle status actions for native init targets.
 :dispatch_native
 if /i "!ACTION!"=="compile" (
     call :emit_native_init_unit "!TARGET!" "!INIT_SYS!"
@@ -91,20 +104,20 @@ if /i "!ACTION!"=="submit" (
     echo {"scheduler":"native","init":"!INIT_SYS!","action":"submit","status":"installed"}
     exit /b 0
 )
-if /i "!ACTION!"=="status" goto :emit_ok
-if /i "!ACTION!"=="logs" goto :emit_ok
-if /i "!ACTION!"=="stop" goto :emit_ok
-if /i "!ACTION!"=="destroy" goto :emit_ok
+if /i "!ACTION!"=="status" (call :emit_ok & exit /b !errorlevel!)
+if /i "!ACTION!"=="logs" (call :emit_ok & exit /b !errorlevel!)
+if /i "!ACTION!"=="stop" (call :emit_ok & exit /b !errorlevel!)
+if /i "!ACTION!"=="destroy" (call :emit_ok & exit /b !errorlevel!)
 exit /b 1
 
-:: ## emit_ok
-:: Emits standard JSON status acknowledgement for lifecycle verbs.
+REM ## emit_ok
+REM Emits standard JSON status acknowledgement for lifecycle verbs.
 :emit_ok
 echo {"scheduler":"native","init":"!INIT_SYS!","action":"!ACTION!","workload":"!TARGET!","status":"ok"}
 exit /b 0
 
-:: ## emit_native_init_unit
-:: Generates a service unit definition for the requested init system from payload.json.
+REM ## emit_native_init_unit
+REM Generates a service unit definition for the requested init system from payload.json.
 :emit_native_init_unit
 set "_PF=%~1"
 set "_IS=%~2"
@@ -160,8 +173,8 @@ if /i "!_IS!"=="launchd" (
 echo # !_IS! service unit for !_NAME!: !_CMD!
 exit /b 0
 
-:: ## help
-:: Prints usage help for native.cmd.
+REM ## help
+REM Prints usage help for native.cmd.
 :help
 echo Usage: native.cmd ^<compile^|submit^|status^|logs^|stop^|destroy^> ^<payload.json_or_id^> [--init ^<init_name^>]
 exit /b 0

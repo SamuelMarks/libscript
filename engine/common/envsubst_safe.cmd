@@ -1,15 +1,15 @@
 @echo off
-:: # envsubst_safe.cmd
-:: ## Overview
-:: Safe Windows Batch alternative to `envsubst` powered by native `gawk`/`awk` (with PowerShell fallback).
-:: Interpolates `${VAR}` and `$VAR` tokens from the current environment while leaving undefined variable references intact.
-:: ## Usage
-:: call "%LIBSCRIPT_ROOT_DIR%\engine\common\envsubst_safe.cmd" "<template_or_file>" [output_file]
+REM # envsubst_safe.cmd
+REM ## Overview
+REM Safe Windows Batch alternative to `envsubst` powered by native `gawk`/`awk` (with PowerShell fallback).
+REM Interpolates `${VAR}` and `$VAR` tokens from the current environment while leaving undefined variable references intact.
+REM ## Usage
+REM call "%LIBSCRIPT_ROOT_DIR%\engine\common\envsubst_safe.cmd" "<template_or_file>" [output_file]
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         if "%LIBSCRIPT_DEBUG%"=="1" echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -26,8 +26,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -38,16 +38,20 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!LIBSCRIPT_DEBUG!"=="" set "LIBSCRIPT_DEBUG="
+set "_LS_TMP=%TEMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=%TMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=!LIBSCRIPT_ROOT_DIR!\tests_tmp"
 
 if "%~1"=="" exit /b 0
 if /i "%~1"==":envsubst_safe" (
@@ -56,8 +60,8 @@ if /i "%~1"==":envsubst_safe" (
 call :envsubst_safe "%~1" "%~2"
 exit /b !errorlevel!
 
-:: ## resolve_awk
-:: Locates gawk or awk on PATH or from the isolated LibScript gawk environment.
+REM ## resolve_awk
+REM Locates gawk or awk on PATH or from the isolated LibScript gawk environment.
 :resolve_awk
 set "_ES_AWK="
 where gawk >nul 2>&1
@@ -80,8 +84,8 @@ if exist "!LIBSCRIPT_ROOT_DIR!\_lib\utilities\gawk\env.cmd" (
 )
 exit /b 1
 
-:: ## envsubst_safe
-:: Performs safe environment variable interpolation on a file or string.
+REM ## envsubst_safe
+REM Performs safe environment variable interpolation on a file or string.
 :envsubst_safe
 set "_ES_IN=%~1"
 set "_ES_OUT=%~2"
@@ -92,7 +96,7 @@ if "!_ES_IN!"=="" (
 
 call :resolve_awk
 if defined _ES_AWK (
-    set "_ES_PROG=%TEMP%\ls_es_!RANDOM!_!RANDOM!.awk"
+    set "_ES_PROG=!_LS_TMP!\ls_es_!RANDOM!_!RANDOM!.awk"
     (
         echo BEGIN { for ^(n in ENVIRON^) env[n] = ENVIRON[n] }
         echo {
@@ -129,7 +133,7 @@ if defined _ES_AWK (
             "!_ES_AWK!" -f "!_ES_PROG!" "!_ES_IN!" > "!_ES_OUT!"
         )
     ) else (
-        set "_ES_SRC=%TEMP%\ls_es_in_!RANDOM!_!RANDOM!.txt"
+        set "_ES_SRC=!_LS_TMP!\ls_es_in_!RANDOM!_!RANDOM!.txt"
         echo.!_ES_IN!> "!_ES_SRC!"
         if "!_ES_OUT!"=="" (
             "!_ES_AWK!" -f "!_ES_PROG!" "!_ES_SRC!"

@@ -1,15 +1,15 @@
 @echo off
-:: # execute_plan.cmd
-:: ## Overview
-:: Linear execution plan runner for LibScript multi-kernel and component builds on Windows.
-:: ## Usage
-:: execute_plan.cmd <path_to_execution_plan.json> [--dry-run]
+REM # execute_plan.cmd
+REM ## Overview
+REM Linear execution plan runner for LibScript multi-kernel and component builds on Windows.
+REM ## Usage
+REM execute_plan.cmd <path_to_execution_plan.json> [--dry-run]
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -26,8 +26,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -38,19 +38,20 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!LIBSCRIPT_DRY_RUN!"=="" set "LIBSCRIPT_DRY_RUN="
 
-if /I "%~1"=="--help" goto :show_help
-if /I "%~1"=="-h" goto :show_help
+if /I "%~1"=="--help" (call :show_help & exit /b !errorlevel!)
+if /I "%~1"=="-h" (call :show_help & exit /b !errorlevel!)
 
 if "%~1"=="" (
     echo [ERROR] Missing required execution plan argument. 1>&2
@@ -96,14 +97,14 @@ echo.
 echo [SUCCESS] All execution plan stages processed successfully.
 exit /b 0
 
-:: ## show_help
-:: Displays command-line usage instructions for execute_plan.cmd.
+REM ## show_help
+REM Displays command-line usage instructions for execute_plan.cmd.
 :show_help
 echo Usage: %~nx0 ^<path_to_execution_plan.json^> [--dry-run]
 exit /b 0
 
-:: ## ensure_jq
-:: Bootstraps _lib\utilities\jq when jq is not already available on PATH.
+REM ## ensure_jq
+REM Bootstraps _lib\utilities\jq when jq is not already available on PATH.
 :ensure_jq
 where jq >nul 2>&1
 if not errorlevel 1 exit /b 0
@@ -116,8 +117,8 @@ if exist "!LIBSCRIPT_ROOT_DIR!\_lib\utilities\jq\env.cmd" call "!LIBSCRIPT_ROOT_
 where jq >nul 2>&1
 exit /b !ERRORLEVEL!
 
-:: ## run_stage
-:: Executes all tasks within a single execution plan stage index.
+REM ## run_stage
+REM Executes all tasks within a single execution plan stage index.
 :run_stage
 set "S_IDX=%~1"
 for /f "usebackq delims=" %%A in (`jq -r ".stages[!S_IDX!].stage" "!_JQ_PLAN!"`) do set "STAGE_NAME=%%A"
@@ -132,8 +133,8 @@ for /L %%K in (0,1,!LAST_TASK!) do (
 )
 exit /b 0
 
-:: ## run_task
-:: Executes or skips an individual task inside a stage with stamp idempotency.
+REM ## run_task
+REM Executes or skips an individual task inside a stage with stamp idempotency.
 :run_task
 set "TS_IDX=%~1"
 set "TT_IDX=%~2"
@@ -154,7 +155,8 @@ if "!DRY_RUN!"=="1" (
     exit /b 0
 )
 
-set "WIN_COMP=!TASK_COMP:/=\!"
+set "WIN_COMP="
+if defined TASK_COMP set "WIN_COMP=!TASK_COMP:/=\!"
 set "EXEC_CMD=!LIBSCRIPT_ROOT_DIR!\!WIN_COMP!\setup.cmd"
 if exist "!EXEC_CMD!" (
     set "EFFECTIVE_ACTION=!TASK_ACTION!"
@@ -162,6 +164,7 @@ if exist "!EXEC_CMD!" (
     if /I "!EFFECTIVE_ACTION!"=="bootstrap" set "EFFECTIVE_ACTION=install"
     set "STACK="
     set "LIBSCRIPT_TARGET_SYSROOT=!TARGET_SYSROOT!"
+    REM wincheck disable=CMD2013
     set "LIBSCRIPT_STAGE=!STAGE_NAME!"
     call "!EXEC_CMD!" "!EFFECTIVE_ACTION!" || exit /b 1
 ) else (

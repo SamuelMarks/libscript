@@ -1,15 +1,15 @@
 @echo off
-:: # gen_initramfs.cmd
-:: ## Overview
-:: Generates minimal initramfs archive for target operating system builds on Windows. Stages initramfs artifacts and boot configuration into target sysroot.
-:: ## Usage
-:: gen_initramfs.cmd [target_sysroot]
+REM # gen_initramfs.cmd
+REM ## Overview
+REM Generates minimal initramfs archive for target operating system builds on Windows. Stages initramfs artifacts and boot configuration into target sysroot.
+REM ## Usage
+REM gen_initramfs.cmd [target_sysroot]
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -26,8 +26,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -38,16 +38,18 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!LIBSCRIPT_INITRAMFS_COMPRESS!"=="" set "LIBSCRIPT_INITRAMFS_COMPRESS="
+if "!LIBSCRIPT_TARGET_SYSROOT!"=="" set "LIBSCRIPT_TARGET_SYSROOT="
 
 
 if "%~1"=="--help" (
@@ -63,30 +65,38 @@ if "%~1"=="-h" (
 
 set "COMPRESS_ALG=%LIBSCRIPT_INITRAMFS_COMPRESS%"
 if "!COMPRESS_ALG!"=="" set "COMPRESS_ALG=zstd"
-goto :parse_init_opts
-
-:: ## parse_init_opts
-:: Parses optional --compress flag for gen_initramfs.cmd.
-:parse_init_opts
-set "_IA=%~1"
-if "!_IA!"=="" goto :init_opts_done
-if /I "!_IA:~0,11!"=="--compress=" (
-    set "COMPRESS_ALG=!_IA:~11!"
-    shift
-    goto :parse_init_opts
-)
-if /I "!_IA!"=="--compress" (
-    set "COMPRESS_ALG=%~2"
-    shift
-    shift
-    goto :parse_init_opts
-)
+set "INITRAMFS_POS_TARGET="
+call :parse_init_opts %*
 goto :init_opts_done
 
-:: ## init_opts_done
-:: Stages initramfs archive and compression metadata stamp.
+REM ## parse_init_opts
+REM Parses optional --compress flag for gen_initramfs.cmd.
+:parse_init_opts
+set "_IA=%~1"
+if "!_IA!"=="" exit /b 0
+set "_PIO_SHIFT=0"
+if /I "!_IA:~0,11!"=="--compress=" (
+    set "COMPRESS_ALG=!_IA:~11!"
+    set "_PIO_SHIFT=1"
+) else if /I "!_IA!"=="--compress" (
+    set "COMPRESS_ALG=%~2"
+    set "_PIO_SHIFT=2"
+) else (
+    set "INITRAMFS_POS_TARGET=%~1"
+    exit /b 0
+)
+if "!_PIO_SHIFT!"=="2" (
+    shift
+    shift
+) else (
+    shift
+)
+goto :parse_init_opts
+
+REM ## init_opts_done
+REM Stages initramfs archive and compression metadata stamp.
 :init_opts_done
-set "TARGET_DIR=%~1"
+set "TARGET_DIR=!INITRAMFS_POS_TARGET!"
 if "%TARGET_DIR%"=="" set "TARGET_DIR=%LIBSCRIPT_TARGET_SYSROOT%"
 if "%TARGET_DIR%"=="" (
     set "REPO_ROOT=!LIBSCRIPT_ROOT_DIR!"

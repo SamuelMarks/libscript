@@ -1,15 +1,15 @@
 @echo off
-:: # hooks.cmd
-:: ## Overview
-:: Unified Dual-Layer Lifecycle Hook Dispatcher for Tier 1 physical and logical multi-tenant hooks on Windows.
-:: ## Usage
-:: call engine\common\hooks.cmd :libscript_exec_hook <component_dir> <hook_name> [args...]
+REM # hooks.cmd
+REM ## Overview
+REM Unified Dual-Layer Lifecycle Hook Dispatcher for Tier 1 physical and logical multi-tenant hooks on Windows.
+REM ## Usage
+REM call engine\common\hooks.cmd :libscript_exec_hook <component_dir> <hook_name> [args...]
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         if "%LIBSCRIPT_DEBUG%"=="1" echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -26,8 +26,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -38,36 +38,31 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!LIBSCRIPT_DEBUG!"=="" set "LIBSCRIPT_DEBUG="
+if "!USER_DB_STRATEGY!"=="" set "USER_DB_STRATEGY="
 
 set "FIRST_ARG=%~1"
-if not "%FIRST_ARG%"=="" (
-    if "%FIRST_ARG:~0,1%"==":" (
-        shift
-        goto %FIRST_ARG%
-    )
-    if "%FIRST_ARG%"=="--exec" (
-        shift
-        goto :libscript_exec_hook
-    )
-    if "%FIRST_ARG%"=="--has" (
-        shift
-        goto :libscript_has_hook
-    )
-)
-exit /b 0
+if "!FIRST_ARG!"=="" exit /b 0
+set "_HK_JUMP="
+if "!FIRST_ARG:~0,1!"==":" set "_HK_JUMP=!FIRST_ARG!"
+if "!FIRST_ARG!"=="--exec" set "_HK_JUMP=:libscript_exec_hook"
+if "!FIRST_ARG!"=="--has" set "_HK_JUMP=:libscript_has_hook"
+if "!_HK_JUMP!"=="" exit /b 0
+shift
+goto !_HK_JUMP!
 
-:: ## libscript_resolve_component_dir
-:: Resolves a component name or path to an absolute directory in _lib.
+REM ## libscript_resolve_component_dir
+REM Resolves a component name or path to an absolute directory in _lib.
 :libscript_resolve_component_dir
 set "COMP_ARG=%~1"
 set "RESOLVED_COMP_DIR="
@@ -91,8 +86,8 @@ for /D %%C in ("!LIBSCRIPT_ROOT_DIR!\_lib\*") do (
 )
 exit /b 1
 
-:: ## libscript_has_hook
-:: Checks whether a component implements a given physical or logical lifecycle hook.
+REM ## libscript_has_hook
+REM Checks whether a component implements a given physical or logical lifecycle hook.
 :libscript_has_hook
 set "COMP_IN=%~1"
 set "HOOK_NAME=%~2"
@@ -101,8 +96,8 @@ if errorlevel 1 exit /b 1
 if exist "!RESOLVED_COMP_DIR!\hooks\%HOOK_NAME%.cmd" exit /b 0
 exit /b 1
 
-:: ## libscript_exec_hook
-:: Executes a component lifecycle hook with standardized context variables.
+REM ## libscript_exec_hook
+REM Executes a component lifecycle hook with standardized context variables.
 :libscript_exec_hook
 set "COMP_IN=%~1"
 set "HOOK_NAME=%~2"
@@ -114,6 +109,7 @@ if errorlevel 1 (
     exit /b 1
 )
 for %%N in ("!RESOLVED_COMP_DIR!") do set "LIBSCRIPT_COMPONENT_NAME=%%~nxN"
+REM wincheck disable=CMD2013
 set "LIBSCRIPT_HOOK_ACTION=%HOOK_NAME%"
 if "%LIBSCRIPT_INSTANCE_ROOT%"=="" set "LIBSCRIPT_INSTANCE_ROOT=%USERPROFILE%\.libscript\!LIBSCRIPT_COMPONENT_NAME!"
 if "%LIBSCRIPT_TARGET_SYSROOT%"=="" set "LIBSCRIPT_TARGET_SYSROOT=/"

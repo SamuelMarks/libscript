@@ -1,17 +1,17 @@
 @echo off
-:: # run_in_session1.cmd
-::
-:: ## Overview
-:: Executes a target command inside Windows interactive desktop Session 1 via Task Scheduler (/IT) or native session runner.
-::
-:: ## Usage
-:: run_in_session1.cmd [-Command <cmd> | <cmd> [args...]]
+REM # run_in_session1.cmd
+REM
+REM ## Overview
+REM Executes a target command inside Windows interactive desktop Session 1 via Task Scheduler (/IT) or native session runner.
+REM
+REM ## Usage
+REM run_in_session1.cmd [-Command <cmd> | <cmd> [args...]]
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -28,8 +28,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -40,21 +40,21 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
 
-if /I "%~1"=="--help" goto :show_help
-if /I "%~1"=="-h" goto :show_help
-if /I "%~1"=="/?" goto :show_help
-if /I "%~1"=="-?" goto :show_help
+if /I "%~1"=="--help" (call :show_help & exit /b !errorlevel!)
+if /I "%~1"=="-h" (call :show_help & exit /b !errorlevel!)
+if /I "%~1"=="/?" (call :show_help & exit /b !errorlevel!)
+if /I "%~1"=="-?" (call :show_help & exit /b !errorlevel!)
 
 set "TARGET_CMD=msiexec.exe /i C:\libscript\synthesis\msi\OpenEdX-Setup.msi"
 if /I "%~1"=="-Command" (
@@ -67,15 +67,15 @@ if /I "%~1"=="-Command" (
 
 goto :dispatch_session1
 
-:: ## show_help
-:: Displays command-line usage instructions for Windows Session 1 execution.
+REM ## show_help
+REM Displays command-line usage instructions for Windows Session 1 execution.
 :show_help
 echo Usage: %~nx0 [-Command ^<cmd^> ^| ^<cmd^> [args...]]
 echo Runs a command interactively within Windows Session 1.
 exit /b 0
 
-:: ## dispatch_session1
-:: Schedules and runs the target command interactively in the logged-on user's desktop session.
+REM ## dispatch_session1
+REM Schedules and runs the target command interactively in the logged-on user's desktop session.
 :dispatch_session1
 schtasks /Create /F /TN "LibScriptSession1Runner" /SC ONCE /ST 00:00 /IT /TR "!TARGET_CMD!" >nul 2>&1
 if not errorlevel 1 (

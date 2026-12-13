@@ -1,15 +1,15 @@
 @echo off
-:: # test_proxy_multiplexing.cmd
-:: ## Overview
-:: Vagrant validation script for reverse proxy abstraction and side-by-side multiplexing on Windows.
-:: ## Usage
-:: call tests\test_proxy_multiplexing.cmd [--all | --platform <name>]
+REM # test_proxy_multiplexing.cmd
+REM ## Overview
+REM Vagrant validation script for reverse proxy abstraction and side-by-side multiplexing on Windows.
+REM ## Usage
+REM call tests\test_proxy_multiplexing.cmd [--all | --platform <name>]
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -26,8 +26,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -38,15 +38,15 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
 
 set "TARGET_PLATFORM=all"
@@ -71,26 +71,23 @@ if not "!_STATUS!"=="0" (
 echo [OK] All targeted Vagrant proxy multiplexing tests verified successfully.
 exit /b 0
 
-:: ## parse_args
-:: Parses --all and --platform arguments.
+REM ## parse_args
+REM Parses --all and --platform arguments.
 :parse_args
 if "%~1"=="" exit /b 0
+set "_SHIFT2=0"
 if /i "%~1"=="--all" (
     set "TARGET_PLATFORM=all"
-    shift
-    goto :parse_args
-)
-if /i "%~1"=="--platform" (
+) else if /i "%~1"=="--platform" (
     set "TARGET_PLATFORM=%~2"
-    shift
-    shift
-    goto :parse_args
+    set "_SHIFT2=1"
 )
 shift
+if "!_SHIFT2!"=="1" shift
 goto :parse_args
 
-:: ## run_vagrant_suite
-:: Validates reverse proxy vhost interpolation for a specified Vagrant OS target.
+REM ## run_vagrant_suite
+REM Validates reverse proxy vhost interpolation for a specified Vagrant OS target.
 :run_vagrant_suite
 set "_OS=%~1"
 set "_ENGINE=%~2"

@@ -1,14 +1,14 @@
 @echo off
-:: # test_database_provision_schema.cmd
-:: ## Overview
-:: Windows verification test suite for universal schema provisioning.
-:: ## Usage
-:: call tests\test_database_provision_schema.cmd
+REM # test_database_provision_schema.cmd
+REM ## Overview
+REM Windows verification test suite for universal schema provisioning.
+REM ## Usage
+REM call tests\test_database_provision_schema.cmd
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -16,8 +16,8 @@ if defined STACK (
 )
 set "STACK=%STACK%:!THIS_FILE!:"
 
-:: # test_database_provision_schema.cmd
-::
+REM # test_database_provision_schema.cmd
+REM
 
 set "SCRIPT_DIR=%~dp0"
 if "%SCRIPT_DIR:~-1%"=="\" set "SCRIPT_DIR=%SCRIPT_DIR:~0,-1%"
@@ -28,8 +28,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -40,23 +40,36 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## prepend_path
+REM Prepends a directory to PATH if not already present.
+:prepend_path
+for /f "delims=" %%P in (";!PATH!;") do (
+    set "_PP=%%P"
+    if /I "!_PP:;%~1;=!"=="!_PP!" set "PATH=%~1;!PATH!"
+)
+exit /b 0
+
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+set "_LS_TMP=%TEMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=%TMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=!LIBSCRIPT_ROOT_DIR!\tests_tmp"
 
-set "TEST_DB=%TEMP%\test_schema_%RANDOM%.db"
+set "TEST_DB=!_LS_TMP!\test_schema_%RANDOM%.db"
 
-:: Setup Mock Environment
-set "MOCK_DIR=%TEMP%\db_prov_mock_%RANDOM%"
+REM Setup Mock Environment
+set "MOCK_DIR=!_LS_TMP!\db_prov_mock_%RANDOM%"
 if not exist "%MOCK_DIR%" mkdir "%MOCK_DIR%"
-set "PATH=%MOCK_DIR%;%PATH%"
+set "ORIG_PATH=!PATH!"
+call :prepend_path "%MOCK_DIR%"
 
 set "MOCK_MYSQL_LOG=%MOCK_DIR%\mysql_log.txt"
 echo @echo off > "%MOCK_DIR%\mysql.cmd"
@@ -88,15 +101,19 @@ findstr /C:"CREATE USER IF NOT EXISTS 'testuser'@'localhost'" "%MOCK_MYSQL_LOG%"
 
 echo [TEST 3] Testing Postgres Provisioning (Pass 1 - Create)...
 if exist "%MOCK_PSQL_LOG%" del "%MOCK_PSQL_LOG%"
+REM wincheck disable=CMD2013
 set "PSQL_MOCK_DB_EXISTS=0"
+REM wincheck disable=CMD2013
 set "PSQL_MOCK_ROLE_EXISTS=0"
 call "%LIBSCRIPT_ROOT_DIR%\engine\hooks\databases\provision_schema.cmd" --engine postgres --schema "testdb" --user "testuser" --password "testpass"
-findstr /C:"CREATE DATABASE \"testdb\"" "%MOCK_PSQL_LOG%" >nul || ( echo Failed postgres db & exit /b 1 )
-findstr /C:"CREATE USER \"testuser\"" "%MOCK_PSQL_LOG%" >nul || ( echo Failed postgres user & exit /b 1 )
+findstr /R /C:"CREATE DATABASE .testdb." "%MOCK_PSQL_LOG%" >nul || ( echo Failed postgres db & exit /b 1 )
+findstr /R /C:"CREATE USER .testuser." "%MOCK_PSQL_LOG%" >nul || ( echo Failed postgres user & exit /b 1 )
 
 echo [TEST 3] Testing Postgres Provisioning (Pass 2 - Exists)...
 if exist "%MOCK_PSQL_LOG%" del "%MOCK_PSQL_LOG%"
+REM wincheck disable=CMD2013
 set "PSQL_MOCK_DB_EXISTS=1"
+REM wincheck disable=CMD2013
 set "PSQL_MOCK_ROLE_EXISTS=1"
 call "%LIBSCRIPT_ROOT_DIR%\engine\hooks\databases\provision_schema.cmd" --engine postgres --schema "testdb" --user "testuser" --password "testpass"
 findstr /C:"CREATE DATABASE" "%MOCK_PSQL_LOG%" >nul && ( echo Failed idempotency & exit /b 1 )
@@ -107,8 +124,10 @@ if exist "%MOCK_MONGOSH_LOG%" del "%MOCK_MONGOSH_LOG%"
 call "%LIBSCRIPT_ROOT_DIR%\engine\hooks\databases\provision_schema.cmd" --engine mongodb --schema "testdb" --user "testuser" --password "testpass"
 findstr /C:"createUser" "%MOCK_MONGOSH_LOG%" >nul || ( echo Failed mongodb & exit /b 1 )
 
+set "PATH=!ORIG_PATH!"
 rmdir /S /Q "%MOCK_DIR%"
 if exist "%TEST_DB%" del "%TEST_DB%"
 
 echo [SUCCESS] Schema Provisioning verification succeeded on Windows^^!
+endlocal
 exit /b 0

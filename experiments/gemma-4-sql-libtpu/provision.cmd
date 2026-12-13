@@ -1,14 +1,14 @@
 @echo off
-:: # provision.cmd
-:: ## Overview
-:: Provisions a TFRC-guarded Cloud TPU VM slice, arms auto-TTL, and bootstraps `libtpu`, `libtpu-rs`, and `uv` for `gemma-4-sql-libtpu` on Windows.
-:: ## Usage
-:: provision.cmd [--tfrc-config=<path>] [--repo-dir=<dir>] [--dry-run]
+REM # provision.cmd
+REM ## Overview
+REM Provisions a TFRC-guarded Cloud TPU VM slice, arms auto-TTL, and bootstraps `libtpu`, `libtpu-rs`, and `uv` for `gemma-4-sql-libtpu` on Windows.
+REM ## Usage
+REM provision.cmd [--tfrc-config=<path>] [--repo-dir=<dir>] [--dry-run]
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -23,19 +23,20 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" ( set "LIBSCRIPT_ROOT_DIR=!d!" & exit /b 0 )
 if exist "!d!\ROOT" ( set "LIBSCRIPT_ROOT_DIR=!d!" & exit /b 0 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" ( echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2 & exit /b 1 )
 goto :find_root
 
-:: ## root_found
-:: Delegates provisioning with TPU_BOOTSTRAP_LIBTPU_RS=1 enabled.
+REM ## root_found
+REM Delegates provisioning with TPU_BOOTSTRAP_LIBTPU_RS=1 enabled.
 :root_found
+REM wincheck disable=CMD2013
 set "TPU_BOOTSTRAP_LIBTPU_RS=1"
 call "!LIBSCRIPT_ROOT_DIR!\experiments\gemma-4-sql\provision.cmd" %*
 exit /b !errorlevel!

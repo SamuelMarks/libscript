@@ -1,17 +1,17 @@
 @echo off
-:: # discover_databases.cmd
-::
-:: ## Overview
-:: Discovers active database instances on Windows.
-:: Uses engine\common\service.cmd and netstat for probing.
-::
-:: ## Usage
-::   call discover_databases.cmd [--json | --eval | --check --engine <type>]
+REM # discover_databases.cmd
+REM
+REM ## Overview
+REM Discovers active database instances on Windows.
+REM Uses engine\common\service.cmd and netstat for probing.
+REM
+REM ## Usage
+REM   call discover_databases.cmd [--json | --eval | --check --engine <type>]
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -27,8 +27,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -39,47 +39,58 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
 
 set "MODE=eval"
 set "TARGET_ENGINE="
+call :parse_args %*
+goto :run_discovery
+
+REM ## parse_args
+REM Parses command-line arguments and populates configuration variables.
+:parse_args
+if "%~1"=="" exit /b 0
+set "_arg=%~1"
+set "_val=%~2"
+set "_shifts=1"
+if "!_arg!"=="--json" (
+    set "MODE=json"
+) else if "!_arg!"=="--eval" (
+    set "MODE=eval"
+) else if "!_arg!"=="--check" (
+    set "MODE=check"
+) else if "!_arg!"=="--engine" (
+    set "TARGET_ENGINE=!_val!"
+    set "_shifts=2"
+)
+shift
+if "!_shifts!"=="2" shift
 goto :parse_args
 
-:: ## parse_args
-:: Parses command-line arguments and populates configuration variables.
-:parse_args
-if "%~1"=="" goto run_discovery
-if "%~1"=="--json" ( set "MODE=json" & shift & goto parse_args )
-if "%~1"=="--eval" ( set "MODE=eval" & shift & goto parse_args )
-if "%~1"=="--check" ( set "MODE=check" & shift & goto parse_args )
-if "%~1"=="--engine" ( set "TARGET_ENGINE=%~2" & shift & shift & goto parse_args )
-shift
-goto parse_args
-
-:: ## run_discovery
-:: Scans local ports and service registries for running database instances.
+REM ## run_discovery
+REM Scans local ports and service registries for running database instances.
 :run_discovery
 set "FOUND_MYSQL=0"
 set "FOUND_PG=0"
 set "FOUND_MONGO=0"
 set "FOUND_REDIS=0"
 
-:: ## TCP Port Probing via netstat
-netstat -an | findstr "LISTENING" | findstr ":3306 " >nul && set "FOUND_MYSQL=1"
-netstat -an | findstr "LISTENING" | findstr ":5432 " >nul && set "FOUND_PG=1"
-netstat -an | findstr "LISTENING" | findstr ":27017 " >nul && set "FOUND_MONGO=1"
-netstat -an | findstr "LISTENING" | findstr ":6379 " >nul && set "FOUND_REDIS=1"
+REM ## TCP Port Probing via netstat
+netstat -an | findstr "LISTENING" | findstr /C:":3306 " >nul && set "FOUND_MYSQL=1"
+netstat -an | findstr "LISTENING" | findstr /C:":5432 " >nul && set "FOUND_PG=1"
+netstat -an | findstr "LISTENING" | findstr /C:":27017 " >nul && set "FOUND_MONGO=1"
+netstat -an | findstr "LISTENING" | findstr /C:":6379 " >nul && set "FOUND_REDIS=1"
 
-:: ## Service Probing via engine\common\service.cmd
+REM ## Service Probing via engine\common\service.cmd
 set "STACK="
 call "!LIBSCRIPT_ROOT_DIR!\engine\common\service.cmd" is-active MySQL80 >nul 2>&1 && set "FOUND_MYSQL=1"
 set "STACK="

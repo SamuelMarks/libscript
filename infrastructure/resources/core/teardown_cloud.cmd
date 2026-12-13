@@ -1,15 +1,15 @@
 @echo off
-:: # teardown_cloud.cmd
-:: ## Overview
-:: Teardown orchestrator for cloud environments and remote applications on Windows.
-:: ## Usage
-:: Run `teardown_cloud.cmd <provider> <node> <rg> <loc> [options]` to cleanly remove apps or destroy infrastructure.
+REM # teardown_cloud.cmd
+REM ## Overview
+REM Teardown orchestrator for cloud environments and remote applications on Windows.
+REM ## Usage
+REM Run `teardown_cloud.cmd <provider> <node> <rg> <loc> [options]` to cleanly remove apps or destroy infrastructure.
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -26,8 +26,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -38,23 +38,26 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!CLOUD_PROVIDER!"=="" set "CLOUD_PROVIDER="
+if "!NODE_NAME!"=="" set "NODE_NAME="
+if "!RG_NAME!"=="" set "RG_NAME="
+if "!LOCATION!"=="" set "LOCATION="
+if "!PURGE_DATA!"=="" set "PURGE_DATA="
+if "!ONLY_TARGET!"=="" set "ONLY_TARGET="
+if "!PROVIDER!"=="" set "PROVIDER="
+if "!ADMIN_USER!"=="" set "ADMIN_USER="
+if "!DRY_RUN!"=="" set "DRY_RUN="
 
-if /i "%~1"=="deprovision" shift
-
-set "IS_TPU=0"
-set "SHARED_STORAGE=0"
-set "RETAIN_IP=0"
-set "RETAIN_DATA=0"
 set "KEEP_INFRA=0"
 set "PURGE_DATA=%PURGE_DATA%"
 if "!PURGE_DATA!"=="" set "PURGE_DATA=0"
@@ -76,50 +79,99 @@ set "P3="
 set "P4="
 set "P5="
 set "P6="
-goto :parse_args
+set "_FIRST_ARG=1"
+call :parse_args %*
+goto :args_done
 
-:: ## parse_args
-:: Parses command-line arguments and populates configuration variables.
+REM ## parse_args
+REM Parses command-line arguments and populates configuration variables.
 :parse_args
 set "arg=%~1"
-if "!arg!"=="" goto :args_done
-if /i "!arg!"=="--tpu" ( set "IS_TPU=1" & shift & goto :parse_args )
-if /i "!arg!"=="--accelerator" ( set "IS_TPU=1" & shift & goto :parse_args )
-if /i "!arg!"=="--shared-storage" ( set "SHARED_STORAGE=1" & shift & goto :parse_args )
-if /i "!arg!"=="--retain-ip" ( set "RETAIN_IP=1" & shift & goto :parse_args )
-if /i "!arg!"=="--retain-data" ( set "RETAIN_DATA=1" & shift & goto :parse_args )
-if /i "!arg!"=="--keep-infra" ( set "KEEP_INFRA=1" & shift & goto :parse_args )
-if /i "!arg!"=="--remove-app" ( set "KEEP_INFRA=1" & shift & goto :parse_args )
-if /i "!arg!"=="--purge-data" ( set "PURGE_DATA=1" & shift & goto :parse_args )
-if /i "!arg!"=="--dry-run" ( set "DRY_RUN=true" & shift & goto :parse_args )
-if /i "!arg!"=="-n" ( set "DRY_RUN=true" & shift & goto :parse_args )
-if /i "!arg:~0,7!"=="--only=" ( set "ONLY_TARGET=!arg:~7!" & shift & goto :parse_args )
-if /i "!arg!"=="--only" ( set "ONLY_TARGET=%~2" & shift & shift & goto :parse_args )
-if /i "!arg:~0,11!"=="--provider=" ( set "PROVIDER=!arg:~11!" & shift & goto :parse_args )
-if /i "!arg!"=="--provider" ( set "PROVIDER=%~2" & shift & shift & goto :parse_args )
-if /i "!arg:~0,7!"=="--node=" ( set "NODE=!arg:~7!" & shift & goto :parse_args )
-if /i "!arg!"=="--node" ( set "NODE=%~2" & shift & shift & goto :parse_args )
-if /i "!arg:~0,5!"=="--rg=" ( set "RG=!arg:~5!" & shift & goto :parse_args )
-if /i "!arg!"=="--rg" ( set "RG=%~2" & shift & shift & goto :parse_args )
-if /i "!arg:~0,11!"=="--location=" ( set "LOC=!arg:~11!" & shift & goto :parse_args )
-if /i "!arg!"=="--location" ( set "LOC=%~2" & shift & shift & goto :parse_args )
-if /i "!arg:~0,13!"=="--admin-user=" ( set "ADMIN_USER=!arg:~13!" & shift & goto :parse_args )
-if /i "!arg!"=="--admin-user" ( set "ADMIN_USER=%~2" & shift & shift & goto :parse_args )
-if /i "!arg:~0,6!"=="--app=" ( set "APP_SPECS=!APP_SPECS!!arg:~6!|" & set "KEEP_INFRA=1" & shift & goto :parse_args )
-if /i "!arg!"=="--app" ( set "APP_SPECS=!APP_SPECS!%~2|" & set "KEEP_INFRA=1" & shift & shift & goto :parse_args )
-
-if "!P1!"=="" ( set "P1=%~1"
-) else if "!P2!"=="" ( set "P2=%~1"
-) else if "!P3!"=="" ( set "P3=%~1"
-) else if "!P4!"=="" ( set "P4=%~1"
-) else if "!P5!"=="" ( set "P5=%~1"
-) else if "!P6!"=="" ( set "P6=%~1"
+if "!arg!"=="" exit /b 0
+set "_SKIP_POS=0"
+if "!_FIRST_ARG!"=="1" (
+    set "_FIRST_ARG=0"
+    if /i "!arg!"=="deprovision" set "_SKIP_POS=1"
+)
+set "_SHIFT=1"
+if "!_SKIP_POS!"=="1" (
+    set "_SHIFT=1"
+) else if /i "!arg!"=="--tpu" (
+    set "_SHIFT=1"
+) else if /i "!arg!"=="--accelerator" (
+    set "_SHIFT=1"
+) else if /i "!arg!"=="--shared-storage" (
+    set "_SHIFT=1"
+) else if /i "!arg!"=="--retain-ip" (
+    set "_SHIFT=1"
+) else if /i "!arg!"=="--retain-data" (
+    set "_SHIFT=1"
+) else if /i "!arg!"=="--keep-infra" (
+    set "KEEP_INFRA=1"
+) else if /i "!arg!"=="--remove-app" (
+    set "KEEP_INFRA=1"
+) else if /i "!arg!"=="--purge-data" (
+    set "PURGE_DATA=1"
+) else if /i "!arg!"=="--dry-run" (
+    set "DRY_RUN=true"
+) else if /i "!arg!"=="-n" (
+    set "DRY_RUN=true"
+) else if /i "!arg:~0,7!"=="--only=" (
+    set "ONLY_TARGET=!arg:~7!"
+) else if /i "!arg!"=="--only" (
+    set "ONLY_TARGET=%~2"
+    set "_SHIFT=2"
+) else if /i "!arg:~0,11!"=="--provider=" (
+    set "PROVIDER=!arg:~11!"
+) else if /i "!arg!"=="--provider" (
+    set "PROVIDER=%~2"
+    set "_SHIFT=2"
+) else if /i "!arg:~0,7!"=="--node=" (
+    set "NODE=!arg:~7!"
+) else if /i "!arg!"=="--node" (
+    set "NODE=%~2"
+    set "_SHIFT=2"
+) else if /i "!arg:~0,5!"=="--rg=" (
+    set "RG=!arg:~5!"
+) else if /i "!arg!"=="--rg" (
+    set "RG=%~2"
+    set "_SHIFT=2"
+) else if /i "!arg:~0,11!"=="--location=" (
+    set "LOC=!arg:~11!"
+) else if /i "!arg!"=="--location" (
+    set "LOC=%~2"
+    set "_SHIFT=2"
+) else if /i "!arg:~0,13!"=="--admin-user=" (
+    set "ADMIN_USER=!arg:~13!"
+) else if /i "!arg!"=="--admin-user" (
+    set "ADMIN_USER=%~2"
+    set "_SHIFT=2"
+) else if /i "!arg:~0,6!"=="--app=" (
+    set "APP_SPECS=!APP_SPECS!!arg:~6!|"
+    set "KEEP_INFRA=1"
+) else if /i "!arg!"=="--app" (
+    set "APP_SPECS=!APP_SPECS!%~2|"
+    set "KEEP_INFRA=1"
+    set "_SHIFT=2"
+) else if "!P1!"=="" (
+    set "P1=%~1"
+) else if "!P2!"=="" (
+    set "P2=%~1"
+) else if "!P3!"=="" (
+    set "P3=%~1"
+) else if "!P4!"=="" (
+    set "P4=%~1"
+) else if "!P5!"=="" (
+    set "P5=%~1"
+) else if "!P6!"=="" (
+    set "P6=%~1"
 )
 shift
+if "!_SHIFT!"=="2" shift
 goto :parse_args
 
-:: ## args_done
-:: Continues execution after command-line argument parsing completes.
+REM ## args_done
+REM Continues execution after command-line argument parsing completes.
 :args_done
 if "!PROVIDER!"=="" set "PROVIDER=!P1!"
 if "!NODE!"=="" set "NODE=!P2!"
@@ -147,9 +199,9 @@ if /i "!PROVIDER!"=="gcp" set "CTX=!LOC!"
 
 if "!APP_SPECS!"=="" (
     if exist "!REPO_PATH!\libscript.json" (
-        jq -e ".applications != null and (.applications | length > 0)" "!REPO_PATH!\libscript.json" >nul 2>&1
+        jq -e "(.applications == null | not) and (.applications | length > 0)" "!REPO_PATH!\libscript.json" >nul 2>&1
         if not errorlevel 1 (
-            for /f "delims=" %%M in ('jq -r ".applications[] | \"\(.path // .name):\(.remote_dest // .name)@\(.domain // \"\")\"" "!REPO_PATH!\libscript.json" 2^>nul') do (
+            for /f "delims=" %%M in ('jq -r --arg c ":" --arg a "@" --arg e "" ".applications[] | ((.path // .name) + $c + (.remote_dest // .name) + $a + (.domain // $e))" "!REPO_PATH!\libscript.json" 2^>nul') do (
                 set "_MA_LINE=%%M"
                 for /f "tokens=1* delims=:" %%P in ("!_MA_LINE!") do (
                     set "_MA_P=%%P"
@@ -165,7 +217,7 @@ if "!APP_SPECS!"=="" (
     )
 )
 
-if "!KEEP_INFRA!"=="1" if not "!APP_SPECS!"=="" goto :remove_apps_mode
+if "!KEEP_INFRA!"=="1" if not "!APP_SPECS!"=="" (call :remove_apps_mode & exit /b !errorlevel!)
 
 if /i "%DRY_RUN%"=="true" (
     echo [DRY_RUN] Simulated deprovision for !PROVIDER! !NODE! !RG! !LOC!
@@ -189,8 +241,8 @@ if /i "!PROVIDER!"=="azure" (
 echo [DONE] Teardown complete.
 exit /b 0
 
-:: ## remove_apps_mode
-:: Decommissions selected application(s) from the shared node without deleting the VM.
+REM ## remove_apps_mode
+REM Decommissions selected application(s) from the shared node without deleting the VM.
 :remove_apps_mode
 call "!CLI!" node sync "!NODE!" "!CTX!"
 if errorlevel 1 exit /b 1
@@ -199,8 +251,8 @@ if "!PURGE_DATA!"=="1" set "_PURGE_FLAG= --purge-data"
 set "REM_SPECS=!APP_SPECS!"
 goto :remove_next_app
 
-:: ## remove_next_app
-:: Iterates over APP_SPECS and decommissions each matching target.
+REM ## remove_next_app
+REM Iterates over APP_SPECS and decommissions each matching target.
 :remove_next_app
 if "!REM_SPECS!"=="" (
     echo [INFO] Removal of '!ONLY_TARGET!' completed successfully.
@@ -223,11 +275,13 @@ set "_MATCH=0"
 if /i "!ONLY_TARGET!"=="all" set "_MATCH=1"
 if /i "!ONLY_TARGET!"=="both" set "_MATCH=1"
 if /i "!ONLY_TARGET!"=="!_CUR_DEST!" set "_MATCH=1"
-set "_NORM_TARGET=!ONLY_TARGET:_=-!"
-set "_NORM_DEST=!_CUR_DEST:_=-!"
+set "_NORM_TARGET="
+if defined ONLY_TARGET set "_NORM_TARGET=!ONLY_TARGET:_=-!"
+set "_NORM_DEST="
+if defined _CUR_DEST set "_NORM_DEST=!_CUR_DEST:_=-!"
 if /i "!_NORM_TARGET!"=="!_NORM_DEST!" set "_MATCH=1"
 if "!_MATCH!"=="0" if exist "!_CUR_DEST!\libscript.json" (
-    jq -e --arg t "!ONLY_TARGET!" --arg tn "!_NORM_TARGET!" "([.name, .remote_dest, (.aliases // [])[]?] | map(select(. != null) | tostring)) | any(. == $t or (gsub(\"_\"; \"-\") == $tn))" "!_CUR_DEST!\libscript.json" >nul 2>&1
+    jq -e --arg t "!ONLY_TARGET!" --arg tn "!_NORM_TARGET!" --arg u "_" --arg d "-" "([.name, .remote_dest, (.aliases // [])[]?] | map(select((. == null) | not) | tostring)) | any(. == $t or (gsub($u; $d) == $tn))" "!_CUR_DEST!\libscript.json" >nul 2>&1
     if not errorlevel 1 set "_MATCH=1"
 )
 if "!_MATCH!"=="1" (

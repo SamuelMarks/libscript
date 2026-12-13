@@ -1,15 +1,15 @@
 @echo off
-:: # run_illumos_distro_on_macos.cmd
-:: ## Overview
-:: Executes illumos distribution verification for macOS platform from Windows.
-:: ## Usage
-:: run_illumos_distro_on_macos.cmd
+REM # run_illumos_distro_on_macos.cmd
+REM ## Overview
+REM Executes illumos distribution verification for macOS platform from Windows.
+REM ## Usage
+REM run_illumos_distro_on_macos.cmd
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -26,8 +26,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -38,15 +38,15 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
 
 
@@ -63,14 +63,14 @@ if "%~1"=="-h" (
 
 set "REPO_ROOT=!LIBSCRIPT_ROOT_DIR!"
 
-if not exist "%REPO_ROOT%/tests_tmp" mkdir "%REPO_ROOT%/tests_tmp"
-set "RESULTS_FILE=%REPO_ROOT%/tests_tmp/results_illumos_macos.json"
+if not exist "%REPO_ROOT%\tests_tmp" mkdir "%REPO_ROOT%\tests_tmp"
+set "RESULTS_FILE=%REPO_ROOT%\tests_tmp\results_illumos_macos.json"
 
 echo [MATRIX]   Running illumos distribution validation on macOS environment...
 
-call "%REPO_ROOT%/tests\illumos_boot_test.cmd"
-call "%REPO_ROOT%/tests\illumos_gui_smoke_test.cmd"
-call "%REPO_ROOT%/tests\test_illumos_idempotency.cmd"
+call "%REPO_ROOT%\tests\illumos_boot_test.cmd"
+call "%REPO_ROOT%\tests\illumos_gui_smoke_test.cmd"
+call "%REPO_ROOT%\tests\test_illumos_idempotency.cmd"
 
 (
     echo {

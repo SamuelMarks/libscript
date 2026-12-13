@@ -1,15 +1,15 @@
 @echo off
-:: # mounts.cmd
-:: ## Overview
-:: Host directory bind-mount manager for Open edX on Windows (Tutor `mounts` parity). Allows linking local host directories into the Docker-free Open edX environment.
-:: ## Usage
-:: call mounts.cmd add <mount_spec> call mounts.cmd remove <mount_spec> call mounts.cmd list call mounts.cmd clear call mounts.cmd help
+REM # mounts.cmd
+REM ## Overview
+REM Host directory bind-mount manager for Open edX on Windows (Tutor `mounts` parity). Allows linking local host directories into the Docker-free Open edX environment.
+REM ## Usage
+REM call mounts.cmd add <mount_spec> call mounts.cmd remove <mount_spec> call mounts.cmd list call mounts.cmd clear call mounts.cmd help
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -26,8 +26,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -38,16 +38,17 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!LIBSCRIPT_HOME!"=="" set "LIBSCRIPT_HOME="
 
 if "%OPENEDX_INSTALL_DIR%"=="" (
     if defined LIBSCRIPT_HOME (
@@ -64,21 +65,22 @@ set "MOUNTS_FILE=%CONF_DIR%\mounts.txt"
 set "CMD=%~1"
 if "%CMD%"=="" set "CMD=list"
 
-if /i "%CMD%"=="add" goto :mounts_add
-if /i "%CMD%"=="remove" goto :mounts_remove
-if /i "%CMD%"=="rm" goto :mounts_remove
-if /i "%CMD%"=="list" goto :mounts_list
-if /i "%CMD%"=="ls" goto :mounts_list
-if /i "%CMD%"=="clear" goto :mounts_clear
-if /i "%CMD%"=="help" goto :show_help
-if /i "%CMD%"=="--help" goto :show_help
-if /i "%CMD%"=="-h" goto :show_help
+if /i "!CMD!"=="add" (call :mounts_add %* & exit /b !errorlevel!)
+if /i "!CMD!"=="remove" (call :mounts_remove %* & exit /b !errorlevel!)
+if /i "!CMD!"=="rm" (call :mounts_remove %* & exit /b !errorlevel!)
+if /i "!CMD!"=="list" (call :mounts_list & exit /b !errorlevel!)
+if /i "!CMD!"=="ls" (call :mounts_list & exit /b !errorlevel!)
+if /i "!CMD!"=="clear" (call :mounts_clear & exit /b !errorlevel!)
+if /i "!CMD!"=="help" (call :show_help & exit /b !errorlevel!)
+if /i "!CMD!"=="--help" (call :show_help & exit /b !errorlevel!)
+if /i "!CMD!"=="-h" (call :show_help & exit /b !errorlevel!)
 
-echo [ERROR] Unknown mounts command: %CMD% >&2
-goto :show_help
+echo [ERROR] Unknown mounts command: !CMD! >&2
+call :show_help
+exit /b !errorlevel!
 
-:: ## mounts_add
-:: Registers a local directory mount in mounts.txt.
+REM ## mounts_add
+REM Registers a local directory mount in mounts.txt.
 :mounts_add
 set "SPEC=%~2"
 if "%SPEC%"=="" (
@@ -98,8 +100,8 @@ if exist "%MOUNTS_FILE%" (
 echo [PASS] Added mount: %SPEC%
 exit /b 0
 
-:: ## mounts_remove
-:: Removes a mount specification from mounts.txt.
+REM ## mounts_remove
+REM Removes a mount specification from mounts.txt.
 :mounts_remove
 set "SPEC=%~2"
 if "%SPEC%"=="" (
@@ -108,13 +110,13 @@ if "%SPEC%"=="" (
 )
 if exist "%MOUNTS_FILE%" (
     findstr /v /x /c:"%SPEC%" "%MOUNTS_FILE%" > "%MOUNTS_FILE%.tmp" 2>nul
-    move /y "%MOUNTS_FILE%.tmp" "%MOUNTS_FILE%" >nul 2>&1
+    move /y "%MOUNTS_FILE%.tmp" "%MOUNTS_FILE%" >nul 2>&1 || exit /b 1
 )
 echo [PASS] Removed mount: %SPEC%
 exit /b 0
 
-:: ## mounts_list
-:: Lists all configured directory mounts.
+REM ## mounts_list
+REM Lists all configured directory mounts.
 :mounts_list
 if exist "%MOUNTS_FILE%" (
     type "%MOUNTS_FILE%"
@@ -123,8 +125,8 @@ if exist "%MOUNTS_FILE%" (
 )
 exit /b 0
 
-:: ## mounts_clear
-:: Clears all configured directory mounts.
+REM ## mounts_clear
+REM Clears all configured directory mounts.
 :mounts_clear
 if exist "%MOUNTS_FILE%" del /f /q "%MOUNTS_FILE%"
 if exist "%MOUNTS_DIR%" rmdir /s /q "%MOUNTS_DIR%"
@@ -132,8 +134,8 @@ if not exist "%MOUNTS_DIR%" mkdir "%MOUNTS_DIR%"
 echo [PASS] Cleared all mounts.
 exit /b 0
 
-:: ## show_help
-:: Displays usage instructions for mounts.cmd.
+REM ## show_help
+REM Displays usage instructions for mounts.cmd.
 :show_help
 echo Open edX Host Directory Mounts Manager (Windows)
 echo.

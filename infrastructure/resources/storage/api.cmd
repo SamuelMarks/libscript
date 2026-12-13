@@ -1,16 +1,16 @@
 @echo off
-:: # api.cmd
-::
-:: ## Overview
-:: API implementation for Object Storage operations on Windows. Wraps native cloud CLIs.
-::
-:: ## Usage
-:: call "%~dp0api.cmd" :libscript_storage_create aws my-bucket true
+REM # api.cmd
+REM
+REM ## Overview
+REM API implementation for Object Storage operations on Windows. Wraps native cloud CLIs.
+REM
+REM ## Usage
+REM call "%~dp0api.cmd" :libscript_storage_create aws my-bucket true
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -27,8 +27,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -39,21 +39,25 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!LIBSCRIPT_TAG_ENABLE!"=="" set "LIBSCRIPT_TAG_ENABLE="
+if "!LIBSCRIPT_TAG_KEY!"=="" set "LIBSCRIPT_TAG_KEY="
+if "!LIBSCRIPT_TAG_VALUE!"=="" set "LIBSCRIPT_TAG_VALUE="
+if "!LIBSCRIPT_AZURE_ACCOUNT_NAME!"=="" set "LIBSCRIPT_AZURE_ACCOUNT_NAME="
 
 goto :%1
 
-:: ## libscript_storage_create
-:: Creates an object storage bucket or container in the target cloud provider.
+REM ## libscript_storage_create
+REM Creates an object storage bucket or container in the target cloud provider.
 :libscript_storage_create
 set "provider=%~2"
 set "bucket=%~3"
@@ -89,7 +93,7 @@ if "%provider%"=="aws" (
         gcloud storage buckets update "gs://%bucket%" --update-labels="%LIBSCRIPT_TAG_KEY%=%LIBSCRIPT_TAG_VALUE%"
     )
     if "%public_web%"=="true" (
-        gcloud storage buckets update "gs://%bucket%" --web-main-page-suffix=index.html
+        gcloud storage buckets update "gs://%bucket%" "--web-main-page-suffix=index.html"
         gcloud storage buckets add-iam-policy-binding "gs://%bucket%" --member="allUsers" --role="roles/storage.objectViewer"
     )
 ) else if "%provider%"=="azure" (
@@ -111,8 +115,8 @@ if "%provider%"=="aws" (
 )
 exit /b 0
 
-:: ## libscript_storage_delete
-:: Deletes an object storage bucket or container from the target cloud provider.
+REM ## libscript_storage_delete
+REM Deletes an object storage bucket or container from the target cloud provider.
 :libscript_storage_delete
 set "provider=%~2"
 set "bucket=%~3"
@@ -137,8 +141,8 @@ if "%provider%"=="aws" (
 )
 exit /b 0
 
-:: ## libscript_storage_list
-:: Lists object storage buckets or containers in the target cloud account.
+REM ## libscript_storage_list
+REM Lists object storage buckets or containers in the target cloud account.
 :libscript_storage_list
 set "provider=%~2"
 call "!LIBSCRIPT_ROOT_DIR!\infrastructure\resources\core\tags.cmd" :init
@@ -168,8 +172,8 @@ if "%provider%"=="aws" (
 )
 exit /b 0
 
-:: ## libscript_storage_sync
-:: Synchronizes local directory contents with a remote cloud object storage bucket.
+REM ## libscript_storage_sync
+REM Synchronizes local directory contents with a remote cloud object storage bucket.
 :libscript_storage_sync
 set "provider=%~2"
 set "bucket=%~3"

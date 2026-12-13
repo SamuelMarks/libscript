@@ -1,16 +1,16 @@
 @echo off
-:: # extract.cmd
-:: ## Overview
-:: Unified Tier 0 (T0) Windows Batch archive and native OS installer extraction library supporting
-:: `.zip`, `.7z`, `.tar.*`, Windows Installer (`.msi`), macOS (`.pkg`, `.dmg`), and Linux (`.deb`, `.rpm`, `.apk`).
-:: ## Usage
-:: call "%LIBSCRIPT_ROOT_DIR%\engine\common\extract.cmd" [:libscript_extract_archive] "<archive>" "<dest_dir>" [strip_components] [url_or_hint]
+REM # extract.cmd
+REM ## Overview
+REM Unified Tier 0 (T0) Windows Batch archive and native OS installer extraction library supporting
+REM `.zip`, `.7z`, `.tar.*`, Windows Installer (`.msi`), macOS (`.pkg`, `.dmg`), and Linux (`.deb`, `.rpm`, `.apk`).
+REM ## Usage
+REM call "%LIBSCRIPT_ROOT_DIR%\engine\common\extract.cmd" [:libscript_extract_archive] "<archive>" "<dest_dir>" [strip_components] [url_or_hint]
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         if "%LIBSCRIPT_DEBUG%"=="1" echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -27,8 +27,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -39,63 +39,65 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!LIBSCRIPT_DEBUG!"=="" set "LIBSCRIPT_DEBUG="
+if "!LIBSCRIPT_HOME!"=="" set "LIBSCRIPT_HOME="
+set "_LS_TMP=%TEMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=%TMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=!LIBSCRIPT_ROOT_DIR!\tests_tmp"
 
 if "%~1"=="" exit /b 0
-if /i "%~1"=="--help" goto :show_help
-if /i "%~1"=="-h" goto :show_help
-if /i "%~1"=="/?" goto :show_help
-if /i "%~1"==":libscript_extract_archive" shift
+if /i "%~1"=="--help" (call :show_help & exit /b !errorlevel!)
+if /i "%~1"=="-h" (call :show_help & exit /b !errorlevel!)
+if /i "%~1"=="/?" (call :show_help & exit /b !errorlevel!)
+if /i "%~1"==":libscript_extract_archive" (
+    call :libscript_extract_archive "%~2" "%~3" "%~4" "%~5"
+    exit /b !errorlevel!
+)
 if /i "%~1"==":libscript_extract_pkg" (
-    shift
-    call :libscript_extract_pkg "%~1" "%~2"
+    call :libscript_extract_pkg "%~2" "%~3"
     exit /b !errorlevel!
 )
 if /i "%~1"==":libscript_extract_dmg" (
-    shift
-    call :libscript_extract_dmg "%~1" "%~2"
+    call :libscript_extract_dmg "%~2" "%~3"
     exit /b !errorlevel!
 )
 if /i "%~1"==":libscript_extract_msi" (
-    shift
-    call :libscript_extract_msi "%~1" "%~2"
+    call :libscript_extract_msi "%~2" "%~3"
     exit /b !errorlevel!
 )
 if /i "%~1"==":libscript_extract_deb" (
-    shift
-    call :libscript_extract_deb "%~1" "%~2"
+    call :libscript_extract_deb "%~2" "%~3"
     exit /b !errorlevel!
 )
 if /i "%~1"==":libscript_extract_rpm" (
-    shift
-    call :libscript_extract_rpm "%~1" "%~2"
+    call :libscript_extract_rpm "%~2" "%~3"
     exit /b !errorlevel!
 )
 if /i "%~1"==":libscript_extract_apk" (
-    shift
-    call :libscript_extract_apk "%~1" "%~2"
+    call :libscript_extract_apk "%~2" "%~3"
     exit /b !errorlevel!
 )
 call :libscript_extract_archive "%~1" "%~2" "%~3" "%~4"
 exit /b !errorlevel!
 
-:: ## show_help
-:: Prints CLI usage instructions for extract.cmd.
+REM ## show_help
+REM Prints CLI usage instructions for extract.cmd.
 :show_help
 echo Usage: extract.cmd ^<archive^> ^<dest_dir^> [strip_components] [url_or_hint]
 exit /b 0
 
-:: ## resolve_7z
-:: Resolves 7za or 7z from PATH or isolated LIBSCRIPT_HOME directories into _EXT_7Z.
+REM ## resolve_7z
+REM Resolves 7za or 7z from PATH or isolated LIBSCRIPT_HOME directories into _EXT_7Z.
 :resolve_7z
 set "_EXT_7Z="
 set "_ext_home=%LIBSCRIPT_HOME%"
@@ -124,15 +126,15 @@ if exist "!_ext_home!\7zip\default\bin\7z.exe" (
 )
 exit /b 1
 
-:: ## detect_format
-:: Infers archive or installer format from hint or archive filename into _EXT_FMT.
+REM ## detect_format
+REM Infers archive or installer format from hint or archive filename into _EXT_FMT.
 :detect_format
 set "_EXT_FMT=unknown"
 for %%R in ("%~2" "%~1") do (
     set "_ref=%%~R"
     if not "!_ref!"=="" (
         for /f "tokens=1 delims=?#" %%C in ("!_ref!") do set "_clean=%%~C"
-        if "!_EXT_FMT!"=="unknown" (
+        if "!_EXT_FMT!"=="unknown" if defined _clean (
             if /i "!_clean:~-7!"==".tar.gz" set "_EXT_FMT=tar.gz"
             if /i "!_clean:~-4!"==".tgz" set "_EXT_FMT=tar.gz"
             if /i "!_clean:~-7!"==".tar.xz" set "_EXT_FMT=tar.xz"
@@ -156,8 +158,8 @@ for %%R in ("%~2" "%~1") do (
 )
 exit /b 0
 
-:: ## libscript_extract_msi
-:: Extracts an MSI database on Windows via msiextract or msiexec /a or 7z.
+REM ## libscript_extract_msi
+REM Extracts an MSI database on Windows via msiextract or msiexec /a or 7z.
 :libscript_extract_msi
 set "_lem_arc=%~f1"
 set "_lem_dest=%~f2"
@@ -186,13 +188,13 @@ if defined _EXT_7Z (
 echo [ERROR] Unable to extract .msi package !_lem_arc! 1>&2
 exit /b 1
 
-:: ## libscript_extract_pkg
-:: Extracts a macOS Flat Package (.pkg) on Windows via xar + bsdtar/tar or 7z.
+REM ## libscript_extract_pkg
+REM Extracts a macOS Flat Package (.pkg) on Windows via xar + bsdtar/tar or 7z.
 :libscript_extract_pkg
 set "_lep_arc=%~f1"
 set "_lep_dest=%~f2"
 if not exist "!_lep_dest!" mkdir "!_lep_dest!"
-set "_lep_work=%TEMP%\ls_ext_pkg_!RANDOM!_!RANDOM!"
+set "_lep_work=!_LS_TMP!\ls_ext_pkg_!RANDOM!_!RANDOM!"
 if not exist "!_lep_work!" mkdir "!_lep_work!"
 set "_ext_home=%LIBSCRIPT_HOME%"
 if "!_ext_home!"=="" set "_ext_home=%USERPROFILE%\.libscript"
@@ -223,19 +225,19 @@ for /d %%P in ("!_lep_work!\*.pkg") do (
 for /d %%A in ("!_lep_dest!\*.app") do (
     if exist "%%~fA\Contents\MacOS" (
         if not exist "!_lep_dest!\bin" mkdir "!_lep_dest!\bin"
-        xcopy /E /I /Y "%%~fA\Contents\MacOS\*" "!_lep_dest!\bin\" >nul 2>&1
+        xcopy /E /I /Y "%%~fA\Contents\MacOS\*" "!_lep_dest!\bin" >nul 2>&1
     )
 )
 if exist "!_lep_work!" rmdir /s /q "!_lep_work!" >nul 2>&1
 exit /b 0
 
-:: ## libscript_extract_dmg
-:: Extracts an Apple Disk Image (.dmg) on Windows via libdmg-hfsplus (dmg + hfsplus) or 7z.
+REM ## libscript_extract_dmg
+REM Extracts an Apple Disk Image (.dmg) on Windows via libdmg-hfsplus (dmg + hfsplus) or 7z.
 :libscript_extract_dmg
 set "_led_arc=%~f1"
 set "_led_dest=%~f2"
 if not exist "!_led_dest!" mkdir "!_led_dest!"
-set "_led_work=%TEMP%\ls_ext_dmg_!RANDOM!_!RANDOM!"
+set "_led_work=!_LS_TMP!\ls_ext_dmg_!RANDOM!_!RANDOM!"
 if not exist "!_led_work!" mkdir "!_led_work!"
 set "_ext_home=%LIBSCRIPT_HOME%"
 if "!_ext_home!"=="" set "_ext_home=%USERPROFILE%\.libscript"
@@ -266,7 +268,7 @@ if defined _EXT_7Z (
             "!_EXT_7Z!" x -y -o"!_led_dest!" "%%~fH" >nul 2>&1
         )
     )
-    xcopy /E /I /Y "!_led_work!\ext\*" "!_led_dest!\" >nul 2>&1
+    xcopy /E /I /Y "!_led_work!\ext\*" "!_led_dest!" >nul 2>&1
     for %%K in ("!_led_work!\ext\*.pkg") do (
         if exist "%%~fK" call :libscript_extract_pkg "%%~fK" "!_led_dest!"
     )
@@ -278,13 +280,13 @@ if exist "!_led_work!" rmdir /s /q "!_led_work!" >nul 2>&1
 echo [ERROR] Unable to extract .dmg image !_led_arc! 1>&2
 exit /b 1
 
-:: ## libscript_extract_deb
-:: Extracts a Debian (.deb) package on Windows via ls-deb-pack.exe + tar or 7z.
+REM ## libscript_extract_deb
+REM Extracts a Debian (.deb) package on Windows via ls-deb-pack.exe + tar or 7z.
 :libscript_extract_deb
 set "_ledeb_arc=%~f1"
 set "_ledeb_dest=%~f2"
 if not exist "!_ledeb_dest!" mkdir "!_ledeb_dest!"
-set "_ledeb_work=%TEMP%\ls_ext_deb_!RANDOM!_!RANDOM!"
+set "_ledeb_work=!_LS_TMP!\ls_ext_deb_!RANDOM!_!RANDOM!"
 if not exist "!_ledeb_work!" mkdir "!_ledeb_work!"
 set "_ext_home=%LIBSCRIPT_HOME%"
 if "!_ext_home!"=="" set "_ext_home=%USERPROFILE%\.libscript"
@@ -318,13 +320,13 @@ if exist "!_ledeb_work!" rmdir /s /q "!_ledeb_work!" >nul 2>&1
 echo [ERROR] Unable to extract .deb package !_ledeb_arc! 1>&2
 exit /b 1
 
-:: ## libscript_extract_rpm
-:: Extracts an RPM v4 (.rpm) package on Windows via ls-rpm-pack.exe or bsdtar/7z.
+REM ## libscript_extract_rpm
+REM Extracts an RPM v4 (.rpm) package on Windows via ls-rpm-pack.exe or bsdtar/7z.
 :libscript_extract_rpm
 set "_lerpm_arc=%~f1"
 set "_lerpm_dest=%~f2"
 if not exist "!_lerpm_dest!" mkdir "!_lerpm_dest!"
-set "_lerpm_work=%TEMP%\ls_ext_rpm_!RANDOM!_!RANDOM!"
+set "_lerpm_work=!_LS_TMP!\ls_ext_rpm_!RANDOM!_!RANDOM!"
 if not exist "!_lerpm_work!" mkdir "!_lerpm_work!"
 set "_ext_home=%LIBSCRIPT_HOME%"
 if "!_ext_home!"=="" set "_ext_home=%USERPROFILE%\.libscript"
@@ -352,8 +354,8 @@ if exist "!_lerpm_work!" rmdir /s /q "!_lerpm_work!" >nul 2>&1
 echo [ERROR] Unable to extract .rpm package !_lerpm_arc! 1>&2
 exit /b 1
 
-:: ## libscript_extract_apk
-:: Extracts a multi-stream Alpine APKv2 (.apk) package on Windows via ls-apk-pack.exe or tar.
+REM ## libscript_extract_apk
+REM Extracts a multi-stream Alpine APKv2 (.apk) package on Windows via ls-apk-pack.exe or tar.
 :libscript_extract_apk
 set "_leapk_arc=%~f1"
 set "_leapk_dest=%~f2"
@@ -377,8 +379,8 @@ if not errorlevel 1 (
 echo [ERROR] Unable to extract .apk package !_leapk_arc! 1>&2
 exit /b 1
 
-:: ## libscript_extract_archive
-:: Unified dispatcher extracting .zip, .7z, .tar.*, .msi, .pkg, or .dmg archives into dest_dir.
+REM ## libscript_extract_archive
+REM Unified dispatcher extracting .zip, .7z, .tar.*, .msi, .pkg, or .dmg archives into dest_dir.
 :libscript_extract_archive
 set "_lea_arc=%~1"
 set "_lea_dest=%~2"
@@ -431,7 +433,7 @@ if "!_EXT_FMT!"=="7z" (
 where tar >nul 2>&1
 if not errorlevel 1 (
     if not "!_lea_strip!"=="0" (
-        tar -xf "!_lea_arc!" -C "!_lea_dest!" --strip-components=!_lea_strip! 2>nul
+        tar -xf "!_lea_arc!" -C "!_lea_dest!" "--strip-components=!_lea_strip!" 2>nul
         if not errorlevel 1 exit /b 0
     )
     tar -xf "!_lea_arc!" -C "!_lea_dest!" 2>nul

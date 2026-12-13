@@ -1,15 +1,15 @@
 @echo off
-:: # hw_tune.cmd
-:: ## Overview
-:: Hardware-aware optimization module (`hw_tune.cmd`) on Windows. Detects host CPU cores (`LIBSCRIPT_HW_CORES`) and total RAM in MiB (`LIBSCRIPT_HW_MEM_MB`), and computes optimal tuning settings for PostgreSQL (`shared_buffers`), Nginx (`worker_processes`), and Redis/Valkey (`maxmemory`).
-:: ## Usage
-:: call engine\common\hw_tune.cmd :libscript_detect_hardware call engine\common\hw_tune.cmd :libscript_apply_hardware_tuning <component>
+REM # hw_tune.cmd
+REM ## Overview
+REM Hardware-aware optimization module (`hw_tune.cmd`) on Windows. Detects host CPU cores (`LIBSCRIPT_HW_CORES`) and total RAM in MiB (`LIBSCRIPT_HW_MEM_MB`), and computes optimal tuning settings for PostgreSQL (`shared_buffers`), Nginx (`worker_processes`), and Redis/Valkey (`maxmemory`).
+REM ## Usage
+REM call engine\common\hw_tune.cmd :libscript_detect_hardware call engine\common\hw_tune.cmd :libscript_apply_hardware_tuning <component>
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         if "%LIBSCRIPT_DEBUG%"=="1" echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -26,8 +26,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -38,30 +38,49 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!LIBSCRIPT_DEBUG!"=="" set "LIBSCRIPT_DEBUG="
+if "!IS_MSDOS!"=="" set "IS_MSDOS="
+if "!LIBSCRIPT_BENCH_REQUIRE_AC_POWER!"=="" set "LIBSCRIPT_BENCH_REQUIRE_AC_POWER="
+if "!LIBSCRIPT_BENCH_SERIAL_SINGLE_TU!"=="" set "LIBSCRIPT_BENCH_SERIAL_SINGLE_TU="
+if "!CLANG_MATCHED!"=="" set "CLANG_MATCHED="
+if "!GCC_MATCHED!"=="" set "GCC_MATCHED="
+if "!EDG_LIBGCCJIT_PATH!"=="" set "EDG_LIBGCCJIT_PATH="
+if "!LIBSCRIPT_HW_AC_POWER!"=="" set "LIBSCRIPT_HW_AC_POWER="
+if "!MAKEFLAGS!"=="" set "MAKEFLAGS="
+if "!CMAKE_BUILD_PARALLEL_LEVEL!"=="" set "CMAKE_BUILD_PARALLEL_LEVEL="
+set "_LS_TMP=%TEMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=%TMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=!LIBSCRIPT_ROOT_DIR!\tests_tmp"
 
+set "_HT_TARGET=:libscript_detect_hardware"
 set "FIRST_ARG=%~1"
-if not "%FIRST_ARG%"=="" (
-    if "%FIRST_ARG:~0,1%"==":" (
+if not "!FIRST_ARG!"=="" (
+    if "!FIRST_ARG:~0,1!"==":" (
+        set "_HT_TARGET=!FIRST_ARG!"
         shift
-        goto %FIRST_ARG%
     )
 )
-goto :libscript_detect_hardware
+call !_HT_TARGET! "%~1" "%~2" "%~3"
+set "_HT_RC=!ERRORLEVEL!"
+goto :_hw_tune_export
 
-:: ## libscript_detect_hardware
-:: Detects CPU core count and system memory in MiB on Windows and MS-DOS without requiring deprecated wmic.exe.
+REM ## libscript_detect_hardware
+REM Detects CPU core count and system memory in MiB on Windows and MS-DOS without requiring deprecated wmic.exe.
 :libscript_detect_hardware
-if "%IS_MSDOS%"=="1" goto :libscript_detect_msdos
+if "%IS_MSDOS%"=="1" (
+    call :libscript_detect_msdos
+    exit /b !ERRORLEVEL!
+)
 set "_CORES=%NUMBER_OF_PROCESSORS%"
 if "%_CORES%"=="" (
     set "_REG_CORES=0"
@@ -107,57 +126,53 @@ if not errorlevel 1 (
     )
 )
 if "!_PHYS_CORES!"=="" set "_PHYS_CORES=%_CORES%"
-endlocal & (
-    set "LIBSCRIPT_HW_CORES=%_CORES%"
-    set "LIBSCRIPT_HW_PHYS_CORES=%_PHYS_CORES%"
-    set "LIBSCRIPT_HW_PERF_CORES=%_PHYS_CORES%"
-    set "LIBSCRIPT_HW_NUMA_NODES=1"
-    set "LIBSCRIPT_HW_CPU_MODEL=%_CPU_MODEL%"
-    set "LIBSCRIPT_HW_MEM_MB=%_MEM_MB%"
-    set "LIBSCRIPT_TUNE_PG_SHARED_BUFFERS=%_PG_SHARED%MB"
-    set "LIBSCRIPT_TUNE_PG_EFFECTIVE_CACHE_SIZE=%_PG_CACHE%MB"
-    set "LIBSCRIPT_TUNE_NGINX_WORKER_PROCESSES=%_CORES%"
-    set "LIBSCRIPT_TUNE_NGINX_WORKER_CONNECTIONS=%_NGINX_CONNS%"
-)
+set "LIBSCRIPT_HW_CORES=!_CORES!"
+set "LIBSCRIPT_HW_PHYS_CORES=!_PHYS_CORES!"
+set "LIBSCRIPT_HW_PERF_CORES=!_PHYS_CORES!"
+set "LIBSCRIPT_HW_NUMA_NODES=1"
+set "LIBSCRIPT_HW_CPU_MODEL=!_CPU_MODEL!"
+set "LIBSCRIPT_HW_MEM_MB=!_MEM_MB!"
+set "LIBSCRIPT_TUNE_PG_SHARED_BUFFERS=!_PG_SHARED!MB"
+set "LIBSCRIPT_TUNE_PG_EFFECTIVE_CACHE_SIZE=!_PG_CACHE!MB"
+set "LIBSCRIPT_TUNE_NGINX_WORKER_PROCESSES=!_CORES!"
+set "LIBSCRIPT_TUNE_NGINX_WORKER_CONNECTIONS=!_NGINX_CONNS!"
 exit /b 0
 
-:: ## libscript_apply_hardware_tuning
-:: Applies hardware-aware configuration tuning for the specified component on Windows.
+REM ## libscript_apply_hardware_tuning
+REM Applies hardware-aware configuration tuning for the specified component on Windows.
 :libscript_apply_hardware_tuning
 set "_HT_COMP=%~2"
 if "%_HT_COMP%"=="" set "_HT_COMP=%~1"
 call :libscript_detect_hardware
-set "_HT_DIR=%TEMP%\libscript\hw_tune\%_HT_COMP%"
+set "_HT_DIR=!_LS_TMP!\libscript\hw_tune\!_HT_COMP!"
 if not exist "!_HT_DIR!" mkdir "!_HT_DIR!"
 (
     echo # BEGIN libscript-managed: !_HT_COMP!-hardware-tuning
-    echo LIBSCRIPT_HW_CORES=%LIBSCRIPT_HW_CORES%
-    echo LIBSCRIPT_HW_MEM_MB=%LIBSCRIPT_HW_MEM_MB%
-    echo shared_buffers = %LIBSCRIPT_TUNE_PG_SHARED_BUFFERS%
-    echo worker_processes %LIBSCRIPT_TUNE_NGINX_WORKER_PROCESSES%;
+    echo LIBSCRIPT_HW_CORES=!LIBSCRIPT_HW_CORES!
+    echo LIBSCRIPT_HW_MEM_MB=!LIBSCRIPT_HW_MEM_MB!
+    echo shared_buffers = !LIBSCRIPT_TUNE_PG_SHARED_BUFFERS!
+    echo worker_processes !LIBSCRIPT_TUNE_NGINX_WORKER_PROCESSES!;
     echo # END libscript-managed: !_HT_COMP!-hardware-tuning
 ) > "!_HT_DIR!\hardware-tuning.conf"
 exit /b 0
 
-:: ## libscript_detect_msdos
-:: Exports deterministic single-core DOS32A hardware tuning defaults on MS-DOS targets.
+REM ## libscript_detect_msdos
+REM Exports deterministic single-core DOS32A hardware tuning defaults on MS-DOS targets.
 :libscript_detect_msdos
-endlocal & (
-    set "LIBSCRIPT_HW_CORES=1"
-    set "LIBSCRIPT_HW_PHYS_CORES=1"
-    set "LIBSCRIPT_HW_PERF_CORES=1"
-    set "LIBSCRIPT_HW_NUMA_NODES=1"
-    set "LIBSCRIPT_HW_CPU_MODEL=i386-dos32a"
-    set "LIBSCRIPT_HW_MEM_MB=64"
-    set "LIBSCRIPT_TUNE_PG_SHARED_BUFFERS=16MB"
-    set "LIBSCRIPT_TUNE_PG_EFFECTIVE_CACHE_SIZE=32MB"
-    set "LIBSCRIPT_TUNE_NGINX_WORKER_PROCESSES=1"
-    set "LIBSCRIPT_TUNE_NGINX_WORKER_CONNECTIONS=256"
-)
+set "LIBSCRIPT_HW_CORES=1"
+set "LIBSCRIPT_HW_PHYS_CORES=1"
+set "LIBSCRIPT_HW_PERF_CORES=1"
+set "LIBSCRIPT_HW_NUMA_NODES=1"
+set "LIBSCRIPT_HW_CPU_MODEL=i386-dos32a"
+set "LIBSCRIPT_HW_MEM_MB=64"
+set "LIBSCRIPT_TUNE_PG_SHARED_BUFFERS=16MB"
+set "LIBSCRIPT_TUNE_PG_EFFECTIVE_CACHE_SIZE=32MB"
+set "LIBSCRIPT_TUNE_NGINX_WORKER_PROCESSES=1"
+set "LIBSCRIPT_TUNE_NGINX_WORKER_CONNECTIONS=256"
 exit /b 0
 
-:: ## libscript_detect_ac_power
-:: Detects AC mains vs. battery status on Windows (`true`, `false`, or `unknown`).
+REM ## libscript_detect_ac_power
+REM Detects AC mains vs. battery status on Windows (`true`, `false`, or `unknown`).
 :libscript_detect_ac_power
 set "_AC_STATE=unknown"
 where wmic >nul 2>&1
@@ -170,8 +185,8 @@ if not errorlevel 1 (
 if not defined LIBSCRIPT_HW_AC_POWER set "LIBSCRIPT_HW_AC_POWER=!_AC_STATE!"
 exit /b 0
 
-:: ## libscript_prepare_benchmark_host
-:: Standardizes the Windows host environment for reproducible compiler benchmarking.
+REM ## libscript_prepare_benchmark_host
+REM Standardizes the Windows host environment for reproducible compiler benchmarking.
 :libscript_prepare_benchmark_host
 call :libscript_detect_hardware
 call :libscript_detect_ac_power
@@ -187,13 +202,13 @@ if "%LIBSCRIPT_BENCH_SERIAL_SINGLE_TU%"=="1" (
 )
 exit /b 0
 
-:: ## libscript_drop_benchmark_caches
-:: Flushes filesystem buffers prior to a benchmark run on Windows.
+REM ## libscript_drop_benchmark_caches
+REM Flushes filesystem buffers prior to a benchmark run on Windows.
 :libscript_drop_benchmark_caches
 exit /b 0
 
-:: ## libscript_emit_hw_manifest_json
-:: Emits a deterministic host hardware and toolchain JSON manifest on Windows.
+REM ## libscript_emit_hw_manifest_json
+REM Emits a deterministic host hardware and toolchain JSON manifest on Windows.
 :libscript_emit_hw_manifest_json
 set "_EHM_OUT=%~1"
 set "_EHM_PY=%~2"
@@ -270,5 +285,25 @@ if not errorlevel 1 (
     echo   }
     echo }
 ) > "!_EHM_OUT!.tmp"
-move /y "!_EHM_OUT!.tmp" "!_EHM_OUT!" >nul
+move /y "!_EHM_OUT!.tmp" "!_EHM_OUT!" >nul || exit /b 1
 exit /b 0
+
+REM ## _hw_tune_export
+REM Exports detected hardware and tuning variables to the caller scope.
+:_hw_tune_export
+endlocal & (
+    set "LIBSCRIPT_HW_CORES=%LIBSCRIPT_HW_CORES%"
+    set "LIBSCRIPT_HW_PHYS_CORES=%LIBSCRIPT_HW_PHYS_CORES%"
+    set "LIBSCRIPT_HW_PERF_CORES=%LIBSCRIPT_HW_PERF_CORES%"
+    set "LIBSCRIPT_HW_NUMA_NODES=%LIBSCRIPT_HW_NUMA_NODES%"
+    set "LIBSCRIPT_HW_CPU_MODEL=%LIBSCRIPT_HW_CPU_MODEL%"
+    set "LIBSCRIPT_HW_MEM_MB=%LIBSCRIPT_HW_MEM_MB%"
+    set "LIBSCRIPT_TUNE_PG_SHARED_BUFFERS=%LIBSCRIPT_TUNE_PG_SHARED_BUFFERS%"
+    set "LIBSCRIPT_TUNE_PG_EFFECTIVE_CACHE_SIZE=%LIBSCRIPT_TUNE_PG_EFFECTIVE_CACHE_SIZE%"
+    set "LIBSCRIPT_TUNE_NGINX_WORKER_PROCESSES=%LIBSCRIPT_TUNE_NGINX_WORKER_PROCESSES%"
+    set "LIBSCRIPT_TUNE_NGINX_WORKER_CONNECTIONS=%LIBSCRIPT_TUNE_NGINX_WORKER_CONNECTIONS%"
+    set "LIBSCRIPT_HW_AC_POWER=%LIBSCRIPT_HW_AC_POWER%"
+    set "MAKEFLAGS=%MAKEFLAGS%"
+    set "CMAKE_BUILD_PARALLEL_LEVEL=%CMAKE_BUILD_PARALLEL_LEVEL%"
+    exit /b %_HT_RC%
+)

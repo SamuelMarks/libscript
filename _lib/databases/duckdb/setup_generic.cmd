@@ -1,15 +1,15 @@
 @echo off
-:: # setup_generic.cmd
-:: ## Overview
-:: Windows setup for duckdb with reuse-else-create semantics.
-::
-:: ## Usage
-:: Managed by libscript. Provides download, install, ls, ls-remote, use capabilities.
+REM # setup_generic.cmd
+REM ## Overview
+REM Windows setup for duckdb with reuse-else-create semantics.
+REM
+REM ## Usage
+REM Managed by libscript. Provides download, install, ls, ls-remote, use capabilities.
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -26,8 +26,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -38,16 +38,23 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!DUCKDB_DOWNLOAD_URL!"=="" set "DUCKDB_DOWNLOAD_URL="
+if "!DUCKDB_RELEASES_URL!"=="" set "DUCKDB_RELEASES_URL="
+if "!FORCE_REINSTALL!"=="" set "FORCE_REINSTALL="
+if "!LIBSCRIPT_DEFAULT_INSTALL_METHOD!"=="" set "LIBSCRIPT_DEFAULT_INSTALL_METHOD="
+set "_LS_TMP=%TEMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=%TMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=!LIBSCRIPT_ROOT_DIR!\tests_tmp"
 
 if "%ACTION%"=="" set ACTION=install
 if "%DUCKDB_VERSION%"=="" set DUCKDB_VERSION=latest
@@ -56,10 +63,10 @@ if "%LIBSCRIPT_HOME%"=="" (
     set "LIBSCRIPT_HOME=%USERPROFILE%\.libscript"
 )
 if "%DOWNLOAD_DIR%"=="" (
-    set "DOWNLOAD_DIR=%TEMP%\libscript_downloads"
+    set "DOWNLOAD_DIR=!_LS_TMP!\libscript_downloads"
 )
 
-:: Resolve install method
+REM Resolve install method
 if "%DUCKDB_INSTALL_METHOD%"=="" (
     if not "%LIBSCRIPT_DEFAULT_INSTALL_METHOD%"=="" (
         set "DUCKDB_INSTALL_METHOD=%LIBSCRIPT_DEFAULT_INSTALL_METHOD%"
@@ -68,25 +75,25 @@ if "%DUCKDB_INSTALL_METHOD%"=="" (
     )
 )
 
-if "%ACTION%"=="ls" goto :action_ls
-if "%ACTION%"=="ls-remote" goto :action_ls_remote
-if "%ACTION%"=="use" goto :action_use
-if "%ACTION%"=="download" goto :action_download
-if "%ACTION%"=="install" goto :action_install
-if "%ACTION%"=="start" goto :action_service
-if "%ACTION%"=="stop" goto :action_service
-if "%ACTION%"=="restart" goto :action_service
-if "%ACTION%"=="status" goto :action_service
-if "%ACTION%"=="health" goto :action_service
-if "%ACTION%"=="logs" goto :action_service
-if "%ACTION%"=="up" goto :action_service
-if "%ACTION%"=="down" goto :action_service
-if "%ACTION%"=="install-service" goto :action_install_service
-if "%ACTION%"=="uninstall-service" goto :action_uninstall_service
+if "%ACTION%"=="ls" (call :action_ls & exit /b !errorlevel!)
+if "%ACTION%"=="ls-remote" (call :action_ls_remote & exit /b !errorlevel!)
+if "%ACTION%"=="use" (call :action_use & exit /b !errorlevel!)
+if "%ACTION%"=="download" (call :action_download & exit /b !errorlevel!)
+if "%ACTION%"=="install" (call :action_install & exit /b !errorlevel!)
+if "%ACTION%"=="start" (call :action_service & exit /b !errorlevel!)
+if "%ACTION%"=="stop" (call :action_service & exit /b !errorlevel!)
+if "%ACTION%"=="restart" (call :action_service & exit /b !errorlevel!)
+if "%ACTION%"=="status" (call :action_service & exit /b !errorlevel!)
+if "%ACTION%"=="health" (call :action_service & exit /b !errorlevel!)
+if "%ACTION%"=="logs" (call :action_service & exit /b !errorlevel!)
+if "%ACTION%"=="up" (call :action_service & exit /b !errorlevel!)
+if "%ACTION%"=="down" (call :action_service & exit /b !errorlevel!)
+if "%ACTION%"=="install-service" (call :action_install_service & exit /b !errorlevel!)
+if "%ACTION%"=="uninstall-service" (call :action_uninstall_service & exit /b !errorlevel!)
 goto :action_install
 
-:: ## find_existing_duckdb
-:: Checks LIBSCRIPT_HOME and system PATH for an existing duckdb.exe binary.
+REM ## find_existing_duckdb
+REM Checks LIBSCRIPT_HOME and system PATH for an existing duckdb.exe binary.
 :find_existing_duckdb
 if exist "%LIBSCRIPT_HOME%\duckdb\%DUCKDB_VERSION%\bin\duckdb.exe" (
     "%LIBSCRIPT_HOME%\duckdb\%DUCKDB_VERSION%\bin\duckdb.exe" --version >nul 2>&1
@@ -103,15 +110,15 @@ if not errorlevel 1 (
 )
 exit /b 1
 
-:: ## action_ls
-:: Lists all locally installed versions of the component under LIBSCRIPT_HOME.
+REM ## action_ls
+REM Lists all locally installed versions of the component under LIBSCRIPT_HOME.
 :action_ls
 if "%DUCKDB_INSTALL_METHOD%"=="system" ( echo System package manager does not support ls directly here. & exit /b 0 )
 if exist "%LIBSCRIPT_HOME%\duckdb" ( dir /b "%LIBSCRIPT_HOME%\duckdb" )
 exit /b 0
 
-:: ## action_ls_remote
-:: Lists upstream release versions available for download.
+REM ## action_ls_remote
+REM Lists upstream release versions available for download.
 :action_ls_remote
 if "%DUCKDB_INSTALL_METHOD%"=="system" ( echo System package manager does not support ls-remote directly here. & exit /b 0 )
 if not "%DUCKDB_RELEASES_URL%"=="" (
@@ -121,8 +128,8 @@ if not "%DUCKDB_RELEASES_URL%"=="" (
 )
 exit /b 0
 
-:: ## resolve_exact_version
-:: Resolves semantic version aliases (such as 'latest' or 'lts') to a concrete release version.
+REM ## resolve_exact_version
+REM Resolves semantic version aliases (such as 'latest' or 'lts') to a concrete release version.
 :resolve_exact_version
 if "%DUCKDB_VERSION%"=="latest" (
     set "EXACT_VERSION=1.2.1"
@@ -138,8 +145,8 @@ if "%DUCKDB_VERSION%"=="latest" (
 )
 exit /b 0
 
-:: ## action_use
-:: Activates the specified component version by updating the active symlink or junction.
+REM ## action_use
+REM Activates the specified component version by updating the active symlink or junction.
 :action_use
 if "%DUCKDB_INSTALL_METHOD%"=="system" ( echo Cannot 'use' specific version with system package manager. & exit /b 0 )
 
@@ -158,8 +165,8 @@ if not "%TARGET_DIR%"=="%ALIAS_DIR%" (
 )
 exit /b 0
 
-:: ## action_download
-:: Downloads the component release archive into the local offline cache directory.
+REM ## action_download
+REM Downloads the component release archive into the local offline cache directory.
 :action_download
 if "%DUCKDB_INSTALL_METHOD%"=="libscript_native" (
     if not "%FORCE_REINSTALL%"=="1" (
@@ -186,8 +193,8 @@ if "%DUCKDB_INSTALL_METHOD%"=="libscript_native" (
 )
 exit /b 0
 
-:: ## purge_stale_duckdb_cache
-:: Removes any corrupt or zero-byte cached archive matching the given filename.
+REM ## purge_stale_duckdb_cache
+REM Removes any corrupt or zero-byte cached archive matching the given filename.
 :purge_stale_duckdb_cache
 set "_psdc_fname=%~nx1"
 if "!_psdc_fname!"=="" set "_psdc_fname=duckdb_cli-windows-amd64.zip"
@@ -198,8 +205,8 @@ if exist "!LIBSCRIPT_ROOT_DIR!\cache\downloads\duckdb\!_psdc_fname!" del /f /q "
 if exist "!LIBSCRIPT_ROOT_DIR!\cache\downloads\unknown\!_psdc_fname!" del /f /q "!LIBSCRIPT_ROOT_DIR!\cache\downloads\unknown\!_psdc_fname!" 2>nul
 exit /b 0
 
-:: ## action_install
-:: Installs and configures the requested version of the component.
+REM ## action_install
+REM Installs and configures the requested version of the component.
 :action_install
 if not "%FORCE_REINSTALL%"=="1" (
     call :find_existing_duckdb
@@ -251,36 +258,36 @@ if not exist "%TARGET_DIR%\bin\duckdb.exe" (
     if "!_extracted_ok!"=="0" (
         if not "%DUCKDB_DOWNLOAD_URL%"=="" (
             echo Downloading and extracting...
-            if exist "%TEMP%\duckdb_cli.zip" del /f /q "%TEMP%\duckdb_cli.zip" 2>nul
-            call "!LIBSCRIPT_ROOT_DIR!\engine\common\pkg_mgr.cmd" :libscript_download "%DUCKDB_DOWNLOAD_URL%" "%TEMP%\duckdb_cli.zip"
+            if exist "!_LS_TMP!\duckdb_cli.zip" del /f /q "!_LS_TMP!\duckdb_cli.zip" 2>nul
+            call "!LIBSCRIPT_ROOT_DIR!\engine\common\pkg_mgr.cmd" :libscript_download "%DUCKDB_DOWNLOAD_URL%" "!_LS_TMP!\duckdb_cli.zip"
             if errorlevel 1 (
                 call :purge_stale_duckdb_cache "%DUCKDB_DOWNLOAD_URL%"
-                call "!LIBSCRIPT_ROOT_DIR!\engine\common\pkg_mgr.cmd" :libscript_download "%DUCKDB_DOWNLOAD_URL%" "%TEMP%\duckdb_cli.zip"
+                call "!LIBSCRIPT_ROOT_DIR!\engine\common\pkg_mgr.cmd" :libscript_download "%DUCKDB_DOWNLOAD_URL%" "!_LS_TMP!\duckdb_cli.zip"
                 if errorlevel 1 (
                     echo [ERROR] Failed to download duckdb from %DUCKDB_DOWNLOAD_URL% 1>&2
                     exit /b 1
                 )
             )
-            tar -xf "%TEMP%\duckdb_cli.zip" -C "%TARGET_DIR%\bin"
-            del /f /q "%TEMP%\duckdb_cli.zip" 2>nul
+            tar -xf "!_LS_TMP!\duckdb_cli.zip" -C "%TARGET_DIR%\bin"
+            del /f /q "!_LS_TMP!\duckdb_cli.zip" 2>nul
         ) else (
-            if exist "%TEMP%\duckdb_cli.zip" del /f /q "%TEMP%\duckdb_cli.zip" 2>nul
+            if exist "!_LS_TMP!\duckdb_cli.zip" del /f /q "!_LS_TMP!\duckdb_cli.zip" 2>nul
             set "_dl_ok=0"
-            call "!LIBSCRIPT_ROOT_DIR!\engine\common\pkg_mgr.cmd" :libscript_download "https://github.com/duckdb/duckdb/releases/download/v!EXACT_VERSION!/duckdb_cli-windows-amd64.zip" "%TEMP%\duckdb_cli.zip"
-            if not errorlevel 1 if exist "%TEMP%\duckdb_cli.zip" (
-                tar -xf "%TEMP%\duckdb_cli.zip" -C "%TARGET_DIR%\bin" 2>nul
+            call "!LIBSCRIPT_ROOT_DIR!\engine\common\pkg_mgr.cmd" :libscript_download "https://github.com/duckdb/duckdb/releases/download/v!EXACT_VERSION!/duckdb_cli-windows-amd64.zip" "!_LS_TMP!\duckdb_cli.zip"
+            if not errorlevel 1 if exist "!_LS_TMP!\duckdb_cli.zip" (
+                tar -xf "!_LS_TMP!\duckdb_cli.zip" -C "%TARGET_DIR%\bin" 2>nul
                 if exist "%TARGET_DIR%\bin\duckdb.exe" set "_dl_ok=1"
             )
             if "!_dl_ok!"=="0" (
                 call :purge_stale_duckdb_cache "duckdb_cli-windows-amd64.zip"
-                if exist "%TEMP%\duckdb_cli.zip" del /f /q "%TEMP%\duckdb_cli.zip" 2>nul
-                call "!LIBSCRIPT_ROOT_DIR!\engine\common\pkg_mgr.cmd" :libscript_download "https://github.com/duckdb/duckdb/releases/download/v1.1.3/duckdb_cli-windows-amd64.zip" "%TEMP%\duckdb_cli.zip"
-                if not errorlevel 1 if exist "%TEMP%\duckdb_cli.zip" (
-                    tar -xf "%TEMP%\duckdb_cli.zip" -C "%TARGET_DIR%\bin" 2>nul
+                if exist "!_LS_TMP!\duckdb_cli.zip" del /f /q "!_LS_TMP!\duckdb_cli.zip" 2>nul
+                call "!LIBSCRIPT_ROOT_DIR!\engine\common\pkg_mgr.cmd" :libscript_download "https://github.com/duckdb/duckdb/releases/download/v1.1.3/duckdb_cli-windows-amd64.zip" "!_LS_TMP!\duckdb_cli.zip"
+                if not errorlevel 1 if exist "!_LS_TMP!\duckdb_cli.zip" (
+                    tar -xf "!_LS_TMP!\duckdb_cli.zip" -C "%TARGET_DIR%\bin" 2>nul
                     if exist "%TARGET_DIR%\bin\duckdb.exe" set "_dl_ok=1"
                 )
             )
-            if exist "%TEMP%\duckdb_cli.zip" del /f /q "%TEMP%\duckdb_cli.zip" 2>nul
+            if exist "!_LS_TMP!\duckdb_cli.zip" del /f /q "!_LS_TMP!\duckdb_cli.zip" 2>nul
             if "!_dl_ok!"=="0" (
                 echo [ERROR] No download URL or cache available for duckdb. 1>&2
                 exit /b 1
@@ -318,17 +325,17 @@ if not "%TARGET_DIR%"=="%DEFAULT_DIR%" (
 )
 exit /b 0
 
-:: ## action_service
-:: Routes service daemon control actions (start, stop, restart, status) to the common handler.
+REM ## action_service
+REM Routes service daemon control actions (start, stop, restart, status) to the common handler.
 :action_service
 goto :action_install_service
-:: ## action_install_service
-:: Registers and configures the component as a persistent system service.
+REM ## action_install_service
+REM Registers and configures the component as a persistent system service.
 :action_install_service
 goto :action_uninstall_service
-:: ## action_uninstall_service
-:: Stops and removes the registered system service for the component.
+REM ## action_uninstall_service
+REM Stops and removes the registered system service for the component.
 :action_uninstall_service
 set "STACK="
-call "!LIBSCRIPT_ROOT_DIR!\engine\common\setup_base.cmd" :libscript_handle_generic_action "duckdb" "%ACTION%" "%DUCKDB_VERSION%" "%DUCKDB_INSTALL_METHOD%" "" "" "" "\"%LIBSCRIPT_HOME%\duckdb\%DUCKDB_VERSION%\\bin\\duckdb.exe\"" "%LIBSCRIPT_HOME%\duckdb\%DUCKDB_VERSION%"
+call "!LIBSCRIPT_ROOT_DIR!\engine\common\setup_base.cmd" :libscript_handle_generic_action "duckdb" "%ACTION%" "%DUCKDB_VERSION%" "%DUCKDB_INSTALL_METHOD%" "" "" "" "%LIBSCRIPT_HOME%\duckdb\%DUCKDB_VERSION%\bin\duckdb.exe" "%LIBSCRIPT_HOME%\duckdb\%DUCKDB_VERSION%"
 exit /b !errorlevel!

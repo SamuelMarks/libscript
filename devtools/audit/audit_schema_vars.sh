@@ -661,7 +661,7 @@ EOF_SCH
   _used_vars=$(awk -v prefix="$_prefix" '
     {
       sub(/\r$/, "", $0)
-      if ($0 ~ /^[[:space:]]*(#|::|rem[[:space:]])/) next
+      if ($0 ~ /^[[:space:]]*(#|::|[Rr][Ee][Mm]([[:space:]]|$))/) next
       line = $0
       while (match(line, /(\$\{[A-Z][A-Z0-9_]*_[A-Z0-9_]+[:-]|\$env:[A-Z][A-Z0-9_]*_[A-Z0-9_]+|if[[:space:]]+not[[:space:]]+defined[[:space:]]+[A-Z][A-Z0-9_]*_[A-Z0-9_]+|if[[:space:]]+"%[A-Z][A-Z0-9_]*_[A-Z0-9_]+%"==""|printenv[[:space:]]+"?[A-Z][A-Z0-9_]*_[A-Z0-9_]+)/)) {
         tok = substr(line, RSTART, RLENGTH)

@@ -1,15 +1,15 @@
 @echo off
-:: # service_install.cmd
-:: ## Overview
-:: Internal script for service_install on Windows. Registers, overrides environment variables for, or removes a Windows service or fallback runner, respecting LIBSCRIPT_INIT_SYSTEM.
-:: ## Usage
-:: service_install.cmd <install|uninstall|override-env> <service_name> [args...]
+REM # service_install.cmd
+REM ## Overview
+REM Internal script for service_install on Windows. Registers, overrides environment variables for, or removes a Windows service or fallback runner, respecting LIBSCRIPT_INIT_SYSTEM.
+REM ## Usage
+REM service_install.cmd <install|uninstall|override-env> <service_name> [args...]
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         if "%LIBSCRIPT_DEBUG%"=="1" echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -26,8 +26,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -38,16 +38,32 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!LIBSCRIPT_DEBUG!"=="" set "LIBSCRIPT_DEBUG="
+if "!LIBSCRIPT_DATA_DIR!"=="" set "LIBSCRIPT_DATA_DIR="
+if "!LIBSCRIPT_SERVICE_MANIFEST_DIR!"=="" set "LIBSCRIPT_SERVICE_MANIFEST_DIR="
+if "!PYTHON_VERSION!"=="" set "PYTHON_VERSION="
+if "!LIBSCRIPT_SERVICE_ENV_FILES!"=="" set "LIBSCRIPT_SERVICE_ENV_FILES="
+if "!LIBSCRIPT_SERVICE_ENV_JSON!"=="" set "LIBSCRIPT_SERVICE_ENV_JSON="
+if "!LIBSCRIPT_INIT_SYSTEM!"=="" set "LIBSCRIPT_INIT_SYSTEM="
+if "!INIT_SYSTEM!"=="" set "INIT_SYSTEM="
+if "!LIBSCRIPT_FORCE_FALLBACK_DAEMON!"=="" set "LIBSCRIPT_FORCE_FALLBACK_DAEMON="
+if "!LIBSCRIPT_IMAGE_BUILD!"=="" set "LIBSCRIPT_IMAGE_BUILD="
+if "!LIBSCRIPT_TARGET_SYSROOT!"=="" set "LIBSCRIPT_TARGET_SYSROOT="
+if "!DATA_DISK_MOUNT!"=="" set "DATA_DISK_MOUNT="
+if "!DATA_MOUNT_DIR!"=="" set "DATA_MOUNT_DIR="
+set "_LS_TMP=%TEMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=%TMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=!LIBSCRIPT_ROOT_DIR!\tests_tmp"
 
 if /i "%~1"=="--uninstall" (
     call :libscript_uninstall_service "%~2"
@@ -61,18 +77,17 @@ if /i "%~1"==":libscript_uninstall_service" (
     call :libscript_uninstall_service "%~2"
     exit /b !ERRORLEVEL!
 )
-if /i "%~1"=="override-env" (
-    shift
-    goto :libscript_service_override_env
-)
-if /i "%~1"=="--override-env" (
-    shift
-    goto :libscript_service_override_env
-)
-if /i "%~1"==":libscript_service_override_env" (
-    shift
-    goto :libscript_service_override_env
-)
+set "_SI_OVR_JUMP=:si_after_ovr_check"
+set "_SI_FIRST=%~1"
+if /i "!_SI_FIRST!"=="override-env" set "_SI_OVR_JUMP=:libscript_service_override_env"
+if /i "!_SI_FIRST!"=="--override-env" set "_SI_OVR_JUMP=:libscript_service_override_env"
+if /i "!_SI_FIRST!"==":libscript_service_override_env" set "_SI_OVR_JUMP=:libscript_service_override_env"
+if "!_SI_OVR_JUMP!"==":libscript_service_override_env" shift
+goto !_SI_OVR_JUMP!
+
+REM ## si_after_ovr_check
+REM Continues service installation or uninstallation routing after override-env dispatch.
+:si_after_ovr_check
 if /i "%~1"=="install" (
     call :libscript_install_service "%~2" "%~3" "%~4" "%~5" "%~6"
     exit /b !ERRORLEVEL!
@@ -90,14 +105,19 @@ if /i "%~5"=="uninstall" (
 call :libscript_install_service "%~1" "%~2" "%~3" "%~4" "%~5"
 exit /b !ERRORLEVEL!
 
-:: ## libscript_install_service
-:: Generates a service runner script and registers a Windows service (or fallback daemon).
+REM ## _si_path_contains
+REM Returns 0 if semicolon-delimited PATH (%~1) already contains directory (%~2).
+:_si_path_contains
+echo ";%~1;" | findstr /I /C:";%~2;" >nul 2>&1
+exit /b !errorlevel!
+
+REM ## libscript_install_service
+REM Generates a service runner script and registers a Windows service (or fallback daemon).
 :libscript_install_service
 set "_SERVICE_NAME=%~1"
 set "_EXEC_START=%~2"
 set "_WORKING_DIR=%~3"
 set "_DESCRIPTION=%~4"
-set "_ENV_VARS=%~5"
 
 if "!_SERVICE_NAME!"=="" (
     echo Usage: %0 [SERVICE_NAME] [EXEC_START] [WORKING_DIR] [DESCRIPTION]
@@ -106,7 +126,7 @@ if "!_SERVICE_NAME!"=="" (
 if "!_WORKING_DIR!"=="" set "_WORKING_DIR=%CD%"
 if "!_DESCRIPTION!"=="" set "_DESCRIPTION=!_SERVICE_NAME! service"
 
-set "_DATA_BASE=%TEMP%\data"
+set "_DATA_BASE=!_LS_TMP!\data"
 if defined LIBSCRIPT_DATA_DIR set "_DATA_BASE=!LIBSCRIPT_DATA_DIR!"
 if not exist "!_DATA_BASE!" mkdir "!_DATA_BASE!"
 set "_SVC_DIR=!_DATA_BASE!\!_SERVICE_NAME!"
@@ -123,7 +143,7 @@ if exist "!LIBSCRIPT_ROOT_DIR!\engine\common\python_env.cmd" (
 
 for %%B in ("!_WORKING_DIR!\.venv\Scripts" "!_WORKING_DIR!\node_modules\.bin" "!_MANIFEST_DIR!\.venv\Scripts" "!_MANIFEST_DIR!\node_modules\.bin") do (
     if exist "%%~fB" (
-        echo ";!PATH!;" | findstr /I /C:";%%~fB;" >nul 2>&1
+        call :_si_path_contains "!PATH!" "%%~fB"
         if errorlevel 1 set "PATH=%%~fB;!PATH!"
     )
 )
@@ -175,7 +195,11 @@ for %%B in ("!_MANIFEST_DIR!\node_modules\.bin" "!_MANIFEST_DIR!\.venv\Scripts" 
 
 (
     echo pushd "!_WORKING_DIR!"
-    echo call !_EXEC_START! ^>^> "!_LOG_FILE!" 2^>^&1
+    if exist "!_EXEC_START!" (
+        echo call "!_EXEC_START!" ^>^> "!_LOG_FILE!" 2^>^&1
+    ) else (
+        echo call !_EXEC_START! ^>^> "!_LOG_FILE!" 2^>^&1
+    )
     echo popd
 ) >> "!_RUNNER_FILE!"
 
@@ -202,7 +226,7 @@ if defined LIBSCRIPT_TARGET_SYSROOT if not "!LIBSCRIPT_TARGET_SYSROOT!"=="/" if 
 sc.exe query "!_SERVICE_NAME!" >nul 2>&1
 if not errorlevel 1 (
     echo [INFO] [DAEMON] [UPDATE] Updated Windows service unit for '!_SERVICE_NAME!' ^(!_RUNNER_FILE!^).
-    sc.exe config "!_SERVICE_NAME!" binPath= "cmd.exe /c \"!_RUNNER_FILE!\"" start= auto obj= LocalSystem >nul 2>&1
+    sc.exe config "!_SERVICE_NAME!" binPath= "cmd.exe /c ""!_RUNNER_FILE!""" start= auto obj= LocalSystem >nul 2>&1
 ) else (
     set "_NSSM_BIN="
     where nssm >nul 2>&1
@@ -210,13 +234,13 @@ if not errorlevel 1 (
     if "!_NSSM_BIN!"=="" if exist "%USERPROFILE%\.libscript\nssm\latest\bin\nssm.exe" set "_NSSM_BIN=%USERPROFILE%\.libscript\nssm\latest\bin\nssm.exe"
     if not "!_NSSM_BIN!"=="" (
         echo [INFO] [DAEMON] [CREATE] Installed Windows service unit via NSSM for '!_SERVICE_NAME!' ^(!_RUNNER_FILE!^).
-        "!_NSSM_BIN!" install "!_SERVICE_NAME!" "%ComSpec%" "/c \"!_RUNNER_FILE!\"" >nul 2>&1
+        "!_NSSM_BIN!" install "!_SERVICE_NAME!" "%ComSpec%" "/c ""!_RUNNER_FILE!""" >nul 2>&1
         "!_NSSM_BIN!" set "!_SERVICE_NAME!" AppDirectory "!_WORKING_DIR!" >nul 2>&1
         "!_NSSM_BIN!" set "!_SERVICE_NAME!" AppStdout "!_LOG_FILE!" >nul 2>&1
         "!_NSSM_BIN!" set "!_SERVICE_NAME!" AppStderr "!_LOG_FILE!" >nul 2>&1
     ) else (
         echo [INFO] [DAEMON] [CREATE] Installed Windows service unit for '!_SERVICE_NAME!' ^(!_RUNNER_FILE!^).
-        sc.exe create "!_SERVICE_NAME!" binPath= "cmd.exe /c \"!_RUNNER_FILE!\"" start= auto obj= LocalSystem >nul 2>&1
+        sc.exe create "!_SERVICE_NAME!" binPath= "cmd.exe /c ""!_RUNNER_FILE!""" start= auto obj= LocalSystem >nul 2>&1
     )
 )
 sc.exe description "!_SERVICE_NAME!" "!_DESCRIPTION!" >nul 2>&1
@@ -243,8 +267,8 @@ if exist "!_MANIFEST_DIR!\libscript.json" (
 )
 exit /b 0
 
-:: ## libscript_uninstall_service
-:: Stops and deletes a Windows service and cleans up any fallback PID/runner files.
+REM ## libscript_uninstall_service
+REM Stops and deletes a Windows service and cleans up any fallback PID/runner files.
 :libscript_uninstall_service
 set "_UN_SVC=%~1"
 if "!_UN_SVC!"=="" exit /b 1
@@ -252,74 +276,82 @@ echo Uninstalling Windows service: !_UN_SVC!
 sc.exe stop "!_UN_SVC!" >nul 2>&1
 sc.exe delete "!_UN_SVC!" >nul 2>&1
 taskkill /fi "WINDOWTITLE eq !_UN_SVC!" /f >nul 2>&1
-set "_DATA_BASE=%TEMP%\data"
+set "_DATA_BASE=!_LS_TMP!\data"
 if defined LIBSCRIPT_DATA_DIR set "_DATA_BASE=!LIBSCRIPT_DATA_DIR!"
 if exist "!_DATA_BASE!\!_UN_SVC!\service.pid" del /f /q "!_DATA_BASE!\!_UN_SVC!\service.pid" >nul 2>&1
 if exist "!_DATA_BASE!\!_UN_SVC!\run_!_UN_SVC!.cmd" del /f /q "!_DATA_BASE!\!_UN_SVC!\run_!_UN_SVC!.cmd" >nul 2>&1
 exit /b 0
 
-:: ## libscript_service_override_env
-:: Persists environment variable overrides for a Windows service in the Registry and fallback .env.service file.
+REM ## libscript_service_override_env
+REM Persists environment variable overrides for a Windows service in the Registry and fallback .env.service file.
 :libscript_service_override_env
 set "_OVR_SVC=%~1"
 if "!_OVR_SVC!"=="" (
     echo [ERROR] Usage: service_install.cmd override-env ^<service_name^> ^<KEY=VALUE...^> >&2
     exit /b 1
 )
-set "_DATA_BASE=%TEMP%\data"
+set "_DATA_BASE=!_LS_TMP!\data"
 if defined LIBSCRIPT_DATA_DIR set "_DATA_BASE=!LIBSCRIPT_DATA_DIR!"
 if not exist "!_DATA_BASE!\!_OVR_SVC!" mkdir "!_DATA_BASE!\!_OVR_SVC!"
 set "_ENV_FILE=!_DATA_BASE!\!_OVR_SVC!\.env.service"
+REM wincheck disable=CMD2013
 set "LIBSCRIPT_OVERRIDE_CHANGED=0"
 set "_EOV_MOUNT=%DATA_DISK_MOUNT%"
 if "!_EOV_MOUNT!"=="" set "_EOV_MOUNT=%DATA_MOUNT_DIR%"
 if "!_EOV_MOUNT!"=="" set "_EOV_MOUNT=/mnt/data"
 goto :ovr_arg_loop
 
-:: ## ovr_arg_loop
-:: Iterates through all remaining KEY=VALUE positional arguments and writes them to .env.service.
+REM ## ovr_arg_loop
+REM Iterates through all remaining KEY=VALUE positional arguments and writes them to .env.service.
 :ovr_arg_loop
-if "%~2"=="" goto :ovr_arg_done
-set "_KV=%~2"
-if not "!_KV!"=="" (
-    set "_KV=!_KV:${DATA_MOUNT_DIR:-/mnt/data}=%_EOV_MOUNT%!"
-    set "_KV=!_KV:${DATA_MOUNT_DIR}=%_EOV_MOUNT%!"
-    set "_KV=!_KV:$DATA_MOUNT_DIR=%_EOV_MOUNT%!"
-    set "_KV=!_KV:${DATA_DISK_MOUNT:-/mnt/data}=%_EOV_MOUNT%!"
-    set "_KV=!_KV:${DATA_DISK_MOUNT}=%_EOV_MOUNT%!"
-    set "_KV=!_KV:$DATA_DISK_MOUNT=%_EOV_MOUNT%!"
-    set "_KV=!_KV:${LIBSCRIPT_DATA_DIR}=%_DATA_BASE%!"
-    set "_KV=!_KV:$LIBSCRIPT_DATA_DIR=%_DATA_BASE%!"
-    for /f "tokens=1* delims==" %%A in ("!_KV!") do (
-        set "_FOUND_EXACT=0"
-        if exist "!_ENV_FILE!" (
-            findstr /x /c:"!_KV!" "!_ENV_FILE!" >nul 2>&1
-            if not errorlevel 1 set "_FOUND_EXACT=1"
-            findstr /v /b /c:"%%A=" "!_ENV_FILE!" > "!_ENV_FILE!.tmp" 2>nul
-            move /y "!_ENV_FILE!.tmp" "!_ENV_FILE!" >nul 2>&1
-        )
-        if "!_FOUND_EXACT!"=="0" set "LIBSCRIPT_OVERRIDE_CHANGED=1"
-        echo.!_KV!>> "!_ENV_FILE!"
-        setx %%A "%%B" /M >nul 2>&1
-        if /i "!_OVR_SVC!"=="ollama" (
-            if /i "%%A"=="OLLAMA_MODELS" (
-                if not exist "%%B" mkdir "%%B" 2>nul
-                if not exist "%%B\manifests" mkdir "%%B\manifests" 2>nul
-                if not exist "%%B\blobs" mkdir "%%B\blobs" 2>nul
+set "_OVR_NEXT=:ovr_arg_loop"
+if "%~2"=="" (
+    set "_OVR_NEXT=:ovr_arg_done"
+) else (
+    set "_KV=%~2"
+    if not "!_KV!"=="" (
+        set "_KV=!_KV:${DATA_MOUNT_DIR:-/mnt/data}=%_EOV_MOUNT%!"
+        set "_KV=!_KV:${DATA_MOUNT_DIR}=%_EOV_MOUNT%!"
+        set "_KV=!_KV:$DATA_MOUNT_DIR=%_EOV_MOUNT%!"
+        set "_KV=!_KV:${DATA_DISK_MOUNT:-/mnt/data}=%_EOV_MOUNT%!"
+        set "_KV=!_KV:${DATA_DISK_MOUNT}=%_EOV_MOUNT%!"
+        set "_KV=!_KV:$DATA_DISK_MOUNT=%_EOV_MOUNT%!"
+        set "_KV=!_KV:${LIBSCRIPT_DATA_DIR}=%_DATA_BASE%!"
+        set "_KV=!_KV:$LIBSCRIPT_DATA_DIR=%_DATA_BASE%!"
+        for /f "tokens=1* delims==" %%A in ("!_KV!") do (
+            set "_FOUND_EXACT=0"
+            if exist "!_ENV_FILE!" (
+                findstr /x /c:"!_KV!" "!_ENV_FILE!" >nul 2>&1
+                if not errorlevel 1 set "_FOUND_EXACT=1"
+                findstr /v /b /c:"%%A=" "!_ENV_FILE!" > "!_ENV_FILE!.tmp" 2>nul
+                move /y "!_ENV_FILE!.tmp" "!_ENV_FILE!" >nul 2>&1 || exit /b 1
             )
-            if /i "%%A"=="OLLAMA_MODELS_DIR" (
-                if not exist "%%B" mkdir "%%B" 2>nul
-                if not exist "%%B\manifests" mkdir "%%B\manifests" 2>nul
-                if not exist "%%B\blobs" mkdir "%%B\blobs" 2>nul
+            if "!_FOUND_EXACT!"=="0" (
+                REM wincheck disable=CMD2013
+                set "LIBSCRIPT_OVERRIDE_CHANGED=1"
+            )
+            echo.!_KV!>> "!_ENV_FILE!"
+            setx %%A "%%B" /M >nul 2>&1
+            if /i "!_OVR_SVC!"=="ollama" (
+                if /i "%%A"=="OLLAMA_MODELS" (
+                    if not exist "%%B" mkdir "%%B" 2>nul
+                    if not exist "%%B\manifests" mkdir "%%B\manifests" 2>nul
+                    if not exist "%%B\blobs" mkdir "%%B\blobs" 2>nul
+                )
+                if /i "%%A"=="OLLAMA_MODELS_DIR" (
+                    if not exist "%%B" mkdir "%%B" 2>nul
+                    if not exist "%%B\manifests" mkdir "%%B\manifests" 2>nul
+                    if not exist "%%B\blobs" mkdir "%%B\blobs" 2>nul
+                )
             )
         )
     )
+    shift
 )
-shift
-goto :ovr_arg_loop
+goto !_OVR_NEXT!
 
-:: ## ovr_arg_done
-:: Finalizes Windows Service Registry Environment REG_MULTI_SZ after processing all KEY=VALUE overrides.
+REM ## ovr_arg_done
+REM Finalizes Windows Service Registry Environment REG_MULTI_SZ after processing all KEY=VALUE overrides.
 :ovr_arg_done
 set "_REG_MULTI=PATH=!PATH!\0SERVICE_PATH=!PATH!"
 if exist "!_ENV_FILE!" (

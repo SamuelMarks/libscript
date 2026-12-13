@@ -1,15 +1,15 @@
 @echo off
-:: # cli.cmd
-:: ## Overview
-:: CLI interface for GCP Filestore instances on Windows.
-:: ## Usage
-:: libscript gcp-filestore [create|delete] <name> ## Operations - `create <name>`: Create a Filestore instance. - `delete <name>`: Delete a Filestore instance.
+REM # cli.cmd
+REM ## Overview
+REM CLI interface for GCP Filestore instances on Windows.
+REM ## Usage
+REM libscript gcp-filestore [create|delete] <name> ## Operations - `create <name>`: Create a Filestore instance. - `delete <name>`: Delete a Filestore instance.
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -26,8 +26,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -38,16 +38,21 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!GCP_PROJECT_ID!"=="" set "GCP_PROJECT_ID="
+if "!FILESTORE_ZONE!"=="" set "FILESTORE_ZONE="
+if "!LIBSCRIPT_TAG_ENABLE!"=="" set "LIBSCRIPT_TAG_ENABLE="
+if "!LIBSCRIPT_TAG_KEY!"=="" set "LIBSCRIPT_TAG_KEY="
+if "!LIBSCRIPT_TAG_VALUE!"=="" set "LIBSCRIPT_TAG_VALUE="
 
 set "LOG_CMD=!LIBSCRIPT_ROOT_DIR!\engine\common\log.cmd"
 
@@ -87,14 +92,14 @@ for %%V in (logs status use env ls ls-remote download uninstall install-service 
         exit /b 1
     )
 )
-if "%ACTION%"=="create" goto :create
-if "%ACTION%"=="delete" goto :delete
+if "%ACTION%"=="create" (call :create & exit /b !errorlevel!)
+if "%ACTION%"=="delete" (call :delete & exit /b !errorlevel!)
 
 call "!LOG_CMD!" :log_error "Unknown action: %ACTION%"
 exit /b 1
 
-:: ## create
-:: Creates and provisions the requested cloud or storage resource.
+REM ## create
+REM Creates and provisions the requested cloud or storage resource.
 :create
 if "%INSTANCE_NAME%"=="" (
     call "!LOG_CMD!" :log_error "Usage: filestore create <name>"
@@ -118,8 +123,8 @@ if "%errorlevel%" equ "0" (
 )
 exit /b 0
 
-:: ## delete
-:: Deletes the specified cloud or storage resource.
+REM ## delete
+REM Deletes the specified cloud or storage resource.
 :delete
 if "%INSTANCE_NAME%"=="" (
     call "!LOG_CMD!" :log_error "Usage: filestore delete <name>"

@@ -1,14 +1,14 @@
 @echo off
-:: # template_component_pkg.cmd
-:: ## Overview
-:: Generates the staging tree (root/, scripts/, PackageInfo, Distribution.xml, LaunchDaemon plist) on Windows for a standalone modular LibScript macOS component .pkg installer.
-:: ## Usage
-:: call synthesis\macos\template_component_pkg.cmd --component <name> --version <ver> --variant <online|offline> --stage-dir <dir> [--offline-source <dir>]
+REM # template_component_pkg.cmd
+REM ## Overview
+REM Generates the staging tree (root/, scripts/, PackageInfo, Distribution.xml, LaunchDaemon plist) on Windows for a standalone modular LibScript macOS component .pkg installer.
+REM ## Usage
+REM call synthesis\macos\template_component_pkg.cmd --component <name> --version <ver> --variant <online|offline> --stage-dir <dir> [--offline-source <dir>]
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -25,8 +25,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -37,53 +37,88 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!LIBSCRIPT_HOME!"=="" set "LIBSCRIPT_HOME="
 set "COMPONENT="
 set "VERSION=1.0.0"
 set "VARIANT=online"
 set "STAGE_DIR="
 set "OFFLINE_SOURCE="
 set "REGISTRY_PATH=!SCRIPT_DIR!\pkg_receipt_registry.json"
+set "_HELP=0"
+call :parse_args %*
+if errorlevel 1 exit /b 1
+if "!_HELP!"=="1" (
+    call :show_help
+    exit /b 0
+)
+goto :generate_stage
+
+REM ## parse_args
+REM Parses CLI flags for standalone component .pkg template synthesis on Windows.
+:parse_args
+if "%~1"=="" exit /b 0
+set "_A=%~1"
+set "_SHIFT=1"
+if /i "!_A!"=="--help" (
+    set "_HELP=1"
+    exit /b 0
+) else if /i "!_A!"=="-h" (
+    set "_HELP=1"
+    exit /b 0
+) else if /i "!_A!"=="/?" (
+    set "_HELP=1"
+    exit /b 0
+) else if /i "!_A!"=="--component" (
+    set "COMPONENT=%~2"
+    set "_SHIFT=2"
+) else if /i "!_A:~0,12!"=="--component=" (
+    set "COMPONENT=!_A:~12!"
+) else if /i "!_A!"=="--version" (
+    set "VERSION=%~2"
+    set "_SHIFT=2"
+) else if /i "!_A:~0,10!"=="--version=" (
+    set "VERSION=!_A:~10!"
+) else if /i "!_A!"=="--variant" (
+    set "VARIANT=%~2"
+    set "_SHIFT=2"
+) else if /i "!_A:~0,10!"=="--variant=" (
+    set "VARIANT=!_A:~10!"
+) else if /i "!_A!"=="--stage-dir" (
+    set "STAGE_DIR=%~2"
+    set "_SHIFT=2"
+) else if /i "!_A:~0,12!"=="--stage-dir=" (
+    set "STAGE_DIR=!_A:~12!"
+) else if /i "!_A!"=="--offline-source" (
+    set "OFFLINE_SOURCE=%~2"
+    set "_SHIFT=2"
+) else if /i "!_A:~0,17!"=="--offline-source=" (
+    set "OFFLINE_SOURCE=!_A:~17!"
+) else (
+    echo [ERROR] Unknown option: !_A! 1>&2
+    exit /b 1
+)
+shift
+if "!_SHIFT!"=="2" shift
 goto :parse_args
 
-:: ## parse_args
-:: Parses CLI flags for standalone component .pkg template synthesis on Windows.
-:parse_args
-if "%~1"=="" goto :generate_stage
-set "_A=%~1"
-if /i "!_A!"=="--help" goto :show_help
-if /i "!_A!"=="-h" goto :show_help
-if /i "!_A!"=="/?" goto :show_help
-if /i "!_A!"=="--component" ( set "COMPONENT=%~2" & shift & shift & goto :parse_args )
-if /i "!_A:~0,12!"=="--component=" ( set "COMPONENT=!_A:~12!" & shift & goto :parse_args )
-if /i "!_A!"=="--version" ( set "VERSION=%~2" & shift & shift & goto :parse_args )
-if /i "!_A:~0,10!"=="--version=" ( set "VERSION=!_A:~10!" & shift & goto :parse_args )
-if /i "!_A!"=="--variant" ( set "VARIANT=%~2" & shift & shift & goto :parse_args )
-if /i "!_A:~0,10!"=="--variant=" ( set "VARIANT=!_A:~10!" & shift & goto :parse_args )
-if /i "!_A!"=="--stage-dir" ( set "STAGE_DIR=%~2" & shift & shift & goto :parse_args )
-if /i "!_A:~0,12!"=="--stage-dir=" ( set "STAGE_DIR=!_A:~12!" & shift & goto :parse_args )
-if /i "!_A!"=="--offline-source" ( set "OFFLINE_SOURCE=%~2" & shift & shift & goto :parse_args )
-if /i "!_A:~0,17!"=="--offline-source=" ( set "OFFLINE_SOURCE=!_A:~17!" & shift & goto :parse_args )
-echo [ERROR] Unknown option: !_A! 1>&2
-exit /b 1
-
-:: ## show_help
-:: Displays command-line usage instructions.
+REM ## show_help
+REM Displays command-line usage instructions.
 :show_help
 echo Usage: %~nx0 --component ^<name^> --version ^<ver^> --variant ^<online^|offline^> --stage-dir ^<dir^> [--offline-source ^<dir^>]
 exit /b 0
 
-:: ## generate_stage
-:: Emits root/, scripts/, PackageInfo, and Distribution.xml into STAGE_DIR.
+REM ## generate_stage
+REM Emits root/, scripts/, PackageInfo, and Distribution.xml into STAGE_DIR.
 :generate_stage
 if "!COMPONENT!"=="" (
     echo [ERROR] --component and --stage-dir are required. 1>&2
@@ -131,14 +166,19 @@ for /f "usebackq delims=" %%V in ("!_META_OUT!") do (
 )
 del /f /q "!_META_OUT!" 2>nul
 
-set "REL_WIN=!INSTALL_PREFIX:/=\!"
-if "!REL_WIN:~0,1!"=="\" set "REL_WIN=!REL_WIN:~1!"
+set "REL_WIN="
+if defined INSTALL_PREFIX set "REL_WIN=!INSTALL_PREFIX:/=\!"
+if defined REL_WIN if "!REL_WIN:~0,1!"=="\" set "REL_WIN=!REL_WIN:~1!"
 mkdir "!STAGE_DIR!\root\!REL_WIN!\bin" 2>nul
 mkdir "!STAGE_DIR!\root\!REL_WIN!\etc" 2>nul
 
-(
-    echo {"component":"!COMPONENT!","version":"!VERSION!","variant":"!VARIANT!","pkg_identifier":"!PKG_ID!","install_prefix":"!INSTALL_PREFIX!"}
-) > "!STAGE_DIR!\root\!REL_WIN!\etc\component_receipt.json"
+set "_HAS_DATA_DIR=0"
+if not "!DATA_DIR!"=="" if /i not "!DATA_DIR!"=="NONE" set "_HAS_DATA_DIR=1"
+if "!_HAS_DATA_DIR!"=="1" (
+    echo {"component":"!COMPONENT!","version":"!VERSION!","variant":"!VARIANT!","pkg_identifier":"!PKG_ID!","install_prefix":"!INSTALL_PREFIX!","data_dir":"!DATA_DIR!"} > "!STAGE_DIR!\root\!REL_WIN!\etc\component_receipt.json"
+) else (
+    echo {"component":"!COMPONENT!","version":"!VERSION!","variant":"!VARIANT!","pkg_identifier":"!PKG_ID!","install_prefix":"!INSTALL_PREFIX!","data_dir":null} > "!STAGE_DIR!\root\!REL_WIN!\etc\component_receipt.json"
+)
 
 if /i "!VARIANT!"=="offline" if not "!OFFLINE_SOURCE!"=="" if exist "!OFFLINE_SOURCE!\!CATEGORY!" (
     mkdir "!STAGE_DIR!\root\!REL_WIN!\cache\!CATEGORY!" 2>nul
@@ -192,9 +232,10 @@ if /i not "!LAUNCHD_LABEL!"=="NONE" (
     echo ^</pkg-info^>
 ) > "!STAGE_DIR!\PackageInfo"
 
-set "XML_TITLE=!TITLE:&=&amp;!"
-set "XML_TITLE=!XML_TITLE:<=&lt;!"
-set "XML_TITLE=!XML_TITLE:>=&gt;!"
+set "XML_TITLE="
+if defined TITLE set "XML_TITLE=!TITLE:&=&amp;!"
+if defined XML_TITLE set "XML_TITLE=!XML_TITLE:<=&lt;!"
+if defined XML_TITLE set "XML_TITLE=!XML_TITLE:>=&gt;!"
 (
     echo ^<?xml version="1.0" encoding="utf-8"?^>
     echo ^<installer-gui-script minSpecVersion="2"^>
@@ -210,8 +251,8 @@ set "XML_TITLE=!XML_TITLE:>=&gt;!"
 echo [PASS] Staged standalone component .pkg tree for !COMPONENT! ^(!VERSION!, !VARIANT!^) at !STAGE_DIR!
 exit /b 0
 
-:: ## resolve_jq
-:: Locates or bootstraps jq.exe via LibScript component isolation.
+REM ## resolve_jq
+REM Locates or bootstraps jq.exe via LibScript component isolation.
 :resolve_jq
 set "JQ_BIN="
 for /f "delims=" %%P in ('where jq.exe 2^>nul') do if "!JQ_BIN!"=="" set "JQ_BIN=%%P"

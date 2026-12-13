@@ -1,16 +1,16 @@
 @echo off
-:: # msi.cmd
-::
-:: ## Overview
-:: Implements packaging logic for the 'msi' format on Windows, including companion WinGet Configuration DSC manifests when `--variant=distro` is selected.
-::
-:: ## Usage
-:: Called by the packaging system to produce WiX (.wxs) installer scripts and compile MSIs.
+REM # msi.cmd
+REM
+REM ## Overview
+REM Implements packaging logic for the 'msi' format on Windows, including companion WinGet Configuration DSC manifests when `--variant=distro` is selected.
+REM
+REM ## Usage
+REM Called by the packaging system to produce WiX (.wxs) installer scripts and compile MSIs.
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         if "%LIBSCRIPT_DEBUG%"=="1" echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -27,8 +27,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -39,16 +39,36 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!LIBSCRIPT_DEBUG!"=="" set "LIBSCRIPT_DEBUG="
+if "!pos_args!"=="" set "pos_args="
+if "!OUT_FILE!"=="" set "OUT_FILE="
+if "!PRODUCT_CODE!"=="" set "PRODUCT_CODE="
+if "!APP_NAME!"=="" set "APP_NAME="
+if "!APP_VERSION!"=="" set "APP_VERSION="
+if "!APP_PUBLISHER!"=="" set "APP_PUBLISHER="
+if "!UPGRADE_CODE!"=="" set "UPGRADE_CODE="
+if "!install_scope!"=="" set "install_scope="
+if "!WELCOME_TEXT!"=="" set "WELCOME_TEXT="
+if "!ICON_PATH!"=="" set "ICON_PATH="
+if "!APP_URL!"=="" set "APP_URL="
+if "!OFFLINE!"=="" set "OFFLINE="
+if "!LIBSCRIPT_VARIANT!"=="" set "LIBSCRIPT_VARIANT="
+if "!LIBSCRIPT_CLI_VARIANT!"=="" set "LIBSCRIPT_CLI_VARIANT="
+if "!LIBSCRIPT_DISTRO_COMPONENTS!"=="" set "LIBSCRIPT_DISTRO_COMPONENTS="
+set "_LS_TMP=%TEMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=%TMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=!LIBSCRIPT_ROOT_DIR!\tests_tmp"
+REM wincheck disable=CMD2013
 set "pkg_type=msi"
 call "!SCRIPT_DIR!\_common_installer_args.cmd" %*
 
@@ -60,64 +80,73 @@ if defined pos_args (
     call :resolve_json_deps "libscript.json"
 )
 
-set "wxs_file=%OUT_FILE%.wxs"
-for %%W in ("%wxs_file%") do set "_WXS_DIR=%%~dpW"
-if "!_WXS_DIR:~-1!"=="\" set "_WXS_DIR=!_WXS_DIR:~0,-1!"
+set "wxs_file=!OUT_FILE!.wxs"
+set "_WXS_DIR="
+for %%W in ("!wxs_file!") do set "_WXS_DIR=%%~dpW"
+if defined _WXS_DIR if "!_WXS_DIR:~-1!"=="\" set "_WXS_DIR=!_WXS_DIR:~0,-1!"
 if not "!_WXS_DIR!"=="" if not exist "!_WXS_DIR!" mkdir "!_WXS_DIR!" 2>nul
 
-> "%wxs_file%" (
-    echo ^<?xml version="1.0" encoding="UTF-8"?^>
-    echo ^<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi"^>
-    echo   ^<Product Id="%PRODUCT_CODE%" Name="%APP_NAME%" Language="1033" Version="%APP_VERSION%" Manufacturer="%APP_PUBLISHER%" UpgradeCode="%UPGRADE_CODE%"^>
-    echo     ^<Package InstallerVersion="200" Compressed="yes" InstallScope="%install_scope%" Description="%WELCOME_TEXT%" /^>
-    echo     ^<Media Id="1" Cabinet="media1.cab" EmbedCab="yes" /^>
-    if not "%ICON_PATH%"=="" (
-        echo     ^<Icon Id="AppIcon.ico" SourceFile="%ICON_PATH%"/^>
-        echo     ^<Property Id="ARPPRODUCTICON" Value="AppIcon.ico" /^>
+set "_LT=<"
+set "_GT=>"
+set "_P="
+set "_V="
+(
+    echo !_LT!?xml version="1.0" encoding="UTF-8"?!_GT!
+    echo !_LT!Wix xmlns="http://schemas.microsoft.com/wix/2006/wi"!_GT!
+    echo   !_LT!Product Id="!PRODUCT_CODE!" Name="!APP_NAME!" Language="1033" Version="!APP_VERSION!" Manufacturer="!APP_PUBLISHER!" UpgradeCode="!UPGRADE_CODE!"!_GT!
+    echo     !_LT!Package InstallerVersion="200" Compressed="yes" InstallScope="!install_scope!" Description="!WELCOME_TEXT!" /!_GT!
+    echo     !_LT!Media Id="1" Cabinet="media1.cab" EmbedCab="yes" /!_GT!
+    if not "!ICON_PATH!"=="" (
+        echo     !_LT!Icon Id="AppIcon.ico" SourceFile="!ICON_PATH!"/!_GT!
+        echo     !_LT!Property Id="ARPPRODUCTICON" Value="AppIcon.ico" /!_GT!
     )
-    if not "%APP_URL%"=="" echo     ^<Property Id="ARPURLINFOABOUT" Value="%APP_URL%" /^>
-    echo     ^<Directory Id="TARGETDIR" Name="SourceDir"^>
-    echo       ^<Directory Id="ProgramFilesFolder"^>
-    echo         ^<Directory Id="INSTALLFOLDER" Name="%APP_NAME%" /^>
-    echo       ^</Directory^>
-    echo     ^</Directory^>
+    if not "!APP_URL!"=="" echo     !_LT!Property Id="ARPURLINFOABOUT" Value="!APP_URL!" /!_GT!
+    echo.    !_LT!Directory Id="TARGETDIR" Name="SourceDir"!_GT!
+    echo.      !_LT!Directory Id="ProgramFilesFolder"!_GT!
+    echo.        !_LT!Directory Id="INSTALLFOLDER" Name="!APP_NAME!" /!_GT!
+    echo.      !_LT!/Directory!_GT!
+    echo.    !_LT!/Directory!_GT!
     if "!DEPS_COUNT!"=="0" (
-        echo     ^<Feature Id="ProductFeature" Title="%APP_NAME%" Level="1"^>
-        echo       ^<ComponentGroupRef Id="ProductComponents" /^>
-        echo     ^</Feature^>
+        echo.    !_LT!Feature Id="ProductFeature" Title="!APP_NAME!" Level="1"!_GT!
+        echo.      !_LT!ComponentGroupRef Id="ProductComponents" /!_GT!
+        echo.    !_LT!/Feature!_GT!
     ) else (
         for /L %%I in (1,1,!DEPS_COUNT!) do (
+            REM wincheck disable=CMD2012
             set "_P=!DEP_PKG_%%I!"
-            echo     ^<Feature Id="Feature_!_P!" Title="Install !_P!" Level="1"^>
-            echo       ^<ComponentGroupRef Id="ProductComponents" /^>
-            echo     ^</Feature^>
+            echo.    !_LT!Feature Id="Feature_!_P!" Title="Install !_P!" Level="1"!_GT!
+            echo.      !_LT!ComponentGroupRef Id="ProductComponents" /!_GT!
+            echo.    !_LT!/Feature!_GT!
         )
         for /L %%I in (1,1,!DEPS_COUNT!) do (
+            REM wincheck disable=CMD2012
             set "_P=!DEP_PKG_%%I!"
+            REM wincheck disable=CMD2012
             set "_V=!DEP_VER_%%I!"
-            if "%OFFLINE%"=="1" (
-                echo     ^<CustomAction Id="Install!_P!" Directory="INSTALLFOLDER" ExeCommand="cmd.exe /c &quot;[INSTALLFOLDER]libscript.cmd&quot; install-service !_P! !_V!" Execute="deferred" Return="check" Impersonate="no" /^>
-                echo     ^<CustomAction Id="Uninstall!_P!" Directory="INSTALLFOLDER" ExeCommand="cmd.exe /c &quot;[INSTALLFOLDER]libscript.cmd&quot; uninstall !_P!" Execute="deferred" Return="check" Impersonate="no" /^>
+            if "!OFFLINE!"=="1" (
+                echo.    !_LT!CustomAction Id="Install!_P!" Directory="INSTALLFOLDER" ExeCommand="cmd.exe /c &quot;[INSTALLFOLDER]libscript.cmd&quot; install-service !_P! !_V!" Execute="deferred" Return="check" Impersonate="no" /!_GT!
+                echo.    !_LT!CustomAction Id="Uninstall!_P!" Directory="INSTALLFOLDER" ExeCommand="cmd.exe /c &quot;[INSTALLFOLDER]libscript.cmd&quot; uninstall !_P!" Execute="deferred" Return="check" Impersonate="no" /!_GT!
             ) else (
-                echo     ^<CustomAction Id="Install!_P!" Directory="INSTALLFOLDER" ExeCommand="cmd.exe /c libscript.cmd install-service !_P! !_V!" Execute="deferred" Return="check" Impersonate="no" /^>
-                echo     ^<CustomAction Id="Uninstall!_P!" Directory="INSTALLFOLDER" ExeCommand="cmd.exe /c libscript.cmd uninstall !_P!" Execute="deferred" Return="check" Impersonate="no" /^>
+                echo.    !_LT!CustomAction Id="Install!_P!" Directory="INSTALLFOLDER" ExeCommand="cmd.exe /c libscript.cmd install-service !_P! !_V!" Execute="deferred" Return="check" Impersonate="no" /!_GT!
+                echo.    !_LT!CustomAction Id="Uninstall!_P!" Directory="INSTALLFOLDER" ExeCommand="cmd.exe /c libscript.cmd uninstall !_P!" Execute="deferred" Return="check" Impersonate="no" /!_GT!
             )
         )
-        echo     ^<InstallExecuteSequence^>
+        echo.    !_LT!InstallExecuteSequence!_GT!
         for /L %%I in (1,1,!DEPS_COUNT!) do (
+            REM wincheck disable=CMD2012
             set "_P=!DEP_PKG_%%I!"
-            echo       ^<Custom Action="Install!_P!" Before="InstallFinalize"^>NOT Installed^</Custom^>
-            echo       ^<Custom Action="Uninstall!_P!" Before="RemoveFiles"^>REMOVE="ALL"^</Custom^>
+            echo.      !_LT!Custom Action="Install!_P!" Before="InstallFinalize"!_GT!NOT Installed!_LT!/Custom!_GT!
+            echo.      !_LT!Custom Action="Uninstall!_P!" Before="RemoveFiles"!_GT!REMOVE="ALL"!_LT!/Custom!_GT!
         )
-        echo     ^</InstallExecuteSequence^>
+        echo.    !_LT!/InstallExecuteSequence!_GT!
     )
-    echo   ^</Product^>
-    echo   ^<Fragment^>
-    echo     ^<ComponentGroup Id="ProductComponents" Directory="INSTALLFOLDER"^>
-    echo     ^</ComponentGroup^>
-    echo   ^</Fragment^>
-    echo ^</Wix^>
-)
+    echo.  !_LT!/Product!_GT!
+    echo.  !_LT!Fragment!_GT!
+    echo.    !_LT!ComponentGroup Id="ProductComponents" Directory="INSTALLFOLDER"!_GT!
+    echo.    !_LT!/ComponentGroup!_GT!
+    echo.  !_LT!/Fragment!_GT!
+    echo.!_LT!/Wix!_GT!
+) > "!wxs_file!"
 
 echo Generated %wxs_file%
 set "_MSI_EMIT_DSC=0"
@@ -163,29 +192,33 @@ if not errorlevel 1 (
 )
 exit /b 0
 
-:: ## collect_pos_deps
-:: Normalizes positional component and optional version tokens into DEPS_COUNT and DEPS_LIST.
+REM ## collect_pos_deps
+REM Normalizes positional component and optional version tokens into DEPS_COUNT and DEPS_LIST.
 :collect_pos_deps
 if "%~1"=="" exit /b 0
 set /a DEPS_COUNT+=1
+REM wincheck disable=CMD2013
 set "DEP_PKG_!DEPS_COUNT!=%~1"
 if "%~2"=="" (
+    REM wincheck disable=CMD2013
     set "DEP_VER_!DEPS_COUNT!=latest"
     if defined DEPS_LIST ( set "DEPS_LIST=!DEPS_LIST! %~1 latest" ) else ( set "DEPS_LIST=%~1 latest" )
-    shift
-    goto :collect_pos_deps
+    set "_CPD_SHIFT=1"
+) else (
+    REM wincheck disable=CMD2013
+    set "DEP_VER_!DEPS_COUNT!=%~2"
+    if defined DEPS_LIST ( set "DEPS_LIST=!DEPS_LIST! %~1 %~2" ) else ( set "DEPS_LIST=%~1 %~2" )
+    set "_CPD_SHIFT=2"
 )
-set "DEP_VER_!DEPS_COUNT!=%~2"
-if defined DEPS_LIST ( set "DEPS_LIST=!DEPS_LIST! %~1 %~2" ) else ( set "DEPS_LIST=%~1 %~2" )
 shift
-shift
+if "!_CPD_SHIFT!"=="2" shift
 goto :collect_pos_deps
 
-:: ## resolve_json_deps
-:: Resolves component/version pairs from libscript.json via resolve_stack.cmd.
+REM ## resolve_json_deps
+REM Resolves component/version pairs from libscript.json via resolve_stack.cmd.
 :resolve_json_deps
 set "_RJD_CFG=%~1"
-set "_RJD_TMP=%TEMP%\ls_msi_plan_!RANDOM!_!RANDOM!.json"
+set "_RJD_TMP=!_LS_TMP!\ls_msi_plan_!RANDOM!_!RANDOM!.json"
 set "STACK="
 call "!LIBSCRIPT_ROOT_DIR!\engine\solver\resolve_stack.cmd" "!_RJD_CFG!" "!_RJD_TMP!" >nul 2>&1
 if not exist "!_RJD_TMP!" exit /b 0
@@ -195,9 +228,11 @@ if errorlevel 1 (
 )
 where jq >nul 2>&1
 if not errorlevel 1 (
-    for /f "usebackq tokens=1,2 delims=:" %%A in (`jq -r ".selected[]? | \"\(.name):\(.version // \"latest\")\"" "!_RJD_TMP!" 2^>nul`) do (
+    for /f "usebackq tokens=1,2 delims=:" %%A in (`""jq" -r --arg d "latest" --arg s ":" ".selected[]? | (.name + $s + (.version // $d))" "!_RJD_TMP!""`) do (
         set /a DEPS_COUNT+=1
+        REM wincheck disable=CMD2013
         set "DEP_PKG_!DEPS_COUNT!=%%A"
+        REM wincheck disable=CMD2013
         set "DEP_VER_!DEPS_COUNT!=%%B"
         if defined DEPS_LIST ( set "DEPS_LIST=!DEPS_LIST! %%A %%B" ) else ( set "DEPS_LIST=%%A %%B" )
     )

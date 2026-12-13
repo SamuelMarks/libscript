@@ -1,15 +1,15 @@
 @echo off
-:: # compare_msirs_wix.cmd
-:: ## Overview
-:: Builds an installer target with SamuelMarks/msi-rs (default) and compares its MSI tables and structure against the Windows-only WiX Toolset using msiinfo and msidiff.
-:: ## Usage
-:: synthesis\msi\compare_msirs_wix.cmd [--target <dir>] [--variant <online|offline>] [--out-dir <dir>]
+REM # compare_msirs_wix.cmd
+REM ## Overview
+REM Builds an installer target with SamuelMarks/msi-rs (default) and compares its MSI tables and structure against the Windows-only WiX Toolset using msiinfo and msidiff.
+REM ## Usage
+REM synthesis\msi\compare_msirs_wix.cmd [--target <dir>] [--variant <online|offline>] [--out-dir <dir>]
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -26,8 +26,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -38,65 +38,73 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
 
 set "TARGET_DIR=workloads\apps\openedx"
 set "VARIANT=online"
 set "OUT_DIR=!LIBSCRIPT_ROOT_DIR!\tmp\compare_msi"
-goto :parse_args
+set "_SHOW_HELP=0"
+call :parse_args %*
+if "!_SHOW_HELP!"=="1" (
+    call :show_help
+    exit /b 0
+)
+goto :run_comparison
 
-:: ## parse_args
-:: Parses command-line options for compare_msirs_wix.cmd.
+REM ## parse_args
+REM Parses command-line options for compare_msirs_wix.cmd.
 :parse_args
-if "%~1"=="" goto :run_comparison
-if /I "%~1"=="--help" goto :show_help
-if /I "%~1"=="-h" goto :show_help
-if /I "%~1"=="/?" goto :show_help
-if /I "%~1"=="-?" goto :show_help
-if /I "%~1"=="--target" (
+if "%~1"=="" exit /b 0
+set "_A=%~1"
+set "_SHIFT=1"
+if /I "!_A!"=="--help" (
+    set "_SHOW_HELP=1"
+    exit /b 0
+) else if /I "!_A!"=="-h" (
+    set "_SHOW_HELP=1"
+    exit /b 0
+) else if /I "!_A!"=="/?" (
+    set "_SHOW_HELP=1"
+    exit /b 0
+) else if /I "!_A!"=="-?" (
+    set "_SHOW_HELP=1"
+    exit /b 0
+) else if /I "!_A!"=="--target" (
     set "TARGET_DIR=%~2"
-    shift
-    shift
-    goto :parse_args
-)
-if /I "%~1"=="--variant" (
+    set "_SHIFT=2"
+) else if /I "!_A!"=="--variant" (
     set "VARIANT=%~2"
-    shift
-    shift
-    goto :parse_args
-)
-if /I "%~1"=="--out-dir" (
+    set "_SHIFT=2"
+) else if /I "!_A!"=="--out-dir" (
     set "OUT_DIR=%~2"
-    shift
-    shift
-    goto :parse_args
+    set "_SHIFT=2"
+) else if /I "!_A!"=="--with-windows-vagrant" (
+    set "_SHIFT=1"
+) else (
+    set "TARGET_DIR=%~1"
 )
-if /I "%~1"=="--with-windows-vagrant" (
-    shift
-    goto :parse_args
-)
-set "TARGET_DIR=%~1"
 shift
+if "!_SHIFT!"=="2" shift
 goto :parse_args
 
-:: ## show_help
-:: Prints command-line usage instructions for compare_msirs_wix.cmd.
+REM ## show_help
+REM Prints command-line usage instructions for compare_msirs_wix.cmd.
 :show_help
 echo Usage: %~nx0 [--target ^<dir^>] [--variant ^<online^|offline^>] [--out-dir ^<dir^>]
 echo Builds target MSI with msi-rs and compares against Windows WiX.
 exit /b 0
 
-:: ## run_comparison
-:: Builds the msi-rs MSI and compares against Windows WiX.
+REM ## run_comparison
+REM Builds the msi-rs MSI and compares against Windows WiX.
 :run_comparison
 if exist "%USERPROFILE%\.libscript\msi-rs\default\bin" (
     set "PATH=%USERPROFILE%\.libscript\msi-rs\default\bin;!PATH!"

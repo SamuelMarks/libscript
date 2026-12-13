@@ -1,15 +1,15 @@
 @echo off
-:: # dbshell.cmd
-:: ## Overview
-:: Database console and query execution wrapper for Open edX on Windows. Provides unified CLI access to MySQL, MongoDB, and Redis datastores.
-:: ## Usage
-:: call dbshell.cmd mysql [optional_mysql_args...] call dbshell.cmd mongo [optional_mongo_args...] call dbshell.cmd redis [optional_redis_args...] call dbshell.cmd query <sql_statement> call dbshell.cmd help ## Exit Codes 0 - Success 1 - Client invocation failure or missing database client binary
+REM # dbshell.cmd
+REM ## Overview
+REM Database console and query execution wrapper for Open edX on Windows. Provides unified CLI access to MySQL, MongoDB, and Redis datastores.
+REM ## Usage
+REM call dbshell.cmd mysql [optional_mysql_args...] call dbshell.cmd mongo [optional_mongo_args...] call dbshell.cmd redis [optional_redis_args...] call dbshell.cmd query <sql_statement> call dbshell.cmd help ## Exit Codes 0 - Success 1 - Client invocation failure or missing database client binary
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -26,8 +26,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -38,16 +38,18 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!LIBSCRIPT_HOME!"=="" set "LIBSCRIPT_HOME="
+if "!SKIP_CONFIG!"=="" set "SKIP_CONFIG="
 
 
 if "%OPENEDX_INSTALL_DIR%"=="" (
@@ -80,110 +82,121 @@ if not "%SKIP_CONFIG%"=="1" if exist "!CONFIG_JSON!" (
     )
     where jq >nul 2>&1
     if not errorlevel 1 (
-        for /f "usebackq tokens=1,* delims==" %%K in (`jq -r "(.DATABASES.default // {}) as $db | (if ($db.HOST // \"\") != \"\" then \"MYSQL_HOST=\" + ($db.HOST | tostring) else empty end), (if ($db.PORT // \"\") != \"\" then \"MYSQL_PORT=\" + ($db.PORT | tostring) else empty end), (if ($db.USER // \"\") != \"\" then \"MYSQL_USER=\" + ($db.USER | tostring) else empty end), (if ($db.PASSWORD // \"\") != \"\" then \"MYSQL_PASSWORD=\" + ($db.PASSWORD | tostring) else empty end), (if ($db.NAME // \"\") != \"\" then \"MYSQL_DATABASE=\" + ($db.NAME | tostring) else empty end)" "!CONFIG_JSON!" 2^>nul`) do (
-            if not "%%L"=="" set "%%K=%%L"
-        )
+        for /f "usebackq delims=" %%V in (`jq -r ".DATABASES.default.HOST // empty" "!CONFIG_JSON!" 2^>nul`) do if not "%%V"=="" set "MYSQL_HOST=%%V"
+        for /f "usebackq delims=" %%V in (`jq -r ".DATABASES.default.PORT // empty" "!CONFIG_JSON!" 2^>nul`) do if not "%%V"=="" set "MYSQL_PORT=%%V"
+        for /f "usebackq delims=" %%V in (`jq -r ".DATABASES.default.USER // empty" "!CONFIG_JSON!" 2^>nul`) do if not "%%V"=="" set "MYSQL_USER=%%V"
+        for /f "usebackq delims=" %%V in (`jq -r ".DATABASES.default.PASSWORD // empty" "!CONFIG_JSON!" 2^>nul`) do if not "%%V"=="" set "MYSQL_PASSWORD=%%V"
+        for /f "usebackq delims=" %%V in (`jq -r ".DATABASES.default.NAME // empty" "!CONFIG_JSON!" 2^>nul`) do if not "%%V"=="" set "MYSQL_DATABASE=%%V"
     )
 )
 
 set "CMD=%~1"
-if "%CMD%"=="" goto show_help
-if "%CMD%"=="help" goto show_help
-if "%CMD%"=="--help" goto show_help
-if "%CMD%"=="-h" goto show_help
+if "!CMD!"=="" (call :show_help & exit /b !errorlevel!)
+if /I "!CMD!"=="help" (call :show_help & exit /b !errorlevel!)
+if /I "!CMD!"=="--help" (call :show_help & exit /b !errorlevel!)
+if /I "!CMD!"=="-h" (call :show_help & exit /b !errorlevel!)
 
-if "%CMD%"=="mysql" goto do_mysql
-if "%CMD%"=="mongo" goto do_mongo
-if "%CMD%"=="mongodb" goto do_mongo
-if "%CMD%"=="mongosh" goto do_mongo
-if "%CMD%"=="redis" goto do_redis
-if "%CMD%"=="redis-cli" goto do_redis
-if "%CMD%"=="query" goto do_query
-if "%CMD%"=="sql" goto do_query
+if /I "!CMD!"=="mysql" (call :do_mysql %2 %3 %4 %5 %6 %7 %8 %9 & exit /b !errorlevel!)
+if /I "!CMD!"=="mongo" (call :do_mongo %2 %3 %4 %5 %6 %7 %8 %9 & exit /b !errorlevel!)
+if /I "!CMD!"=="mongodb" (call :do_mongo %2 %3 %4 %5 %6 %7 %8 %9 & exit /b !errorlevel!)
+if /I "!CMD!"=="mongosh" (call :do_mongo %2 %3 %4 %5 %6 %7 %8 %9 & exit /b !errorlevel!)
+if /I "!CMD!"=="redis" (call :do_redis %2 %3 %4 %5 %6 %7 %8 %9 & exit /b !errorlevel!)
+if /I "!CMD!"=="redis-cli" (call :do_redis %2 %3 %4 %5 %6 %7 %8 %9 & exit /b !errorlevel!)
+if /I "!CMD!"=="query" (call :do_query "%~2" & exit /b !errorlevel!)
+if /I "!CMD!"=="sql" (call :do_query "%~2" & exit /b !errorlevel!)
 
-echo [ERROR] Unknown database command: %CMD% >&2
-goto show_help
+echo [ERROR] Unknown database command: !CMD! >&2
+call :show_help
+exit /b !errorlevel!
 
-:: ## do_mysql
-:: Connects to the MySQL database interactive shell.
+REM ## do_mysql
+REM Connects to the MySQL database interactive shell.
 :do_mysql
-shift
 where mysql >nul 2>nul
 if not errorlevel 1 (
-    if defined MYSQL_PASSWORD set "MYSQL_PWD=%MYSQL_PASSWORD%"
-    mysql -h %MYSQL_HOST% -P %MYSQL_PORT% -u %MYSQL_USER% %MYSQL_DATABASE% %*
+    if defined MYSQL_PASSWORD (
+        REM wincheck disable=CMD2013
+        set "MYSQL_PWD=!MYSQL_PASSWORD!"
+    )
+    mysql -h !MYSQL_HOST! -P !MYSQL_PORT! -u !MYSQL_USER! !MYSQL_DATABASE! %*
     exit /b !ERRORLEVEL!
 )
 where mariadb >nul 2>nul
 if not errorlevel 1 (
-    if defined MYSQL_PASSWORD set "MYSQL_PWD=%MYSQL_PASSWORD%"
-    mariadb -h %MYSQL_HOST% -P %MYSQL_PORT% -u %MYSQL_USER% %MYSQL_DATABASE% %*
+    if defined MYSQL_PASSWORD (
+        REM wincheck disable=CMD2013
+        set "MYSQL_PWD=!MYSQL_PASSWORD!"
+    )
+    mariadb -h !MYSQL_HOST! -P !MYSQL_PORT! -u !MYSQL_USER! !MYSQL_DATABASE! %*
     exit /b !ERRORLEVEL!
 )
 echo [ERROR] Neither mysql nor mariadb executable found in PATH. >&2
 exit /b 1
 
-:: ## do_mongo
-:: Connects to the MongoDB shell.
+REM ## do_mongo
+REM Connects to the MongoDB shell.
 :do_mongo
-shift
-set "MONGO_URI=mongodb://%MONGODB_HOST%:%MONGODB_PORT%/%MONGODB_DATABASE%"
+set "MONGO_URI=mongodb://!MONGODB_HOST!:!MONGODB_PORT!/!MONGODB_DATABASE!"
 where mongosh >nul 2>nul
 if not errorlevel 1 (
-    mongosh "%MONGO_URI%" %*
+    mongosh "!MONGO_URI!" %*
     exit /b !ERRORLEVEL!
 )
 where mongo >nul 2>nul
 if not errorlevel 1 (
-    mongo "%MONGO_URI%" %*
+    mongo "!MONGO_URI!" %*
     exit /b !ERRORLEVEL!
 )
 echo [ERROR] Neither mongosh nor mongo executable found in PATH. >&2
 exit /b 1
 
-:: ## do_redis
-:: Connects to the Redis CLI interactive shell.
+REM ## do_redis
+REM Connects to the Redis CLI interactive shell.
 :do_redis
-shift
 where redis-cli >nul 2>nul
 if not errorlevel 1 (
-    redis-cli -h %REDIS_HOST% -p %REDIS_PORT% %*
+    redis-cli -h !REDIS_HOST! -p !REDIS_PORT! %*
     exit /b !ERRORLEVEL!
 )
 where valkey-cli >nul 2>nul
 if not errorlevel 1 (
-    valkey-cli -h %REDIS_HOST% -p %REDIS_PORT% %*
+    valkey-cli -h !REDIS_HOST! -p !REDIS_PORT! %*
     exit /b !ERRORLEVEL!
 )
 echo [ERROR] Neither redis-cli nor valkey-cli executable found in PATH. >&2
 exit /b 1
 
-:: ## do_query
-:: Executes a non-interactive SQL statement against MySQL.
+REM ## do_query
+REM Executes a non-interactive SQL statement against MySQL.
 :do_query
-shift
 set "SQL_QUERY=%~1"
-if "%SQL_QUERY%"=="" (
+if "!SQL_QUERY!"=="" (
     echo [ERROR] SQL query is required. >&2
     exit /b 1
 )
 where mysql >nul 2>nul
 if not errorlevel 1 (
-    if defined MYSQL_PASSWORD set "MYSQL_PWD=%MYSQL_PASSWORD%"
-    mysql -h %MYSQL_HOST% -P %MYSQL_PORT% -u %MYSQL_USER% -e "%SQL_QUERY%" %MYSQL_DATABASE%
+    if defined MYSQL_PASSWORD (
+        REM wincheck disable=CMD2013
+        set "MYSQL_PWD=!MYSQL_PASSWORD!"
+    )
+    mysql -h !MYSQL_HOST! -P !MYSQL_PORT! -u !MYSQL_USER! -e "!SQL_QUERY!" !MYSQL_DATABASE!
     exit /b !ERRORLEVEL!
 )
 where mariadb >nul 2>nul
 if not errorlevel 1 (
-    if defined MYSQL_PASSWORD set "MYSQL_PWD=%MYSQL_PASSWORD%"
-    mariadb -h %MYSQL_HOST% -P %MYSQL_PORT% -u %MYSQL_USER% -e "%SQL_QUERY%" %MYSQL_DATABASE%
+    if defined MYSQL_PASSWORD (
+        REM wincheck disable=CMD2013
+        set "MYSQL_PWD=!MYSQL_PASSWORD!"
+    )
+    mariadb -h !MYSQL_HOST! -P !MYSQL_PORT! -u !MYSQL_USER! -e "!SQL_QUERY!" !MYSQL_DATABASE!
     exit /b !ERRORLEVEL!
 )
 echo [ERROR] No MySQL client available to execute query. >&2
 exit /b 1
 
-:: ## show_help
-:: Displays database console command usage.
+REM ## show_help
+REM Displays database console command usage.
 :show_help
 echo Open edX Database Console Wrapper (Windows)
 echo.

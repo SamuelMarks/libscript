@@ -1,15 +1,15 @@
 @echo off
-:: # pkg_resolver.cmd
-:: ## Overview
-:: Cross-OS target package artifact resolver on Windows (`Step 1`) for installer-e2e experiments,
-:: resolving `.msi`, `.exe`, `.deb`, `.rpm`, `.pkg`, and `.dmg` packages from GitHub Releases or host builds.
-:: ## Usage
-:: pkg_resolver.cmd <infer-format|sha256|resolve> [args...]
+REM # pkg_resolver.cmd
+REM ## Overview
+REM Cross-OS target package artifact resolver on Windows (`Step 1`) for installer-e2e experiments,
+REM resolving `.msi`, `.exe`, `.deb`, `.rpm`, `.pkg`, and `.dmg` packages from GitHub Releases or host builds.
+REM ## Usage
+REM pkg_resolver.cmd <infer-format|sha256|resolve> [args...]
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -24,37 +24,39 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" ( set "LIBSCRIPT_ROOT_DIR=!d!" & exit /b 0 )
 if exist "!d!\ROOT" ( set "LIBSCRIPT_ROOT_DIR=!d!" & exit /b 0 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" ( echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2 & exit /b 1 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!LIBSCRIPT_MOCK_GITHUB_RELEASE_FILE!"=="" set "LIBSCRIPT_MOCK_GITHUB_RELEASE_FILE="
+if "!LIBSCRIPT_MOCK_ARTIFACT_BUILD!"=="" set "LIBSCRIPT_MOCK_ARTIFACT_BUILD="
+if "!FORCE_REBUILD!"=="" set "FORCE_REBUILD="
+if "!PR_VARIANT!"=="" set "PR_VARIANT="
 set "PR_ACT=%~1"
-if "!PR_ACT!"=="" goto :pr_help
-if /i "!PR_ACT!"=="--help" goto :pr_help
-if /i "!PR_ACT!"=="-h" goto :pr_help
+if "!PR_ACT!"=="" (call :pr_help & exit /b !errorlevel!)
+if /i "!PR_ACT!"=="--help" (call :pr_help & exit /b !errorlevel!)
+if /i "!PR_ACT!"=="-h" (call :pr_help & exit /b !errorlevel!)
 if /i "!PR_ACT!"=="infer-format" ( call :pr_infer_format_for_os "%~2" "%~3" & if errorlevel 1 exit /b 1 & echo.!PR_FMT! & exit /b 0 )
 if /i "!PR_ACT!"=="sha256" ( call :pr_compute_sha256 "%~2" & echo.!PR_SHA! & exit /b 0 )
-if /i "!PR_ACT!"=="resolve" ( shift & goto :pr_do_resolve )
-echo [ERROR] Unknown pkg_resolver action: !PR_ACT! >&2
-exit /b 1
-
-:: ## pr_do_resolve
-:: Shifts CLI arguments past `resolve` so all 9+ positional arguments are accessible.
-:pr_do_resolve
+if /i not "!PR_ACT!"=="resolve" (
+    echo [ERROR] Unknown pkg_resolver action: !PR_ACT! >&2
+    exit /b 1
+)
+shift
 call :pr_resolve_artifact "%~1" "%~2" "%~3" "%~4" "%~5" "%~6" "%~7" "%~8" "%~9"
 exit /b !errorlevel!
 
-:: ## pr_compute_sha256
-:: Computes the SHA-256 hex digest of a file using certutil on Windows.
+REM ## pr_compute_sha256
+REM Computes the SHA-256 hex digest of a file using certutil on Windows.
 :pr_compute_sha256
 set "PR_SHA=unknown"
 for /f "skip=1 tokens=1" %%H in ('certutil -hashfile "%~1" SHA256 2^>nul') do (
@@ -62,8 +64,8 @@ for /f "skip=1 tokens=1" %%H in ('certutil -hashfile "%~1" SHA256 2^>nul') do (
 )
 exit /b 0
 
-:: ## pr_infer_format_for_os
-:: Maps a target guest OS slug to its default installer format or validates an explicit format.
+REM ## pr_infer_format_for_os
+REM Maps a target guest OS slug to its default installer format or validates an explicit format.
 :pr_infer_format_for_os
 set "_os=%~1"
 if "!_os!"=="" set "_os=windows-11"
@@ -87,8 +89,8 @@ for %%F in (msi exe deb rpm apk pkg dmg) do (
 echo [ERROR] Unsupported package format: !_fmt! >&2
 exit /b 1
 
-:: ## pr_resolve_from_github_release
-:: Downloads a release asset matching the stack and format from GitHub Releases idempotently.
+REM ## pr_resolve_from_github_release
+REM Downloads a release asset matching the stack and format from GitHub Releases idempotently.
 :pr_resolve_from_github_release
 set "_suite=%~1"
 set "_man=%~2"
@@ -97,9 +99,8 @@ set "_repo=%~4"
 if "!_repo!"=="" set "_repo=SamuelMarks/libscript"
 set "_tag=%~5"
 if "!_tag!"=="" set "_tag=latest"
-set "_pat=%~6"
 set "_force=%~7"
-for /f "usebackq delims=" %%N in (`jq -r ".name // \"app\"" "!_man!"`) do set "_app=%%N"
+for /f "usebackq delims=" %%N in (`jq -r --arg d "app" ".name // $d" "!_man!"`) do set "_app=%%N"
 set "_cdir=!LIBSCRIPT_ROOT_DIR!\cache\experiments\!_suite!\!_tag!\!_fmt!"
 if not exist "!_cdir!" mkdir "!_cdir!"
 if not "!_force!"=="1" (
@@ -136,8 +137,8 @@ call "!LIBSCRIPT_ROOT_DIR!\engine\common\pkg_mgr.cmd" :libscript_download "!_ass
 echo.!_dest!
 exit /b 0
 
-:: ## pr_build_anew_on_host
-:: Builds the target package format anew on the host using LibScript's packaging entrypoints.
+REM ## pr_build_anew_on_host
+REM Builds the target package format anew on the host using LibScript's packaging entrypoints.
 :pr_build_anew_on_host
 set "_suite=%~1"
 set "_man=%~2"
@@ -146,9 +147,9 @@ set "_fmt=%~4"
 set "_var=%~5"
 if "!_var!"=="" set "_var=offline"
 set "_force=%~6"
-for /f "usebackq delims=" %%N in (`jq -r ".name // \"app\"" "!_man!"`) do set "_app=%%N"
-for /f "usebackq delims=" %%T in (`jq -r ".title // .name // \"LibScript App\"" "!_man!"`) do set "_title=%%T"
-for /f "usebackq delims=" %%V in (`jq -r ".version // \"1.0.0.0\"" "!_man!"`) do set "_ver=%%V"
+for /f "usebackq delims=" %%N in (`jq -r --arg d "app" ".name // $d" "!_man!"`) do set "_app=%%N"
+for /f "usebackq delims=" %%T in (`jq -r --arg d "LibScript App" ".title // .name // $d" "!_man!"`) do set "_title=%%T"
+for /f "usebackq delims=" %%V in (`jq -r --arg d "1.0.0.0" ".version // $d" "!_man!"`) do set "_ver=%%V"
 set "_out_dir=!LIBSCRIPT_ROOT_DIR!\build\experiments\!_suite!\packages\!_os!\!_fmt!"
 if not exist "!_out_dir!" mkdir "!_out_dir!"
 set "_out_pkg=!_out_dir!\!_app!-!_ver!-!_var!.!_fmt!"
@@ -176,6 +177,7 @@ if "%LIBSCRIPT_MOCK_ARTIFACT_BUILD%"=="1" (
     echo.!_out_pkg!
     exit /b 0
 )
+set "_built_handled=0"
 if /i "!_fmt!"=="pkg" (
     set "STACK="
     if exist "!_man!" (
@@ -183,29 +185,31 @@ if /i "!_fmt!"=="pkg" (
     ) else (
         call "!LIBSCRIPT_ROOT_DIR!\libscript.cmd" package-as pkg --variant "!_var!" --app-name "!_title!" --app-version "!_ver!" --out "!_out_pkg!" "!_app!" latest >&2
     )
-    goto :pr_finalize_host_build
+    set "_built_handled=1"
 )
-if /i "!_fmt!"=="dmg" (
+if "!_built_handled!"=="0" if /i "!_fmt!"=="dmg" (
     set "STACK="
     if exist "!_man!" (
         call "!LIBSCRIPT_ROOT_DIR!\synthesis\macos\build_dmg.cmd" "!_man!" --variant "!_var!" --app-name "!_title!" --app-version "!_ver!" --out "!_out_pkg!" >&2
     ) else (
         call "!LIBSCRIPT_ROOT_DIR!\libscript.cmd" package-as dmg --variant "!_var!" --app-name "!_title!" --app-version "!_ver!" --out "!_out_pkg!" "!_app!" latest >&2
     )
-    goto :pr_finalize_host_build
+    set "_built_handled=1"
 )
-for %%L in (deb rpm apk) do (
-    if /i "!_fmt!"=="%%L" (
-        set "STACK="
-        if exist "!_man!" (
-            call "!LIBSCRIPT_ROOT_DIR!\synthesis\linux\build_%%L.cmd" "!_man!" --variant "!_var!" --app-name "!_title!" --app-version "!_ver!" --out "!_out_pkg!" >&2
-        ) else (
-            call "!LIBSCRIPT_ROOT_DIR!\libscript.cmd" package-as %%L --variant "!_var!" --app-name "!_title!" --app-version "!_ver!" --out "!_out_pkg!" "!_app!" latest >&2
+if "!_built_handled!"=="0" (
+    for %%L in (deb rpm apk) do (
+        if /i "!_fmt!"=="%%L" (
+            set "STACK="
+            if exist "!_man!" (
+                call "!LIBSCRIPT_ROOT_DIR!\synthesis\linux\build_%%L.cmd" "!_man!" --variant "!_var!" --app-name "!_title!" --app-version "!_ver!" --out "!_out_pkg!" >&2
+            ) else (
+                call "!LIBSCRIPT_ROOT_DIR!\libscript.cmd" package-as %%L --variant "!_var!" --app-name "!_title!" --app-version "!_ver!" --out "!_out_pkg!" "!_app!" latest >&2
+            )
+            set "_built_handled=1"
         )
-        goto :pr_finalize_host_build
     )
 )
-if /i "!_fmt!"=="msi" (
+if "!_built_handled!"=="0" if /i "!_fmt!"=="msi" (
     if /i "!_app!"=="openedx" (
         if exist "!LIBSCRIPT_ROOT_DIR!\synthesis\msi\build.cmd" (
             set "STACK="
@@ -213,16 +217,18 @@ if /i "!_fmt!"=="msi" (
             for %%M in ("!_out_dir!\*.msi") do (
                 if not "%%~fM"=="!_out_pkg!" copy /y "%%~fM" "!_out_pkg!" >nul
             )
-            goto :pr_finalize_host_build
+            set "_built_handled=1"
         )
     )
 )
-set "STACK="
-call "!LIBSCRIPT_ROOT_DIR!\libscript.cmd" package_as "!_fmt!" --app-name "!_title!" --app-version "!_ver!" --out-file "!_out_dir!\!_app!-!_ver!-!_var!" "!_app!" latest >&2
+if "!_built_handled!"=="0" (
+    set "STACK="
+    call "!LIBSCRIPT_ROOT_DIR!\libscript.cmd" package_as "!_fmt!" --app-name "!_title!" --app-version "!_ver!" --out-file "!_out_dir!\!_app!-!_ver!-!_var!" "!_app!" latest >&2
+)
 goto :pr_finalize_host_build
 
-:: ## pr_finalize_host_build
-:: Verifies built artifact existence and writes .stamp and .sha256 sidecars.
+REM ## pr_finalize_host_build
+REM Verifies built artifact existence and writes .stamp and .sha256 sidecars.
 :pr_finalize_host_build
 if not exist "!_out_pkg!" (
     echo [ERROR] Host package build did not produce !_out_pkg! >&2
@@ -234,8 +240,8 @@ echo.!PR_SHA!> "!_out_pkg!.sha256"
 echo.!_out_pkg!
 exit /b 0
 
-:: ## pr_resolve_artifact
-:: Main Step 1 router dispatching `github-release` vs `build`.
+REM ## pr_resolve_artifact
+REM Main Step 1 router dispatching `github-release` vs `build`.
 :pr_resolve_artifact
 set "_suite=%~1"
 set "_man=%~2"
@@ -258,8 +264,8 @@ if /i "!_src!"=="build" (
 echo [ERROR] Unsupported package source: !_src! >&2
 exit /b 1
 
-:: ## pr_help
-:: Prints CLI usage for pkg_resolver.cmd.
+REM ## pr_help
+REM Prints CLI usage for pkg_resolver.cmd.
 :pr_help
 echo Usage: pkg_resolver.cmd ^<infer-format^|sha256^|resolve^> [args...]
 exit /b 0

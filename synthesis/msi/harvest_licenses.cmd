@@ -1,14 +1,14 @@
 @echo off
-:: # harvest_licenses.cmd
-:: ## Overview
-:: Universal dependency license harvester and bundler for LibScript installers on Windows (.rtf, .txt, .html, UDIF SLA, licenses_manifest.json) using native Batch, jq, and gawk without PowerShell.
-:: ## Usage
-:: call synthesis\msi\harvest_licenses.cmd <TARGET_DIR_OR_PLAN> [--out-dir <dir>] [--format <rtf|txt|html|sla|all>] [--force]
+REM # harvest_licenses.cmd
+REM ## Overview
+REM Universal dependency license harvester and bundler for LibScript installers on Windows (.rtf, .txt, .html, UDIF SLA, licenses_manifest.json) using native Batch, jq, and gawk without PowerShell.
+REM ## Usage
+REM call synthesis\msi\harvest_licenses.cmd <TARGET_DIR_OR_PLAN> [--out-dir <dir>] [--format <rtf|txt|html|sla|all>] [--force]
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -24,8 +24,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -36,53 +36,85 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!LIBSCRIPT_HOME!"=="" set "LIBSCRIPT_HOME="
 set "TARGET_INPUT="
 set "OUT_DIR="
 set "FORMAT=all"
 set "FORCE=0"
-goto :parse_args
+set "_SHOW_HELP=0"
+set "_PARSE_ERR=0"
+call :parse_args %*
+if "!_PARSE_ERR!"=="1" exit /b 1
+if "!_SHOW_HELP!"=="1" (
+    call :show_help
+    exit /b 0
+)
+goto :validate_args
 
-:: ## parse_args
-:: Parses CLI flags and positional target input without PowerShell.
+REM ## parse_args
+REM Parses CLI flags and positional target input without PowerShell.
 :parse_args
-if "%~1"=="" goto :validate_args
+if "%~1"=="" exit /b 0
 set "_A=%~1"
-if /i "!_A!"=="--help" goto :show_help
-if /i "!_A!"=="-h" goto :show_help
-if /i "!_A!"=="/?" goto :show_help
-if /i "!_A!"=="--out-dir" ( set "OUT_DIR=%~2" & shift & shift & goto :parse_args )
-if /i "!_A:~0,10!"=="--out-dir=" ( set "OUT_DIR=!_A:~10!" & shift & goto :parse_args )
-if /i "!_A!"=="--output-dir" ( set "OUT_DIR=%~2" & shift & shift & goto :parse_args )
-if /i "!_A:~0,13!"=="--output-dir=" ( set "OUT_DIR=!_A:~13!" & shift & goto :parse_args )
-if /i "!_A!"=="--manifest" ( set "TARGET_INPUT=%~2" & shift & shift & goto :parse_args )
-if /i "!_A:~0,11!"=="--manifest=" ( set "TARGET_INPUT=!_A:~11!" & shift & goto :parse_args )
-if /i "!_A!"=="--format" ( set "FORMAT=%~2" & shift & shift & goto :parse_args )
-if /i "!_A:~0,9!"=="--format=" ( set "FORMAT=!_A:~9!" & shift & goto :parse_args )
-if /i "!_A!"=="--force" ( set "FORCE=1" & shift & goto :parse_args )
-if "!_A:~0,1!"=="-" (
+set "_SHIFT=1"
+if /i "!_A!"=="--help" (
+    set "_SHOW_HELP=1"
+    exit /b 0
+) else if /i "!_A!"=="-h" (
+    set "_SHOW_HELP=1"
+    exit /b 0
+) else if /i "!_A!"=="/?" (
+    set "_SHOW_HELP=1"
+    exit /b 0
+) else if /i "!_A!"=="--out-dir" (
+    set "OUT_DIR=%~2"
+    set "_SHIFT=2"
+) else if /i "!_A:~0,10!"=="--out-dir=" (
+    set "OUT_DIR=!_A:~10!"
+) else if /i "!_A!"=="--output-dir" (
+    set "OUT_DIR=%~2"
+    set "_SHIFT=2"
+) else if /i "!_A:~0,13!"=="--output-dir=" (
+    set "OUT_DIR=!_A:~13!"
+) else if /i "!_A!"=="--manifest" (
+    set "TARGET_INPUT=%~2"
+    set "_SHIFT=2"
+) else if /i "!_A:~0,11!"=="--manifest=" (
+    set "TARGET_INPUT=!_A:~11!"
+) else if /i "!_A!"=="--format" (
+    set "FORMAT=%~2"
+    set "_SHIFT=2"
+) else if /i "!_A:~0,9!"=="--format=" (
+    set "FORMAT=!_A:~9!"
+) else if /i "!_A!"=="--force" (
+    set "FORCE=1"
+) else if "!_A:~0,1!"=="-" (
     echo [ERROR] Unknown option: !_A! 1>&2
+    set "_PARSE_ERR=1"
+    exit /b 1
+) else if "!TARGET_INPUT!"=="" (
+    set "TARGET_INPUT=%~1"
+) else (
+    echo [ERROR] Unexpected argument: %~1 1>&2
+    set "_PARSE_ERR=1"
     exit /b 1
 )
-if "!TARGET_INPUT!"=="" (
-    set "TARGET_INPUT=%~1"
-    shift
-    goto :parse_args
-)
-echo [ERROR] Unexpected argument: %~1 1>&2
-exit /b 1
+shift
+if "!_SHIFT!"=="2" shift
+goto :parse_args
 
-:: ## show_help
-:: Displays command-line usage instructions and available options.
+REM ## show_help
+REM Displays command-line usage instructions and available options.
 :show_help
 echo Usage: %~nx0 ^<TARGET_DIR_OR_PLAN^> [OPTIONS]
 echo.
@@ -93,8 +125,8 @@ echo   --force               Regenerate licenses even if stamp file exists
 echo   --help, -h            Show this help text
 exit /b 0
 
-:: ## validate_args
-:: Validates target path, output directory, format flag, and idempotency stamp.
+REM ## validate_args
+REM Validates target path, output directory, format flag, and idempotency stamp.
 :validate_args
 if "!TARGET_INPUT!"=="" (
     echo [ERROR] Missing required target directory or execution plan argument. 1>&2
@@ -215,16 +247,19 @@ set "DEP5_TXT=!TMP_DIR!\debian_copyright"
 ) > "!DEP5_TXT!"
 set "SPDX_ACCUM="
 
-for /f "usebackq delims=" %%C in (`"!JQ_BIN!" -r "length" "!ITEMS_JSON!"`) do set "ITEM_COUNT=%%C"
+for /f "usebackq delims=" %%C in (`""!JQ_BIN!" -r "length" "!ITEMS_JSON!""`) do set "ITEM_COUNT=%%C"
 echo [INFO] Harvesting licenses for !ITEM_COUNT! components ^(format=!FORMAT!^)...
 
 set "AWK_RENDER=!TMP_DIR!\render.awk"
 (
-    echo function esc_html^(s,   r^) { r = s; gsub^(/&/, "\\&amp;", r^); gsub^(/</, "\\&lt;", r^); gsub^(/^>/, "\\&gt;", r^); gsub^(q, "\\&quot;", r^); return r }
+    echo function esc_html^(s,   r^) { r = s; gsub^(amp, "\\&amp;", r^); gsub^(lt, "\\&lt;", r^); gsub^(gt, "\\&gt;", r^); gsub^(q, "\\&quot;", r^); return r }
     echo function esc_rtf^(s,   r^) { r = s; gsub^(/\\/, "\\\\\\\\", r^); gsub^(/\{/, "\\\\{", r^); gsub^(/\}/, "\\\\}", r^); return r }
     echo BEGIN {
     echo   q = sprintf^("%%c", 34^)
     echo   bang = sprintf^("%%c", 33^)
+    echo   amp = sprintf^("%%c", 38^)
+    echo   lt = sprintf^("%%c", 60^)
+    echo   gt = sprintf^("%%c", 62^)
     echo   if ^(mode == "rtf"^) {
     echo     print "{\\rtf1\\ansi\\deff0 {\\fonttbl {\\f0 Courier;}}\\fs20"
     echo     print "{\\b Software License Agreement: " esc_rtf^(title^) "}\\par"
@@ -312,8 +347,8 @@ echo [INFO] Successfully harvested !ITEM_COUNT! licenses into !OUT_DIR!
 echo [INFO] Manifest written to !OUT_DIR!\licenses_manifest.json
 exit /b 0
 
-:: ## process_license_item
-:: Extracts and formats a single license entry at index %1 into TXT, RTF, and/or HTML.
+REM ## process_license_item
+REM Extracts and formats a single license entry at index %1 into TXT, RTF, and/or HTML.
 :process_license_item
 set "_IDX=%~1"
 set "_JQ_ROW=!TMP_DIR!\row_!_IDX!.jq"
@@ -387,8 +422,8 @@ if /i "!FORMAT!"=="all" "!AWK_BIN!" -v "mode=html" -v "title=!_L_TITLE!" -v "spd
 move /y "!TMP_DIR!\final2.json" "!FINAL_LICENSES_JSON!" >nul
 exit /b 0
 
-:: ## emit_sla_files
-:: Writes Apple UDIF sla_license.plist and sla.r definitions into OUT_DIR.
+REM ## emit_sla_files
+REM Writes Apple UDIF sla_license.plist and sla.r definitions into OUT_DIR.
 :emit_sla_files
 set "_B64_OUT=!TMP_DIR!\cons.b64"
 "!AWK_BIN!" -f "!AWK_B64!" "!CONS_TXT!" > "!_B64_OUT!"
@@ -419,8 +454,8 @@ set /p _B64_VAL=<"!_B64_OUT!"
 ) > "!OUT_DIR!\sla.r"
 exit /b 0
 
-:: ## resolve_jq
-:: Locates or bootstraps jq.exe via LibScript component isolation.
+REM ## resolve_jq
+REM Locates or bootstraps jq.exe via LibScript component isolation.
 :resolve_jq
 set "JQ_BIN="
 for /f "delims=" %%P in ('where jq.exe 2^>nul') do if "!JQ_BIN!"=="" set "JQ_BIN=%%P"
@@ -439,8 +474,8 @@ if exist "!LIBSCRIPT_ROOT_DIR!\libscript.cmd" (
 )
 exit /b 0
 
-:: ## resolve_awk
-:: Locates or bootstraps gawk.exe/awk.exe via LibScript component isolation.
+REM ## resolve_awk
+REM Locates or bootstraps gawk.exe/awk.exe via LibScript component isolation.
 :resolve_awk
 set "AWK_BIN="
 for %%A in (gawk.exe awk.exe gawk awk) do (

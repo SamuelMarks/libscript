@@ -1,17 +1,17 @@
 @echo off
-:: # provision_wsgi.cmd
-::
-:: ## Overview
-:: Declarative Backend Orchestrator. Provisions Python venvs, templates configs,
-:: runs migrations, and registers N-tier services (Waitress/Celery) via Windows Services.
-::
-:: ## Usage
-::   call provision_wsgi.cmd --app-dir <dir> --manifest <path> --packaging <path>
+REM # provision_wsgi.cmd
+REM
+REM ## Overview
+REM Declarative Backend Orchestrator. Provisions Python venvs, templates configs,
+REM runs migrations, and registers N-tier services (Waitress/Celery) via Windows Services.
+REM
+REM ## Usage
+REM   call provision_wsgi.cmd --app-dir <dir> --manifest <path> --packaging <path>
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -27,8 +27,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -39,38 +39,58 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!PYTHON_VERSION!"=="" set "PYTHON_VERSION="
+if "!LIBSCRIPT_HOME!"=="" set "LIBSCRIPT_HOME="
+set "_LS_TMP=%TEMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=%TMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=!LIBSCRIPT_ROOT_DIR!\tests_tmp"
+if not exist "!_LS_TMP!" mkdir "!_LS_TMP!" >nul 2>&1
 
 set "APP_DIR="
 set "MANIFEST_PATH="
 set "PACKAGING_PATH="
 if "%FORCE_REINSTALL%"=="" set "FORCE_REINSTALL=0"
 if "%FORCE_REBUILD%"=="" set "FORCE_REBUILD=0"
+call :parse_args %*
+goto :run_provision
+
+REM ## parse_args
+REM Parses command-line arguments and populates configuration variables.
+:parse_args
+if "%~1"=="" exit /b 0
+set "_arg=%~1"
+set "_val=%~2"
+set "_shifts=1"
+if "!_arg!"=="--app-dir" (
+    set "APP_DIR=!_val!"
+    set "_shifts=2"
+) else if "!_arg!"=="--manifest" (
+    set "MANIFEST_PATH=!_val!"
+    set "_shifts=2"
+) else if "!_arg!"=="--packaging" (
+    set "PACKAGING_PATH=!_val!"
+    set "_shifts=2"
+) else if /i "!_arg!"=="--force-reinstall" (
+    set "FORCE_REINSTALL=1"
+) else if /i "!_arg!"=="--force-rebuild" (
+    set "FORCE_REBUILD=1"
+)
+shift
+if "!_shifts!"=="2" shift
 goto :parse_args
 
-:: ## parse_args
-:: Parses command-line arguments and populates configuration variables.
-:parse_args
-if "%~1"=="" goto run_provision
-if "%~1"=="--app-dir" ( set "APP_DIR=%~2" & shift & shift & goto parse_args )
-if "%~1"=="--manifest" ( set "MANIFEST_PATH=%~2" & shift & shift & goto parse_args )
-if "%~1"=="--packaging" ( set "PACKAGING_PATH=%~2" & shift & shift & goto parse_args )
-if /i "%~1"=="--force-reinstall" ( set "FORCE_REINSTALL=1" & shift & goto parse_args )
-if /i "%~1"=="--force-rebuild" ( set "FORCE_REBUILD=1" & shift & goto parse_args )
-shift
-goto parse_args
-
-:: ## run_provision
-:: Validates arguments and executes the provisioning workflow.
+REM ## run_provision
+REM Validates arguments and executes the provisioning workflow.
 :run_provision
 if "%APP_DIR%"=="" ( echo Error: Missing app-dir >&2 & exit /b 1 )
 if "%MANIFEST_PATH%"=="" ( echo Error: Missing manifest >&2 & exit /b 1 )
@@ -85,21 +105,21 @@ if "!PYTHON_VERSION_VAL!"=="" set "PYTHON_VERSION_VAL=3.12"
 call :ensure_jq
 where jq >nul 2>&1
 if not errorlevel 1 if exist "%MANIFEST_PATH%" (
-    for /f "usebackq delims=" %%P in (`jq -r ".deps.python // .dependencies.python // \"3.12\"" "%MANIFEST_PATH%" 2^>nul`) do (
+    for /f "usebackq delims=" %%P in (`jq -r --arg d "3.12" ".deps.python // .dependencies.python // $d" "%MANIFEST_PATH%" 2^>nul`) do (
         if not "%%P"=="" if not "%%P"=="null" set "PYTHON_VERSION_VAL=%%P"
     )
 )
 
-:: 1. Persistent Storage Mapping
+REM 1. Persistent Storage Mapping
 if not exist "%DATA_DIR%" mkdir "%DATA_DIR%"
 if not exist "%LOGS_DIR%" mkdir "%LOGS_DIR%"
 
-:: 2. Automated Python venv scaffolding & hash-cached dependency synchronization
+REM 2. Automated Python venv scaffolding & hash-cached dependency synchronization
 set "STACK="
 call "!LIBSCRIPT_ROOT_DIR!\engine\common\python_env.cmd" :libscript_python_sync_deps "%APP_DIR%" "!PYTHON_VERSION_VAL!"
 if exist "%APP_DIR%\venv" set "VENV_DIR=%APP_DIR%\venv"
 
-:: 3. Application Configuration Rendering
+REM 3. Application Configuration Rendering
 set "ENV_FILE=%APP_DIR%\.env"
 if not exist "%ENV_FILE%" (
     echo # Auto-generated by provision_wsgi.cmd > "%ENV_FILE%"
@@ -107,12 +127,15 @@ if not exist "%ENV_FILE%" (
     echo LOGS_DIR="%LOGS_DIR%" >> "%ENV_FILE%"
 )
 
-:: 5. Multi-daemon processing & Cross-Init Service Registration (via engine\common\service_install.cmd)
+REM 5. Multi-daemon processing & Cross-Init Service Registration (via engine\common\service_install.cmd)
 where jq >nul 2>&1
 if not errorlevel 1 if exist "%PACKAGING_PATH%" (
-    for /f "usebackq tokens=1,2,3,4 delims=	" %%A in (`jq -r ".services[]? | [(.id // \"svc\"), (.type // \"none\"), ((.port_binding // 8000)|tostring), (.wsgi_entrypoint // .worker_class // \"app\")] | @tsv" "%PACKAGING_PATH%" 2^>nul`) do (
+    set "_JQ_WSGI_FILE=!_LS_TMP!\libscript_wsgi_svcs_!RANDOM!_!RANDOM!.jq"
+    call :_write_wsgi_jq "!_JQ_WSGI_FILE!"
+    for /f "usebackq tokens=1,2,3,4 delims=	" %%A in (`jq -r -f "!_JQ_WSGI_FILE!" "%PACKAGING_PATH%" 2^>nul`) do (
         call :register_pkg_service "%%A" "%%B" "%%C" "%%D"
     )
+    del /f /q "!_JQ_WSGI_FILE!" >nul 2>&1
     for /f "usebackq delims=" %%H in (`jq -r ".lifecycle_hooks.post_install[]?.command // empty" "%PACKAGING_PATH%" 2^>nul`) do (
         call :run_post_install_hook "%%H"
     )
@@ -120,8 +143,14 @@ if not errorlevel 1 if exist "%PACKAGING_PATH%" (
 
 exit /b 0
 
-:: ## ensure_jq
-:: Ensures jq is available on PATH via LibScript's isolated version manager environment.
+REM ## _write_wsgi_jq
+REM Writes the temporary jq filter extracting TSV service tuples from packaging.json.
+:_write_wsgi_jq
+> "%~1" echo .services[]? ^| [(.id // "svc"), (.type // "none"), ((.port_binding // 8000)^|tostring), (.wsgi_entrypoint // .worker_class // "app")] ^| @tsv
+exit /b 0
+
+REM ## ensure_jq
+REM Ensures jq is available on PATH via LibScript's isolated version manager environment.
 :ensure_jq
 where jq >nul 2>&1
 if not errorlevel 1 exit /b 0
@@ -138,21 +167,26 @@ if exist "!LIBSCRIPT_ROOT_DIR!\_lib\utilities\jq\env.cmd" (
 )
 exit /b 0
 
-:: ## register_pkg_service
-:: Registers a WSGI, ASGI, or Celery worker service using engine\common\service_install.cmd.
+REM ## register_pkg_service
+REM Registers a WSGI, ASGI, or Celery worker service using engine\common\service_install.cmd.
 :register_pkg_service
 set "_RPS_ID=%~1"
 set "_RPS_TYPE=%~2"
 set "_RPS_PORT=%~3"
 set "_RPS_EP=%~4"
-if /I "!_RPS_TYPE!"=="wsgi" goto :register_wsgi_svc
-if /I "!_RPS_TYPE!"=="asgi" goto :register_wsgi_svc
-if /I "!_RPS_TYPE!"=="worker" goto :register_worker_svc
-if /I "!_RPS_TYPE!"=="beat" goto :register_worker_svc
+if /I "!_RPS_TYPE!"=="wsgi" (
+    call :register_wsgi_svc
+) else if /I "!_RPS_TYPE!"=="asgi" (
+    call :register_wsgi_svc
+) else if /I "!_RPS_TYPE!"=="worker" (
+    call :register_worker_svc
+) else if /I "!_RPS_TYPE!"=="beat" (
+    call :register_worker_svc
+)
 exit /b 0
 
-:: ## register_wsgi_svc
-:: Installs a Waitress/WSGI service unit via service_install.cmd.
+REM ## register_wsgi_svc
+REM Installs a Waitress/WSGI service unit via service_install.cmd.
 :register_wsgi_svc
 echo Registering WSGI Service: !_RPS_ID!
 if exist "!LIBSCRIPT_ROOT_DIR!\engine\common\service_install.cmd" (
@@ -163,8 +197,8 @@ if exist "!LIBSCRIPT_ROOT_DIR!\engine\common\service_install.cmd" (
 )
 exit /b 0
 
-:: ## register_worker_svc
-:: Installs a Celery worker/beat service unit via service_install.cmd.
+REM ## register_worker_svc
+REM Installs a Celery worker/beat service unit via service_install.cmd.
 :register_worker_svc
 echo Registering Worker Service: !_RPS_ID!
 if exist "!LIBSCRIPT_ROOT_DIR!\engine\common\service_install.cmd" (
@@ -175,8 +209,8 @@ if exist "!LIBSCRIPT_ROOT_DIR!\engine\common\service_install.cmd" (
 )
 exit /b 0
 
-:: ## run_post_install_hook
-:: Executes a post_install lifecycle hook command inside APP_DIR without aborting on non-fatal status.
+REM ## run_post_install_hook
+REM Executes a post_install lifecycle hook command inside APP_DIR without aborting on non-fatal status.
 :run_post_install_hook
 set "_RPH_CMD=%~1"
 if "!_RPH_CMD!"=="" exit /b 0

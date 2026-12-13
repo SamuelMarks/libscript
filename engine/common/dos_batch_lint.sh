@@ -92,7 +92,7 @@ lint_dos622_file() {
   _ldf_file="$1"
   _ldf_wc="$2"
   if [ -n "${_ldf_wc}" ] && "${_ldf_wc}" --help 2>&1 | grep -q 'dialect'; then
-    "${_ldf_wc}" --dialect dos622 --severity warning --exclude CMD2013 "${_ldf_file}"
+    "${_ldf_wc}" --dialect dos622 --severity style "${_ldf_file}"
     return $?
   fi
   _ldf_errs=0

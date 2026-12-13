@@ -1,14 +1,14 @@
 @echo off
-:: # build_msi.cmd
-:: ## Overview
-:: Generic library engine for generating WiX Windows Installer (.msi) packages on Windows. Synthesizes WiX manifests from packaging.json and vars.schema.json, supporting Simple and Advanced setup modes, DBaaS offloading, custom directories, runtime auto-detection, and repository fork selection.
-:: ## Usage
-:: call synthesis\msi\build_msi.cmd [TARGET_DIR] [OPTIONS]
+REM # build_msi.cmd
+REM ## Overview
+REM Generic library engine for generating WiX Windows Installer (.msi) packages on Windows. Synthesizes WiX manifests from packaging.json and vars.schema.json, supporting Simple and Advanced setup modes, DBaaS offloading, custom directories, runtime auto-detection, and repository fork selection.
+REM ## Usage
+REM call synthesis\msi\build_msi.cmd [TARGET_DIR] [OPTIONS]
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -25,8 +25,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -37,16 +37,22 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!LIBSCRIPT_OFFLINE!"=="" set "LIBSCRIPT_OFFLINE="
+if "!LIBSCRIPT_CACHE_DIR!"=="" set "LIBSCRIPT_CACHE_DIR="
+if "!LIBSCRIPT_HOME!"=="" set "LIBSCRIPT_HOME="
+set "_LS_TMP=%TEMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=%TMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=!LIBSCRIPT_ROOT_DIR!\tests_tmp"
 set "BUILD_MSI_ROOT_DIR=!LIBSCRIPT_ROOT_DIR!"
 
 set "TARGET_DIR="
@@ -59,12 +65,8 @@ set "PRODUCT_CODE=*"
 set "UPGRADE_CODE=B8C8E64E-9B5A-4B7C-A5D8-0F18B9918239"
 set "install_scope=perMachine"
 set "APP_URL=https://openedx.org"
-set "INSTALL_DIR=[ProgramFilesFolder]OpenEdX"
-set "DATA_DIR=C:\ProgramData\OpenEdX\data"
-set "LOGS_DIR=C:\ProgramData\OpenEdX\logs"
 set "REPO_URL=https://github.com/openedx/openedx-platform.git"
 set "REPO_BRANCH=release/verawood.1"
-set "REPO_AUTH_TOKEN="
 set "ICON_PATH="
 set "BANNER_TOP_PATH="
 set "BANNER_SIDE_PATH="
@@ -78,44 +80,70 @@ if not defined LIBSCRIPT_USE_WIX set "LIBSCRIPT_USE_WIX=0"
 set "USE_WIX=%LIBSCRIPT_USE_WIX%"
 if not defined LIBSCRIPT_TARGET_ARCH set "LIBSCRIPT_TARGET_ARCH=x64"
 set "TARGET_ARCH=%LIBSCRIPT_TARGET_ARCH%"
+set "_SHOW_HELP=0"
+call :parse_args %*
+if "!_SHOW_HELP!"=="1" (
+    call :show_help
+    exit /b 0
+)
+goto :after_args
+
+REM ## parse_args
+REM Iterates over command-line arguments and dispatches each token to parse_one_arg.
+:parse_args
+if "%~1"=="" if "%1"=="" exit /b 0
+set "_A=%~1"
+set "_A2=%~2"
+set "_SHIFT=1"
+call :parse_one_arg
+if "!_SHOW_HELP!"=="1" exit /b 0
+shift
+if "!_SHIFT!"=="2" shift
 goto :parse_args
 
-:: ## parse_args
-:: Parses command-line arguments and populates configuration variables.
-:parse_args
-if "%~1"=="" if "%1"=="" goto after_args
-set "_A=%~1"
+REM ## parse_one_arg
+REM Evaluates the current command-line argument token and updates build options.
+:parse_one_arg
 if /I "!_A!"=="--use-wix" (
     set "USE_WIX=1"
-    shift
-    goto parse_args
+    exit /b 0
 )
 if /I "!_A!"=="--arch" (
-    set "TARGET_ARCH=%~2"
-    shift
-    shift
-    goto parse_args
+    set "TARGET_ARCH=!_A2!"
+    set "_SHIFT=2"
+    exit /b 0
 )
 if /I "!_A:~0,7!"=="--arch=" (
     set "TARGET_ARCH=!_A:~7!"
-    shift
-    goto parse_args
+    exit /b 0
 )
-if /I "!_A!"=="--help" goto show_help
-if /I "!_A!"=="-h" goto show_help
-if /I "!_A!"=="/?" goto show_help
-if /I "!_A!"=="-?" goto show_help
+if /I "!_A!"=="--help" (
+    set "_SHOW_HELP=1"
+    exit /b 0
+)
+if /I "!_A!"=="-h" (
+    set "_SHOW_HELP=1"
+    exit /b 0
+)
+if /I "!_A!"=="/?" (
+    set "_SHOW_HELP=1"
+    exit /b 0
+)
+if /I "!_A!"=="-?" (
+    set "_SHOW_HELP=1"
+    exit /b 0
+)
 if /I "!_A!"=="--variant" (
-    if /I "%~2"=="online" (
+    if /I "!_A2!"=="online" (
         set "VARIANT=online"
-    ) else if /I "%~2"=="offline" (
+    ) else if /I "!_A2!"=="offline" (
         set "VARIANT=offline"
     ) else (
-        set "LIBSCRIPT_CLI_VARIANT=%~2"
-        set "LIBSCRIPT_VARIANT=%~2"
+        set "LIBSCRIPT_CLI_VARIANT=!_A2!"
+        set "LIBSCRIPT_VARIANT=!_A2!"
     )
-    shift & shift
-    goto parse_args
+    set "_SHIFT=2"
+    exit /b 0
 )
 if /I "!_A:~0,10!"=="--variant=" (
     set "_MV=!_A:~10!"
@@ -127,161 +155,198 @@ if /I "!_A:~0,10!"=="--variant=" (
         set "LIBSCRIPT_CLI_VARIANT=!_MV!"
         set "LIBSCRIPT_VARIANT=!_MV!"
     )
-    shift
-    goto parse_args
+    exit /b 0
 )
-if /I "!_A!"=="--prefer-distro" ( set "LIBSCRIPT_CLI_VARIANT=distro" & set "LIBSCRIPT_VARIANT=distro" & shift & goto parse_args )
-if /I "!_A!"=="--choose-official" ( set "LIBSCRIPT_CLI_VARIANT=distro" & set "LIBSCRIPT_VARIANT=distro" & shift & goto parse_args )
-if /I "!_A!"=="--prefer-libscript" ( set "LIBSCRIPT_CLI_VARIANT=libscript" & set "LIBSCRIPT_VARIANT=libscript" & shift & goto parse_args )
-if /I "!_A!"=="--distro-components" ( set "LIBSCRIPT_DISTRO_COMPONENTS=%~2" & shift & shift & goto parse_args )
-if /I "!_A:~0,20!"=="--distro-components=" ( set "LIBSCRIPT_DISTRO_COMPONENTS=!_A:~20!" & shift & goto parse_args )
-if /I "!_A!"=="--libscript-components" ( set "LIBSCRIPT_LIBSCRIPT_COMPONENTS=%~2" & shift & shift & goto parse_args )
-if /I "!_A:~0,23!"=="--libscript-components=" ( set "LIBSCRIPT_LIBSCRIPT_COMPONENTS=!_A:~23!" & shift & goto parse_args )
-if /I "!_A!"=="--pkg-mgr" ( set "LIBSCRIPT_PKG_MGR=%~2" & shift & shift & goto parse_args )
-if /I "!_A:~0,10!"=="--pkg-mgr=" ( set "LIBSCRIPT_PKG_MGR=!_A:~10!" & shift & goto parse_args )
-if /I "!_A!"=="--strict-variant" ( set "LIBSCRIPT_STRICT_VARIANT=1" & shift & goto parse_args )
-if /I "!_A!"=="--no-variant-fallback" ( set "LIBSCRIPT_STRICT_VARIANT=1" & shift & goto parse_args )
-if /I "!_A!"=="--version-policy" ( set "LIBSCRIPT_CLI_VERSION_POLICY=%~2" & set "LIBSCRIPT_VERSION_POLICY=%~2" & shift & shift & goto parse_args )
-if /I "!_A:~0,17!"=="--version-policy=" ( set "LIBSCRIPT_CLI_VERSION_POLICY=!_A:~17!" & set "LIBSCRIPT_VERSION_POLICY=!_A:~17!" & shift & goto parse_args )
-if /I "!_A!"=="--target-distro" ( set "LIBSCRIPT_TARGET_DISTRO=%~2" & shift & shift & goto parse_args )
-if /I "!_A:~0,16!"=="--target-distro=" ( set "LIBSCRIPT_TARGET_DISTRO=!_A:~16!" & shift & goto parse_args )
+if /I "!_A!"=="--prefer-distro" (
+    set "LIBSCRIPT_CLI_VARIANT=distro"
+    set "LIBSCRIPT_VARIANT=distro"
+    exit /b 0
+)
+if /I "!_A!"=="--choose-official" (
+    set "LIBSCRIPT_CLI_VARIANT=distro"
+    set "LIBSCRIPT_VARIANT=distro"
+    exit /b 0
+)
+if /I "!_A!"=="--prefer-libscript" (
+    set "LIBSCRIPT_CLI_VARIANT=libscript"
+    set "LIBSCRIPT_VARIANT=libscript"
+    exit /b 0
+)
+if /I "!_A!"=="--distro-components" (
+    set "LIBSCRIPT_DISTRO_COMPONENTS=!_A2!"
+    set "_SHIFT=2"
+    exit /b 0
+)
+if /I "!_A:~0,20!"=="--distro-components=" (
+    set "LIBSCRIPT_DISTRO_COMPONENTS=!_A:~20!"
+    exit /b 0
+)
+if /I "!_A!"=="--libscript-components" (
+    REM wincheck disable=CMD2013
+    set "LIBSCRIPT_LIBSCRIPT_COMPONENTS=!_A2!"
+    set "_SHIFT=2"
+    exit /b 0
+)
+if /I "!_A:~0,23!"=="--libscript-components=" (
+    REM wincheck disable=CMD2013
+    set "LIBSCRIPT_LIBSCRIPT_COMPONENTS=!_A:~23!"
+    exit /b 0
+)
+if /I "!_A!"=="--pkg-mgr" (
+    REM wincheck disable=CMD2013
+    set "LIBSCRIPT_PKG_MGR=!_A2!"
+    set "_SHIFT=2"
+    exit /b 0
+)
+if /I "!_A:~0,10!"=="--pkg-mgr=" (
+    REM wincheck disable=CMD2013
+    set "LIBSCRIPT_PKG_MGR=!_A:~10!"
+    exit /b 0
+)
+if /I "!_A!"=="--strict-variant" (
+    REM wincheck disable=CMD2013
+    set "LIBSCRIPT_STRICT_VARIANT=1"
+    exit /b 0
+)
+if /I "!_A!"=="--no-variant-fallback" (
+    REM wincheck disable=CMD2013
+    set "LIBSCRIPT_STRICT_VARIANT=1"
+    exit /b 0
+)
+if /I "!_A!"=="--version-policy" (
+    REM wincheck disable=CMD2013
+    set "LIBSCRIPT_CLI_VERSION_POLICY=!_A2!"
+    REM wincheck disable=CMD2013
+    set "LIBSCRIPT_VERSION_POLICY=!_A2!"
+    set "_SHIFT=2"
+    exit /b 0
+)
+if /I "!_A:~0,17!"=="--version-policy=" (
+    REM wincheck disable=CMD2013
+    set "LIBSCRIPT_CLI_VERSION_POLICY=!_A:~17!"
+    REM wincheck disable=CMD2013
+    set "LIBSCRIPT_VERSION_POLICY=!_A:~17!"
+    exit /b 0
+)
+if /I "!_A!"=="--target-distro" (
+    REM wincheck disable=CMD2013
+    set "LIBSCRIPT_TARGET_DISTRO=!_A2!"
+    set "_SHIFT=2"
+    exit /b 0
+)
+if /I "!_A:~0,16!"=="--target-distro=" (
+    REM wincheck disable=CMD2013
+    set "LIBSCRIPT_TARGET_DISTRO=!_A:~16!"
+    exit /b 0
+)
 if /I "!_A!"=="--offline" (
     set "VARIANT=offline"
-    shift
-    goto parse_args
+    exit /b 0
 )
 if /I "!_A!"=="--online" (
     set "VARIANT=online"
-    shift
-    goto parse_args
+    exit /b 0
 )
 if /I "!_A!"=="--cache-dir" (
-    set "CACHE_DIR=%~2"
-    shift & shift
-    goto parse_args
+    set "CACHE_DIR=!_A2!"
+    set "_SHIFT=2"
+    exit /b 0
 )
 if /I "!_A:~0,12!"=="--cache-dir=" (
     set "CACHE_DIR=!_A:~12!"
-    shift
-    goto parse_args
+    exit /b 0
 )
 if /I "!_A!"=="--out" (
-    set "OUT_FILE=%~2"
-    shift
-    shift
-    goto parse_args
+    set "OUT_FILE=!_A2!"
+    set "_SHIFT=2"
+    exit /b 0
 )
 if /I "!_A:~0,6!"=="--out=" (
     set "OUT_FILE=!_A:~6!"
-    shift
-    goto parse_args
+    exit /b 0
 )
 if /I "!_A!"=="--out-dir" (
-    set "OUT_DIR=%~2"
-    shift
-    shift
-    goto parse_args
+    set "OUT_DIR=!_A2!"
+    set "_SHIFT=2"
+    exit /b 0
 )
 if /I "!_A:~0,10!"=="--out-dir=" (
     set "OUT_DIR=!_A:~10!"
-    shift
-    goto parse_args
+    exit /b 0
 )
-if /I "%~1"=="--version" (
-    set "APP_VERSION=%~2"
-    shift
-    shift
-    goto parse_args
+if /I "!_A!"=="--version" (
+    set "APP_VERSION=!_A2!"
+    set "_SHIFT=2"
+    exit /b 0
 )
-if /I "%~1"=="--upgrade-code" (
-    set "UPGRADE_CODE=%~2"
-    shift
-    shift
-    goto parse_args
+if /I "!_A!"=="--upgrade-code" (
+    set "UPGRADE_CODE=!_A2!"
+    set "_SHIFT=2"
+    exit /b 0
 )
-if /I "%~1"=="--icon" (
-    set "ICON_PATH=%~2"
-    shift
-    shift
-    goto parse_args
+if /I "!_A!"=="--icon" (
+    set "ICON_PATH=!_A2!"
+    set "_SHIFT=2"
+    exit /b 0
 )
-if /I "%~1"=="--banner-top" (
-    set "BANNER_TOP_PATH=%~2"
-    shift
-    shift
-    goto parse_args
+if /I "!_A!"=="--banner-top" (
+    set "BANNER_TOP_PATH=!_A2!"
+    set "_SHIFT=2"
+    exit /b 0
 )
-if /I "%~1"=="--banner-side" (
-    set "BANNER_SIDE_PATH=%~2"
-    shift
-    shift
-    goto parse_args
+if /I "!_A!"=="--banner-side" (
+    set "BANNER_SIDE_PATH=!_A2!"
+    set "_SHIFT=2"
+    exit /b 0
 )
-if /I "%~1"=="--license" (
-    set "LICENSE_PATH=%~2"
-    shift
-    shift
-    goto parse_args
+if /I "!_A!"=="--license" (
+    set "LICENSE_PATH=!_A2!"
+    set "_SHIFT=2"
+    exit /b 0
 )
-if /I "%~1"=="--install-dir" (
-    set "INSTALL_DIR=%~2"
-    shift
-    shift
-    goto parse_args
+if /I "!_A!"=="--install-dir" (
+    set "_SHIFT=2"
+    exit /b 0
 )
-if /I "%~1"=="--data-dir" (
-    set "DATA_DIR=%~2"
-    shift
-    shift
-    goto parse_args
+if /I "!_A!"=="--data-dir" (
+    set "_SHIFT=2"
+    exit /b 0
 )
-if /I "%~1"=="--log-dir" (
-    set "LOGS_DIR=%~2"
-    shift
-    shift
-    goto parse_args
+if /I "!_A!"=="--log-dir" (
+    set "_SHIFT=2"
+    exit /b 0
 )
-if /I "%~1"=="--repo" (
-    set "REPO_URL=%~2"
-    shift
-    shift
-    goto parse_args
+if /I "!_A!"=="--repo" (
+    set "REPO_URL=!_A2!"
+    set "_SHIFT=2"
+    exit /b 0
 )
-if /I "%~1"=="--branch" (
-    set "REPO_BRANCH=%~2"
-    shift
-    shift
-    goto parse_args
+if /I "!_A!"=="--branch" (
+    set "REPO_BRANCH=!_A2!"
+    set "_SHIFT=2"
+    exit /b 0
 )
-if /I "%~1"=="--auth-token" (
-    set "REPO_AUTH_TOKEN=%~2"
-    shift
-    shift
-    goto parse_args
+if /I "!_A!"=="--auth-token" (
+    set "_SHIFT=2"
+    exit /b 0
 )
-if /I "%~1"=="--mode" (
-    set "SETUP_MODE=%~2"
-    shift
-    shift
-    goto parse_args
+if /I "!_A!"=="--mode" (
+    set "SETUP_MODE=!_A2!"
+    set "_SHIFT=2"
+    exit /b 0
 )
-if "!_A:~0,1!"=="-" (
+if defined _A if "!_A:~0,1!"=="-" (
     echo [WARN] Unknown option: !_A! 1>&2
-    shift
-    goto parse_args
+    exit /b 0
 )
-if "%TARGET_DIR%"=="" (
-    set "TARGET_DIR=%~1"
-    shift
-    goto parse_args
+if "!TARGET_DIR!"=="" (
+    set "TARGET_DIR=!_A!"
+    exit /b 0
 )
-shift
-goto parse_args
+exit /b 0
 
-:: ## show_help
-:: Displays command-line usage instructions and available options.
-:: ## Overview
-:: Displays command-line usage and options.
+REM ## show_help
+REM Displays command-line usage instructions and available options.
 :show_help
 echo Usage: %~nx0 [TARGET_DIR] [OPTIONS]
 echo Generates a generic WiX Windows Installer (.msi) package.
@@ -305,31 +370,28 @@ echo   --use-wix             Use traditional WiX Toolset instead of msi-rs
 echo   --help, -h            Show this help text
 exit /b 0
 
-:: ## after_args
-:: Continues execution after command-line argument parsing completes.
-:: ## Overview
-:: Resolves paths and fallback assets after argument processing.
+REM ## after_args
+REM Resolves stack metadata, branding assets, and WiX manifest configuration after argument parsing.
 :after_args
 
 if "%TARGET_DIR%"=="" set "TARGET_DIR=workloads\apps\openedx"
 call :resolve_jq_bin
 set "STACK_NAME="
-if not "!JQ_BIN!"=="" if exist "%TARGET_DIR%\packaging.json" (
-    for /f "usebackq delims=" %%A in (`""!JQ_BIN!" -r ".name // empty" "%TARGET_DIR%\packaging.json"" 2^>nul`) do set "STACK_NAME=%%A"
-    for /f "usebackq delims=" %%A in (`""!JQ_BIN!" -r "(.title // empty) | gsub(\"&\"; \"and\")" "%TARGET_DIR%\packaging.json"" 2^>nul`) do set "APP_NAME=%%A"
-    for /f "usebackq delims=" %%A in (`""!JQ_BIN!" -r ".version // empty" "%TARGET_DIR%\packaging.json"" 2^>nul`) do set "APP_VERSION=%%A"
-    for /f "usebackq delims=" %%A in (`""!JQ_BIN!" -r "(.publisher // empty) | gsub(\"&\"; \"and\")" "%TARGET_DIR%\packaging.json"" 2^>nul`) do set "APP_PUBLISHER=%%A"
-    for /f "usebackq delims=" %%A in (`""!JQ_BIN!" -r ".upgrade_code // empty" "%TARGET_DIR%\packaging.json"" 2^>nul`) do set "UPGRADE_CODE=%%A"
-    for /f "usebackq delims=" %%A in (`""!JQ_BIN!" -r ".directories.app_default // empty" "%TARGET_DIR%\packaging.json"" 2^>nul`) do set "INSTALL_DIR=%%A"
-    for /f "usebackq delims=" %%A in (`""!JQ_BIN!" -r ".directories.data_default // empty" "%TARGET_DIR%\packaging.json"" 2^>nul`) do set "DATA_DIR=%%A"
-    for /f "usebackq delims=" %%A in (`""!JQ_BIN!" -r ".directories.logs_default // empty" "%TARGET_DIR%\packaging.json"" 2^>nul`) do set "LOGS_DIR=%%A"
-    for /f "usebackq delims=" %%A in (`""!JQ_BIN!" -r ".branding.icon // empty" "%TARGET_DIR%\packaging.json"" 2^>nul`) do if not defined ICON_PATH set "ICON_PATH=!LIBSCRIPT_ROOT_DIR!\%%A"
-    for /f "usebackq delims=" %%A in (`""!JQ_BIN!" -r ".branding.banner_top // empty" "%TARGET_DIR%\packaging.json"" 2^>nul`) do if not defined BANNER_TOP_PATH set "BANNER_TOP_PATH=!LIBSCRIPT_ROOT_DIR!\%%A"
-    for /f "usebackq delims=" %%A in (`""!JQ_BIN!" -r ".branding.banner_side // empty" "%TARGET_DIR%\packaging.json"" 2^>nul`) do if not defined BANNER_SIDE_PATH set "BANNER_SIDE_PATH=!LIBSCRIPT_ROOT_DIR!\%%A"
-    for /f "usebackq delims=" %%A in (`""!JQ_BIN!" -r ".branding.license_rtf // empty" "%TARGET_DIR%\packaging.json"" 2^>nul`) do if not defined LICENSE_PATH set "LICENSE_PATH=!LIBSCRIPT_ROOT_DIR!\%%A"
-) else if not "!JQ_BIN!"=="" if exist "%TARGET_DIR%\manifest.json" (
-    for /f "usebackq delims=" %%A in (`""!JQ_BIN!" -r ".name // empty" "%TARGET_DIR%\manifest.json"" 2^>nul`) do set "STACK_NAME=%%A"
-    for /f "usebackq delims=" %%A in (`""!JQ_BIN!" -r "(.title // .name // empty) | gsub(\"&\"; \"and\")" "%TARGET_DIR%\manifest.json"" 2^>nul`) do set "APP_NAME=%%A"
+if not "!JQ_BIN!"=="" (
+    if exist "%TARGET_DIR%\packaging.json" (
+        for /f "usebackq delims=" %%A in (`""!JQ_BIN!" -r ".name // empty" "%TARGET_DIR%\packaging.json"" 2^>nul`) do set "STACK_NAME=%%A"
+        for /f "usebackq delims=" %%A in (`""!JQ_BIN!" -r --arg amp "&" --arg rep "and" "(.title // empty) | gsub($amp; $rep)" "%TARGET_DIR%\packaging.json"" 2^>nul`) do set "APP_NAME=%%A"
+        for /f "usebackq delims=" %%A in (`""!JQ_BIN!" -r ".version // empty" "%TARGET_DIR%\packaging.json"" 2^>nul`) do set "APP_VERSION=%%A"
+        for /f "usebackq delims=" %%A in (`""!JQ_BIN!" -r --arg amp "&" --arg rep "and" "(.publisher // empty) | gsub($amp; $rep)" "%TARGET_DIR%\packaging.json"" 2^>nul`) do set "APP_PUBLISHER=%%A"
+        for /f "usebackq delims=" %%A in (`""!JQ_BIN!" -r ".upgrade_code // empty" "%TARGET_DIR%\packaging.json"" 2^>nul`) do set "UPGRADE_CODE=%%A"
+        for /f "usebackq delims=" %%A in (`""!JQ_BIN!" -r ".branding.icon // empty" "%TARGET_DIR%\packaging.json"" 2^>nul`) do if not defined ICON_PATH set "ICON_PATH=!LIBSCRIPT_ROOT_DIR!\%%A"
+        for /f "usebackq delims=" %%A in (`""!JQ_BIN!" -r ".branding.banner_top // empty" "%TARGET_DIR%\packaging.json"" 2^>nul`) do if not defined BANNER_TOP_PATH set "BANNER_TOP_PATH=!LIBSCRIPT_ROOT_DIR!\%%A"
+        for /f "usebackq delims=" %%A in (`""!JQ_BIN!" -r ".branding.banner_side // empty" "%TARGET_DIR%\packaging.json"" 2^>nul`) do if not defined BANNER_SIDE_PATH set "BANNER_SIDE_PATH=!LIBSCRIPT_ROOT_DIR!\%%A"
+        for /f "usebackq delims=" %%A in (`""!JQ_BIN!" -r ".branding.license_rtf // empty" "%TARGET_DIR%\packaging.json"" 2^>nul`) do if not defined LICENSE_PATH set "LICENSE_PATH=!LIBSCRIPT_ROOT_DIR!\%%A"
+    ) else if exist "%TARGET_DIR%\manifest.json" (
+        for /f "usebackq delims=" %%A in (`""!JQ_BIN!" -r ".name // empty" "%TARGET_DIR%\manifest.json"" 2^>nul`) do set "STACK_NAME=%%A"
+        for /f "usebackq delims=" %%A in (`""!JQ_BIN!" -r --arg amp "&" --arg rep "and" "(.title // .name // empty) | gsub($amp; $rep)" "%TARGET_DIR%\manifest.json"" 2^>nul`) do set "APP_NAME=%%A"
+    )
 )
 if "%STACK_NAME%"=="" set "STACK_NAME=openedx"
 set "CC0_ASSETS=!LIBSCRIPT_ROOT_DIR!\..\cc0-assets\libscript\%STACK_NAME%\assets"
@@ -375,8 +437,8 @@ if not defined LICENSE_PATH (
     )
 )
 
-:: Generate dynamically on the fly if needed
-set "TMP_BRANDING_DIR=%TEMP%\%STACK_NAME%_branding_%RANDOM%"
+REM Generate dynamically on the fly if needed
+set "TMP_BRANDING_DIR=!_LS_TMP!\%STACK_NAME%_branding_%RANDOM%"
 if "!ICON_PATH!"=="" (
     if not exist "%TMP_BRANDING_DIR%" mkdir "%TMP_BRANDING_DIR%" 2>nul
     call "!LIBSCRIPT_ROOT_DIR!\synthesis\msi\synthesize_branding.cmd" "%TARGET_DIR%" --output-dir "%TMP_BRANDING_DIR%" >nul 2>nul
@@ -420,9 +482,9 @@ if "%CLEAN_BRANCH%"=="" set "CLEAN_BRANCH=%APP_VERSION%"
 
 if /I "%VARIANT%"=="offline" (
     set "PROP_OPENEDX_OFFLINE=1"
-    if "%APP_NAME%"=="Open edX Platform" set "APP_NAME=Open edX Platform (Offline Air-Gapped)"
-    if "%OUT_FILE%"=="" if not "%OUT_DIR%"=="" set "OUT_FILE=%OUT_DIR%\%STACK_NAME%-%CLEAN_BRANCH%-%TARGET_ARCH%-%VARIANT%"
-    if "%OUT_FILE%"=="" set "OUT_FILE=!LIBSCRIPT_ROOT_DIR!\build\packages\msi\%STACK_NAME%-%CLEAN_BRANCH%-%TARGET_ARCH%-%VARIANT%"
+    if "!APP_NAME!"=="Open edX Platform" set "APP_NAME=Open edX Platform (Offline Air-Gapped)"
+    if "!OUT_FILE!"=="" if not "%OUT_DIR%"=="" set "OUT_FILE=%OUT_DIR%\%STACK_NAME%-%CLEAN_BRANCH%-%TARGET_ARCH%-%VARIANT%"
+    if "!OUT_FILE!"=="" set "OUT_FILE=!LIBSCRIPT_ROOT_DIR!\build\packages\msi\%STACK_NAME%-%CLEAN_BRANCH%-%TARGET_ARCH%-%VARIANT%"
     for %%O in ("!OUT_FILE!") do (
         set "_BM_OUT_P=%%~dpO"
         if "!_BM_OUT_P:~-1!"=="\" set "_BM_OUT_P=!_BM_OUT_P:~0,-1!"
@@ -432,13 +494,13 @@ if /I "%VARIANT%"=="offline" (
     if not "!JQ_BIN!"=="" if exist "%TARGET_DIR%\packaging.json" (
         for /f "usebackq delims=" %%A in (`""!JQ_BIN!" -r ".wizard_copy.welcome_description_offline // empty" "%TARGET_DIR%\packaging.json"" 2^>nul`) do set "WELCOME_DESC=%%A"
     )
-    if "!WELCOME_DESC!"=="" set "WELCOME_DESC=The Setup Wizard will deploy %APP_NAME% and pre-bundled air-gapped runtimes on your computer."
+    if "!WELCOME_DESC!"=="" set "WELCOME_DESC=The Setup Wizard will deploy !APP_NAME! and pre-bundled air-gapped runtimes on your computer."
     set "COMP_TAG= [Pre-bundled / Offline]"
 ) else (
     set "PROP_OPENEDX_OFFLINE=0"
-    if "%APP_NAME%"=="Open edX Platform" set "APP_NAME=Open edX Platform (Online)"
-    if "%OUT_FILE%"=="" if not "%OUT_DIR%"=="" set "OUT_FILE=%OUT_DIR%\%STACK_NAME%-%CLEAN_BRANCH%-%TARGET_ARCH%-%VARIANT%"
-    if "%OUT_FILE%"=="" set "OUT_FILE=!LIBSCRIPT_ROOT_DIR!\build\packages\msi\%STACK_NAME%-%CLEAN_BRANCH%-%TARGET_ARCH%-%VARIANT%"
+    if "!APP_NAME!"=="Open edX Platform" set "APP_NAME=Open edX Platform (Online)"
+    if "!OUT_FILE!"=="" if not "%OUT_DIR%"=="" set "OUT_FILE=%OUT_DIR%\%STACK_NAME%-%CLEAN_BRANCH%-%TARGET_ARCH%-%VARIANT%"
+    if "!OUT_FILE!"=="" set "OUT_FILE=!LIBSCRIPT_ROOT_DIR!\build\packages\msi\%STACK_NAME%-%CLEAN_BRANCH%-%TARGET_ARCH%-%VARIANT%"
     for %%O in ("!OUT_FILE!") do (
         set "_BM_OUT_P=%%~dpO"
         if "!_BM_OUT_P:~-1!"=="\" set "_BM_OUT_P=!_BM_OUT_P:~0,-1!"
@@ -448,7 +510,7 @@ if /I "%VARIANT%"=="offline" (
     if not "!JQ_BIN!"=="" if exist "%TARGET_DIR%\packaging.json" (
         for /f "usebackq delims=" %%A in (`""!JQ_BIN!" -r ".wizard_copy.welcome_description_online // empty" "%TARGET_DIR%\packaging.json"" 2^>nul`) do set "WELCOME_DESC=%%A"
     )
-    if "!WELCOME_DESC!"=="" set "WELCOME_DESC=The Setup Wizard will download and install %APP_NAME% and required runtimes on your computer."
+    if "!WELCOME_DESC!"=="" set "WELCOME_DESC=The Setup Wizard will download and install !APP_NAME! and required runtimes on your computer."
     set "COMP_TAG="
 )
 
@@ -478,15 +540,15 @@ set "LAUNCH_2_TEXT=Launch %APP_NAME% Administration Dashboard"
 
 if not "!JQ_BIN!"=="" if exist "%TARGET_DIR%\packaging.json" (
     for /f "usebackq delims=" %%A in (`""!JQ_BIN!" -r ".wizard_copy.exit_description // empty" "%TARGET_DIR%\packaging.json"" 2^>nul`) do set "EXIT_DESC=%%A"
-    for /f "usebackq delims=" %%A in (`""!JQ_BIN!" -r "if (.shortcuts | length) >= 1 then \"Create \" + .shortcuts[0].title + \" shortcut\" else empty end" "%TARGET_DIR%\packaging.json"" 2^>nul`) do set "SHORTCUT_1_TEXT=%%A"
-    for /f "usebackq delims=" %%A in (`""!JQ_BIN!" -r "if (.shortcuts | length) >= 2 then \"Create \" + .shortcuts[1].title + \" shortcut\" else empty end" "%TARGET_DIR%\packaging.json"" 2^>nul`) do set "SHORTCUT_2_TEXT=%%A"
+    for /f "usebackq delims=" %%A in (`""!JQ_BIN!" -r --arg pre "Create " --arg suf " shortcut" "if (.shortcuts | length) >= 1 then ($pre + .shortcuts[0].title + $suf) else empty end" "%TARGET_DIR%\packaging.json"" 2^>nul`) do set "SHORTCUT_1_TEXT=%%A"
+    for /f "usebackq delims=" %%A in (`""!JQ_BIN!" -r --arg pre "Create " --arg suf " shortcut" "if (.shortcuts | length) >= 2 then ($pre + .shortcuts[1].title + $suf) else empty end" "%TARGET_DIR%\packaging.json"" 2^>nul`) do set "SHORTCUT_2_TEXT=%%A"
     for /f "usebackq delims=" %%A in (`""!JQ_BIN!" -r "if (.browser_launch.targets | length) >= 1 then .browser_launch.targets[0].title else empty end" "%TARGET_DIR%\packaging.json"" 2^>nul`) do set "LAUNCH_1_TEXT=%%A"
     for /f "usebackq delims=" %%A in (`""!JQ_BIN!" -r "if (.browser_launch.targets | length) >= 2 then .browser_launch.targets[1].title else empty end" "%TARGET_DIR%\packaging.json"" 2^>nul`) do set "LAUNCH_2_TEXT=%%A"
 )
 
 set "WXS_FILE=%OUT_FILE%.wxs"
 
-:: Harvest bundled dependency licenses
+REM Harvest bundled dependency licenses
 set "TMP_WORK_DIR=!LIBSCRIPT_ROOT_DIR!\tmp\msi_build_%RANDOM%"
 if not exist "%TMP_WORK_DIR%" mkdir "%TMP_WORK_DIR%" >nul 2>&1
 set "HARVESTED_LICENSES_DIR=%TMP_WORK_DIR%\licenses"
@@ -494,11 +556,10 @@ set "MULTI_LICENSE_PROPS_FILE=%TMP_WORK_DIR%\multi_license_props.xml"
 set "MULTI_LICENSE_DLGS_FILE=%TMP_WORK_DIR%\multi_license_dlgs.xml"
 set "MULTI_LICENSE_UISEQ_FILE=%TMP_WORK_DIR%\multi_license_uiseq.xml"
 set "MULTI_LICENSE_EXEC_SEQ_FILE=%TMP_WORK_DIR%\multi_license_exec_seq.xml"
-set "LAST_LICENSE_DLG=Dlg_License"
 
 set "LICENSE_MODE=consolidated_eula"
 if not "!JQ_BIN!"=="" if exist "%TARGET_DIR%\packaging.json" (
-    for /f "usebackq delims=" %%A in (`""!JQ_BIN!" -r ".branding.license_mode // \"consolidated_eula\"" "%TARGET_DIR%\packaging.json"" 2^>nul`) do set "LICENSE_MODE=%%A"
+    for /f "usebackq delims=" %%A in (`""!JQ_BIN!" -r --arg def "consolidated_eula" ".branding.license_mode // $def" "%TARGET_DIR%\packaging.json"" 2^>nul`) do set "LICENSE_MODE=%%A"
 )
 
 if /I "%LICENSE_MODE%"=="chained_dialogs" (
@@ -511,7 +572,6 @@ if /I "%LICENSE_MODE%"=="chained_dialogs" (
     )
     if exist "%HARVESTED_LICENSES_DIR%\licenses_manifest.json" (
         call :generate_multi_license_xml "%HARVESTED_LICENSES_DIR%\licenses_manifest.json" "%HARVESTED_LICENSES_DIR%" "%TMP_WORK_DIR%"
-        if exist "%TMP_WORK_DIR%\last_license_dlg.txt" set /p LAST_LICENSE_DLG=<"%TMP_WORK_DIR%\last_license_dlg.txt"
     )
 )
 if not exist "%MULTI_LICENSE_EXEC_SEQ_FILE%" (
@@ -522,11 +582,10 @@ if defined ICON_PATH set "ICON_PATH=!ICON_PATH:/=\!"
 if defined BANNER_TOP_PATH set "BANNER_TOP_PATH=!BANNER_TOP_PATH:/=\!"
 if defined BANNER_SIDE_PATH set "BANNER_SIDE_PATH=!BANNER_SIDE_PATH:/=\!"
 if defined LICENSE_PATH set "LICENSE_PATH=!LICENSE_PATH:/=\!"
-set "REL_CC0_ASSETS=..\cc0-assets\libscript\%STACK_NAME%\assets"
 
-:: ## Overview
-:: Emits the complete WiX XML manifest.
+REM Emit the complete WiX XML manifest
 setlocal DisableDelayedExpansion
+set "_BS=\"
 (
     echo ^<?xml version="1.0" encoding="UTF-8"?^>
     echo ^<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi"^>
@@ -661,23 +720,23 @@ setlocal DisableDelayedExpansion
 (
     echo     ^<CustomAction Id="CA_CheckNetworkConnection" Directory="INSTALLFOLDER" ExeCommand="cmd.exe /c &quot;curl.exe -fsSI --max-time 5 https://github.com &gt;nul 2&gt;&amp;1 &amp;&amp; curl.exe -fsSI --max-time 5 https://pypi.org &gt;nul 2&gt;&amp;1&quot;" Execute="immediate" Return="ignore" /^>
     echo     ^<CustomAction Id="CA_CheckPorts" Directory="INSTALLFOLDER" ExeCommand="cmd.exe /c &quot;for %%P in (8000 8001 3306 6379 27017 7700) do netstat -ano 2&gt;nul | findstr /R /C:&quot;:%%P .*LISTENING&quot; &gt;nul &amp;&amp; echo [WARN] Port %%P is currently occupied&quot;" Execute="immediate" Return="ignore" /^>
-    echo     ^<CustomAction Id="CA_DetectExistingRuntimes" Directory="TARGETDIR" ExeCommand="cmd.exe /c &quot;[INSTALLFOLDER]\libscript\workloads\apps\openedx\status_runtimes.cmd runtimes/python ^&amp; [INSTALLFOLDER]\libscript\workloads\apps\openedx\status_runtimes.cmd runtimes/nodejs&quot;" Execute="deferred" Return="ignore" Impersonate="no" /^>
+    echo     ^<CustomAction Id="CA_DetectExistingRuntimes" Directory="TARGETDIR" ExeCommand="cmd.exe /c &quot;[INSTALLFOLDER]\libscript\workloads\apps\openedx\status_runtimes.cmd runtimes/python &amp; [INSTALLFOLDER]\libscript\workloads\apps\openedx\status_runtimes.cmd runtimes/nodejs&quot;" Execute="deferred" Return="ignore" Impersonate="no" /^>
     echo     ^<CustomAction Id="CA_DetectDatabases" Directory="TARGETDIR" ExeCommand="cmd.exe /c &quot;[INSTALLFOLDER]\libscript\workloads\apps\openedx\status_databases.cmd databases/mysql&quot;" Execute="deferred" Return="ignore" Impersonate="no" /^>
     echo     ^<CustomAction Id="CA_AbortNoLicense" Error="Installation aborted: You must accept all bundled software licenses to proceed. Pass AGREE_ALL_LICENSES=1 for unattended installations." /^>
     echo     ^<CustomAction Id="CA_LaunchBrowser" Directory="TARGETDIR" ExeCommand="cmd.exe /c &quot;[LIBSCRIPT_FOLDER]synthesis\msi\launch_browser.cmd&quot; http://[PROP_LMS_HOST]:[PROP_LMS_PORT] &quot;Open edX LMS&quot;" Return="asyncNoWait" /^>
     echo     ^<CustomAction Id="CA_LaunchStudio" Directory="TARGETDIR" ExeCommand="cmd.exe /c &quot;[LIBSCRIPT_FOLDER]synthesis\msi\launch_browser.cmd&quot; http://[PROP_CMS_HOST]:[PROP_CMS_PORT]/authoring/home &quot;Open edX Studio&quot;" Return="asyncNoWait" /^>
 ) >> "%WXS_FILE%"
 (
-    echo     ^<CustomAction Id="InstallOpenEdXService" Directory="TARGETDIR" ExeCommand="cmd.exe /c set &quot;INSTALLFOLDER=[INSTALLFOLDER] &quot;&amp; set &quot;LIBSCRIPT_FOLDER=[LIBSCRIPT_FOLDER] &quot;&amp; set &quot;OPENEDX_INSTALL_DIR=[INSTALLFOLDER] &quot;&amp; set &quot;OPENEDX_DATA_DIR=[DATAFOLDER] &quot;&amp; set &quot;OPENEDX_LOG_DIR=[LOGSFOLDER] &quot;&amp; set &quot;BACKUP_DIR=[BACKUPFOLDER] &quot;&amp; (if exist &quot;[INSTALLFOLDER]\libscript\libscript.cmd&quot; (&quot;[INSTALLFOLDER]\libscript\libscript.cmd&quot; install workloads/apps/openedx --offline=[PROP_OPENEDX_OFFLINE] --install-dir=&quot;[INSTALLFOLDER]&quot; --data-dir=&quot;[DATAFOLDER]&quot; --log-dir=&quot;[LOGSFOLDER]&quot; --backup-dir=&quot;[BACKUPFOLDER]&quot; --use-existing-python=[USE_EXISTING_PYTHON] --use-existing-node=[USE_EXISTING_NODE] --install-mysql=[INSTALL_MYSQL] --install-redis=[INSTALL_REDIS] --install-mongodb=[INSTALL_MONGODB] --install-meilisearch=[INSTALL_MEILISEARCH] --install-lms=[INSTALL_LMS] --install-cms=[INSTALL_CMS] --install-workers=[INSTALL_WORKERS] --import-demo=[IMPORT_DEMO_CONTENT] --enable-mfes=[INSTALL_MFES] --lms-port=[PROP_LMS_PORT] --cms-port=[PROP_CMS_PORT] --mysql-port=[PROP_MYSQL_PORT] --mysql-url=&quot;[PROP_MYSQL_REMOTE_URL]&quot; --redis-port=[PROP_REDIS_PORT] --redis-url=&quot;[PROP_REDIS_URL]&quot; --mongodb-port=[PROP_MONGODB_PORT] --mongodb-uri=&quot;[PROP_MONGODB_URI]&quot; --meilisearch-port=[PROP_MEILISEARCH_PORT] --meilisearch-url=&quot;[PROP_MEILISEARCH_CUSTOM_URL]&quot; --repo=&quot;[PROP_OPENEDX_EDX_PLATFORM_REPOSITORY]&quot; --version=&quot;[PROP_OPENEDX_VERSION]&quot; --admin-user=&quot;[PROP_OPENEDX_ADMIN_USERNAME]&quot; --admin-password=&quot;[PROP_OPENEDX_ADMIN_PASSWORD]&quot; --admin-email=&quot;[PROP_OPENEDX_ADMIN_EMAIL]&quot; --theme=&quot;[PROP_OPENEDX_THEME]&quot;) else if exist &quot;[LIBSCRIPT_FOLDER]libscript.cmd&quot; (&quot;[LIBSCRIPT_FOLDER]libscript.cmd&quot; install workloads/apps/openedx --offline=[PROP_OPENEDX_OFFLINE] --install-dir=&quot;[INSTALLFOLDER]&quot; --data-dir=&quot;[DATAFOLDER]&quot; --log-dir=&quot;[LOGSFOLDER]&quot; --backup-dir=&quot;[BACKUPFOLDER]&quot; --use-existing-python=[USE_EXISTING_PYTHON] --use-existing-node=[USE_EXISTING_NODE] --install-mysql=[INSTALL_MYSQL] --install-redis=[INSTALL_REDIS] --install-mongodb=[INSTALL_MONGODB] --install-meilisearch=[INSTALL_MEILISEARCH] --install-lms=[INSTALL_LMS] --install-cms=[INSTALL_CMS] --install-workers=[INSTALL_WORKERS] --import-demo=[IMPORT_DEMO_CONTENT] --enable-mfes=[INSTALL_MFES] --lms-port=[PROP_LMS_PORT] --cms-port=[PROP_CMS_PORT] --mysql-port=[PROP_MYSQL_PORT] --mysql-url=&quot;[PROP_MYSQL_REMOTE_URL]&quot; --redis-port=[PROP_REDIS_PORT] --redis-url=&quot;[PROP_REDIS_URL]&quot; --mongodb-port=[PROP_MONGODB_PORT] --mongodb-uri=&quot;[PROP_MONGODB_URI]&quot; --meilisearch-port=[PROP_MEILISEARCH_PORT] --meilisearch-url=&quot;[PROP_MEILISEARCH_CUSTOM_URL]&quot; --repo=&quot;[PROP_OPENEDX_EDX_PLATFORM_REPOSITORY]&quot; --version=&quot;[PROP_OPENEDX_VERSION]&quot; --admin-user=&quot;[PROP_OPENEDX_ADMIN_USERNAME]&quot; --admin-password=&quot;[PROP_OPENEDX_ADMIN_PASSWORD]&quot; --admin-email=&quot;[PROP_OPENEDX_ADMIN_EMAIL]&quot; --theme=&quot;[PROP_OPENEDX_THEME]&quot;) else (&quot;C:\libscript\libscript.cmd&quot; install workloads/apps/openedx --offline=[PROP_OPENEDX_OFFLINE] --install-dir=&quot;[INSTALLFOLDER]&quot; --data-dir=&quot;[DATAFOLDER]&quot; --log-dir=&quot;[LOGSFOLDER]&quot; --backup-dir=&quot;[BACKUPFOLDER]&quot; --use-existing-python=[USE_EXISTING_PYTHON] --use-existing-node=[USE_EXISTING_NODE] --install-mysql=[INSTALL_MYSQL] --install-redis=[INSTALL_REDIS] --install-mongodb=[INSTALL_MONGODB] --install-meilisearch=[INSTALL_MEILISEARCH] --install-lms=[INSTALL_LMS] --install-cms=[INSTALL_CMS] --install-workers=[INSTALL_WORKERS] --import-demo=[IMPORT_DEMO_CONTENT] --enable-mfes=[INSTALL_MFES] --lms-port=[PROP_LMS_PORT] --cms-port=[PROP_CMS_PORT] --mysql-port=[PROP_MYSQL_PORT] --mysql-url=&quot;[PROP_MYSQL_REMOTE_URL]&quot; --redis-port=[PROP_REDIS_PORT] --redis-url=&quot;[PROP_REDIS_URL]&quot; --mongodb-port=[PROP_MONGODB_PORT] --mongodb-uri=&quot;[PROP_MONGODB_URI]&quot; --meilisearch-port=[PROP_MEILISEARCH_PORT] --meilisearch-url=&quot;[PROP_MEILISEARCH_CUSTOM_URL]&quot; --repo=&quot;[PROP_OPENEDX_EDX_PLATFORM_REPOSITORY]&quot; --version=&quot;[PROP_OPENEDX_VERSION]&quot; --admin-user=&quot;[PROP_OPENEDX_ADMIN_USERNAME]&quot; --admin-password=&quot;[PROP_OPENEDX_ADMIN_PASSWORD]&quot; --admin-email=&quot;[PROP_OPENEDX_ADMIN_EMAIL]&quot; --theme=&quot;[PROP_OPENEDX_THEME]&quot;)) &gt;&gt; &quot;[LOGSFOLDER]\install_openedx.log&quot; 2^&gt;^&amp;1" Execute="deferred" Return="ignore" Impersonate="no" /^>
+    echo     ^<CustomAction Id="InstallOpenEdXService" Directory="TARGETDIR" ExeCommand="cmd.exe /c set &quot;INSTALLFOLDER=[INSTALLFOLDER] &quot;&amp; set &quot;LIBSCRIPT_FOLDER=[LIBSCRIPT_FOLDER] &quot;&amp; set &quot;OPENEDX_INSTALL_DIR=[INSTALLFOLDER] &quot;&amp; set &quot;OPENEDX_DATA_DIR=[DATAFOLDER] &quot;&amp; set &quot;OPENEDX_LOG_DIR=[LOGSFOLDER] &quot;&amp; set &quot;BACKUP_DIR=[BACKUPFOLDER] &quot;&amp; (if exist &quot;[INSTALLFOLDER]\libscript\libscript.cmd&quot; (&quot;[INSTALLFOLDER]\libscript\libscript.cmd&quot; install workloads/apps/openedx --offline=[PROP_OPENEDX_OFFLINE] --install-dir=&quot;[INSTALLFOLDER]&quot; --data-dir=&quot;[DATAFOLDER]&quot; --log-dir=&quot;[LOGSFOLDER]&quot; --backup-dir=&quot;[BACKUPFOLDER]&quot; --use-existing-python=[USE_EXISTING_PYTHON] --use-existing-node=[USE_EXISTING_NODE] --install-mysql=[INSTALL_MYSQL] --install-redis=[INSTALL_REDIS] --install-mongodb=[INSTALL_MONGODB] --install-meilisearch=[INSTALL_MEILISEARCH] --install-lms=[INSTALL_LMS] --install-cms=[INSTALL_CMS] --install-workers=[INSTALL_WORKERS] --import-demo=[IMPORT_DEMO_CONTENT] --enable-mfes=[INSTALL_MFES] --lms-port=[PROP_LMS_PORT] --cms-port=[PROP_CMS_PORT] --mysql-port=[PROP_MYSQL_PORT] --mysql-url=&quot;[PROP_MYSQL_REMOTE_URL]&quot; --redis-port=[PROP_REDIS_PORT] --redis-url=&quot;[PROP_REDIS_URL]&quot; --mongodb-port=[PROP_MONGODB_PORT] --mongodb-uri=&quot;[PROP_MONGODB_URI]&quot; --meilisearch-port=[PROP_MEILISEARCH_PORT] --meilisearch-url=&quot;[PROP_MEILISEARCH_CUSTOM_URL]&quot; --repo=&quot;[PROP_OPENEDX_EDX_PLATFORM_REPOSITORY]&quot; --version=&quot;[PROP_OPENEDX_VERSION]&quot; --admin-user=&quot;[PROP_OPENEDX_ADMIN_USERNAME]&quot; --admin-password=&quot;[PROP_OPENEDX_ADMIN_PASSWORD]&quot; --admin-email=&quot;[PROP_OPENEDX_ADMIN_EMAIL]&quot; --theme=&quot;[PROP_OPENEDX_THEME]&quot;) else if exist &quot;[LIBSCRIPT_FOLDER]libscript.cmd&quot; (&quot;[LIBSCRIPT_FOLDER]libscript.cmd&quot; install workloads/apps/openedx --offline=[PROP_OPENEDX_OFFLINE] --install-dir=&quot;[INSTALLFOLDER]&quot; --data-dir=&quot;[DATAFOLDER]&quot; --log-dir=&quot;[LOGSFOLDER]&quot; --backup-dir=&quot;[BACKUPFOLDER]&quot; --use-existing-python=[USE_EXISTING_PYTHON] --use-existing-node=[USE_EXISTING_NODE] --install-mysql=[INSTALL_MYSQL] --install-redis=[INSTALL_REDIS] --install-mongodb=[INSTALL_MONGODB] --install-meilisearch=[INSTALL_MEILISEARCH] --install-lms=[INSTALL_LMS] --install-cms=[INSTALL_CMS] --install-workers=[INSTALL_WORKERS] --import-demo=[IMPORT_DEMO_CONTENT] --enable-mfes=[INSTALL_MFES] --lms-port=[PROP_LMS_PORT] --cms-port=[PROP_CMS_PORT] --mysql-port=[PROP_MYSQL_PORT] --mysql-url=&quot;[PROP_MYSQL_REMOTE_URL]&quot; --redis-port=[PROP_REDIS_PORT] --redis-url=&quot;[PROP_REDIS_URL]&quot; --mongodb-port=[PROP_MONGODB_PORT] --mongodb-uri=&quot;[PROP_MONGODB_URI]&quot; --meilisearch-port=[PROP_MEILISEARCH_PORT] --meilisearch-url=&quot;[PROP_MEILISEARCH_CUSTOM_URL]&quot; --repo=&quot;[PROP_OPENEDX_EDX_PLATFORM_REPOSITORY]&quot; --version=&quot;[PROP_OPENEDX_VERSION]&quot; --admin-user=&quot;[PROP_OPENEDX_ADMIN_USERNAME]&quot; --admin-password=&quot;[PROP_OPENEDX_ADMIN_PASSWORD]&quot; --admin-email=&quot;[PROP_OPENEDX_ADMIN_EMAIL]&quot; --theme=&quot;[PROP_OPENEDX_THEME]&quot;) else (&quot;C:\libscript\libscript.cmd&quot; install workloads/apps/openedx --offline=[PROP_OPENEDX_OFFLINE] --install-dir=&quot;[INSTALLFOLDER]&quot; --data-dir=&quot;[DATAFOLDER]&quot; --log-dir=&quot;[LOGSFOLDER]&quot; --backup-dir=&quot;[BACKUPFOLDER]&quot; --use-existing-python=[USE_EXISTING_PYTHON] --use-existing-node=[USE_EXISTING_NODE] --install-mysql=[INSTALL_MYSQL] --install-redis=[INSTALL_REDIS] --install-mongodb=[INSTALL_MONGODB] --install-meilisearch=[INSTALL_MEILISEARCH] --install-lms=[INSTALL_LMS] --install-cms=[INSTALL_CMS] --install-workers=[INSTALL_WORKERS] --import-demo=[IMPORT_DEMO_CONTENT] --enable-mfes=[INSTALL_MFES] --lms-port=[PROP_LMS_PORT] --cms-port=[PROP_CMS_PORT] --mysql-port=[PROP_MYSQL_PORT] --mysql-url=&quot;[PROP_MYSQL_REMOTE_URL]&quot; --redis-port=[PROP_REDIS_PORT] --redis-url=&quot;[PROP_REDIS_URL]&quot; --mongodb-port=[PROP_MONGODB_PORT] --mongodb-uri=&quot;[PROP_MONGODB_URI]&quot; --meilisearch-port=[PROP_MEILISEARCH_PORT] --meilisearch-url=&quot;[PROP_MEILISEARCH_CUSTOM_URL]&quot; --repo=&quot;[PROP_OPENEDX_EDX_PLATFORM_REPOSITORY]&quot; --version=&quot;[PROP_OPENEDX_VERSION]&quot; --admin-user=&quot;[PROP_OPENEDX_ADMIN_USERNAME]&quot; --admin-password=&quot;[PROP_OPENEDX_ADMIN_PASSWORD]&quot; --admin-email=&quot;[PROP_OPENEDX_ADMIN_EMAIL]&quot; --theme=&quot;[PROP_OPENEDX_THEME]&quot;)) &gt;&gt; &quot;[LOGSFOLDER]\install_openedx.log&quot; 2&gt;&amp;1" Execute="deferred" Return="ignore" Impersonate="no" /^>
 ) >> "%WXS_FILE%"
 (
-    echo     ^<CustomAction Id="InstallWorkersService" Directory="TARGETDIR" ExeCommand="cmd.exe /c set &quot;OPENEDX_INSTALL_DIR=[INSTALLFOLDER] &quot;&amp; (if exist &quot;[INSTALLFOLDER]\libscript\workloads\apps\openedx\workers.cmd&quot; (&quot;[INSTALLFOLDER]\libscript\workloads\apps\openedx\workers.cmd&quot; start) else if exist &quot;[LIBSCRIPT_FOLDER]workloads\apps\openedx\workers.cmd&quot; (&quot;[LIBSCRIPT_FOLDER]workloads\apps\openedx\workers.cmd&quot; start) else (&quot;C:\libscript\workloads\apps\openedx\workers.cmd&quot; start)) &gt;&gt; &quot;[LOGSFOLDER]\install_workers.log&quot; 2^&gt;^&amp;1" Execute="deferred" Return="ignore" Impersonate="no" /^>
+    echo     ^<CustomAction Id="InstallWorkersService" Directory="TARGETDIR" ExeCommand="cmd.exe /c set &quot;OPENEDX_INSTALL_DIR=[INSTALLFOLDER] &quot;&amp; (if exist &quot;[INSTALLFOLDER]\libscript\workloads\apps\openedx\workers.cmd&quot; (&quot;[INSTALLFOLDER]\libscript\workloads\apps\openedx\workers.cmd&quot; start) else if exist &quot;[LIBSCRIPT_FOLDER]workloads\apps\openedx\workers.cmd&quot; (&quot;[LIBSCRIPT_FOLDER]workloads\apps\openedx\workers.cmd&quot; start) else (&quot;C:\libscript\workloads\apps\openedx\workers.cmd&quot; start)) &gt;&gt; &quot;[LOGSFOLDER]\install_workers.log&quot; 2&gt;&amp;1" Execute="deferred" Return="ignore" Impersonate="no" /^>
     echo     ^<CustomAction Id="StopWorkersService" Directory="TARGETDIR" ExeCommand="cmd.exe /c set &quot;OPENEDX_INSTALL_DIR=[INSTALLFOLDER] &quot;&amp; (if exist &quot;[INSTALLFOLDER]\libscript\workloads\apps\openedx\workers.cmd&quot; (&quot;[INSTALLFOLDER]\libscript\workloads\apps\openedx\workers.cmd&quot; stop) else if exist &quot;[LIBSCRIPT_FOLDER]workloads\apps\openedx\workers.cmd&quot; (&quot;[LIBSCRIPT_FOLDER]workloads\apps\openedx\workers.cmd&quot; stop) else (&quot;C:\libscript\workloads\apps\openedx\workers.cmd&quot; stop))" Execute="deferred" Return="ignore" Impersonate="no" /^>
-    echo     ^<CustomAction Id="ImportDemoContentAction" Directory="TARGETDIR" ExeCommand="cmd.exe /c set &quot;OPENEDX_INSTALL_DIR=[INSTALLFOLDER] &quot;&amp; set &quot;OPENEDX_DATA_DIR=[DATAFOLDER] &quot;&amp; (if exist &quot;[INSTALLFOLDER]\libscript\workloads\apps\openedx\import_demo.cmd&quot; (&quot;[INSTALLFOLDER]\libscript\workloads\apps\openedx\import_demo.cmd&quot; course &amp;&amp; &quot;[INSTALLFOLDER]\libscript\workloads\apps\openedx\import_demo.cmd&quot; libraries) else if exist &quot;[LIBSCRIPT_FOLDER]workloads\apps\openedx\import_demo.cmd&quot; (&quot;[LIBSCRIPT_FOLDER]workloads\apps\openedx\import_demo.cmd&quot; course &amp;&amp; &quot;[LIBSCRIPT_FOLDER]workloads\apps\openedx\import_demo.cmd&quot; libraries) else (&quot;C:\libscript\workloads\apps\openedx\import_demo.cmd&quot; course &amp;&amp; &quot;C:\libscript\workloads\apps\openedx\import_demo.cmd&quot; libraries)) &gt;&gt; &quot;[LOGSFOLDER]\install_demo.log&quot; 2^&gt;^&amp;1" Execute="deferred" Return="ignore" Impersonate="no" /^>
-    echo     ^<CustomAction Id="BuildMFEsAction" Directory="TARGETDIR" ExeCommand="cmd.exe /c set &quot;OPENEDX_INSTALL_DIR=[INSTALLFOLDER] &quot;&amp; (if exist &quot;[INSTALLFOLDER]\libscript\workloads\apps\openedx\mfe.cmd&quot; (&quot;[INSTALLFOLDER]\libscript\workloads\apps\openedx\mfe.cmd&quot; build all &amp;&amp; &quot;[INSTALLFOLDER]\libscript\workloads\apps\openedx\mfe.cmd&quot; deploy all) else if exist &quot;[LIBSCRIPT_FOLDER]workloads\apps\openedx\mfe.cmd&quot; (&quot;[LIBSCRIPT_FOLDER]workloads\apps\openedx\mfe.cmd&quot; build all &amp;&amp; &quot;[LIBSCRIPT_FOLDER]workloads\apps\openedx\mfe.cmd&quot; deploy all) else (&quot;C:\libscript\workloads\apps\openedx\mfe.cmd&quot; build all &amp;&amp; &quot;C:\libscript\workloads\apps\openedx\mfe.cmd&quot; deploy all)) &gt;&gt; &quot;[LOGSFOLDER]\install_mfe.log&quot; 2^&gt;^&amp;1" Execute="deferred" Return="ignore" Impersonate="no" /^>
-    echo     ^<CustomAction Id="PostInstallHealthcheck" Directory="TARGETDIR" ExeCommand="cmd.exe /c set &quot;OPENEDX_INSTALL_DIR=[INSTALLFOLDER] &quot;&amp; (if exist &quot;[INSTALLFOLDER]\libscript\workloads\apps\openedx\healthcheck.cmd&quot; (&quot;[INSTALLFOLDER]\libscript\workloads\apps\openedx\healthcheck.cmd&quot;) else if exist &quot;[LIBSCRIPT_FOLDER]workloads\apps\openedx\healthcheck.cmd&quot; (&quot;[LIBSCRIPT_FOLDER]workloads\apps\openedx\healthcheck.cmd&quot;) else (&quot;C:\libscript\workloads\apps\openedx\healthcheck.cmd&quot;)) &gt;&gt; &quot;[LOGSFOLDER]\install_health.log&quot; 2^&gt;^&amp;1" Execute="deferred" Return="ignore" Impersonate="no" /^>
-    echo     ^<CustomAction Id="InstallMySQLService" Directory="TARGETDIR" ExeCommand="cmd.exe /c &quot;[INSTALLFOLDER]\libscript\libscript.cmd&quot; install databases/mysql --port=[PROP_MYSQL_PORT] &gt;&gt; &quot;[LOGSFOLDER]\install_mysql.log&quot; 2^&gt;^&amp;1" Execute="deferred" Return="ignore" Impersonate="no" /^>
-    echo     ^<CustomAction Id="InstallRedisService" Directory="TARGETDIR" ExeCommand="cmd.exe /c &quot;[INSTALLFOLDER]\libscript\libscript.cmd&quot; install caches/redis --port=[PROP_REDIS_PORT] &gt;&gt; &quot;[LOGSFOLDER]\install_redis.log&quot; 2^&gt;^&amp;1" Execute="deferred" Return="ignore" Impersonate="no" /^>
+    echo     ^<CustomAction Id="ImportDemoContentAction" Directory="TARGETDIR" ExeCommand="cmd.exe /c set &quot;OPENEDX_INSTALL_DIR=[INSTALLFOLDER] &quot;&amp; set &quot;OPENEDX_DATA_DIR=[DATAFOLDER] &quot;&amp; (if exist &quot;[INSTALLFOLDER]\libscript\workloads\apps\openedx\import_demo.cmd&quot; (&quot;[INSTALLFOLDER]\libscript\workloads\apps\openedx\import_demo.cmd&quot; course &amp;&amp; &quot;[INSTALLFOLDER]\libscript\workloads\apps\openedx\import_demo.cmd&quot; libraries) else if exist &quot;[LIBSCRIPT_FOLDER]workloads\apps\openedx\import_demo.cmd&quot; (&quot;[LIBSCRIPT_FOLDER]workloads\apps\openedx\import_demo.cmd&quot; course &amp;&amp; &quot;[LIBSCRIPT_FOLDER]workloads\apps\openedx\import_demo.cmd&quot; libraries) else (&quot;C:\libscript\workloads\apps\openedx\import_demo.cmd&quot; course &amp;&amp; &quot;C:\libscript\workloads\apps\openedx\import_demo.cmd&quot; libraries)) &gt;&gt; &quot;[LOGSFOLDER]\install_demo.log&quot; 2&gt;&amp;1" Execute="deferred" Return="ignore" Impersonate="no" /^>
+    echo     ^<CustomAction Id="BuildMFEsAction" Directory="TARGETDIR" ExeCommand="cmd.exe /c set &quot;OPENEDX_INSTALL_DIR=[INSTALLFOLDER] &quot;&amp; (if exist &quot;[INSTALLFOLDER]\libscript\workloads\apps\openedx\mfe.cmd&quot; (&quot;[INSTALLFOLDER]\libscript\workloads\apps\openedx\mfe.cmd&quot; build all &amp;&amp; &quot;[INSTALLFOLDER]\libscript\workloads\apps\openedx\mfe.cmd&quot; deploy all) else if exist &quot;[LIBSCRIPT_FOLDER]workloads\apps\openedx\mfe.cmd&quot; (&quot;[LIBSCRIPT_FOLDER]workloads\apps\openedx\mfe.cmd&quot; build all &amp;&amp; &quot;[LIBSCRIPT_FOLDER]workloads\apps\openedx\mfe.cmd&quot; deploy all) else (&quot;C:\libscript\workloads\apps\openedx\mfe.cmd&quot; build all &amp;&amp; &quot;C:\libscript\workloads\apps\openedx\mfe.cmd&quot; deploy all)) &gt;&gt; &quot;[LOGSFOLDER]\install_mfe.log&quot; 2&gt;&amp;1" Execute="deferred" Return="ignore" Impersonate="no" /^>
+    echo     ^<CustomAction Id="PostInstallHealthcheck" Directory="TARGETDIR" ExeCommand="cmd.exe /c set &quot;OPENEDX_INSTALL_DIR=[INSTALLFOLDER] &quot;&amp; (if exist &quot;[INSTALLFOLDER]\libscript\workloads\apps\openedx\healthcheck.cmd&quot; (&quot;[INSTALLFOLDER]\libscript\workloads\apps\openedx\healthcheck.cmd&quot;) else if exist &quot;[LIBSCRIPT_FOLDER]workloads\apps\openedx\healthcheck.cmd&quot; (&quot;[LIBSCRIPT_FOLDER]workloads\apps\openedx\healthcheck.cmd&quot;) else (&quot;C:\libscript\workloads\apps\openedx\healthcheck.cmd&quot;)) &gt;&gt; &quot;[LOGSFOLDER]\install_health.log&quot; 2&gt;&amp;1" Execute="deferred" Return="ignore" Impersonate="no" /^>
+    echo     ^<CustomAction Id="InstallMySQLService" Directory="TARGETDIR" ExeCommand="cmd.exe /c &quot;[INSTALLFOLDER]\libscript\libscript.cmd&quot; install databases/mysql --port=[PROP_MYSQL_PORT] &gt;&gt; &quot;[LOGSFOLDER]\install_mysql.log&quot; 2&gt;&amp;1" Execute="deferred" Return="ignore" Impersonate="no" /^>
+    echo     ^<CustomAction Id="InstallRedisService" Directory="TARGETDIR" ExeCommand="cmd.exe /c &quot;[INSTALLFOLDER]\libscript\libscript.cmd&quot; install caches/redis --port=[PROP_REDIS_PORT] &gt;&gt; &quot;[LOGSFOLDER]\install_redis.log&quot; 2&gt;&amp;1" Execute="deferred" Return="ignore" Impersonate="no" /^>
     echo     ^<CustomAction Id="UninstallOpenEdXService" Directory="TARGETDIR" ExeCommand="cmd.exe /c &quot;[INSTALLFOLDER]\libscript\libscript.cmd&quot; uninstall workloads/apps/openedx [PURGE_openedx]" Execute="deferred" Return="ignore" Impersonate="no" /^>
 ) >> "%WXS_FILE%"
 (
@@ -819,7 +878,7 @@ setlocal DisableDelayedExpansion
     echo           ^<Publish Event="NewDialog" Value="Dlg_Features"^>1^</Publish^>
     echo         ^</Control^>
     echo         ^<Control Id="Next" Type="PushButton" X="236" Y="243" Width="56" Height="17" Default="yes" Text="Next"^>
-    echo           ^<Publish Property="LIBSCRIPT_FOLDER" Value="[INSTALLFOLDER]\libscript\"^>1^</Publish^>
+    echo           ^<Publish Property="LIBSCRIPT_FOLDER" Value="[INSTALLFOLDER]\libscript%_BS%"^>1^</Publish^>
     echo           ^<Publish Event="NewDialog" Value="Dlg_RuntimeSelection"^>1^</Publish^>
     echo         ^</Control^>
     echo         ^<Control Id="Cancel" Type="PushButton" X="304" Y="243" Width="56" Height="17" Cancel="yes" Text="Cancel"^>
@@ -1132,8 +1191,7 @@ setlocal EnableDelayedExpansion
 
 echo [PASS] Successfully generated WiX manifest: %WXS_FILE%
 
-:: ## Overview
-:: Executes the primary workflow steps for this section.
+REM Harvest payload fragments
 set "SCRIPT_DIR=%BUILD_MSI_SCRIPT_DIR%"
 set "LIBSCRIPT_ROOT_DIR=%BUILD_MSI_ROOT_DIR%"
 set "PAYLOAD_WXS=%OUT_FILE%_payload.wxs"
@@ -1165,8 +1223,7 @@ if errorlevel 1 (
 set "SCRIPT_DIR=%BUILD_MSI_SCRIPT_DIR%"
 set "LIBSCRIPT_ROOT_DIR=%BUILD_MSI_ROOT_DIR%"
 
-:: ## Overview
-:: Compiles the WiX manifest into an MSI binary using cross-platform msi-rs.
+REM Compile the WiX manifest into an MSI binary using msi-rs or WiX Toolset
 if "%USE_WIX%"=="1" (
     echo [INFO] Using traditional WiX Toolset...
     if exist "!LIBSCRIPT_ROOT_DIR!\_lib\toolchains\wix\env.cmd" (
@@ -1209,7 +1266,8 @@ if "%USE_WIX%"=="1" (
 where candle.exe >nul 2>&1
 if errorlevel 1 (
     echo [ERROR] candle compiler not found. >&2
-    goto compile_err
+    call :cleanup
+    exit /b 1
 )
 
 if "%USE_WIX%"=="1" (
@@ -1220,12 +1278,14 @@ if "%USE_WIX%"=="1" (
 candle.exe -nologo -arch %TARGET_ARCH% -out "%OUT_FILE%.wixobj" "%WXS_FILE%"
 if errorlevel 1 (
     echo [ERROR] candle compiler failed on %WXS_FILE% >&2
-    goto compile_err
+    call :cleanup
+    exit /b 1
 )
 candle.exe -nologo -arch %TARGET_ARCH% -out "%OUT_FILE%_payload.wixobj" "%PAYLOAD_WXS%"
 if errorlevel 1 (
     echo [ERROR] candle compiler failed on %PAYLOAD_WXS% >&2
-    goto compile_err
+    call :cleanup
+    exit /b 1
 )
 set "USE_CACHE_BIND=0"
 if /I "%VARIANT%"=="offline" (
@@ -1238,12 +1298,14 @@ if "!USE_CACHE_BIND!"=="1" (
 )
 if errorlevel 1 (
     echo [ERROR] light linker failed >&2
-    goto compile_err
+    call :cleanup
+    exit /b 1
 )
 
 if not exist "%OUT_FILE%.msi" (
     echo [ERROR] Target MSI was not generated: %OUT_FILE%.msi >&2
-    goto compile_err
+    call :cleanup
+    exit /b 1
 )
 set "MSI_SIZE=0"
 for %%S in ("%OUT_FILE%.msi") do set "MSI_SIZE=%%~zS"
@@ -1251,47 +1313,36 @@ if /I "%VARIANT%"=="offline" (
     REM wincheck disable=CMD2003
     if !MSI_SIZE! LSS 5242880 (
         echo [ERROR] Offline MSI validation failed. The generated MSI is abnormally small ^(!MSI_SIZE! bytes ^< 5242880 bytes^). >&2
-        goto compile_err
+        call :cleanup
+        exit /b 1
     )
 ) else (
     REM wincheck disable=CMD2003
     if !MSI_SIZE! LSS 100000 (
         echo [ERROR] Online MSI validation failed. The generated MSI is abnormally small ^(!MSI_SIZE! bytes ^< 100000 bytes^). >&2
-        goto compile_err
+        call :cleanup
+        exit /b 1
     )
 )
 
-if "%USE_WIX%"=="1" goto skip_msiinfo
-
-msiinfo "%OUT_FILE%.msi" >nul 2>&1
-if errorlevel 1 (
-    msiinfo suminfo "%OUT_FILE%.msi" >nul 2>&1
+if not "%USE_WIX%"=="1" (
+    msiinfo "%OUT_FILE%.msi" >nul 2>&1
     if errorlevel 1 (
-        echo [ERROR] msiinfo structural validation failed. The generated MSI is likely corrupt or the OLE CFB header is malformed. >&2
-        goto compile_err
+        msiinfo suminfo "%OUT_FILE%.msi" >nul 2>&1
+        if errorlevel 1 (
+            echo [ERROR] msiinfo structural validation failed. The generated MSI is likely corrupt or the OLE CFB header is malformed. >&2
+            call :cleanup
+            exit /b 1
+        )
     )
 )
-:: wincheck disable=CMD3005
 
-:: ## skip_msiinfo
-:: Continues post-build validation when msiinfo is not required or already completed.
-:skip_msiinfo
 echo [PASS] Successfully built %OUT_FILE%.msi
-goto :compile_done
-:: ## compile_done
-:: Validates the compiled MSI binary size and copies it to the output destination.
-:compile_done
-set "ERR=0"
-goto cleanup
+call :cleanup
+exit /b 0
 
-:: ## compile_err
-:: Handles MSI compilation failure, sets the error status, and triggers cleanup.
-:compile_err
-set "ERR=1"
-goto cleanup
-
-:: ## cleanup
-:: Cleans up temporary files, mounts, and background processes before exiting.
+REM ## cleanup
+REM Cleans up temporary WiX manifests, object files, and build directories.
 :cleanup
 if exist "%TMP_WORK_DIR%" rmdir /s /q "%TMP_WORK_DIR%" >nul 2>&1
 del /f /q "%OUT_FILE%.wixobj" >nul 2>&1
@@ -1299,10 +1350,10 @@ del /f /q "%OUT_FILE%_payload.wixobj" >nul 2>&1
 del /f /q "%WXS_FILE%" >nul 2>&1
 del /f /q "%PAYLOAD_WXS%" >nul 2>&1
 del /f /q "%OUT_FILE%_payload.manifest" >nul 2>&1
-exit /b !ERR!
+exit /b 0
 
-:: ## resolve_jq_bin
-:: Locates or bootstraps jq.exe via LibScript component isolation.
+REM ## resolve_jq_bin
+REM Locates or bootstraps jq.exe via LibScript component isolation.
 :resolve_jq_bin
 set "JQ_BIN="
 for %%J in (jq.exe jq) do if "!JQ_BIN!"=="" for /f "delims=" %%P in ('where %%J 2^>nul') do if "!JQ_BIN!"=="" set "JQ_BIN=%%P"
@@ -1320,8 +1371,8 @@ if exist "!_LS_H!\jq\default\bin\jq.exe" (
     )
 exit /b 0
 
-:: ## generate_multi_license_xml
-:: Synthesizes chained per-component WiX license dialogs, properties, and sequence entries via jq from licenses_manifest.json.
+REM ## generate_multi_license_xml
+REM Synthesizes chained per-component WiX license dialogs, properties, and sequence entries via jq from licenses_manifest.json.
 :generate_multi_license_xml
 set "_GML_MAN=%~1"
 set "_GML_LIC_DIR=%~2"

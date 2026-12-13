@@ -1,14 +1,14 @@
 @echo off
-:: # setup_generic.cmd
-:: ## Overview
-:: Windows setup for lua implementing the Version Manager Contract.
-::
-:: ## Usage
-:: Managed by libscript. Provides download, install, ls, ls-remote, use capabilities.
+REM # setup_generic.cmd
+REM ## Overview
+REM Windows setup for lua implementing the Version Manager Contract.
+REM
+REM ## Usage
+REM Managed by libscript. Provides download, install, ls, ls-remote, use capabilities.
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -25,8 +25,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -37,16 +37,24 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!DOWNLOAD_DIR!"=="" set "DOWNLOAD_DIR="
+if "!FORCE_REINSTALL!"=="" set "FORCE_REINSTALL="
+if "!LIBSCRIPT_GLOBAL_INSTALL_METHOD!"=="" set "LIBSCRIPT_GLOBAL_INSTALL_METHOD="
+if "!LUA_DOWNLOAD_URL!"=="" set "LUA_DOWNLOAD_URL="
+if "!LUA_RELEASES_URL!"=="" set "LUA_RELEASES_URL="
+set "_LS_TMP=%TEMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=%TMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=!LIBSCRIPT_ROOT_DIR!\tests_tmp"
 
 if "%LIBSCRIPT_HOME%"=="" set "LIBSCRIPT_HOME=%USERPROFILE%\.libscript"
 if "%LUA_INSTALL_METHOD%"=="" (
@@ -59,15 +67,15 @@ if "%LUA_INSTALL_METHOD%"=="" (
 if "%ACTION%"=="" set "ACTION=install"
 if "%LUA_VERSION%"=="" set "LUA_VERSION=latest"
 
-if "%ACTION%"=="ls" goto :action_ls
-if "%ACTION%"=="ls-remote" goto :action_ls_remote
-if "%ACTION%"=="use" goto :action_use
-if "%ACTION%"=="download" goto :action_download
-if "%ACTION%"=="install" goto :action_install
+if "%ACTION%"=="ls" (call :action_ls & exit /b !errorlevel!)
+if "%ACTION%"=="ls-remote" (call :action_ls_remote & exit /b !errorlevel!)
+if "%ACTION%"=="use" (call :action_use & exit /b !errorlevel!)
+if "%ACTION%"=="download" (call :action_download & exit /b !errorlevel!)
+if "%ACTION%"=="install" (call :action_install & exit /b !errorlevel!)
 goto :action_other
 
-:: ## action_ls
-:: Lists locally installed versions of lua.
+REM ## action_ls
+REM Lists locally installed versions of lua.
 :action_ls
 if "%LUA_INSTALL_METHOD%"=="libscript_native" (
     if exist "%LIBSCRIPT_HOME%\lua" dir /b "%LIBSCRIPT_HOME%\lua"
@@ -76,8 +84,8 @@ if "%LUA_INSTALL_METHOD%"=="libscript_native" (
 )
 exit /b 0
 
-:: ## action_ls_remote
-:: Queries available remote versions of lua.
+REM ## action_ls_remote
+REM Queries available remote versions of lua.
 :action_ls_remote
 set "RELEASES_URL=%LUA_RELEASES_URL%"
 if "!RELEASES_URL!"=="" set "RELEASES_URL=https://www.lua.org/ftp/"
@@ -85,8 +93,8 @@ echo [ls-remote] Fetching available lua versions from !RELEASES_URL!...
 call "%LIBSCRIPT_ROOT_DIR%\engine\common\pkg_mgr.cmd" :libscript_fetch_stdout "!RELEASES_URL!"
 exit /b 0
 
-:: ## action_use
-:: Activates a specific installed version of lua and updates alias junctions.
+REM ## action_use
+REM Activates a specific installed version of lua and updates alias junctions.
 :action_use
 call :resolve_version
 set "TARGET_DIR=%LIBSCRIPT_HOME%\lua\!EXACT_VERSION!"
@@ -102,14 +110,14 @@ if exist "%LIBSCRIPT_HOME%\lua\default" rmdir "%LIBSCRIPT_HOME%\lua\default" 2>n
 mklink /J "%LIBSCRIPT_HOME%\lua\default" "!TARGET_DIR!" >nul
 exit /b 0
 
-:: ## action_download
-:: Downloads the lua release artifact to the local cache directory.
+REM ## action_download
+REM Downloads the lua release artifact to the local cache directory.
 :action_download
 call :resolve_version
 set "URL=%LUA_DOWNLOAD_URL%"
 if "!URL!"=="" set "URL=https://example.com/releases/lua-{VERSION}-windows.zip"
 set "DL_DIR=%DOWNLOAD_DIR%"
-if "!DL_DIR!"=="" set "DL_DIR=%TEMP%\libscript_downloads"
+if "!DL_DIR!"=="" set "DL_DIR=!_LS_TMP!\libscript_downloads"
 set "DL_DIR=!DL_DIR!\lua"
 if not exist "!DL_DIR!" mkdir "!DL_DIR!"
 for %%F in ("!URL!") do set "ARCHIVE_NAME=%%~nxF"
@@ -117,8 +125,8 @@ echo [download] Pre-downloading lua %LUA_VERSION% from !URL! to !DL_DIR!\!ARCHIV
 call "%LIBSCRIPT_ROOT_DIR%\engine\common\pkg_mgr.cmd" :libscript_download "!URL!" "!DL_DIR!\!ARCHIVE_NAME!"
 exit /b !errorlevel!
 
-:: ## action_install
-:: Installs lua via from-source, system package manager, or libscript_native isolation.
+REM ## action_install
+REM Installs lua via from-source, system package manager, or libscript_native isolation.
 :action_install
 if /i "%LUA_INSTALL_METHOD%"=="from-source" (
     call :resolve_version
@@ -167,14 +175,14 @@ if "!URL!"=="" (
 )
 if not exist "!TARGET_DIR!\bin" mkdir "!TARGET_DIR!\bin"
 set "DL_DIR=%DOWNLOAD_DIR%"
-if "!DL_DIR!"=="" set "DL_DIR=%TEMP%\libscript_downloads"
+if "!DL_DIR!"=="" set "DL_DIR=!_LS_TMP!\libscript_downloads"
 for %%F in ("!URL!") do set "ARCHIVE_NAME=%%~nxF"
 set "CACHED_DL=!DL_DIR!\lua\!ARCHIVE_NAME!"
 if exist "!CACHED_DL!" (
     echo [install] Using cached archive !CACHED_DL!...
     set "TMP_FILE=!CACHED_DL!"
 ) else (
-    set "TMP_FILE=%TEMP%\lua-!RANDOM!.archive"
+    set "TMP_FILE=!_LS_TMP!\lua-!RANDOM!.archive"
     call "%LIBSCRIPT_ROOT_DIR%\engine\common\pkg_mgr.cmd" :libscript_download "!URL!" "!TMP_FILE!"
     if errorlevel 1 exit /b 1
 )
@@ -191,7 +199,7 @@ if /i "!URL:~-4!"==".zip" (
             if exist "%%~fD\lua.bat" set "_DO_FLAT=1"
             if "!_DO_FLAT!"=="1" (
                 move /y "%%~fD" "!TARGET_DIR!_flat" >nul
-                xcopy /E /I /Y "!TARGET_DIR!_flat\*" "!TARGET_DIR!\" >nul
+                xcopy /E /I /Y "!TARGET_DIR!_flat\*" "!TARGET_DIR!" >nul
                 if exist "!TARGET_DIR!_flat" rmdir /s /q "!TARGET_DIR!_flat" >nul 2>&1
             )
         )
@@ -219,17 +227,17 @@ call "%LIBSCRIPT_ROOT_DIR%\engine\common\versioning.cmd" :libscript_symlink_alia
 call "%LIBSCRIPT_ROOT_DIR%\engine\common\versioning.cmd" :libscript_symlink_alias "lua" "default" "!EXACT_VERSION!"
 exit /b 0
 
-:: ## resolve_version
-:: Resolves latest or lts version alias into EXACT_VERSION.
+REM ## resolve_version
+REM Resolves latest or lts version alias into EXACT_VERSION.
 :resolve_version
-if /i "%LUA_VERSION%"=="latest" goto :resolve_remote_gh_tag
-if /i "%LUA_VERSION%"=="lts" goto :resolve_remote_gh_tag
-if /i "%LUA_VERSION%"=="stable" goto :resolve_remote_gh_tag
+if /i "%LUA_VERSION%"=="latest" (call :resolve_remote_gh_tag & exit /b !errorlevel!)
+if /i "%LUA_VERSION%"=="lts" (call :resolve_remote_gh_tag & exit /b !errorlevel!)
+if /i "%LUA_VERSION%"=="stable" (call :resolve_remote_gh_tag & exit /b !errorlevel!)
 set "EXACT_VERSION=%LUA_VERSION%"
 exit /b 0
 
-:: ## resolve_remote_gh_tag
-:: Queries GitHub Releases API for the latest tag with offline fallback.
+REM ## resolve_remote_gh_tag
+REM Queries GitHub Releases API for the latest tag with offline fallback.
 :resolve_remote_gh_tag
 set "EXACT_VERSION="
 if not "" == "" (
@@ -243,8 +251,8 @@ if not "" == "" (
 if "!EXACT_VERSION!"=="" set "EXACT_VERSION=5.4.7"
 exit /b 0
 
-:: ## action_other
-:: Delegates service and lifecycle actions to setup_base.cmd.
+REM ## action_other
+REM Delegates service and lifecycle actions to setup_base.cmd.
 :action_other
-call "%LIBSCRIPT_ROOT_DIR%\engine\common\setup_base.cmd" :libscript_handle_generic_action "lua" "%ACTION%" "%LUA_VERSION%" "%LUA_INSTALL_METHOD%" "" "" "" "\"%LIBSCRIPT_HOME%\lua\%LUA_VERSION%\\bin\\lua.exe\"" "%LIBSCRIPT_HOME%\lua\%LUA_VERSION%"
+call "%LIBSCRIPT_ROOT_DIR%\engine\common\setup_base.cmd" :libscript_handle_generic_action "lua" "%ACTION%" "%LUA_VERSION%" "%LUA_INSTALL_METHOD%" "" "" "" "%LIBSCRIPT_HOME%\lua\%LUA_VERSION%\bin\lua.exe" "%LIBSCRIPT_HOME%\lua\%LUA_VERSION%"
 exit /b !errorlevel!

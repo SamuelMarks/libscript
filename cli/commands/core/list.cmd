@@ -1,18 +1,18 @@
 @echo off
-:: # list.cmd
-::
-:: ## Overview
-:: Lists available resources or packages within the libscript environment.
-:: 
-:: ## Usage
-:: Execute this script to output a list of installed or available items.
+REM # list.cmd
+REM
+REM ## Overview
+REM Lists available resources or packages within the libscript environment.
+REM
+REM ## Usage
+REM Execute this script to output a list of installed or available items.
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
-        if "%LIBSCRIPT_DEBUG%"=="1" echo [STOP] processing "!THIS_FILE!" >&2
+        echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
     )
 )
@@ -27,8 +27,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -39,16 +39,22 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+set "_LS_TMP=%TEMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=%TMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=!LIBSCRIPT_ROOT_DIR!\tests_tmp"
+if not exist "!_LS_TMP!" mkdir "!_LS_TMP!" >nul 2>&1
+set "_LST_JQF=!_LS_TMP!\ls_list_!RANDOM!_!RANDOM!.jq"
+>"!_LST_JQF!" echo def aliases: [ .properties[]? ^| select^(.version_aliases^) ^| .version_aliases[] ] ^| unique ^| join^(", "^); if .description then ^(if ^(aliases ^| length ^> 0^) then .description + " [version aliases: " + aliases + "]" else .description end^) else empty end
 
 set "_HAS_JQ=0"
 where jq >nul 2>&1
@@ -81,7 +87,7 @@ for /f "delims=" %%f in ('dir /s /b /a:-d "!LIBSCRIPT_ROOT_DIR!\cli.cmd" 2^>nul'
                 set "rel_disp=!rel_dir:\=/!"
                 set "desc="
                 if "!_HAS_JQ!"=="1" (
-                    for /f "usebackq delims=" %%D in (`jq -r "def aliases: [ .properties[]? | select(.version_aliases) | .version_aliases[] ] | unique | join(\", \"); if .description then (if (aliases | length > 0) then .description + \" [version aliases: \" + aliases + \"]\" else .description end) else empty end" "!schema_file!" 2^>nul`) do set "desc=%%D"
+                    for /f "usebackq delims=" %%D in (`jq -r -f "!_LST_JQF!" "!schema_file!" 2^>nul`) do set "desc=%%D"
                 )
                 if not "!desc!"=="" (
                     echo   !rel_disp! - !desc!
@@ -92,5 +98,6 @@ for /f "delims=" %%f in ('dir /s /b /a:-d "!LIBSCRIPT_ROOT_DIR!\cli.cmd" 2^>nul'
         )
     )
 )
+del /f /q "!_LST_JQF!" >nul 2>&1
 exit /b 0
 

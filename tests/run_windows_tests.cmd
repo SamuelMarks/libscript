@@ -1,14 +1,14 @@
 @echo off
-:: # run_windows_tests.cmd
-:: ## Overview
-:: Runs tests sequentially for libscript components on a local Windows 11 Vagrant VM (`bento/windows-11`). Results, execution logs, and statuses are written into tests_tmp/ and the Supported Components table in README.md and task completion in TODO_PLAN.md are automatically updated.
-:: ## Usage
-:: run_windows_tests.cmd [TARGETS...|all] [--stop-after N] [--skip-uninstall] [--skip-passed] [--loop] [--no-snapshot]
+REM # run_windows_tests.cmd
+REM ## Overview
+REM Runs tests sequentially for libscript components on a local Windows 11 Vagrant VM (`bento/windows-11`). Results, execution logs, and statuses are written into tests_tmp/ and the Supported Components table in README.md and task completion in TODO_PLAN.md are automatically updated.
+REM ## Usage
+REM run_windows_tests.cmd [TARGETS...|all] [--stop-after N] [--skip-uninstall] [--skip-passed] [--loop] [--no-snapshot]
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -25,8 +25,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -37,15 +37,15 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
 
 set "THIS_DIR=!SCRIPT_DIR!\"
@@ -59,20 +59,18 @@ set "TESTS_TMP_DIR=%REPO_ROOT%\tests_tmp"
 
 if not exist "%TESTS_TMP_DIR%" mkdir "%TESTS_TMP_DIR%"
 
-if "%~1"=="" goto :usage_check
-if "%~1"=="--help" goto :show_help
-if "%~1"=="-h" goto :show_help
-if "%~1"=="/?" goto :show_help
-goto :start_tests
-
-:: ## usage_check
-:: Defaults targets to all when no arguments are supplied.
-:usage_check
-set "TARGETS=all"
+if "%~1"=="--help" (call :show_help & exit /b !errorlevel!)
+if "%~1"=="-h" (call :show_help & exit /b !errorlevel!)
+if "%~1"=="/?" (call :show_help & exit /b !errorlevel!)
+if "%~1"=="" (
+    set "TARGETS=all"
+) else (
+    set "TARGETS=%*"
+)
 goto :run_tests
 
-:: ## show_help
-:: Displays command-line help and usage parameters.
+REM ## show_help
+REM Displays command-line help and usage parameters.
 :show_help
 echo Usage: run_windows_tests.cmd [TARGETS...^|all] [--stop-after N] [--skip-uninstall] [--skip-passed] [--loop] [--no-snapshot]
 echo.
@@ -80,14 +78,8 @@ echo Runs local tests sequentially on Windows 11 (bento/windows-11) Vagrant VM.
 echo Results are written to tests_tmp\ directory.
 exit /b 0
 
-:: ## start_tests
-:: Parses command-line targets into the test execution variable.
-:start_tests
-set "TARGETS=%*"
-goto :run_tests
-
-:: ## run_tests
-:: Orchestrates VM verification, repository rsync, and component testing loop.
+REM ## run_tests
+REM Orchestrates VM verification, repository rsync, and component testing loop.
 :run_tests
 echo === Ensuring Windows 11 Vagrant VM is running ===
 pushd "%VAGRANT_DIR%"
@@ -146,8 +138,8 @@ if exist "%REPO_ROOT%\tests\update_results.cmd" (
 
 exit /b 0
 
-:: ## run_single_test
-:: Runs the install, test, and idempotency cycle for a single component target.
+REM ## run_single_test
+REM Runs the install, test, and idempotency cycle for a single component target.
 :run_single_test
 set "target=%~1"
 for %%A in ("!target:/=\!") do set "short_target=%%~nxA"
@@ -165,7 +157,7 @@ if exist "!success_file!" del "!success_file!" >nul 2>&1
 if exist "!failure_file!" del "!failure_file!" >nul 2>&1
 if exist "!idempotent_file!" del "!idempotent_file!" >nul 2>&1
 
-set "test_cmd=cmd.exe /c \"call C:\libscript\libscript.cmd install !target! && call C:\libscript\libscript.cmd test !target! && call C:\libscript\libscript.cmd install !target! && call C:\libscript\libscript.cmd test !target!\""
+set "test_cmd=cmd.exe /c ""call C:\libscript\libscript.cmd install !target! && call C:\libscript\libscript.cmd test !target! && call C:\libscript\libscript.cmd install !target! && call C:\libscript\libscript.cmd test !target!"""
 
 pushd "%VAGRANT_DIR%"
 vagrant ssh -c "!test_cmd!" > "!stdout_file!" 2> "!stderr_file!"

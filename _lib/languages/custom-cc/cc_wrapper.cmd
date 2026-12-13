@@ -1,15 +1,15 @@
 @echo off
-:: # cc_wrapper.cmd
-:: ## Overview
-:: Compiler driver wrapper and telemetry shim for custom-cc on Windows. Normalizes compiler flags and logs compilation events to JSONL.
-:: ## Usage
-:: cc_wrapper.cmd [compiler_args...]
+REM # cc_wrapper.cmd
+REM ## Overview
+REM Compiler driver wrapper and telemetry shim for custom-cc on Windows. Normalizes compiler flags and logs compilation events to JSONL.
+REM ## Usage
+REM cc_wrapper.cmd [compiler_args...]
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -26,8 +26,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -38,16 +38,18 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!CUSTOM_CC_BIN!"=="" set "CUSTOM_CC_BIN="
+if "!CUSTOM_CC_REAL_BIN!"=="" set "CUSTOM_CC_REAL_BIN="
 
 if "%~1"=="--version" (
     echo custom-cc 1.0.0 ^(libscript telemetry wrapper^)
@@ -81,14 +83,14 @@ set "_rc=!errorlevel!"
 call :record_compile_event "!WRAPPER_SOURCE_FILE!" "!_rc!" "false" "1"
 exit /b !_rc!
 
-:: ## filter_compiler_args
-:: Extracts the source file path from the argument list for telemetry logging.
+REM ## filter_compiler_args
+REM Extracts the source file path from the argument list for telemetry logging.
 :filter_compiler_args
 set "WRAPPER_SOURCE_FILE=%~1"
 exit /b 0
 
-:: ## record_compile_event
-:: Appends a JSONL compilation event entry to the custom-cc log file.
+REM ## record_compile_event
+REM Appends a JSONL compilation event entry to the custom-cc log file.
 :record_compile_event
 if "%LIBSCRIPT_HOME%"=="" set "LIBSCRIPT_HOME=%USERPROFILE%\.libscript"
 if "%CUSTOM_CC_LOG_FILE%"=="" set "CUSTOM_CC_LOG_FILE=%LIBSCRIPT_HOME%\custom-cc\compile_events.jsonl"

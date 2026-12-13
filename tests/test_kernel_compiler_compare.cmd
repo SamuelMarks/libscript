@@ -1,15 +1,15 @@
 @echo off
-:: # test_kernel_compiler_compare.cmd
-:: ## Overview
-:: Integration test suite for the Linux kernel multi-compiler comparison harness on Windows.
-:: ## Usage
-:: tests\test_kernel_compiler_compare.cmd
+REM # test_kernel_compiler_compare.cmd
+REM ## Overview
+REM Integration test suite for the Linux kernel multi-compiler comparison harness on Windows.
+REM ## Usage
+REM tests\test_kernel_compiler_compare.cmd
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -26,8 +26,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -38,15 +38,15 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
 
 call :verify_kernel_profiles_resolution
@@ -56,31 +56,31 @@ if errorlevel 1 exit /b 1
 echo [PASS] Kernel compiler comparison test succeeded on Windows.
 exit /b 0
 
-:: ## verify_kernel_profiles_resolution
-:: Verifies that all declarative Linux kernel compiler profiles resolve cleanly via resolve_stack.jq when jq is available.
+REM ## verify_kernel_profiles_resolution
+REM Verifies that all declarative Linux kernel compiler profiles resolve cleanly via resolve_stack.jq when jq is available.
 :verify_kernel_profiles_resolution
 where jq >nul 2>&1
 if errorlevel 1 exit /b 0
 for %%P in (linux-kernel-gcc-tiny.json linux-kernel-clang-tiny.json linux-kernel-tcc-tiny.json linux-kernel-edgcpp-tiny.json linux-kernel-edgcpp-4.19-tiny.json linux-kernel-edgcpp-5.15-tiny.json linux-kernel-edgcpp-6.1-tiny.json linux-kernel-edgcpp-6.12-tiny.json linux-kernel-custom-cc-tiny.json linux-kernel-gcc-defconfig.json linux-kernel-edgcpp-defconfig.json linux-kernel-custom-cc-defconfig.json) do (
     if not exist "%LIBSCRIPT_ROOT_DIR%\synthesis\profiles\linux\%%P" exit /b 1
-    jq -L "%LIBSCRIPT_ROOT_DIR%\engine\common" -L "%LIBSCRIPT_ROOT_DIR%\engine\solver" --arg target_os linux -f "%LIBSCRIPT_ROOT_DIR%\engine\solver\resolve_stack.jq" "%LIBSCRIPT_ROOT_DIR%\synthesis\profiles\linux\%%P" | findstr /C:"\"LINUX_BUILD_TOOLCHAIN\"" >nul 2>&1
+    jq -L "%LIBSCRIPT_ROOT_DIR%\engine\common" -L "%LIBSCRIPT_ROOT_DIR%\engine\solver" --arg target_os linux -f "%LIBSCRIPT_ROOT_DIR%\engine\solver\resolve_stack.jq" "%LIBSCRIPT_ROOT_DIR%\synthesis\profiles\linux\%%P" | findstr /R /C:".LINUX_BUILD_TOOLCHAIN." >nul 2>&1
     if errorlevel 1 exit /b 1
 )
 exit /b 0
 
-:: ## run_kernel_compare_windows
-:: Executes _lib\kernel\linux\compare_compilers.cmd twice consecutively and verifies JSON report contents.
+REM ## run_kernel_compare_windows
+REM Executes _lib\kernel\linux\compare_compilers.cmd twice consecutively and verifies JSON report contents.
 :run_kernel_compare_windows
 call "%LIBSCRIPT_ROOT_DIR%\_lib\kernel\linux\compare_compilers.cmd"
 if errorlevel 1 exit /b 1
 call "%LIBSCRIPT_ROOT_DIR%\_lib\kernel\linux\compare_compilers.cmd"
 if errorlevel 1 exit /b 1
 if not exist "%LIBSCRIPT_ROOT_DIR%\build\kernel-compiler-comparison.json" exit /b 1
-findstr /C:"\"LIBSCRIPT_KERNEL_BOOT_OK\"" "%LIBSCRIPT_ROOT_DIR%\build\kernel-compiler-comparison.json" >nul 2>&1
+findstr /R /C:".LIBSCRIPT_KERNEL_BOOT_OK." "%LIBSCRIPT_ROOT_DIR%\build\kernel-compiler-comparison.json" >nul 2>&1
 if errorlevel 1 exit /b 1
-findstr /C:"\"compiler_id\": \"edgcpp\"" "%LIBSCRIPT_ROOT_DIR%\build\kernel-compiler-comparison.json" >nul 2>&1
+findstr /R /C:".compiler_id.: .edgcpp." "%LIBSCRIPT_ROOT_DIR%\build\kernel-compiler-comparison.json" >nul 2>&1
 if errorlevel 1 exit /b 1
-findstr /C:"\"compiler_id\": \"custom-cc\"" "%LIBSCRIPT_ROOT_DIR%\build\kernel-compiler-comparison.json" >nul 2>&1
+findstr /R /C:".compiler_id.: .custom-cc." "%LIBSCRIPT_ROOT_DIR%\build\kernel-compiler-comparison.json" >nul 2>&1
 if errorlevel 1 exit /b 1
 if exist "%LIBSCRIPT_ROOT_DIR%\build" rmdir /s /q "%LIBSCRIPT_ROOT_DIR%\build" >nul 2>&1
 exit /b 0

@@ -1,15 +1,15 @@
 @echo off
-:: # os_info.cmd
-:: ## Overview
-:: Detects and exports environment variables describing the Windows operating system and architecture.
-:: ## Usage
-:: Call this script to initialize OS, TARGET_OS, ARCH, and PKG_MGR variables on Windows.
+REM # os_info.cmd
+REM ## Overview
+REM Detects and exports environment variables describing the Windows operating system and architecture.
+REM ## Usage
+REM Call this script to initialize OS, TARGET_OS, ARCH, and PKG_MGR variables on Windows.
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         if "%LIBSCRIPT_DEBUG%"=="1" echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -26,8 +26,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -38,20 +38,31 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!LIBSCRIPT_DEBUG!"=="" set "LIBSCRIPT_DEBUG="
+if "!LIBSCRIPT_TARGET_OS!"=="" set "LIBSCRIPT_TARGET_OS="
+if "!PROCESSOR_ARCHITEW6432!"=="" set "PROCESSOR_ARCHITEW6432="
+if "!LIBSCRIPT_TARGET_ARCH!"=="" set "LIBSCRIPT_TARGET_ARCH="
+if "!LIBSCRIPT_PKG_MGR!"=="" set "LIBSCRIPT_PKG_MGR="
 goto :detect_os_info
 
-:: ## detect_os_info
-:: Detects the host operating system, distribution, and CPU architecture.
+REM ## _oi_path_contains
+REM Checks whether semicolon-delimited path %~1 already contains entry %~2.
+:_oi_path_contains
+echo ";%~1;" | findstr /I /C:";%~2;" >nul 2>&1
+exit /b %errorlevel%
+
+REM ## detect_os_info
+REM Detects the host operating system, distribution, and CPU architecture.
 :detect_os_info
 set "_ORIG_OS=%OS%"
 set "OS=Windows_NT"
@@ -72,7 +83,7 @@ if /i "%LIBSCRIPT_TARGET_OS%"=="msdos" set "IS_MSDOS=1"
 if /i "%LIBSCRIPT_TARGET_OS%"=="dos" set "IS_MSDOS=1"
 if /i "%LIBSCRIPT_TARGET_OS%"=="dos32" set "IS_MSDOS=1"
 if "!IS_MSDOS!"=="0" (
-    ver 2>nul | findstr /I "MS-DOS FreeDOS DR-DOS PC-DOS" >nul 2>&1
+    ver 2>nul | findstr /I /C:"MS-DOS" /C:"FreeDOS" /C:"DR-DOS" /C:"PC-DOS" >nul 2>&1
     if not errorlevel 1 (
         set "IS_MSDOS=1"
         set "_NATIVE_DOS=1"
@@ -143,7 +154,7 @@ set "_ROS_SYSDRIVE=%SystemDrive%"
 if "!_ROS_SYSDRIVE!"=="" set "_ROS_SYSDRIVE=C:"
 set "_ROS_BOOT_BIN=!_ROS_SYSDRIVE!\libscript\bootstrap\bin"
 if exist "!_ROS_BOOT_BIN!" (
-    echo ";!NEW_PATH!;" | findstr /I /C:";!_ROS_BOOT_BIN!;" >nul 2>&1
+    call :_oi_path_contains "!NEW_PATH!" "!_ROS_BOOT_BIN!"
     if errorlevel 1 set "NEW_PATH=!_ROS_BOOT_BIN!;!NEW_PATH!"
 )
 

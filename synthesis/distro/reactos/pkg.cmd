@@ -1,17 +1,17 @@
 @echo off
-:: # pkg.cmd
-::
-:: ## Overview
-:: Stages PowerShell-free Win32 bootstrap tools, RAPPS offline prefetched installers,
-:: silent .msi packages, and Tier 1 LibScript .cmd recipes into the ReactOS sysroot on Windows.
-::
-:: ## Usage
-:: synthesis\distro\reactos\pkg.cmd [sysroot_path] [target_arch] [rapps_csv] [msi_csv] [components_csv]
+REM # pkg.cmd
+REM
+REM ## Overview
+REM Stages PowerShell-free Win32 bootstrap tools, RAPPS offline prefetched installers,
+REM silent .msi packages, and Tier 1 LibScript .cmd recipes into the ReactOS sysroot on Windows.
+REM
+REM ## Usage
+REM synthesis\distro\reactos\pkg.cmd [sysroot_path] [target_arch] [rapps_csv] [msi_csv] [components_csv]
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -28,8 +28,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -40,21 +40,25 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!LIBSCRIPT_HOME!"=="" set "LIBSCRIPT_HOME="
+set "_LS_TMP=%TEMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=%TMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=!LIBSCRIPT_ROOT_DIR!\tests_tmp"
 
-if /I "%~1"=="--help" goto :show_help
-if /I "%~1"=="-h" goto :show_help
-if /I "%~1"=="/?" goto :show_help
-if /I "%~1"=="-?" goto :show_help
+if /I "%~1"=="--help" (call :show_help & exit /b !errorlevel!)
+if /I "%~1"=="-h" (call :show_help & exit /b !errorlevel!)
+if /I "%~1"=="/?" (call :show_help & exit /b !errorlevel!)
+if /I "%~1"=="-?" (call :show_help & exit /b !errorlevel!)
 
 if /I "%~1"=="--check-pe" (
     call :check_pe_arch "%~2" "%~3"
@@ -99,8 +103,8 @@ copy /y "!LIBSCRIPT_ROOT_DIR!\engine\common\pkg_map.tsv" "!REPO_DEST!\engine\com
 if not "%RAPPS_CSV%"=="" (
     for %%R in (%RAPPS_CSV%) do (
         set "STACK="
-        call "!LIBSCRIPT_ROOT_DIR!\_lib\package-managers\rapps\cli.cmd" prefetch %%R --arch=!TARGET_ARCH! --dest="!RAPPS_DEST!"
-        echo call "^!_SD^!\libscript\repo\engine\common\pkg_mgr.cmd" :install_via_rapps "%%R">> "!LS_STAGE!\firstboot.cmd"
+        call "!LIBSCRIPT_ROOT_DIR!\_lib\package-managers\rapps\cli.cmd" prefetch "%%R" "--arch=!TARGET_ARCH!" "--dest=!RAPPS_DEST!"
+        call :append_fb_rapps "!LS_STAGE!\firstboot.cmd" "%%R"
     )
 )
 
@@ -113,13 +117,13 @@ if not "%MSI_CSV%"=="" (
         ) else (
             echo MSI-STUB-!_MN!> "!MSI_DEST!\!_MN!"
         )
-        echo msiexec.exe /i "^!_SD^!\libscript\payloads\msi\!_MN!" /qn AGREE_ALL_LICENSES=1>> "!LS_STAGE!\firstboot.cmd"
+        call :append_fb_msi "!LS_STAGE!\firstboot.cmd" "!_MN!"
     )
 )
 
 if not "%COMP_CSV%"=="" (
     for %%C in (%COMP_CSV%) do (
-        echo call "^!_SD^!\libscript\repo\libscript.cmd" install %%C latest>> "!LS_STAGE!\firstboot.cmd"
+        call :append_fb_comp "!LS_STAGE!\firstboot.cmd" "%%C"
     )
 )
 
@@ -127,12 +131,12 @@ call :verify_pe_tree "!SYSROOT!\iso_root" "!TARGET_ARCH!"
 if errorlevel 1 exit /b 1
 
 echo staged> "!STAMP_FILE!.tmp"
-move /y "!STAMP_FILE!.tmp" "!STAMP_FILE!" >nul
+move /y "!STAMP_FILE!.tmp" "!STAMP_FILE!" >nul || exit /b 1
 echo [OK]       ReactOS default apps ^& packages staged ^(arch=!TARGET_ARCH!^).
 exit /b 0
 
-:: ## verify_pe_tree
-:: Recursively verifies all .exe and .dll binaries under a sysroot directory match the expected PE architecture.
+REM ## verify_pe_tree
+REM Recursively verifies all .exe and .dll binaries under a sysroot directory match the expected PE architecture.
 :verify_pe_tree
 set "_VT_DIR=%~1"
 set "_VT_ARCH=%~2"
@@ -149,8 +153,8 @@ for /r %%F in (*.exe *.dll) do (
 popd
 exit /b !_VT_FAIL!
 
-:: ## check_pe_arch
-:: Inspects PE COFF Machine field (0x014c vs 0x8664 vs 0xaa64) via C89 ls-pe-arch helper or file.exe / toybox without PowerShell.
+REM ## check_pe_arch
+REM Inspects PE COFF Machine field (0x014c vs 0x8664 vs 0xaa64) via C89 ls-pe-arch helper or file.exe / toybox without PowerShell.
 :check_pe_arch
 set "_PEF=%~1"
 set "_EXP=%~2"
@@ -179,27 +183,73 @@ if /I "!_NORM_EXP!"=="x64" set "_NORM_EXP=x86_64"
 if /I "!_NORM_EXP!"=="x86" set "_NORM_EXP=i686"
 if /I "!_NORM_EXP!"=="i386" set "_NORM_EXP=i686"
 if /I "!_NORM_EXP!"=="aarch64" set "_NORM_EXP=arm64"
-set "_DESC="
-for /f "delims=" %%L in ('!_FILE_CMD! "!_PEF!" 2^>nul') do set "_DESC=%%L"
-echo "!_DESC!" | findstr /I /C:"PE32" >nul 2>&1
-if errorlevel 1 exit /b 0
+set "_PE_DESC_FILE=!_LS_TMP!\ls_pe_desc_!RANDOM!_!RANDOM!.txt"
+!_FILE_CMD! "!_PEF!" > "!_PE_DESC_FILE!" 2>nul
+findstr /I /C:"PE32" "!_PE_DESC_FILE!" >nul 2>&1
+if errorlevel 1 (
+    del /f /q "!_PE_DESC_FILE!" >nul 2>&1
+    exit /b 0
+)
+set "_PE_RC=0"
 if /I "!_NORM_EXP!"=="i686" (
-    echo "!_DESC!" | findstr /I /C:"PE32 executable" | findstr /I /C:"80386" >nul 2>&1
-    exit /b !errorlevel!
+    findstr /I /C:"PE32 executable" "!_PE_DESC_FILE!" >nul 2>&1
+    if errorlevel 1 (
+        set "_PE_RC=1"
+    ) else (
+        findstr /I /C:"80386" "!_PE_DESC_FILE!" >nul 2>&1
+        set "_PE_RC=!errorlevel!"
+    )
+) else if /I "!_NORM_EXP!"=="x86_64" (
+    findstr /I /C:"PE32+ executable" "!_PE_DESC_FILE!" >nul 2>&1
+    if errorlevel 1 (
+        set "_PE_RC=1"
+    ) else (
+        findstr /I /C:"x86-64" "!_PE_DESC_FILE!" >nul 2>&1
+        set "_PE_RC=!errorlevel!"
+    )
+) else if /I "!_NORM_EXP!"=="arm64" (
+    findstr /I /C:"Aarch64" /C:"ARM64" "!_PE_DESC_FILE!" >nul 2>&1
+    set "_PE_RC=!errorlevel!"
 )
-if /I "!_NORM_EXP!"=="x86_64" (
-    echo "!_DESC!" | findstr /I /C:"PE32+ executable" | findstr /I /C:"x86-64" >nul 2>&1
-    exit /b !errorlevel!
-)
-if /I "!_NORM_EXP!"=="arm64" (
-    echo "!_DESC!" | findstr /I "Aarch64 ARM64" >nul 2>&1
-    exit /b !errorlevel!
-)
-exit /b 0
+del /f /q "!_PE_DESC_FILE!" >nul 2>&1
+exit /b !_PE_RC!
 
-:: ## show_help
-:: Displays command-line usage instructions for ReactOS package staging.
+REM ## show_help
+REM Displays command-line usage instructions for ReactOS package staging.
 :show_help
 echo Usage: %~nx0 [sysroot_path] [target_arch] [rapps_csv] [msi_csv] [components_csv]
 echo        %~nx0 --check-pe ^<pe_file^> [i686^|x86_64^|arm64]
+exit /b 0
+
+REM ## append_fb_rapps
+REM Appends a RAPPS package install line to firstboot.cmd without expanding guest !_SD!.
+:append_fb_rapps
+set "_AFB_OUT=%~1"
+set "_AFB_ARG=%~2"
+setlocal DisableDelayedExpansion
+set "_B=!"
+echo call "%_B%_SD%_B%\libscript\repo\engine\common\pkg_mgr.cmd" :install_via_rapps "%_AFB_ARG%">> "%_AFB_OUT%"
+endlocal
+exit /b 0
+
+REM ## append_fb_msi
+REM Appends a silent msiexec install line to firstboot.cmd without expanding guest !_SD!.
+:append_fb_msi
+set "_AFB_OUT=%~1"
+set "_AFB_ARG=%~2"
+setlocal DisableDelayedExpansion
+set "_B=!"
+echo msiexec.exe /i "%_B%_SD%_B%\libscript\payloads\msi\%_AFB_ARG%" /qn AGREE_ALL_LICENSES=1>> "%_AFB_OUT%"
+endlocal
+exit /b 0
+
+REM ## append_fb_comp
+REM Appends a LibScript component install line to firstboot.cmd without expanding guest !_SD!.
+:append_fb_comp
+set "_AFB_OUT=%~1"
+set "_AFB_ARG=%~2"
+setlocal DisableDelayedExpansion
+set "_B=!"
+echo call "%_B%_SD%_B%\libscript\repo\libscript.cmd" install %_AFB_ARG% latest>> "%_AFB_OUT%"
+endlocal
 exit /b 0

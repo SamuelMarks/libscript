@@ -1,15 +1,15 @@
 @echo off
-:: # generate_html_docs.cmd
-:: ## Overview
-:: Generates HTML documentation from markdown sources.
-:: ## Usage
-:: Execute this script to build the static HTML documentation site. Windows batch equivalent
+REM # generate_html_docs.cmd
+REM ## Overview
+REM Generates HTML documentation from markdown sources.
+REM ## Usage
+REM Execute this script to build the static HTML documentation site. Windows batch equivalent
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -26,8 +26,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -38,25 +38,25 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
 
-if /I "%~1"=="--help" goto :show_help
-if /I "%~1"=="-h" goto :show_help
-if /I "%~1"=="/?" goto :show_help
-if /I "%~1"=="-?" goto :show_help
+if /I "%~1"=="--help" (call :show_help & exit /b !errorlevel!)
+if /I "%~1"=="-h" (call :show_help & exit /b !errorlevel!)
+if /I "%~1"=="/?" (call :show_help & exit /b !errorlevel!)
+if /I "%~1"=="-?" (call :show_help & exit /b !errorlevel!)
 goto :main
 
-:: ## show_help
-:: Displays command-line usage instructions for generating HTML documentation.
+REM ## show_help
+REM Displays command-line usage instructions for generating HTML documentation.
 :show_help
 echo Usage: %~nx0
 echo Generates HTML documentation from markdown sources.
@@ -65,10 +65,12 @@ echo Options:
 echo   --help, -h, /?, -?  Show this help message.
 exit /b 0
 
-:: ## main
-:: Dispatches HTML documentation generation via zero-PowerShell dash/sh or PowerShell fallback.
+REM ## main
+REM Dispatches HTML documentation generation via zero-PowerShell dash/sh or PowerShell fallback.
 :main
+REM wincheck disable=CMD2013
 set "REPO_ROOT=!LIBSCRIPT_ROOT_DIR!"
+REM wincheck disable=CMD2013
 set "LIBSCRIPT_EXTENDED_SCHEMAS=workloads/constellations/constellation.schema.json engine/schemas/consensus-state.schema.json workloads/schemas/payload.schema.json traits/trait.schema.json engine/schemas/manifest.schema.json"
 
 if exist "!LIBSCRIPT_ROOT_DIR!\_lib\utilities\dash\env.cmd" (
@@ -79,7 +81,8 @@ if exist "!LIBSCRIPT_ROOT_DIR!\_lib\utilities\dash\env.cmd" (
 )
 where dash >nul 2>&1
 if "%ERRORLEVEL%" EQU "0" (
-    set "LIBSCRIPT_ROOT_DIR=!LIBSCRIPT_ROOT_DIR:\=/!"
+    if defined LIBSCRIPT_ROOT_DIR set "LIBSCRIPT_ROOT_DIR=!LIBSCRIPT_ROOT_DIR:\=/!"
+    REM wincheck disable=CMD2013
     set "REPO_ROOT=!LIBSCRIPT_ROOT_DIR!"
     set "_GHD_SH=!SCRIPT_DIR:\=/!/generate_html_docs.sh"
     set "STACK="
@@ -88,7 +91,8 @@ if "%ERRORLEVEL%" EQU "0" (
 )
 where sh >nul 2>&1
 if "%ERRORLEVEL%" EQU "0" (
-    set "LIBSCRIPT_ROOT_DIR=!LIBSCRIPT_ROOT_DIR:\=/!"
+    if defined LIBSCRIPT_ROOT_DIR set "LIBSCRIPT_ROOT_DIR=!LIBSCRIPT_ROOT_DIR:\=/!"
+    REM wincheck disable=CMD2013
     set "REPO_ROOT=!LIBSCRIPT_ROOT_DIR!"
     set "_GHD_SH=!SCRIPT_DIR:\=/!/generate_html_docs.sh"
     set "STACK="

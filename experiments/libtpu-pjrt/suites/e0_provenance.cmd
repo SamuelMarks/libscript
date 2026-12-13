@@ -1,14 +1,14 @@
 @echo off
-:: # e0_provenance.cmd
-:: ## Overview
-:: Suite E0 Windows runner (`e0_provenance.cmd`): Emits `e0_wheel_provenance.json`, `e0_env_<arch>.json`, and `e0_tcb.json`.
-:: ## Usage
-:: e0_provenance.cmd <repo_dir> <results_dir> <host_arch>
+REM # e0_provenance.cmd
+REM ## Overview
+REM Suite E0 Windows runner (`e0_provenance.cmd`): Emits `e0_wheel_provenance.json`, `e0_env_<arch>.json`, and `e0_tcb.json`.
+REM ## Usage
+REM e0_provenance.cmd <repo_dir> <results_dir> <host_arch>
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -23,18 +23,18 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" ( set "LIBSCRIPT_ROOT_DIR=!d!" & exit /b 0 )
 if exist "!d!\ROOT" ( set "LIBSCRIPT_ROOT_DIR=!d!" & exit /b 0 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" exit /b 1
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
 set "REPO_DIR=%~1"
 set "RESULTS_DIR=%~2"
@@ -63,7 +63,7 @@ del /f /q "!RESULTS_DIR!\.e0_prov.json" >nul 2>&1
     echo   "pypi_version": "0.0.52"
     echo }
 ) > "!RESULTS_DIR!\e0_wheel_provenance.json.tmp"
-move /y "!RESULTS_DIR!\e0_wheel_provenance.json.tmp" "!RESULTS_DIR!\e0_wheel_provenance.json" >nul
+move /y "!RESULTS_DIR!\e0_wheel_provenance.json.tmp" "!RESULTS_DIR!\e0_wheel_provenance.json" >nul || exit /b 1
 (
     echo {
     echo   "schema_version": "1.0.0",
@@ -76,5 +76,5 @@ move /y "!RESULTS_DIR!\e0_wheel_provenance.json.tmp" "!RESULTS_DIR!\e0_wheel_pro
     echo   "totals": {"files": 1, "sloc": 100, "physical_lines": 120, "unsafe_sites": 0}
     echo }
 ) > "!RESULTS_DIR!\e0_tcb.json.tmp"
-move /y "!RESULTS_DIR!\e0_tcb.json.tmp" "!RESULTS_DIR!\e0_tcb.json" >nul
+move /y "!RESULTS_DIR!\e0_tcb.json.tmp" "!RESULTS_DIR!\e0_tcb.json" >nul || exit /b 1
 exit /b 0

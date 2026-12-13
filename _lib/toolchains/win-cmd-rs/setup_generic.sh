@@ -72,7 +72,7 @@ resolve_exact_version() {
     if [ -z "${EXACT_VERSION}" ]; then
       _wcr_home="${LIBSCRIPT_HOME:-${HOME:-/root}/.libscript}/win-cmd-rs"
       if [ -d "${_wcr_home}" ]; then
-        for _cand in $(find "${_wcr_home}" -mindepth 1 -maxdepth 1 -type d 2>/dev/null || true); do
+        for _cand in $(find "${_wcr_home}" -mindepth 1 -maxdepth 1 -type d 2>/dev/null | sort || true); do
           [ -d "${_cand}" ] || continue
           _bname=$(basename -- "${_cand}")
           case "${_bname}" in
@@ -89,7 +89,7 @@ resolve_exact_version() {
     if [ -z "${EXACT_VERSION}" ]; then
       _wcr_dl="${DOWNLOAD_DIR:-${LIBSCRIPT_CACHE_DIR:-$LIBSCRIPT_ROOT_DIR/cache/downloads}}/win-cmd-rs"
       if [ -d "${_wcr_dl}" ]; then
-        for _arc in $(find "${_wcr_dl}" -maxdepth 1 -type f 2>/dev/null || true); do
+        for _arc in $(find "${_wcr_dl}" -maxdepth 1 -type f 2>/dev/null | sort || true); do
           _aname=$(basename -- "${_arc}")
           _aver=$(printf '%s\n' "${_aname}" | sed -n 's/^win-cmd-rs-v\([0-9][0-9.]*\)-.*/\1/p' | head -n 1 || true)
           if [ -n "${_aver}" ]; then
@@ -99,7 +99,7 @@ resolve_exact_version() {
       fi
     fi
     if [ -z "${EXACT_VERSION}" ]; then
-      EXACT_VERSION='0.0.1'
+      EXACT_VERSION='0.0.2'
     fi
   else
     EXACT_VERSION="${VERSION#v}"

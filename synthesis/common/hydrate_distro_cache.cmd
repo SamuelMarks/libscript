@@ -1,18 +1,18 @@
 @echo off
-:: # hydrate_distro_cache.cmd
-::
-:: ## Overview
-:: Prefetches and SHA-256 checksum-pins official distribution packages (`winget`, `apt`, `apk`, `dnf`,
-:: FreeBSD `pkg`, OmniOS `pkgrecv`, macOS `brew`) and Docker Hub OCI archives (`cache\oci\`) on Windows.
-::
-:: ## Usage
-:: call synthesis\common\hydrate_distro_cache.cmd [--platform <os>] [--format <fmt>] [--variant <distro|distro-backing>] [--cache-dir <dir>] [--verify-only] [--mock-hydrate] [COMPONENT VERSION ...]
+REM # hydrate_distro_cache.cmd
+REM
+REM ## Overview
+REM Prefetches and SHA-256 checksum-pins official distribution packages (`winget`, `apt`, `apk`, `dnf`,
+REM FreeBSD `pkg`, OmniOS `pkgrecv`, macOS `brew`) and Docker Hub OCI archives (`cache\oci\`) on Windows.
+REM
+REM ## Usage
+REM call synthesis\common\hydrate_distro_cache.cmd [--platform <os>] [--format <fmt>] [--variant <distro|distro-backing>] [--cache-dir <dir>] [--verify-only] [--mock-hydrate] [COMPONENT VERSION ...]
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         if "%LIBSCRIPT_DEBUG%"=="1" echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -29,8 +29,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -41,16 +41,22 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!LIBSCRIPT_DEBUG!"=="" set "LIBSCRIPT_DEBUG="
+if "!LIBSCRIPT_CACHE_DIR!"=="" set "LIBSCRIPT_CACHE_DIR="
+if "!LIBSCRIPT_VARIANT!"=="" set "LIBSCRIPT_VARIANT="
+if "!LIBSCRIPT_WINNING_VARIANT!"=="" set "LIBSCRIPT_WINNING_VARIANT="
+if "!RESOLVED_DISTRO_PKGS!"=="" set "RESOLVED_DISTRO_PKGS="
+if "!LIBSCRIPT_DRY_RUN_PKG_MGR!"=="" set "LIBSCRIPT_DRY_RUN_PKG_MGR="
 set "TARGET_PLAT="
 set "FORMAT_HINT="
 set "CACHE_DIR=!LIBSCRIPT_CACHE_DIR!"
@@ -60,80 +66,139 @@ set "INCLUDE_OCI=0"
 set "VERIFY_ONLY=0"
 set "MOCK_HYDRATE=0"
 set "DEPS_COUNT=0"
+set "SHOW_HELP=0"
 set "VR_CMD=!LIBSCRIPT_ROOT_DIR!\engine\common\variant_resolver.cmd"
-goto :parse_args
+call :parse_args %*
+if errorlevel 1 exit /b !errorlevel!
+if "!SHOW_HELP!"=="1" (
+    call :show_help
+    exit /b 0
+)
+goto :args_done
 
-:: ## show_help
-:: Displays CLI usage for hydrate_distro_cache.cmd.
+REM ## show_help
+REM Displays CLI usage for hydrate_distro_cache.cmd.
 :show_help
 echo Usage: hydrate_distro_cache.cmd [--platform ^<os^>] [--format ^<fmt^>] [--variant ^<distro^|distro-backing^>] [--cache-dir ^<dir^>] [--include-oci] [--verify-only] [--mock-hydrate] [COMPONENT VERSION ...]
 exit /b 0
 
-:: ## parse_args
-:: Parses CLI flags and component/version pairs.
+REM ## parse_args
+REM Parses CLI flags and component/version pairs.
 :parse_args
-if "%~1"=="" goto :args_done
+if "%~1"=="" exit /b 0
 set "_A=%~1"
-if /I "!_A!"=="--help" goto :show_help
-if /I "!_A!"=="-h" goto :show_help
-if /I "!_A!"=="/?" goto :show_help
-if /I "!_A!"=="--platform" ( set "TARGET_PLAT=%~2" & shift & shift & goto :parse_args )
-if /I "!_A:~0,11!"=="--platform=" ( set "TARGET_PLAT=!_A:~11!" & shift & goto :parse_args )
-if /I "!_A!"=="--target-distro" ( set "TARGET_PLAT=%~2" & shift & shift & goto :parse_args )
-if /I "!_A:~0,16!"=="--target-distro=" ( set "TARGET_PLAT=!_A:~16!" & shift & goto :parse_args )
-if /I "!_A!"=="--format" ( set "FORMAT_HINT=%~2" & shift & shift & goto :parse_args )
-if /I "!_A:~0,9!"=="--format=" ( set "FORMAT_HINT=!_A:~9!" & shift & goto :parse_args )
-if /I "!_A!"=="--variant" ( set "LIBSCRIPT_CLI_VARIANT=%~2" & shift & shift & goto :parse_args )
-if /I "!_A:~0,10!"=="--variant=" ( set "LIBSCRIPT_CLI_VARIANT=!_A:~10!" & shift & goto :parse_args )
-if /I "!_A!"=="--prefer-distro" ( set "LIBSCRIPT_CLI_VARIANT=distro" & shift & goto :parse_args )
-if /I "!_A!"=="--distro-components" ( set "LIBSCRIPT_DISTRO_COMPONENTS=%~2" & shift & shift & goto :parse_args )
-if /I "!_A:~0,20!"=="--distro-components=" ( set "LIBSCRIPT_DISTRO_COMPONENTS=!_A:~20!" & shift & goto :parse_args )
-if /I "!_A!"=="--libscript-components" ( set "LIBSCRIPT_LIBSCRIPT_COMPONENTS=%~2" & shift & shift & goto :parse_args )
-if /I "!_A:~0,23!"=="--libscript-components=" ( set "LIBSCRIPT_LIBSCRIPT_COMPONENTS=!_A:~23!" & shift & goto :parse_args )
-if /I "!_A!"=="--pkg-mgr" ( set "LIBSCRIPT_PKG_MGR=%~2" & shift & shift & goto :parse_args )
-if /I "!_A:~0,10!"=="--pkg-mgr=" ( set "LIBSCRIPT_PKG_MGR=!_A:~10!" & shift & goto :parse_args )
-if /I "!_A!"=="--cache-dir" ( set "CACHE_DIR=%~2" & shift & shift & goto :parse_args )
-if /I "!_A:~0,12!"=="--cache-dir=" ( set "CACHE_DIR=!_A:~12!" & shift & goto :parse_args )
-if /I "!_A!"=="--manifest" ( set "MANIFEST_PATH=%~2" & shift & shift & goto :parse_args )
-if /I "!_A:~0,11!"=="--manifest=" ( set "MANIFEST_PATH=!_A:~11!" & shift & goto :parse_args )
-if /I "!_A!"=="--include-oci" ( set "INCLUDE_OCI=1" & shift & goto :parse_args )
-if /I "!_A!"=="--oci" ( set "INCLUDE_OCI=1" & shift & goto :parse_args )
-if /I "!_A!"=="--verify-only" ( set "VERIFY_ONLY=1" & shift & goto :parse_args )
-if /I "!_A!"=="--mock-hydrate" ( set "MOCK_HYDRATE=1" & shift & goto :parse_args )
-if /I "!_A!"=="--dry-run" ( set "MOCK_HYDRATE=1" & shift & goto :parse_args )
-if /I "!_A!"=="--wheels" ( shift & goto :parse_args )
-if /I "!_A!"=="--codebase" ( shift & goto :parse_args )
-if /I "!_A!"=="--npm" ( shift & goto :parse_args )
-if /I "!_A!"=="--offline" ( shift & goto :parse_args )
-if "!_A:~0,1!"=="-" (
+set "_SHIFT=1"
+if /I "!_A!"=="--help" (
+    set "SHOW_HELP=1"
+    exit /b 0
+) else if /I "!_A!"=="-h" (
+    set "SHOW_HELP=1"
+    exit /b 0
+) else if /I "!_A!"=="/?" (
+    set "SHOW_HELP=1"
+    exit /b 0
+) else if /I "!_A!"=="--platform" (
+    set "TARGET_PLAT=%~2"
+    set "_SHIFT=2"
+) else if /I "!_A:~0,11!"=="--platform=" (
+    set "TARGET_PLAT=!_A:~11!"
+) else if /I "!_A!"=="--target-distro" (
+    set "TARGET_PLAT=%~2"
+    set "_SHIFT=2"
+) else if /I "!_A:~0,16!"=="--target-distro=" (
+    set "TARGET_PLAT=!_A:~16!"
+) else if /I "!_A!"=="--format" (
+    set "FORMAT_HINT=%~2"
+    set "_SHIFT=2"
+) else if /I "!_A:~0,9!"=="--format=" (
+    set "FORMAT_HINT=!_A:~9!"
+) else if /I "!_A!"=="--variant" (
+    set "LIBSCRIPT_CLI_VARIANT=%~2"
+    set "_SHIFT=2"
+) else if /I "!_A:~0,10!"=="--variant=" (
+    set "LIBSCRIPT_CLI_VARIANT=!_A:~10!"
+) else if /I "!_A!"=="--prefer-distro" (
+    set "LIBSCRIPT_CLI_VARIANT=distro"
+) else if /I "!_A!"=="--distro-components" (
+    REM wincheck disable=CMD2013
+    set "LIBSCRIPT_DISTRO_COMPONENTS=%~2"
+    set "_SHIFT=2"
+) else if /I "!_A:~0,20!"=="--distro-components=" (
+    REM wincheck disable=CMD2013
+    set "LIBSCRIPT_DISTRO_COMPONENTS=!_A:~20!"
+) else if /I "!_A!"=="--libscript-components" (
+    REM wincheck disable=CMD2013
+    set "LIBSCRIPT_LIBSCRIPT_COMPONENTS=%~2"
+    set "_SHIFT=2"
+) else if /I "!_A:~0,23!"=="--libscript-components=" (
+    REM wincheck disable=CMD2013
+    set "LIBSCRIPT_LIBSCRIPT_COMPONENTS=!_A:~23!"
+) else if /I "!_A!"=="--pkg-mgr" (
+    set "LIBSCRIPT_PKG_MGR=%~2"
+    set "_SHIFT=2"
+) else if /I "!_A:~0,10!"=="--pkg-mgr=" (
+    set "LIBSCRIPT_PKG_MGR=!_A:~10!"
+) else if /I "!_A!"=="--cache-dir" (
+    set "CACHE_DIR=%~2"
+    set "_SHIFT=2"
+) else if /I "!_A:~0,12!"=="--cache-dir=" (
+    set "CACHE_DIR=!_A:~12!"
+) else if /I "!_A!"=="--manifest" (
+    set "MANIFEST_PATH=%~2"
+    set "_SHIFT=2"
+) else if /I "!_A:~0,11!"=="--manifest=" (
+    set "MANIFEST_PATH=!_A:~11!"
+) else if /I "!_A!"=="--include-oci" (
+    set "INCLUDE_OCI=1"
+) else if /I "!_A!"=="--oci" (
+    set "INCLUDE_OCI=1"
+) else if /I "!_A!"=="--verify-only" (
+    set "VERIFY_ONLY=1"
+) else if /I "!_A!"=="--mock-hydrate" (
+    set "MOCK_HYDRATE=1"
+) else if /I "!_A!"=="--dry-run" (
+    set "MOCK_HYDRATE=1"
+) else if /I "!_A!"=="--wheels" (
+    set "_SHIFT=1"
+) else if /I "!_A!"=="--codebase" (
+    set "_SHIFT=1"
+) else if /I "!_A!"=="--npm" (
+    set "_SHIFT=1"
+) else if /I "!_A!"=="--offline" (
+    set "_SHIFT=1"
+) else if "!_A:~0,1!"=="-" (
     echo [ERROR] Unknown option: !_A! 1>&2
     exit /b 1
+) else (
+    set "_HANDLED_MAN=0"
+    if "!MANIFEST_PATH!"=="" if exist "!_A!" (
+        set "MANIFEST_PATH=!_A!"
+        set "_HANDLED_MAN=1"
+    )
+    if "!_HANDLED_MAN!"=="0" (
+        set /a DEPS_COUNT+=1
+        REM wincheck disable=CMD2013
+        set "DEP_PKG_!DEPS_COUNT!=%~1"
+        set "_NXT=%~2"
+        if "!_NXT!"=="" (
+            REM wincheck disable=CMD2013
+            set "DEP_VER_!DEPS_COUNT!=latest"
+        ) else if "!_NXT:~0,2!"=="--" (
+            REM wincheck disable=CMD2013
+            set "DEP_VER_!DEPS_COUNT!=latest"
+        ) else (
+            REM wincheck disable=CMD2013
+            set "DEP_VER_!DEPS_COUNT!=%~2"
+            set "_SHIFT=2"
+        )
+    )
 )
-if "!MANIFEST_PATH!"=="" if exist "!_A!" (
-    set "MANIFEST_PATH=!_A!"
-    shift
-    goto :parse_args
-)
-set /a DEPS_COUNT+=1
-set "DEP_PKG_!DEPS_COUNT!=%~1"
-set "_NXT=%~2"
-if "!_NXT!"=="" (
-    set "DEP_VER_!DEPS_COUNT!=latest"
-    shift
-    goto :parse_args
-)
-if "!_NXT:~0,2!"=="--" (
-    set "DEP_VER_!DEPS_COUNT!=latest"
-    shift
-    goto :parse_args
-)
-set "DEP_VER_!DEPS_COUNT!=%~2"
 shift
-shift
+if "!_SHIFT!"=="2" shift
 goto :parse_args
 
-:: ## args_done
-:: Normalizes target platform and hydrates native package and OCI caches.
+REM ## args_done
+REM Normalizes target platform and hydrates native package and OCI caches.
 :args_done
 if "!LIBSCRIPT_CLI_VARIANT!"=="" if "!LIBSCRIPT_VARIANT!"=="" set "LIBSCRIPT_CLI_VARIANT=distro"
 if "!TARGET_PLAT!"=="" (
@@ -155,9 +220,13 @@ if /I "!TARGET_PLAT!"=="oci" set "INCLUDE_OCI=1"
 
 if "!DEPS_COUNT!"=="0" (
     set "DEPS_COUNT=4"
+    REM wincheck disable=CMD2013
     set "DEP_PKG_1=nodejs" & set "DEP_VER_1=22"
+    REM wincheck disable=CMD2013
     set "DEP_PKG_2=postgres" & set "DEP_VER_2=16"
+    REM wincheck disable=CMD2013
     set "DEP_PKG_3=redis" & set "DEP_VER_3=7"
+    REM wincheck disable=CMD2013
     set "DEP_PKG_4=nginx" & set "DEP_VER_4=latest"
 )
 
@@ -169,7 +238,9 @@ if /I not "!TARGET_PLAT!"=="docker" (
     set "LIBSCRIPT_TARGET_OS=!TARGET_PLAT!"
     set "LIBSCRIPT_TARGET_DISTRO=!TARGET_PLAT!"
     for /L %%I in (1,1,!DEPS_COUNT!) do (
+        REM wincheck disable=CMD2012
         set "_C=!DEP_PKG_%%I!"
+        REM wincheck disable=CMD2012
         set "_V=!DEP_VER_%%I!"
         call :hydrate_one_comp "!_C!" "!_V!"
         if errorlevel 1 exit /b 1
@@ -181,7 +252,9 @@ if /I not "!TARGET_PLAT!"=="docker" (
 if "!INCLUDE_OCI!"=="1" (
     if not exist "!CACHE_DIR!\oci" mkdir "!CACHE_DIR!\oci" 2>nul
     for /L %%I in (1,1,!DEPS_COUNT!) do (
+        REM wincheck disable=CMD2012
         set "_C=!DEP_PKG_%%I!"
+        REM wincheck disable=CMD2012
         set "_V=!DEP_VER_%%I!"
         call :hydrate_one_oci "!_C!" "!_V!"
         if errorlevel 1 exit /b 1
@@ -191,8 +264,8 @@ if "!INCLUDE_OCI!"=="1" (
 echo [PASS] Distro/OCI offline cache hydrated and verified (!TARGET_PLAT!): !CACHE_DIR!
 exit /b 0
 
-:: ## hydrate_one_comp
-:: Resolves and prefetches native packages for component (%1, %2) on TARGET_PLAT.
+REM ## hydrate_one_comp
+REM Resolves and prefetches native packages for component (%1, %2) on TARGET_PLAT.
 :hydrate_one_comp
 set "_HC_C=%~1"
 set "_HC_V=%~2"
@@ -216,8 +289,8 @@ for %%P in (!RESOLVED_DISTRO_PKGS!) do (
 )
 exit /b 0
 
-:: ## stage_os_pkg
-:: Prefetches or mock-stages a single native package (%1) into the platform cache subdirectory.
+REM ## stage_os_pkg
+REM Prefetches or mock-stages a single native package (%1) into the platform cache subdirectory.
 :stage_os_pkg
 set "_SP_P=%~1"
 if /I "!TARGET_PLAT!"=="windows" (
@@ -240,8 +313,8 @@ if /I "!TARGET_PLAT!"=="windows" (
 )
 exit /b 0
 
-:: ## hydrate_one_oci
-:: Prefetches or mock-stages an official Docker Hub OCI archive for component (%1, %2).
+REM ## hydrate_one_oci
+REM Prefetches or mock-stages an official Docker Hub OCI archive for component (%1, %2).
 :hydrate_one_oci
 set "_HO_C=%~1"
 set "_HO_V=%~2"

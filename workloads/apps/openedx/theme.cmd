@@ -1,15 +1,15 @@
 @echo off
-:: # theme.cmd
-:: ## Overview
-:: Theming and branding engine for Open edX on Windows. Manages installation, compilation, site binding, listing, and removal of themes.
-:: ## Usage
-:: call theme.cmd install <name> <git_url> [--branch <branch>] call theme.cmd build <name> call theme.cmd apply <name> [--site <domain>] call theme.cmd list call theme.cmd remove <name> call theme.cmd help ## Exit Codes 0 - Success 1 - Error
+REM # theme.cmd
+REM ## Overview
+REM Theming and branding engine for Open edX on Windows. Manages installation, compilation, site binding, listing, and removal of themes.
+REM ## Usage
+REM call theme.cmd install <name> <git_url> [--branch <branch>] call theme.cmd build <name> call theme.cmd apply <name> [--site <domain>] call theme.cmd list call theme.cmd remove <name> call theme.cmd help ## Exit Codes 0 - Success 1 - Error
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -26,8 +26,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -38,16 +38,17 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!LIBSCRIPT_HOME!"=="" set "LIBSCRIPT_HOME="
 
 
 if "!OPENEDX_INSTALL_DIR!"=="" (
@@ -59,8 +60,10 @@ if "!OPENEDX_INSTALL_DIR!"=="" (
         set "OPENEDX_INSTALL_DIR=%USERPROFILE%\.libscript\openedx"
     )
 )
-if "!OPENEDX_INSTALL_DIR:~-1!"==" " set "OPENEDX_INSTALL_DIR=!OPENEDX_INSTALL_DIR:~0,-1!"
-if "!OPENEDX_INSTALL_DIR:~-1!"=="\" set "OPENEDX_INSTALL_DIR=!OPENEDX_INSTALL_DIR:~0,-1!"
+if defined OPENEDX_INSTALL_DIR (
+    if "!OPENEDX_INSTALL_DIR:~-1!"==" " set "OPENEDX_INSTALL_DIR=!OPENEDX_INSTALL_DIR:~0,-1!"
+    if defined OPENEDX_INSTALL_DIR if "!OPENEDX_INSTALL_DIR:~-1!"=="\" set "OPENEDX_INSTALL_DIR=!OPENEDX_INSTALL_DIR:~0,-1!"
+)
 
 set "THEMES_DIR=!OPENEDX_INSTALL_DIR!\themes"
 set "THEME_REGISTRY=!THEMES_DIR!\registry.json"
@@ -78,23 +81,24 @@ if not exist "%PYTHON_BIN%" (
 )
 
 set "CMD=%~1"
-if "%CMD%"=="" goto show_help
-if "%CMD%"=="help" goto show_help
-if "%CMD%"=="--help" goto show_help
-if "%CMD%"=="-h" goto show_help
+if "!CMD!"=="" (call :show_help & exit /b !errorlevel!)
+if /I "!CMD!"=="help" (call :show_help & exit /b !errorlevel!)
+if /I "!CMD!"=="--help" (call :show_help & exit /b !errorlevel!)
+if /I "!CMD!"=="-h" (call :show_help & exit /b !errorlevel!)
 
-if "%CMD%"=="install" goto do_install
-if "%CMD%"=="build" goto do_build
-if "%CMD%"=="apply" goto do_apply
-if "%CMD%"=="list" goto do_list
-if "%CMD%"=="remove" goto do_remove
-if "%CMD%"=="delete" goto do_remove
+if /I "!CMD!"=="install" (call :do_install %* & exit /b !errorlevel!)
+if /I "!CMD!"=="build" (call :do_build %* & exit /b !errorlevel!)
+if /I "!CMD!"=="apply" (call :do_apply %* & exit /b !errorlevel!)
+if /I "!CMD!"=="list" (call :do_list & exit /b !errorlevel!)
+if /I "!CMD!"=="remove" (call :do_remove %* & exit /b !errorlevel!)
+if /I "!CMD!"=="delete" (call :do_remove %* & exit /b !errorlevel!)
 
-echo [ERROR] Unknown theme command: %CMD% >&2
-goto show_help
+echo [ERROR] Unknown theme command: !CMD! >&2
+call :show_help
+exit /b !errorlevel!
 
-:: ## do_install
-:: Clones or downloads an Open edX custom theme repository.
+REM ## do_install
+REM Clones or downloads an Open edX custom theme repository.
 :do_install
 shift
 set "THEME_NAME=%~1"
@@ -137,12 +141,15 @@ if not errorlevel 1 (
 call :ensure_jq
 for %%D in ("%THEME_REGISTRY%") do if not exist "%%~dpD" mkdir "%%~dpD" >nul 2>&1
 if not exist "%THEME_REGISTRY%" echo {}> "%THEME_REGISTRY%"
-jq --arg n "%THEME_NAME%" --arg u "%GIT_URL%" --arg b "%BRANCH%" ".[$n] = {\"url\": $u, \"branch\": $b, \"installed\": true, \"active\": false}" "%THEME_REGISTRY%" > "%THEME_REGISTRY%.tmp" 2>nul && move /y "%THEME_REGISTRY%.tmp" "%THEME_REGISTRY%" >nul
+jq --arg n "%THEME_NAME%" --arg u "%GIT_URL%" --arg b "%BRANCH%" ".[$n] = {url: $u, branch: $b, installed: true, active: false}" "%THEME_REGISTRY%" > "%THEME_REGISTRY%.tmp" 2>nul
+if not errorlevel 1 (
+    move /y "%THEME_REGISTRY%.tmp" "%THEME_REGISTRY%" >nul 2>&1 || exit /b 1
+)
 echo [INFO] Theme '%THEME_NAME%' installed.
 exit /b 0
 
-:: ## do_build
-:: Compiles assets for a custom Open edX theme.
+REM ## do_build
+REM Compiles assets for a custom Open edX theme.
 :do_build
 shift
 set "THEME_NAME=%~1"
@@ -168,8 +175,8 @@ if exist "%OPENEDX_INSTALL_DIR%\manage.py" (
 echo [INFO] Theme '%THEME_NAME%' build completed.
 exit /b 0
 
-:: ## do_apply
-:: Sets an installed Open edX theme as the active theme.
+REM ## do_apply
+REM Sets an installed Open edX theme as the active theme.
 :do_apply
 shift
 set "THEME_NAME=%~1"
@@ -192,28 +199,31 @@ if not exist "%DEST_DIR%" (
 call :ensure_jq
 echo [INFO] Applying theme '%THEME_NAME%' to %DOMAIN%...
 if exist "%THEME_REGISTRY%" (
-    jq --arg n "%THEME_NAME%" "with_entries(.value.active = (.key == $n))" "%THEME_REGISTRY%" > "%THEME_REGISTRY%.tmp" 2>nul && move /y "%THEME_REGISTRY%.tmp" "%THEME_REGISTRY%" >nul
+    jq --arg n "%THEME_NAME%" "with_entries(.value.active = (.key == $n))" "%THEME_REGISTRY%" > "%THEME_REGISTRY%.tmp" 2>nul
+    if not errorlevel 1 (
+        move /y "%THEME_REGISTRY%.tmp" "%THEME_REGISTRY%" >nul 2>&1 || exit /b 1
+    )
 )
 echo [INFO] Theme '%THEME_NAME%' applied.
 exit /b 0
 
-:: ## do_list
-:: Lists all registered Open edX themes and active states.
+REM ## do_list
+REM Lists all registered Open edX themes and active states.
 :do_list
 call :ensure_jq
 echo ============================================================================
 echo THEME NAME               ACTIVE     SOURCE URL
 echo ----------------------------------------------------------------------------
 if exist "%THEME_REGISTRY%" (
-    for /f "tokens=1,2,3 delims=	" %%A in ('jq -r "to_entries[] | \"\(.key)\t\(.value.active // false)\t\(.value.url // \"local\")\"" "%THEME_REGISTRY%" 2^>nul') do (
+    for /f "tokens=1,2,3 delims=	" %%A in ('jq -r --arg loc "local" "to_entries[] | [.key, (.value.active // false | tostring), (.value.url // $loc)] | @tsv" "%THEME_REGISTRY%" 2^>nul') do (
         echo %%A                      %%B        %%C
     )
 )
 echo ============================================================================
 exit /b 0
 
-:: ## do_remove
-:: Removes an installed Open edX theme from disk and registry.
+REM ## do_remove
+REM Removes an installed Open edX theme from disk and registry.
 :do_remove
 shift
 set "THEME_NAME=%~1"
@@ -225,13 +235,16 @@ call :ensure_jq
 echo [INFO] Removing theme '%THEME_NAME%'...
 if exist "%THEMES_DIR%\%THEME_NAME%" rmdir /s /q "%THEMES_DIR%\%THEME_NAME%"
 if exist "%THEME_REGISTRY%" (
-    jq --arg n "%THEME_NAME%" "del(.[$n])" "%THEME_REGISTRY%" > "%THEME_REGISTRY%.tmp" 2>nul && move /y "%THEME_REGISTRY%.tmp" "%THEME_REGISTRY%" >nul
+    jq --arg n "%THEME_NAME%" "del(.[$n])" "%THEME_REGISTRY%" > "%THEME_REGISTRY%.tmp" 2>nul
+    if not errorlevel 1 (
+        move /y "%THEME_REGISTRY%.tmp" "%THEME_REGISTRY%" >nul 2>&1 || exit /b 1
+    )
 )
 echo [INFO] Theme '%THEME_NAME%' removed.
 exit /b 0
 
-:: ## ensure_jq
-:: Ensures jq is available on PATH via LibScript's _lib\utilities\jq component.
+REM ## ensure_jq
+REM Ensures jq is available on PATH via LibScript's _lib\utilities\jq component.
 :ensure_jq
 where jq >nul 2>&1
 if errorlevel 1 if exist "!LIBSCRIPT_ROOT_DIR!\_lib\utilities\jq\env.cmd" (
@@ -247,8 +260,8 @@ if errorlevel 1 (
 )
 exit /b 0
 
-:: ## show_help
-:: Displays theme management CLI command usage.
+REM ## show_help
+REM Displays theme management CLI command usage.
 :show_help
 echo Open edX Theming ^& Branding CLI (Windows)
 echo.

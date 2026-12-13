@@ -1,18 +1,18 @@
 @echo off
-:: # setup_generic.cmd
-::
-:: ## Overview
-:: Generic Windows setup module for ReactOS Build Environment (rosbe).
-:: Composes cmake and ninja via libscript.cmd and provisions isolated i386/amd64 toolchain directories.
-::
-:: ## Usage
-:: _lib\toolchains\rosbe\setup_generic.cmd
+REM # setup_generic.cmd
+REM
+REM ## Overview
+REM Generic Windows setup module for ReactOS Build Environment (rosbe).
+REM Composes cmake and ninja via libscript.cmd and provisions isolated i386/amd64 toolchain directories.
+REM
+REM ## Usage
+REM _lib\toolchains\rosbe\setup_generic.cmd
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -29,8 +29,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -41,16 +41,24 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!LIBSCRIPT_OFFLINE!"=="" set "LIBSCRIPT_OFFLINE="
+if "!LIBSCRIPT_ROSBE_INSTALL_DIR!"=="" set "LIBSCRIPT_ROSBE_INSTALL_DIR="
+if "!LIBSCRIPT_ROSBE_URL!"=="" set "LIBSCRIPT_ROSBE_URL="
+if "!LIBSCRIPT_ROSBE_VERSION!"=="" set "LIBSCRIPT_ROSBE_VERSION="
+if "!ROSBE_DOWNLOAD_URL!"=="" set "ROSBE_DOWNLOAD_URL="
+set "_LS_TMP=%TEMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=%TMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=!LIBSCRIPT_ROOT_DIR!\tests_tmp"
 
 if "%ACTION%"=="" set "ACTION=install"
 if "%ROSBE_VERSION%"=="" (
@@ -62,34 +70,34 @@ if "%ROSBE_VERSION%"=="" (
 )
 if "%LIBSCRIPT_HOME%"=="" set "LIBSCRIPT_HOME=%USERPROFILE%\.libscript"
 
-if /i "%ACTION%"=="ls" goto :action_generic
-if /i "%ACTION%"=="use" goto :action_generic
-if /i "%ACTION%"=="ls-remote" goto :action_ls_remote
-if /i "%ACTION%"=="download" goto :action_download
-if /i "%ACTION%"=="install" goto :action_install
+if /i "%ACTION%"=="ls" (call :action_generic & exit /b !errorlevel!)
+if /i "%ACTION%"=="use" (call :action_generic & exit /b !errorlevel!)
+if /i "%ACTION%"=="ls-remote" (call :action_ls_remote & exit /b !errorlevel!)
+if /i "%ACTION%"=="download" (call :action_download & exit /b !errorlevel!)
+if /i "%ACTION%"=="install" (call :action_install & exit /b !errorlevel!)
 goto :action_generic
 
-:: ## action_ls_remote
-:: Lists known RosBE versions.
+REM ## action_ls_remote
+REM Lists known RosBE versions.
 :action_ls_remote
 echo 2.2.0
 echo 2.2.1
 exit /b 0
 
-:: ## action_download
-:: Downloads custom RosBE archive when configured and online.
+REM ## action_download
+REM Downloads custom RosBE archive when configured and online.
 :action_download
 if "%LIBSCRIPT_OFFLINE%"=="1" exit /b 0
 set "_URL=%ROSBE_DOWNLOAD_URL%"
 if "!_URL!"=="" set "_URL=%LIBSCRIPT_ROSBE_URL%"
 if "!_URL!"=="" exit /b 0
-if "%DOWNLOAD_DIR%"=="" set "DOWNLOAD_DIR=%TEMP%\libscript_downloads"
+if "%DOWNLOAD_DIR%"=="" set "DOWNLOAD_DIR=!_LS_TMP!\libscript_downloads"
 if not exist "%DOWNLOAD_DIR%\rosbe" mkdir "%DOWNLOAD_DIR%\rosbe"
 call "%LIBSCRIPT_ROOT_DIR%\engine\common\pkg_mgr.cmd" :libscript_download "!_URL!" "%DOWNLOAD_DIR%\rosbe\RosBE-%ROSBE_VERSION%.7z" "SKIP"
 exit /b 0
 
-:: ## action_install
-:: Stages isolated RosBE directories and wrapper script idempotently.
+REM ## action_install
+REM Stages isolated RosBE directories and wrapper script idempotently.
 :action_install
 set "_VER=%ROSBE_VERSION%"
 if /i "!_VER!"=="latest" set "_VER=2.2.1"
@@ -121,8 +129,8 @@ echo installed> "!_STAMP!"
 echo [OK] Installed rosbe !_VER! to !_INST_DIR!.
 exit /b 0
 
-:: ## action_generic
-:: Delegates generic lifecycle actions to versioning.cmd.
+REM ## action_generic
+REM Delegates generic lifecycle actions to versioning.cmd.
 :action_generic
 call "%LIBSCRIPT_ROOT_DIR%\engine\common\versioning.cmd" :libscript_handle_generic_action "rosbe" "%ACTION%" "%ROSBE_VERSION%" "libscript_native"
 exit /b !errorlevel!

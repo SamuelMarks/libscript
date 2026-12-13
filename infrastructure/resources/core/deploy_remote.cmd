@@ -1,15 +1,15 @@
 @echo off
-:: # deploy_remote.cmd
-:: ## Overview
-:: Backend orchestrator for the deploy-remote command on Windows.
-:: ## Usage
-:: Internally invoked via infrastructure CLI.cmd.
+REM # deploy_remote.cmd
+REM ## Overview
+REM Backend orchestrator for the deploy-remote command on Windows.
+REM ## Usage
+REM Internally invoked via infrastructure CLI.cmd.
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -26,8 +26,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -38,16 +38,19 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+set "_LS_TMP=%TEMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=%TMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=!LIBSCRIPT_ROOT_DIR!\tests_tmp"
 
 for %%A in (%*) do (
     set "_dra=%%~A"
@@ -66,22 +69,27 @@ if "%~1"=="" (
     exit /b 1
 )
 
-set "TARGET_HOST=%~1"
-shift
-
+set "TARGET_HOST="
 set "APPS_PATHS="
 set "APPS_DOMAINS="
 set "SHARED_DB="
 if "%FORCE_REINSTALL%"=="" set "FORCE_REINSTALL=0"
 if "%FORCE_REBUILD%"=="" set "FORCE_REBUILD=0"
 if "%DRY_RUN_MODE%"=="" set "DRY_RUN_MODE=0"
-goto :parse_args
+set "_FIRST_ARG=1"
+call :parse_args %*
+if errorlevel 1 exit /b 1
+goto :parse_done
 
-:: ## parse_args
-:: Parses command-line arguments and populates configuration variables.
+REM ## parse_args
+REM Parses command-line arguments and populates configuration variables.
 :parse_args
-if "%~1"=="" goto parse_done
-if "%~1"=="--app" (
+if "%~1"=="" exit /b 0
+set "_SHIFT=1"
+if "!_FIRST_ARG!"=="1" (
+    set "_FIRST_ARG=0"
+    set "TARGET_HOST=%~1"
+) else if "%~1"=="--app" (
     if "%~2"=="" (
         echo [ERROR] --app requires an argument
         exit /b 1
@@ -90,47 +98,55 @@ if "%~1"=="--app" (
         set "APPS_PATHS=!APPS_PATHS!%%A|"
         set "APPS_DOMAINS=!APPS_DOMAINS!%%B|"
     )
-    shift
-    shift
-    goto parse_args
-)
-if "%~1"=="--shared-db" (
+    set "_SHIFT=2"
+) else if "%~1"=="--shared-db" (
     if "%~2"=="" (
         echo [ERROR] --shared-db requires an argument
         exit /b 1
     )
     set "SHARED_DB=%~2"
-    shift
-    shift
-    goto parse_args
+    set "_SHIFT=2"
+) else if /i "%~1"=="--skip-infra" (
+    set "_SHIFT=1"
+) else if /i "%~1"=="--skip-prepare" (
+    set "_SHIFT=1"
+) else if /i "%~1"=="--skip-verify" (
+    set "_SHIFT=1"
+) else if /i "%~1"=="--force-reinstall" (
+    set "FORCE_REINSTALL=1"
+) else if /i "%~1"=="--force-rebuild" (
+    set "FORCE_REBUILD=1"
+) else if /i "%~1"=="--dry-run" (
+    set "DRY_RUN_MODE=1"
+) else if /i "%~1"=="-n" (
+    set "DRY_RUN_MODE=1"
+) else (
+    echo [ERROR] Unknown argument: %~1
+    exit /b 1
 )
-if /i "%~1"=="--skip-infra" (shift & goto parse_args)
-if /i "%~1"=="--skip-prepare" (shift & goto parse_args)
-if /i "%~1"=="--skip-verify" (shift & goto parse_args)
-if /i "%~1"=="--force-reinstall" (set "FORCE_REINSTALL=1" & shift & goto parse_args)
-if /i "%~1"=="--force-rebuild" (set "FORCE_REBUILD=1" & shift & goto parse_args)
-if /i "%~1"=="--dry-run" (set "DRY_RUN_MODE=1" & shift & goto parse_args)
-if /i "%~1"=="-n" (set "DRY_RUN_MODE=1" & shift & goto parse_args)
-echo [ERROR] Unknown argument: %~1
-exit /b 1
+shift
+if "!_SHIFT!"=="2" shift
+goto :parse_args
 
-:: ## parse_done
-:: Completes command-line flag parsing and validates required parameters.
+REM ## parse_done
+REM Completes command-line flag parsing and validates required parameters.
 :parse_done
 
 call :provision_shared_db
 
-:: Iterate over apps
+REM Iterate over apps
 set "REMAINING_PATHS=!APPS_PATHS!"
 set "REMAINING_DOMAINS=!APPS_DOMAINS!"
 set "HEALTH_APPS="
-set "REPORT_COUNT=0"
-goto :loop_apps
+set "_DR_RPT_FILE=!_LS_TMP!\libscript_dr_rpt_%RANDOM%.tmp"
+if exist "!_DR_RPT_FILE!" del /f /q "!_DR_RPT_FILE!" >nul 2>&1
+call :loop_apps
+goto :done
 
-:: ## loop_apps
-:: Iterates over all application definitions in the deployment topology.
+REM ## loop_apps
+REM Iterates over all application definitions in the deployment topology.
 :loop_apps
-if "!REMAINING_PATHS!"=="" goto done
+if "!REMAINING_PATHS!"=="" exit /b 0
 
 for /f "tokens=1* delims=|" %%A in ("!REMAINING_PATHS!") do (
     set "APP_PATH=%%A"
@@ -141,12 +157,12 @@ for /f "tokens=1* delims=|" %%C in ("!REMAINING_DOMAINS!") do (
     set "REMAINING_DOMAINS=%%D"
 )
 
-:: Get App Name
+REM Get App Name
 for %%F in ("!APP_PATH!") do set "APP_NAME=%%~nxF"
 
-call :calculate_checksum "!APP_PATH!" LOCAL_SUM
+call :calculate_checksum "!APP_PATH!"
 
-:: Fetch remote sum via ssh
+REM Fetch remote sum via ssh
 set "REMOTE_SUM="
 for /f "delims=" %%R in ('ssh "!TARGET_HOST!" "cat $HOME/.libscript/deploy_state_!APP_NAME! 2>nul" 2^>nul') do (
     set "REMOTE_SUM=%%R"
@@ -159,7 +175,7 @@ if "!FORCE_REINSTALL!"=="0" (
         if "!LOCAL_SUM!"=="!REMOTE_SUM!" (
             set "_DR_MK_CMD=true"
             if exist "!APP_PATH!\libscript.json" (
-                for /f "delims=" %%F in ('jq -r "([ (.frontends | if type == \"array\" then .[] elif type == \"object\" then .[] else empty end | (.source_dir // .working_dir // .cwd // \".\")) ] | map(select(. != null and . != \"\")) | unique)[]?" "!APP_PATH!\libscript.json" 2^>nul') do (
+                for /f "delims=" %%F in ('jq -r --arg a "array" --arg o "object" --arg d "." --arg e "" "([ (.frontends | if type == $a then .[] elif type == $o then .[] else empty end | (.source_dir // .working_dir // .cwd // $d)) ] | map(select((. == null | not) and (. == $e | not))) | unique)[]?" "!APP_PATH!\libscript.json" 2^>nul') do (
                     set "_DR_FE_REL=%%F"
                     if "!_DR_FE_REL!"=="." (
                         set "_DR_FE_PFX=$HOME/apps/!APP_NAME!"
@@ -196,11 +212,11 @@ if "!_DO_SKIP_SYNC!"=="1" (
     set "NEEDS_DB=0"
     if exist "!APP_PATH!\libscript.json" (
         if not "!SHARED_DB!"=="" (
-            jq -e ".dependencies[\"!SHARED_DB!\"]" "!APP_PATH!\libscript.json" >nul 2>nul
+            jq -e --arg db "!SHARED_DB!" ".dependencies[$db]" "!APP_PATH!\libscript.json" >nul 2>nul
             if not errorlevel 1 (
                 set "NEEDS_DB=1"
             ) else (
-                findstr /C:"\"!SHARED_DB!\"" "!APP_PATH!\libscript.json" >nul 2>nul
+                findstr /C:"!SHARED_DB!" "!APP_PATH!\libscript.json" >nul 2>nul
                 if not errorlevel 1 set "NEEDS_DB=1"
             )
         )
@@ -221,33 +237,35 @@ if exist "!APP_PATH!\libscript.json" (
         set "_HC_STATE=FAIL"
     )
 )
-set /a REPORT_COUNT+=1
-set "REPORT_ROW_!REPORT_COUNT!=| !APP_NAME! | https://!APP_DOMAIN! | !_SYNC_STATE! | !_HC_STATE! |"
+>> "!_DR_RPT_FILE!" echo ^| !APP_NAME! ^| https://!APP_DOMAIN! ^| !_SYNC_STATE! ^| !_HC_STATE! ^|
 goto loop_apps
 
-:: ## done
-:: Completes loop iteration and continues post-processing.
+REM ## done
+REM Completes loop iteration and continues post-processing.
 :done
 call :print_remote_deployment_report
+if exist "!_DR_RPT_FILE!" del /f /q "!_DR_RPT_FILE!" >nul 2>&1
 echo [INFO] Deployment remote complete.
 exit /b 0
 
-:: ## print_remote_deployment_report
-:: Outputs an ASCII summary table of deployed applications, DNS domains, and healthcheck results.
+REM ## print_remote_deployment_report
+REM Outputs an ASCII summary table of deployed applications, DNS domains, and healthcheck results.
 :print_remote_deployment_report
 echo +----------------------------------------------------------------------------------------------------+
 echo ^| LIBSCRIPT REMOTE DEPLOYMENT REPORT ^(Host: !TARGET_HOST!^)
 echo +----------------------------+--------------------------------+-------------------+------------------+
 echo ^| Application                ^| DNS / Public Endpoint          ^| Sync Status       ^| Healthcheck      ^|
 echo +----------------------------+--------------------------------+-------------------+------------------+
-for /L %%I in (1,1,!REPORT_COUNT!) do (
-    echo.!REPORT_ROW_%%I!
+if exist "!_DR_RPT_FILE!" (
+    for /f "usebackq delims=" %%I in ("!_DR_RPT_FILE!") do (
+        echo.%%I
+    )
 )
 echo +----------------------------+--------------------------------+-------------------+------------------+
 exit /b 0
 
-:: ## provision_shared_db
-:: Provisions shared database clusters required by the deployment topology.
+REM ## provision_shared_db
+REM Provisions shared database clusters required by the deployment topology.
 :provision_shared_db
 if not "!SHARED_DB!"=="" (
     echo [INFO] Provisioning shared DB ^(!SHARED_DB!^) on !TARGET_HOST! ^(if missing^)...
@@ -259,15 +277,15 @@ if not "!SHARED_DB!"=="" (
 )
 exit /b 0
 
-:: ## calculate_checksum
-:: Computes a deterministic digest of an application repository including git HEAD, dirty diff, untracked files, and env files.
+REM ## calculate_checksum
+REM Computes a deterministic digest of an application repository including git HEAD, dirty diff, untracked files, and env files.
 :calculate_checksum
 set "tgt_dir=%~1"
 set "_calc_hash="
 if exist "!tgt_dir!\.git" (
     set "_dr_git=nogit"
     for /f %%H in ('git -C "!tgt_dir!" rev-parse HEAD 2^>nul') do set "_dr_git=%%H"
-    set "_dr_tmp=%TEMP%\libscript_dr_chk_!RANDOM!.txt"
+    set "_dr_tmp=!_LS_TMP!\libscript_dr_chk_!RANDOM!.txt"
     git -C "!tgt_dir!" status --porcelain > "!_dr_tmp!" 2>nul
     git -C "!tgt_dir!" diff HEAD >> "!_dr_tmp!" 2>nul
     for /f "delims=" %%u in ('git -C "!tgt_dir!" ls-files --others --exclude-standard 2^>nul') do (
@@ -308,15 +326,15 @@ if "!_calc_hash!"=="" (
     )
     set "_calc_hash=dir-size-!_dir_bytes!"
 )
-set "%~2=!_calc_hash!"
+set "LOCAL_SUM=!_calc_hash!"
 exit /b 0
 
-:: ## setup_app_db
-:: Provisions logical databases and schemas for an individual application.
+REM ## setup_app_db
+REM Provisions logical databases and schemas for an individual application.
 :setup_app_db
 set "aname=%~1"
 set "needs_db=%~2"
-ssh "!TARGET_HOST!" "cd \"$HOME/apps/!aname!\" && if [ -f libscript.json ]; then if [ -f $HOME/libscript/engine/common/env_printer.sh ]; then STACK='' SCRIPT_NAME=$HOME/libscript/engine/common/env_printer.sh . $HOME/libscript/engine/common/env_printer.sh && libscript_hydrate_manifest_env libscript.json || true; fi; REMOTE_HOME=$HOME LIBSCRIPT_HOME=$HOME/.libscript LIBSCRIPT_ROOT_DIR=$HOME/libscript $HOME/libscript/engine/hooks/databases/provision_db.sh libscript.json; fi"
+ssh "!TARGET_HOST!" "cd $HOME/'apps/!aname!' && if [ -f libscript.json ]; then if [ -f $HOME/libscript/engine/common/env_printer.sh ]; then STACK='' SCRIPT_NAME=$HOME/libscript/engine/common/env_printer.sh . $HOME/libscript/engine/common/env_printer.sh && libscript_hydrate_manifest_env libscript.json || true; fi; REMOTE_HOME=$HOME LIBSCRIPT_HOME=$HOME/.libscript LIBSCRIPT_ROOT_DIR=$HOME/libscript $HOME/libscript/engine/hooks/databases/provision_db.sh libscript.json; fi"
 if "!needs_db!"=="1" (
     if "!SHARED_DB!"=="postgres" (
         set "safe_db_name=!aname:-=_!"
@@ -327,8 +345,8 @@ if "!needs_db!"=="1" (
 )
 exit /b 0
 
-:: ## execute_lifecycle_hooks
-:: Runs pre-start and post-deploy migration and lifecycle hooks for the application.
+REM ## execute_lifecycle_hooks
+REM Runs pre-start and post-deploy migration and lifecycle hooks for the application.
 :execute_lifecycle_hooks
 set "rdir=%~1"
 set "aname=%~2"
@@ -336,11 +354,11 @@ set "_DR_FLAGS="
 if "!FORCE_REINSTALL!"=="1" set "_DR_FLAGS=!_DR_FLAGS! --force-reinstall"
 if "!FORCE_REBUILD!"=="1" set "_DR_FLAGS=!_DR_FLAGS! --force-rebuild"
 echo [INFO] Executing lifecycle hooks for !aname!...
-ssh "!TARGET_HOST!" "export PATH=\"$HOME/.local/bin:/usr/local/bin:$PATH\"; cd \"!rdir!\" && if [ -f libscript.json ]; then REMOTE_HOME=$HOME LIBSCRIPT_HOME=$HOME/.libscript LIBSCRIPT_ROOT_DIR=$HOME/libscript $HOME/libscript/libscript.sh install-deps libscript.json!_DR_FLAGS! && REMOTE_HOME=$HOME LIBSCRIPT_HOME=$HOME/.libscript LIBSCRIPT_ROOT_DIR=$HOME/libscript $HOME/libscript/libscript.sh start libscript.json; fi"
+ssh "!TARGET_HOST!" "PATH=$HOME/.local/bin:/usr/local/bin:$PATH; export PATH; cd '!rdir!' && if [ -f libscript.json ]; then REMOTE_HOME=$HOME LIBSCRIPT_HOME=$HOME/.libscript LIBSCRIPT_ROOT_DIR=$HOME/libscript $HOME/libscript/libscript.sh install-deps libscript.json!_DR_FLAGS! && REMOTE_HOME=$HOME LIBSCRIPT_HOME=$HOME/.libscript LIBSCRIPT_ROOT_DIR=$HOME/libscript $HOME/libscript/libscript.sh start libscript.json; fi"
 exit /b 0
 
-:: ## configure_routing
-:: Configures reverse-proxy virtual hosts and upstream routing for deployed applications.
+REM ## configure_routing
+REM Configures reverse-proxy virtual hosts and upstream routing for deployed applications.
 :configure_routing
 set "aname=%~1"
 set "adomain=%~2"
@@ -359,21 +377,21 @@ if not exist "!apath!\libscript.json" (
 )
 
 if "!is_static!"=="1" (
-    ssh "!TARGET_HOST!" "$HOME/libscript/_lib/networking/netctl/cli.sh --domain \"!adomain!\" --listen 80 --static / \"$HOME/!rdir!\" --emit nginx"
+    ssh "!TARGET_HOST!" "$HOME/libscript/_lib/networking/netctl/cli.sh --domain '!adomain!' --listen 80 --static / $HOME/'!rdir!' --emit nginx"
 ) else (
     set "has_ingress=0"
     if exist "!apath!\libscript.json" (
-        jq -e ".ingress != null" "!apath!\libscript.json" >nul 2>nul
+        jq -e "(.ingress == null) | not" "!apath!\libscript.json" >nul 2>nul
         if not errorlevel 1 set "has_ingress=1"
     )
     if "!has_ingress!"=="1" (
-        ssh "!TARGET_HOST!" "cd \"$HOME/!rdir!\" && $HOME/libscript/_lib/networking/netctl/cli.sh apply libscript.json --reload"
+        ssh "!TARGET_HOST!" "cd $HOME/'!rdir!' && $HOME/libscript/_lib/networking/netctl/cli.sh apply libscript.json --reload"
     ) else (
         set "remote_port=3000"
         for /f "delims=" %%P in ('jq -r ".port // empty" "!apath!\libscript.json" 2^>nul') do (
             if not "%%P"=="" if not "%%P"=="null" set "remote_port=%%P"
         )
-        ssh "!TARGET_HOST!" "$HOME/libscript/_lib/networking/netctl/cli.sh --domain \"!adomain!\" --listen 80 --proxy / \"http://127.0.0.1:!remote_port!\" --emit nginx"
+        ssh "!TARGET_HOST!" "$HOME/libscript/_lib/networking/netctl/cli.sh --domain '!adomain!' --listen 80 --proxy / 'http://127.0.0.1:!remote_port!' --emit nginx"
     )
 )
 exit /b 0

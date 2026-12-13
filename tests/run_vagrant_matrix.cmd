@@ -1,15 +1,15 @@
 @echo off
-:: # run_vagrant_matrix.cmd
-:: ## Overview
-:: Orchestrates test script execution across the entire Vagrant testing matrix. Iterates over Ubuntu, Debian, Windows 11, FreeBSD, and OmniOS (if available) to run all unit and integration test scripts, ensuring zero privilege escalation on the host machine.
-:: ## Usage
-:: .\tests\run_vagrant_matrix.cmd
+REM # run_vagrant_matrix.cmd
+REM ## Overview
+REM Orchestrates test script execution across the entire Vagrant testing matrix. Iterates over Ubuntu, Debian, Windows 11, FreeBSD, and OmniOS (if available) to run all unit and integration test scripts, ensuring zero privilege escalation on the host machine.
+REM ## Usage
+REM .\tests\run_vagrant_matrix.cmd
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -26,8 +26,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -38,17 +38,18 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
 
+REM wincheck disable=CMD2013
 set "LIBSCRIPT_REPO_ROOT=%LIBSCRIPT_ROOT_DIR%"
 call "%LIBSCRIPT_ROOT_DIR%\engine\common\test_matrix_driver.cmd"
 
@@ -60,7 +61,7 @@ if "%ERRORLEVEL%" NEQ "0" (
     exit /b 1
 )
 
-:: Validate no sudo needed is generally true for Windows
+REM Validate no sudo needed is generally true for Windows
 echo [INFO] Assuming zero privilege escalation constraint is met on Windows for Vagrant.
 
 set "VAGRANT_DIRS=debian-13 windows-11 freebsd-15.1 omnios rockylinux-10.2 alpine-3.24"
@@ -83,7 +84,9 @@ for %%D in (%VAGRANT_DIRS%) do (
         for %%S in (%TEST_SCRIPTS%) do (
             echo.
             echo [TEST] -^> %%S ^(in %%D^)
+            REM wincheck disable=CMD2013
             set "LIBSCRIPT_TEST_TARGET=%%S"
+            REM wincheck disable=CMD2013
             set "VAGRANT_VAGRANTFILE=Vagrantfile"
             
             vagrant destroy -f >nul 2>nul

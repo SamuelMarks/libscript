@@ -1,17 +1,17 @@
 @echo off
-:: # build.cmd
-::
-:: ## Overview
-:: Compiles online and offline Windows Installer (.msi) packages for Open edX using native Windows Batch and WiX candle.exe/light.exe without PowerShell.
-::
-:: ## Usage
-:: build.cmd [--out-dir <dir>] [--online-only | --offline-only]
+REM # build.cmd
+REM
+REM ## Overview
+REM Compiles online and offline Windows Installer (.msi) packages for Open edX using native Windows Batch and WiX candle.exe/light.exe without PowerShell.
+REM
+REM ## Usage
+REM build.cmd [--out-dir <dir>] [--online-only | --offline-only]
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -28,8 +28,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -40,64 +40,71 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!LIBSCRIPT_BUILD_DIR!"=="" set "LIBSCRIPT_BUILD_DIR="
+if "!LIBSCRIPT_HOME!"=="" set "LIBSCRIPT_HOME="
 
 set "OUT_DIR=!LIBSCRIPT_BUILD_DIR!"
 if "!OUT_DIR!"=="" set "OUT_DIR=!LIBSCRIPT_ROOT_DIR!\build\msi"
 set "MODE=all"
-goto :parse_args
+set "_SHOW_HELP=0"
+call :parse_args %*
+if "!_SHOW_HELP!"=="1" (
+    call :show_help
+    exit /b 0
+)
+goto :args_done
 
-:: ## parse_args
-:: Parses CLI flags for MSI compilation.
+REM ## parse_args
+REM Parses CLI flags for MSI compilation.
 :parse_args
-if "%~1"=="" goto :args_done
+if "%~1"=="" exit /b 0
 set "_BA=%~1"
-if /I "!_BA!"=="--help" goto :show_help
-if /I "!_BA!"=="-h" goto :show_help
-if /I "!_BA!"=="/?" goto :show_help
-if /I "!_BA!"=="-?" goto :show_help
-if /I "!_BA!"=="--out-dir" (
+set "_SHIFT=1"
+if /I "!_BA!"=="--help" (
+    set "_SHOW_HELP=1"
+    exit /b 0
+) else if /I "!_BA!"=="-h" (
+    set "_SHOW_HELP=1"
+    exit /b 0
+) else if /I "!_BA!"=="/?" (
+    set "_SHOW_HELP=1"
+    exit /b 0
+) else if /I "!_BA!"=="-?" (
+    set "_SHOW_HELP=1"
+    exit /b 0
+) else if /I "!_BA!"=="--out-dir" (
     set "OUT_DIR=%~2"
-    shift
-    shift
-    goto :parse_args
-)
-if /I "!_BA:~0,10!"=="--out-dir=" (
+    set "_SHIFT=2"
+) else if /I "!_BA:~0,10!"=="--out-dir=" (
     set "OUT_DIR=!_BA:~10!"
-    shift
-    goto :parse_args
-)
-if /I "%~1"=="--online-only" (
+) else if /I "!_BA!"=="--online-only" (
     set "MODE=online"
-    shift
-    goto :parse_args
-)
-if /I "%~1"=="--offline-only" (
+) else if /I "!_BA!"=="--offline-only" (
     set "MODE=offline"
-    shift
-    goto :parse_args
 )
 shift
+if "!_SHIFT!"=="2" shift
 goto :parse_args
 
-:: ## show_help
-:: Displays command-line usage instructions for the MSI build script.
+REM ## show_help
+REM Displays command-line usage instructions for the MSI build script.
 :show_help
 echo Usage: %~nx0 [--out-dir ^<dir^>] [--online-only ^| --offline-only]
 echo Compiles OpenEdX-Setup.msi and OpenEdX-Setup-Offline.msi via WiX Toolset.
 exit /b 0
 
-:: ## args_done
-:: Configures msi-rs / WiX PATH isolation and dispatches online/offline compilation.
+REM ## args_done
+REM Configures msi-rs / WiX PATH isolation and dispatches online/offline compilation.
 :args_done
 set "_LS_HOME=%LIBSCRIPT_HOME%"
 if "!_LS_HOME!"=="" set "_LS_HOME=%USERPROFILE%\.libscript"
@@ -131,8 +138,8 @@ if /I "!MODE!"=="all" (
 echo [OK] MSI compilation workflow completed in !OUT_DIR!
 exit /b 0
 
-:: ## compile_wxs_pair
-:: Compiles a main and payload WiX source pair into an MSI installer package.
+REM ## compile_wxs_pair
+REM Compiles a main and payload WiX source pair into an MSI installer package.
 :compile_wxs_pair
 set "BASE_NAME=%~1"
 set "MAIN_WXS=!SCRIPT_DIR!\!BASE_NAME!.wxs"

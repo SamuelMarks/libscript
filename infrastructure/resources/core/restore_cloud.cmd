@@ -1,15 +1,15 @@
 @echo off
-:: # restore_cloud.cmd
-:: ## Overview
-:: Restores cloud node data from a backup or imports multi-app state (`--import-state`) on Windows.
-:: ## Usage
-:: Run `restore_cloud.cmd <node_name> [options]` to reprovision or import application state.
+REM # restore_cloud.cmd
+REM ## Overview
+REM Restores cloud node data from a backup or imports multi-app state (`--import-state`) on Windows.
+REM ## Usage
+REM Run `restore_cloud.cmd <node_name> [options]` to reprovision or import application state.
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -26,8 +26,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -38,19 +38,36 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
-
-if /i "%~1"=="restore" shift
-if /i "%~1"=="import-remote" shift
+if defined TEMP (
+    set "_LS_TMP=!TEMP!"
+) else if defined TMP (
+    set "_LS_TMP=!TMP!"
+) else (
+    set "_LS_TMP=!LIBSCRIPT_ROOT_DIR!\tests_tmp"
+)
+if "!NODE_NAME!"=="" set "NODE_NAME="
+if "!CLOUD_PROVIDER!"=="" set "CLOUD_PROVIDER="
+if "!PROVIDER!"=="" set "PROVIDER="
+if "!RG_NAME!"=="" set "RG_NAME="
+if "!LOCATION!"=="" set "LOCATION="
+if "!ADMIN_USER!"=="" set "ADMIN_USER="
+if "!ONLY_TARGET!"=="" set "ONLY_TARGET="
+if "!DRY_RUN!"=="" set "DRY_RUN="
+if "!LIBSCRIPT_IMPORT_STAGE_DIR!"=="" set "LIBSCRIPT_IMPORT_STAGE_DIR="
+if "!REMOTE_TMPDIR!"=="" set "REMOTE_TMPDIR="
+if "!CERT_STORE_DIR!"=="" set "CERT_STORE_DIR="
+if "!DATA_DISK_MOUNT!"=="" set "DATA_DISK_MOUNT="
+if "!DATA_MOUNT_DIR!"=="" set "DATA_MOUNT_DIR="
 
 set "NODE=%NODE_NAME%"
 set "PROVIDER=%CLOUD_PROVIDER%"
@@ -68,58 +85,99 @@ set "SKIP_VERIFY=0"
 set "DRY_RUN_MODE=0"
 if /i "%DRY_RUN%"=="true" set "DRY_RUN_MODE=1"
 if "%DRY_RUN%"=="1" set "DRY_RUN_MODE=1"
-set "BACKUP_ID=latest"
 set "IMPORT_MODE=0"
 set "LOCAL_SRC="
 set "APP_SPECS="
-goto :parse_args
+set "_FIRST_ARG=1"
+call :parse_args %*
+goto :args_done
 
-:: ## parse_args
-:: Parses command-line arguments and populates configuration variables.
+REM ## parse_args
+REM Parses command-line arguments and populates configuration variables.
 :parse_args
-if "%~1"=="" goto :args_done
+if "%~1"=="" exit /b 0
 set "_RA=%~1"
-if /i "!_RA!"=="--from-backup" ( set "BACKUP_ID=%~2" & shift & shift & goto :parse_args )
-if /i "!_RA:~0,11!"=="--provider=" ( set "PROVIDER=!_RA:~11!" & shift & goto :parse_args )
-if /i "!_RA!"=="--provider" ( set "PROVIDER=%~2" & shift & shift & goto :parse_args )
-if /i "!_RA:~0,7!"=="--node=" ( set "NODE=!_RA:~7!" & shift & goto :parse_args )
-if /i "!_RA!"=="--node" ( set "NODE=%~2" & shift & shift & goto :parse_args )
-if /i "!_RA:~0,5!"=="--rg=" ( set "RG_CTX=!_RA:~5!" & shift & goto :parse_args )
-if /i "!_RA!"=="--rg" ( set "RG_CTX=%~2" & shift & shift & goto :parse_args )
-if /i "!_RA:~0,11!"=="--location=" ( set "LOCATION=!_RA:~11!" & shift & goto :parse_args )
-if /i "!_RA!"=="--location" ( set "LOCATION=%~2" & shift & shift & goto :parse_args )
-if /i "!_RA:~0,13!"=="--admin-user=" ( set "ADMIN_USER=!_RA:~13!" & shift & goto :parse_args )
-if /i "!_RA!"=="--admin-user" ( set "ADMIN_USER=%~2" & shift & shift & goto :parse_args )
-if /i "!_RA:~0,7!"=="--only=" ( set "ONLY_TARGET=!_RA:~7!" & shift & goto :parse_args )
-if /i "!_RA!"=="--only" ( set "ONLY_TARGET=%~2" & shift & shift & goto :parse_args )
-if /i "!_RA!"=="--skip-verify" ( set "SKIP_VERIFY=1" & shift & goto :parse_args )
-if /i "!_RA!"=="--dry-run" ( set "DRY_RUN_MODE=1" & set "DRY_RUN=true" & shift & goto :parse_args )
-if /i "!_RA!"=="-n" ( set "DRY_RUN_MODE=1" & set "DRY_RUN=true" & shift & goto :parse_args )
-if /i "!_RA:~0,6!"=="--app=" ( set "APP_SPECS=!APP_SPECS!!_RA:~6!|" & shift & goto :parse_args )
-if /i "!_RA!"=="--app" ( set "APP_SPECS=!APP_SPECS!%~2|" & shift & shift & goto :parse_args )
-if /i "!_RA:~0,15!"=="--import-state=" ( set "IMPORT_MODE=1" & set "LOCAL_SRC=!_RA:~15!" & shift & goto :parse_args )
-if /i "!_RA!"=="--import-state" (
+set "_SKIP_POS=0"
+if "!_FIRST_ARG!"=="1" (
+    if /i "!_RA!"=="restore" (
+        set "_SKIP_POS=1"
+    ) else if /i "!_RA!"=="import-remote" (
+        set "_SKIP_POS=1"
+    ) else (
+        set "_FIRST_ARG=0"
+    )
+)
+set "_SHIFT=1"
+if "!_SKIP_POS!"=="1" (
+    set "_SHIFT=1"
+) else if /i "!_RA!"=="--from-backup" (
+    set "_SHIFT=2"
+) else if /i "!_RA:~0,11!"=="--provider=" (
+    set "PROVIDER=!_RA:~11!"
+) else if /i "!_RA!"=="--provider" (
+    set "PROVIDER=%~2"
+    set "_SHIFT=2"
+) else if /i "!_RA:~0,7!"=="--node=" (
+    set "NODE=!_RA:~7!"
+) else if /i "!_RA!"=="--node" (
+    set "NODE=%~2"
+    set "_SHIFT=2"
+) else if /i "!_RA:~0,5!"=="--rg=" (
+    set "RG_CTX=!_RA:~5!"
+) else if /i "!_RA!"=="--rg" (
+    set "RG_CTX=%~2"
+    set "_SHIFT=2"
+) else if /i "!_RA:~0,11!"=="--location=" (
+    set "LOCATION=!_RA:~11!"
+) else if /i "!_RA!"=="--location" (
+    set "LOCATION=%~2"
+    set "_SHIFT=2"
+) else if /i "!_RA:~0,13!"=="--admin-user=" (
+    set "ADMIN_USER=!_RA:~13!"
+) else if /i "!_RA!"=="--admin-user" (
+    set "ADMIN_USER=%~2"
+    set "_SHIFT=2"
+) else if /i "!_RA:~0,7!"=="--only=" (
+    set "ONLY_TARGET=!_RA:~7!"
+) else if /i "!_RA!"=="--only" (
+    set "ONLY_TARGET=%~2"
+    set "_SHIFT=2"
+) else if /i "!_RA!"=="--skip-verify" (
+    set "SKIP_VERIFY=1"
+) else if /i "!_RA!"=="--dry-run" (
+    set "DRY_RUN_MODE=1"
+    set "DRY_RUN=true"
+) else if /i "!_RA!"=="-n" (
+    set "DRY_RUN_MODE=1"
+    set "DRY_RUN=true"
+) else if /i "!_RA:~0,6!"=="--app=" (
+    set "APP_SPECS=!APP_SPECS!!_RA:~6!|"
+) else if /i "!_RA!"=="--app" (
+    set "APP_SPECS=!APP_SPECS!%~2|"
+    set "_SHIFT=2"
+) else if /i "!_RA:~0,15!"=="--import-state=" (
     set "IMPORT_MODE=1"
-    shift
-    if not "%~1"=="" (
-        set "_NX=%~1"
+    set "LOCAL_SRC=!_RA:~15!"
+) else if /i "!_RA!"=="--import-state" (
+    set "IMPORT_MODE=1"
+    set "_NX=%~2"
+    if defined _NX (
         if not "!_NX:~0,1!"=="-" (
-            set "LOCAL_SRC=%~1"
-            shift
+            set "LOCAL_SRC=%~2"
+            set "_SHIFT=2"
         )
     )
-    goto :parse_args
-)
-if "!NODE!"=="" (
+) else if "!NODE!"=="" (
     set "NODE=%~1"
-) else if "!IMPORT_MODE!"=="1" if "!LOCAL_SRC!"=="" (
-    set "LOCAL_SRC=%~1"
+) else if "!IMPORT_MODE!"=="1" (
+    if "!LOCAL_SRC!"=="" set "LOCAL_SRC=%~1"
 )
 shift
+if "!_SHIFT!"=="2" shift
 goto :parse_args
 
-:: ## args_done
-:: Continues execution after command-line argument parsing completes.
+REM ## args_done
+REM Continues execution after command-line argument parsing completes.
 :args_done
 if "!NODE!"=="" (
     echo Usage: restore_cloud.cmd ^<node_name^> [options]
@@ -128,23 +186,23 @@ if "!NODE!"=="" (
 
 if "!APP_SPECS!"=="" (
     if exist "libscript.json" (
-        jq -e ".applications != null and (.applications | length > 0)" "libscript.json" >nul 2>&1
+        jq -e "(.applications == null | not) and (.applications | length > 0)" "libscript.json" >nul 2>&1
         if not errorlevel 1 (
-            for /f "delims=" %%M in ('jq -r ".applications[] | \"\(.path // .name):\(.remote_dest // .name)@\(.domain // \"\")\"" "libscript.json" 2^>nul') do (
+            for /f "delims=" %%M in ('jq -r --arg c ":" --arg a "@" --arg e "" ".applications[] | ((.path // .name) + $c + (.remote_dest // .name) + $a + (.domain // $e))" "libscript.json" 2^>nul') do (
                 set "APP_SPECS=!APP_SPECS!%%M|"
             )
         )
     )
 )
 
-if "!IMPORT_MODE!"=="1" goto :run_import_state
+if "!IMPORT_MODE!"=="1" (call :run_import_state & exit /b !errorlevel!)
 
 echo [RESTORE] Starting restoration ^& reprovisioning for node: !NODE!
 echo [RESTORE] Restore complete.
 exit /b 0
 
-:: ## run_import_state
-:: Uploads LOCAL_SRC to the remote node and runs import-state for each matching app.
+REM ## run_import_state
+REM Uploads LOCAL_SRC to the remote node and runs import-state for each matching app.
 :run_import_state
 if "!LOCAL_SRC!"=="" (
     echo [ERROR] '--import-state' requires a local source directory. 1>&2
@@ -177,12 +235,14 @@ if "%CERT_STORE_DIR%"=="" (
 )
 call "!CLI!" node exec "!NODE!" "!RG_CTX!" "if [ -d '!_IMPORT_STAGE!/certs/live' ]; then sudo mkdir -p '!CERT_STORE_DIR!/live' && sudo chmod -R u+w '!CERT_STORE_DIR!/live' 2>/dev/null || true; sudo cp -a '!_IMPORT_STAGE!/certs/live/.' '!CERT_STORE_DIR!/live/' 2>/dev/null || true; fi" >nul 2>&1
 set "REM_SPECS=!APP_SPECS!"
-goto :import_next_app
+call :import_next_app
+if errorlevel 1 exit /b 1
+goto :import_finish
 
-:: ## import_next_app
-:: Iterates over APP_SPECS and imports state for each matching app.
+REM ## import_next_app
+REM Iterates over APP_SPECS and imports state for each matching app.
 :import_next_app
-if "!REM_SPECS!"=="" goto :import_finish
+if "!REM_SPECS!"=="" exit /b 0
 for /f "tokens=1* delims=|" %%A in ("!REM_SPECS!") do (
     set "_CUR_IM=%%A"
     set "REM_SPECS=%%B"
@@ -196,11 +256,13 @@ set "_MATCH=0"
 if /i "!ONLY_TARGET!"=="all" set "_MATCH=1"
 if /i "!ONLY_TARGET!"=="both" set "_MATCH=1"
 if /i "!ONLY_TARGET!"=="!_CUR_DEST!" set "_MATCH=1"
-set "_NORM_TARGET=!ONLY_TARGET:_=-!"
-set "_NORM_DEST=!_CUR_DEST:_=-!"
+set "_NORM_TARGET="
+if defined ONLY_TARGET set "_NORM_TARGET=!ONLY_TARGET:_=-!"
+set "_NORM_DEST="
+if defined _CUR_DEST set "_NORM_DEST=!_CUR_DEST:_=-!"
 if /i "!_NORM_TARGET!"=="!_NORM_DEST!" set "_MATCH=1"
 if "!_MATCH!"=="0" if exist "!_CUR_DEST!\libscript.json" (
-    jq -e --arg t "!ONLY_TARGET!" --arg tn "!_NORM_TARGET!" "([.name, .remote_dest, (.aliases // [])[]?] | map(select(. != null) | tostring)) | any(. == $t or (gsub(\"_\"; \"-\") == $tn))" "!_CUR_DEST!\libscript.json" >nul 2>&1
+    jq -e --arg t "!ONLY_TARGET!" --arg tn "!_NORM_TARGET!" --arg u "_" --arg d "-" "([.name, .remote_dest, (.aliases // [])[]?] | map(select((. == null) | not) | tostring)) | any(. == $t or (gsub($u; $d) == $tn))" "!_CUR_DEST!\libscript.json" >nul 2>&1
     if not errorlevel 1 set "_MATCH=1"
 )
 if "!_MATCH!"=="1" (
@@ -209,34 +271,41 @@ if "!_MATCH!"=="1" (
 )
 goto :import_next_app
 
-:: ## import_finish
-:: Cleans up remote staging directory, verifies post-import health if enabled, and prints report.
+REM ## import_finish
+REM Cleans up remote staging directory, verifies post-import health if enabled, and prints report.
 :import_finish
 call "!CLI!" node exec "!NODE!" "!RG_CTX!" "sudo rm -rf '!_IMPORT_STAGE!'"
-set "IMPORT_REPORT_COUNT=0"
+set "_IM_RPT_FILE=!_LS_TMP!\libscript_import_rpt_%RANDOM%.tmp"
+if exist "!_IM_RPT_FILE!" del /f /q "!_IM_RPT_FILE!" >nul 2>&1
 set "REM_SPECS=!APP_SPECS!"
 call :verify_imported_apps
-if errorlevel 1 exit /b 1
+if errorlevel 1 (
+    if exist "!_IM_RPT_FILE!" del /f /q "!_IM_RPT_FILE!" >nul 2>&1
+    exit /b 1
+)
 call :print_import_report
+if exist "!_IM_RPT_FILE!" del /f /q "!_IM_RPT_FILE!" >nul 2>&1
 echo [INFO] Import from '!LOCAL_SRC!' completed successfully.
 exit /b 0
 
-:: ## print_import_report
-:: Renders an ASCII summary table of imported applications, DNS endpoints, and healthcheck statuses.
+REM ## print_import_report
+REM Renders an ASCII summary table of imported applications, DNS endpoints, and healthcheck statuses.
 :print_import_report
 echo +----------------------------------------------------------------------------------------------------+
 echo ^| LIBSCRIPT STATE IMPORT REPORT ^(Provider: !PROVIDER! ^| Node: !NODE! ^| Source: !LOCAL_SRC!^)
 echo +----------------------------+--------------------------------+-------------------+------------------+
 echo ^| Application                ^| DNS / Public Endpoint          ^| Import Status     ^| Healthcheck      ^|
 echo +----------------------------+--------------------------------+-------------------+------------------+
-for /L %%I in (1,1,!IMPORT_REPORT_COUNT!) do (
-    echo.!IMPORT_ROW_%%I!
+if exist "!_IM_RPT_FILE!" (
+    for /f "usebackq delims=" %%I in ("!_IM_RPT_FILE!") do (
+        echo.%%I
+    )
 )
 echo +----------------------------+--------------------------------+-------------------+------------------+
 exit /b 0
 
-:: ## verify_imported_apps
-:: Runs health verification for each imported application and records report rows.
+REM ## verify_imported_apps
+REM Runs health verification for each imported application and records report rows.
 :verify_imported_apps
 if "!REM_SPECS!"=="" exit /b 0
 for /f "tokens=1* delims=|" %%A in ("!REM_SPECS!") do (
@@ -256,11 +325,13 @@ set "_MATCH=0"
 if /i "!ONLY_TARGET!"=="all" set "_MATCH=1"
 if /i "!ONLY_TARGET!"=="both" set "_MATCH=1"
 if /i "!ONLY_TARGET!"=="!_CUR_DEST!" set "_MATCH=1"
-set "_NORM_TARGET=!ONLY_TARGET:_=-!"
-set "_NORM_DEST=!_CUR_DEST:_=-!"
+set "_NORM_TARGET="
+if defined ONLY_TARGET set "_NORM_TARGET=!ONLY_TARGET:_=-!"
+set "_NORM_DEST="
+if defined _CUR_DEST set "_NORM_DEST=!_CUR_DEST:_=-!"
 if /i "!_NORM_TARGET!"=="!_NORM_DEST!" set "_MATCH=1"
 if "!_MATCH!"=="0" if exist "!_CUR_DEST!\libscript.json" (
-    jq -e --arg t "!ONLY_TARGET!" --arg tn "!_NORM_TARGET!" "([.name, .remote_dest, (.aliases // [])[]?] | map(select(. != null) | tostring)) | any(. == $t or (gsub(\"_\"; \"-\") == $tn))" "!_CUR_DEST!\libscript.json" >nul 2>&1
+    jq -e --arg t "!ONLY_TARGET!" --arg tn "!_NORM_TARGET!" --arg u "_" --arg d "-" "([.name, .remote_dest, (.aliases // [])[]?] | map(select((. == null) | not) | tostring)) | any(. == $t or (gsub($u; $d) == $tn))" "!_CUR_DEST!\libscript.json" >nul 2>&1
     if not errorlevel 1 set "_MATCH=1"
 )
 if "!_MATCH!"=="1" (
@@ -271,11 +342,9 @@ if "!_MATCH!"=="1" (
         if not "!_CUR_DOM!"=="" set "_PUB_ARG= --verify-ingress --public-url=https://!_CUR_DOM!"
         call "!CLI!" node exec "!NODE!" "!RG_CTX!" "cd ~/!_CUR_DEST! && sudo SERVICE_USER='!ADMIN_USER!' REMOTE_USER='!ADMIN_USER!' REMOTE_HOME=$HOME LIBSCRIPT_ROOT_DIR=$HOME/libscript $HOME/libscript/libscript.sh health libscript.json --remediate!_PUB_ARG!"
         if errorlevel 1 exit /b 1
-        set /a IMPORT_REPORT_COUNT+=1
-        set "IMPORT_ROW_!IMPORT_REPORT_COUNT!=| !_CUR_DEST! | !_IM_URL! | IMPORTED | PASS (200 OK) |"
+        >> "!_IM_RPT_FILE!" echo ^| !_CUR_DEST! ^| !_IM_URL! ^| IMPORTED ^| PASS ^(200 OK^) ^|
     ) else (
-        set /a IMPORT_REPORT_COUNT+=1
-        set "IMPORT_ROW_!IMPORT_REPORT_COUNT!=| !_CUR_DEST! | !_IM_URL! | IMPORTED | SKIPPED |"
+        >> "!_IM_RPT_FILE!" echo ^| !_CUR_DEST! ^| !_IM_URL! ^| IMPORTED ^| SKIPPED ^|
     )
 )
 goto :verify_imported_apps

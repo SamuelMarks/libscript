@@ -1,15 +1,15 @@
 @echo off
-:: # setup_generic.cmd
-:: ## Overview
-:: Windows setup for ollama with reuse-else-create semantics.
-::
-:: ## Usage
-:: Managed by libscript. Provides download, install, ls, ls-remote, use capabilities.
+REM # setup_generic.cmd
+REM ## Overview
+REM Windows setup for ollama with reuse-else-create semantics.
+REM
+REM ## Usage
+REM Managed by libscript. Provides download, install, ls, ls-remote, use capabilities.
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -26,8 +26,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -38,16 +38,24 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!FORCE_REINSTALL!"=="" set "FORCE_REINSTALL="
+if "!LIBSCRIPT_DEFAULT_INSTALL_METHOD!"=="" set "LIBSCRIPT_DEFAULT_INSTALL_METHOD="
+if "!LIBSCRIPT_DRY_RUN!"=="" set "LIBSCRIPT_DRY_RUN="
+if "!OLLAMA_DOWNLOAD_URL!"=="" set "OLLAMA_DOWNLOAD_URL="
+if "!OLLAMA_RELEASES_URL!"=="" set "OLLAMA_RELEASES_URL="
+set "_LS_TMP=%TEMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=%TMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=!LIBSCRIPT_ROOT_DIR!\tests_tmp"
 
 if "%ACTION%"=="" set ACTION=install
 if "%OLLAMA_VERSION%"=="" set OLLAMA_VERSION=latest
@@ -56,10 +64,10 @@ if "%LIBSCRIPT_HOME%"=="" (
     set "LIBSCRIPT_HOME=%USERPROFILE%\.libscript"
 )
 if "%DOWNLOAD_DIR%"=="" (
-    set "DOWNLOAD_DIR=%TEMP%\libscript_downloads"
+    set "DOWNLOAD_DIR=!_LS_TMP!\libscript_downloads"
 )
 
-:: Resolve install method
+REM Resolve install method
 if "%OLLAMA_INSTALL_METHOD%"=="" (
     if not "%LIBSCRIPT_DEFAULT_INSTALL_METHOD%"=="" (
         set "OLLAMA_INSTALL_METHOD=%LIBSCRIPT_DEFAULT_INSTALL_METHOD%"
@@ -68,29 +76,29 @@ if "%OLLAMA_INSTALL_METHOD%"=="" (
     )
 )
 
-if "%ACTION%"=="ls" goto :action_ls
-if "%ACTION%"=="ls-remote" goto :action_ls_remote
-if "%ACTION%"=="use" goto :action_use
-if "%ACTION%"=="download" goto :action_download
-if "%ACTION%"=="install" goto :action_install
-if "%ACTION%"=="start" goto :action_service
-if "%ACTION%"=="stop" goto :action_service
-if "%ACTION%"=="restart" goto :action_service
-if "%ACTION%"=="status" goto :action_service
-if "%ACTION%"=="health" goto :action_service
-if "%ACTION%"=="logs" goto :action_service
-if "%ACTION%"=="up" goto :action_service
-if "%ACTION%"=="down" goto :action_service
-if "%ACTION%"=="configure" goto :action_service
-if "%ACTION%"=="override-env" goto :action_service
-if "%ACTION%"=="ensure-models" goto :action_service
-if "%ACTION%"=="prune-models" goto :action_service
-if "%ACTION%"=="install-service" goto :action_install_service
-if "%ACTION%"=="uninstall-service" goto :action_uninstall_service
+if "%ACTION%"=="ls" (call :action_ls & exit /b !errorlevel!)
+if "%ACTION%"=="ls-remote" (call :action_ls_remote & exit /b !errorlevel!)
+if "%ACTION%"=="use" (call :action_use & exit /b !errorlevel!)
+if "%ACTION%"=="download" (call :action_download & exit /b !errorlevel!)
+if "%ACTION%"=="install" (call :action_install & exit /b !errorlevel!)
+if "%ACTION%"=="start" (call :action_service & exit /b !errorlevel!)
+if "%ACTION%"=="stop" (call :action_service & exit /b !errorlevel!)
+if "%ACTION%"=="restart" (call :action_service & exit /b !errorlevel!)
+if "%ACTION%"=="status" (call :action_service & exit /b !errorlevel!)
+if "%ACTION%"=="health" (call :action_service & exit /b !errorlevel!)
+if "%ACTION%"=="logs" (call :action_service & exit /b !errorlevel!)
+if "%ACTION%"=="up" (call :action_service & exit /b !errorlevel!)
+if "%ACTION%"=="down" (call :action_service & exit /b !errorlevel!)
+if "%ACTION%"=="configure" (call :action_service & exit /b !errorlevel!)
+if "%ACTION%"=="override-env" (call :action_service & exit /b !errorlevel!)
+if "%ACTION%"=="ensure-models" (call :action_service & exit /b !errorlevel!)
+if "%ACTION%"=="prune-models" (call :action_service & exit /b !errorlevel!)
+if "%ACTION%"=="install-service" (call :action_install_service & exit /b !errorlevel!)
+if "%ACTION%"=="uninstall-service" (call :action_uninstall_service & exit /b !errorlevel!)
 goto :action_install
 
-:: ## find_existing_ollama
-:: Checks LIBSCRIPT_HOME and system PATH for an existing ollama.exe binary.
+REM ## find_existing_ollama
+REM Checks LIBSCRIPT_HOME and system PATH for an existing ollama.exe binary.
 :find_existing_ollama
 if exist "%LIBSCRIPT_HOME%\ollama\%OLLAMA_VERSION%\bin\ollama.exe" exit /b 0
 if exist "%LIBSCRIPT_HOME%\ollama\default\bin\ollama.exe" exit /b 0
@@ -98,8 +106,8 @@ where ollama >nul 2>&1
 if not errorlevel 1 exit /b 0
 exit /b 1
 
-:: ## configure_cpu_amx_and_verify_gemma
-:: Exports GGML_BACKEND_AMX=0 and OLLAMA_LLM_LIBRARY=cpu_avx2 on CPU-only Windows hosts and verifies authentic gemma:2b weights.
+REM ## configure_cpu_amx_and_verify_gemma
+REM Exports GGML_BACKEND_AMX=0 and OLLAMA_LLM_LIBRARY=cpu_avx2 on CPU-only Windows hosts and verifies authentic gemma:2b weights.
 :configure_cpu_amx_and_verify_gemma
 if "%GGML_BACKEND_AMX%"=="" set "GGML_BACKEND_AMX=0"
 where nvidia-smi >nul 2>&1
@@ -125,15 +133,15 @@ if not "!_CAVG_GEMMA_ID!"=="" if not "!_CAVG_LLAMA_ID!"=="" (
 )
 exit /b 0
 
-:: ## action_ls
-:: Lists all locally installed versions of the component under LIBSCRIPT_HOME.
+REM ## action_ls
+REM Lists all locally installed versions of the component under LIBSCRIPT_HOME.
 :action_ls
 if "%OLLAMA_INSTALL_METHOD%"=="system" ( echo System package manager does not support ls directly here. & exit /b 0 )
 if exist "%LIBSCRIPT_HOME%\ollama" ( dir /b "%LIBSCRIPT_HOME%\ollama" )
 exit /b 0
 
-:: ## resolve_ollama_win_url
-:: Resolves the exact Ollama version, Windows architecture (amd64 or arm64), and default GitHub release archive URL.
+REM ## resolve_ollama_win_url
+REM Resolves the exact Ollama version, Windows architecture (amd64 or arm64), and default GitHub release archive URL.
 :resolve_ollama_win_url
 set "_ARCH=amd64"
 if /i "%PROCESSOR_ARCHITECTURE%"=="ARM64" set "_ARCH=arm64"
@@ -145,13 +153,21 @@ if "!_VER!"=="" (
     for /f "delims=" %%T in ('call "!LIBSCRIPT_ROOT_DIR!\engine\common\pkg_mgr.cmd" :libscript_resolve_github_tag "https://api.github.com/repos/ollama/ollama/releases/latest" 2^>nul') do if "!_VER!"=="" set "_VER=%%T"
 )
 if "!_VER!"=="" set "_VER=0.21.0"
-if /i "!_VER:~0,1!"=="v" set "_VER=!_VER:~1!"
+if defined _VER (
+    if /i "!_VER:~0,1!"=="v" set "_VER=!_VER:~1!"
+)
 set "_OL_WIN_URL=%OLLAMA_DOWNLOAD_URL%"
 if "!_OL_WIN_URL!"=="" set "_OL_WIN_URL=https://github.com/ollama/ollama/releases/download/v!_VER!/ollama-windows-!_ARCH!.zip"
 exit /b 0
 
-:: ## action_ls_remote
-:: Lists upstream release versions available for download.
+REM ## is_semver_tag
+REM Returns 0 if %~1 matches a vX.Y.Z semver tag.
+:is_semver_tag
+echo.%~1| findstr /R "^v[0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*$" >nul 2>&1
+exit /b !ERRORLEVEL!
+
+REM ## action_ls_remote
+REM Lists upstream release versions available for download.
 :action_ls_remote
 if "%OLLAMA_INSTALL_METHOD%"=="system" ( echo System package manager does not support ls-remote directly here. & exit /b 0 )
 if not "%OLLAMA_RELEASES_URL%"=="" (
@@ -163,7 +179,7 @@ where git >nul 2>&1
 if not errorlevel 1 (
     for /f "tokens=2" %%R in ('git ls-remote --tags --refs "https://github.com/ollama/ollama.git" 2^>nul') do (
         set "_OL_REF=%%~nxR"
-        echo.!_OL_REF! | findstr /R "^v[0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*$" >nul 2>&1
+        call :is_semver_tag "!_OL_REF!"
         if not errorlevel 1 (
             echo.!_OL_REF!
             set "_OL_LS_OK=1"
@@ -181,8 +197,8 @@ if "!_OL_LS_OK!"=="0" (
 )
 exit /b 0
 
-:: ## action_use
-:: Activates the specified component version by updating the active symlink or junction.
+REM ## action_use
+REM Activates the specified component version by updating the active symlink or junction.
 :action_use
 if "%OLLAMA_INSTALL_METHOD%"=="system" ( echo Cannot 'use' specific version with system package manager. & exit /b 0 )
 
@@ -206,8 +222,8 @@ if not "%TARGET_DIR%"=="%ALIAS_DIR%" (
 )
 exit /b 0
 
-:: ## action_download
-:: Downloads the ollama release archive into the local download cache.
+REM ## action_download
+REM Downloads the ollama release archive into the local download cache.
 :action_download
 if "%OLLAMA_INSTALL_METHOD%"=="libscript_native" (
     if not "%FORCE_REINSTALL%"=="1" (
@@ -224,8 +240,8 @@ if "%OLLAMA_INSTALL_METHOD%"=="libscript_native" (
 )
 exit /b 0
 
-:: ## action_install
-:: Installs the requested ollama version using the configured installation method.
+REM ## action_install
+REM Installs the requested ollama version using the configured installation method.
 :action_install
 if not "%FORCE_REINSTALL%"=="1" (
     call :find_existing_ollama
@@ -255,16 +271,16 @@ if not exist "%TARGET_DIR%\bin" (
     ) else (
         call :resolve_ollama_win_url
         echo Downloading ollama !_VER! from !_OL_WIN_URL!...
-        call "!LIBSCRIPT_ROOT_DIR!\engine\common\pkg_mgr.cmd" :libscript_download "!_OL_WIN_URL!" "%TEMP%\ollama.zip"
-        if not exist "%TEMP%\ollama.zip" (
+        call "!LIBSCRIPT_ROOT_DIR!\engine\common\pkg_mgr.cmd" :libscript_download "!_OL_WIN_URL!" "!_LS_TMP!\ollama.zip"
+        if not exist "!_LS_TMP!\ollama.zip" (
             echo Failed to download ollama from !_OL_WIN_URL!. 1>&2
             exit /b 1
         )
-        tar -xf "%TEMP%\ollama.zip" -C "%TARGET_DIR%"
+        tar -xf "!_LS_TMP!\ollama.zip" -C "%TARGET_DIR%"
         if exist "%TARGET_DIR%\ollama.exe" if not exist "%TARGET_DIR%\bin\ollama.exe" (
             copy /y "%TARGET_DIR%\ollama.exe" "%TARGET_DIR%\bin\ollama.exe" >nul 2>&1
         )
-        del /f /q "%TEMP%\ollama.zip" >nul 2>&1
+        del /f /q "!_LS_TMP!\ollama.zip" >nul 2>&1
     )
 ) else (
     echo ollama %OLLAMA_VERSION% is already installed.
@@ -281,8 +297,8 @@ if not "%TARGET_DIR%"=="%ALIAS_DIR%" (
 call :configure_cpu_amx_and_verify_gemma
 exit /b 0
 
-:: ## action_service
-:: Routes service daemon control actions (start, stop, restart, status, configure, ensure-models, prune-models) to service.cmd.
+REM ## action_service
+REM Routes service daemon control actions (start, stop, restart, status, configure, ensure-models, prune-models) to service.cmd.
 :action_service
 call :configure_cpu_amx_and_verify_gemma
 if exist "%SCRIPT_DIR%\service.cmd" (
@@ -290,14 +306,14 @@ if exist "%SCRIPT_DIR%\service.cmd" (
     call "%SCRIPT_DIR%\service.cmd" "%ACTION%" %*
     exit /b !errorlevel!
 )
-:: wincheck disable=CMD3005
-:: ## action_install_service
-:: Registers and configures the component as a persistent system service.
+REM wincheck disable=CMD3005
+REM ## action_install_service
+REM Registers and configures the component as a persistent system service.
 :action_install_service
 goto :action_uninstall_service
-:: ## action_uninstall_service
-:: Stops and removes the registered system service for the component.
+REM ## action_uninstall_service
+REM Stops and removes the registered system service for the component.
 :action_uninstall_service
 set "STACK="
-call "!LIBSCRIPT_ROOT_DIR!\engine\common\setup_base.cmd" :libscript_handle_generic_action "ollama" "%ACTION%" "%OLLAMA_VERSION%" "%OLLAMA_INSTALL_METHOD%" "" "" "" "\"%LIBSCRIPT_HOME%\ollama\%OLLAMA_VERSION%\\bin\\ollama.exe\"" "%LIBSCRIPT_HOME%\ollama\%OLLAMA_VERSION%"
+call "!LIBSCRIPT_ROOT_DIR!\engine\common\setup_base.cmd" :libscript_handle_generic_action "ollama" "%ACTION%" "%OLLAMA_VERSION%" "%OLLAMA_INSTALL_METHOD%" "" "" "" "%LIBSCRIPT_HOME%\ollama\%OLLAMA_VERSION%\bin\ollama.exe" "%LIBSCRIPT_HOME%\ollama\%OLLAMA_VERSION%"
 exit /b !errorlevel!

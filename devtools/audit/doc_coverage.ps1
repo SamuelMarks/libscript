@@ -214,8 +214,8 @@ foreach ($sf in ($scriptFiles | Where-Object { $_.Extension -eq ".cmd" -or $_.Ex
     $hasDoc = $false
     for ($i = 0; $i -lt $lines.Count; $i++) {
         $ln = $lines[$i]
-        if ($ln -match '^\s*::\s*##\s+') { $hasDoc = $true; continue }
-        if ($ln -match '^\s*::') { continue }
+        if ($ln -match '(?i)^\s*(::|rem)\s*##\s+') { $hasDoc = $true; continue }
+        if ($ln -match '(?i)^\s*(::|rem(\s|$))') { continue }
         if ($ln -match '^\s*:[A-Za-z0-9_.-]+' -and $ln -notmatch '^\s*:(EOF|eof)\b') {
             if (-not $hasDoc) {
                 Write-Warning "Missing Batch label docstring in $($sf.FullName):$($i + 1)"

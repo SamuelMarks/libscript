@@ -1,15 +1,15 @@
 @echo off
-:: # ice_validation.cmd
-:: ## Overview
-:: Validates 105-ICE structural integrity of an `.msi` package on Windows via `msival2.exe` + `darice.cub`, `msiexec.exe /a`, and `msi-rs smoke`.
-:: ## Usage
-:: call devtools\audit\ice_validation.cmd <msi_file> [--darice-cub=<path>]
+REM # ice_validation.cmd
+REM ## Overview
+REM Validates 105-ICE structural integrity of an `.msi` package on Windows via `msival2.exe` + `darice.cub`, `msiexec.exe /a`, and `msi-rs smoke`.
+REM ## Usage
+REM call devtools\audit\ice_validation.cmd <msi_file> [--darice-cub=<path>]
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -26,8 +26,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -38,16 +38,20 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!MSVC_DARICE_CUB_PATH!"=="" set "MSVC_DARICE_CUB_PATH="
+set "_LS_TMP=%TEMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=%TMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=!LIBSCRIPT_ROOT_DIR!\tests_tmp"
 
 set "MSI_FILE=%~1"
 if "!MSI_FILE!"=="" (
@@ -72,7 +76,7 @@ if not errorlevel 1 if not "!MSVC_DARICE_CUB_PATH!"=="" if exist "!MSVC_DARICE_C
     if errorlevel 1 exit /b 1
     echo [PASS] msival2.exe darice.cub 105-ICE oracle validation passed.
 )
-set "_EXT_DIR=%TEMP%\libscript_ice_ext_%RANDOM%"
+set "_EXT_DIR=!_LS_TMP!\libscript_ice_ext_%RANDOM%"
 msiexec.exe /a "!MSI_FILE!" /qn TARGETDIR="!_EXT_DIR!"
 set "_MSI_RC=!errorlevel!"
 if exist "!_EXT_DIR!" rmdir /s /q "!_EXT_DIR!" >nul 2>&1

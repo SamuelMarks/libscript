@@ -1,17 +1,17 @@
 @echo off
-:: # setup_generic.cmd
-::
-:: ## Overview
-:: Windows setup for win-cmd-asm (WINCMD1.COM, WINCMD.COM, 17 DOS utilities, vm8086, asm-conv).
-::
-:: ## Usage
-:: Managed by libscript. Provides download, install, ls, ls-remote, use, and uninstall capabilities.
+REM # setup_generic.cmd
+REM
+REM ## Overview
+REM Windows setup for win-cmd-asm (WINCMD1.COM, WINCMD.COM, 17 DOS utilities, vm8086, asm-conv).
+REM
+REM ## Usage
+REM Managed by libscript. Provides download, install, ls, ls-remote, use, and uninstall capabilities.
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -28,8 +28,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -40,16 +40,24 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!FORCE_REINSTALL!"=="" set "FORCE_REINSTALL="
+if "!LIBSCRIPT_DOS_STRATUM!"=="" set "LIBSCRIPT_DOS_STRATUM="
+if "!LIBSCRIPT_IMAGE_BUILD!"=="" set "LIBSCRIPT_IMAGE_BUILD="
+if "!LIBSCRIPT_TARGET_SYSROOT!"=="" set "LIBSCRIPT_TARGET_SYSROOT="
+if "!LIBSCRIPT_VERSION_DIR!"=="" set "LIBSCRIPT_VERSION_DIR="
+set "_LS_TMP=%TEMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=%TMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=!LIBSCRIPT_ROOT_DIR!\tests_tmp"
 
 if "%LIBSCRIPT_HOME%"=="" set "LIBSCRIPT_HOME=%USERPROFILE%\.libscript"
 if "%ACTION%"=="" set "ACTION=install"
@@ -73,18 +81,18 @@ if /I "%ACTION%"=="use" (
     call "%LIBSCRIPT_ROOT_DIR%\engine\common\versioning.cmd" :libscript_symlink_alias "win-cmd-asm" "default" "!EXACT_VERSION!"
     exit /b !errorlevel!
 )
-if /I "%ACTION%"=="bootstrap" goto :do_install
-if /I "%ACTION%"=="compile" goto :do_install
-if /I "%ACTION%"=="install" goto :do_install
+if /I "%ACTION%"=="bootstrap" (call :do_install & exit /b !errorlevel!)
+if /I "%ACTION%"=="compile" (call :do_install & exit /b !errorlevel!)
+if /I "%ACTION%"=="install" (call :do_install & exit /b !errorlevel!)
 if /I "%ACTION%"=="uninstall" (
     if exist "%LIBSCRIPT_HOME%\win-cmd-asm\!EXACT_VERSION!" rmdir /s /q "%LIBSCRIPT_HOME%\win-cmd-asm\!EXACT_VERSION!"
     exit /b 0
 )
-call "%LIBSCRIPT_ROOT_DIR%\engine\common\setup_base.cmd" :libscript_handle_generic_action "win-cmd-asm" "%ACTION%" "!EXACT_VERSION!" "from-source" "" "" "" "\"%LIBSCRIPT_HOME%\win-cmd-asm\!EXACT_VERSION!\bin\asm-conv.exe\"" "%LIBSCRIPT_HOME%\win-cmd-asm\!EXACT_VERSION!"
+call "%LIBSCRIPT_ROOT_DIR%\engine\common\setup_base.cmd" :libscript_handle_generic_action "win-cmd-asm" "%ACTION%" "!EXACT_VERSION!" "from-source" "" "" "" "%LIBSCRIPT_HOME%\win-cmd-asm\!EXACT_VERSION!\bin\asm-conv.exe" "%LIBSCRIPT_HOME%\win-cmd-asm\!EXACT_VERSION!"
 exit /b !errorlevel!
 
-:: ## resolve_version
-:: Normalizes WIN_CMD_ASM_VERSION into EXACT_VERSION.
+REM ## resolve_version
+REM Normalizes WIN_CMD_ASM_VERSION into EXACT_VERSION.
 :resolve_version
 set "EXACT_VERSION=%WIN_CMD_ASM_VERSION%"
 if /I "!EXACT_VERSION!"=="latest" set "EXACT_VERSION=0.1.0"
@@ -92,8 +100,8 @@ if /I "!EXACT_VERSION!"=="stable" set "EXACT_VERSION=0.1.0"
 if /I "!EXACT_VERSION!"=="lts" set "EXACT_VERSION=0.1.0"
 exit /b 0
 
-:: ## do_install
-:: Builds asm-conv.exe and stages WINCMD1.COM, WINCMD.COM, and 17 DOS utilities idempotently.
+REM ## do_install
+REM Builds asm-conv.exe and stages WINCMD1.COM, WINCMD.COM, and 17 DOS utilities idempotently.
 :do_install
 call "%LIBSCRIPT_ROOT_DIR%\engine\common\versioning.cmd" :libscript_get_version_dir "win-cmd-asm" "!EXACT_VERSION!" >nul
 set "TARGET_DIR=!LIBSCRIPT_VERSION_DIR!"
@@ -108,7 +116,7 @@ if exist "!TARGET_DIR!\bin\asm-conv.exe" if exist "!TARGET_DIR!\target-dos\dos12
 if not exist "!TARGET_DIR!\bin" mkdir "!TARGET_DIR!\bin"
 if not exist "!TARGET_DIR!\target-dos\dos125" mkdir "!TARGET_DIR!\target-dos\dos125"
 if not exist "!TARGET_DIR!\target-dos\dos16" mkdir "!TARGET_DIR!\target-dos\dos16"
-set "_EMIT_EXE=%TEMP%\wca_emit_!RANDOM!.exe"
+set "_EMIT_EXE=!_LS_TMP!\wca_emit_!RANDOM!.exe"
 set "STACK="
 call "%LIBSCRIPT_ROOT_DIR%\engine\common\dos32\compile_host_c89.cmd" "!SCRIPT_DIR!\src\asm_conv_c89.c" "!TARGET_DIR!\bin\asm-conv.exe"
 if errorlevel 1 exit /b 1
@@ -117,8 +125,8 @@ call "%LIBSCRIPT_ROOT_DIR%\engine\common\dos32\compile_host_c89.cmd" "!SCRIPT_DI
 if errorlevel 1 exit /b 1
 goto :run_emit
 
-:: ## run_emit
-:: Executes the 8086 DOS binary emitter and updates symlinks.
+REM ## run_emit
+REM Executes the 8086 DOS binary emitter and updates symlinks.
 :run_emit
 "!_EMIT_EXE!" "!TARGET_DIR!\target-dos"
 if exist "!_EMIT_EXE!" del /f /q "!_EMIT_EXE!" >nul 2>&1
@@ -127,8 +135,8 @@ call "%LIBSCRIPT_ROOT_DIR%\engine\common\versioning.cmd" :libscript_symlink_alia
 call "%LIBSCRIPT_ROOT_DIR%\engine\common\versioning.cmd" :libscript_symlink_alias "win-cmd-asm" "default" "!EXACT_VERSION!"
 exit /b 0
 
-:: ## stage_sysroot
-:: Copies DOS shells and utilities into LIBSCRIPT_TARGET_SYSROOT when synthesizing an OS image.
+REM ## stage_sysroot
+REM Copies DOS shells and utilities into LIBSCRIPT_TARGET_SYSROOT when synthesizing an OS image.
 :stage_sysroot
 if not "%LIBSCRIPT_IMAGE_BUILD%"=="1" exit /b 0
 if "%LIBSCRIPT_TARGET_SYSROOT%"=="" exit /b 0

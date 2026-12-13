@@ -1,14 +1,14 @@
 @echo off
-:: # hydrate_offline_cache.cmd
-:: ## Overview
-:: Hydrates and verifies the macOS (darwin-arm64 / darwin-x64) offline air-gapped artifact cache on Windows hosts using native Batch and jq without PowerShell.
-:: ## Usage
-:: call synthesis\macos\hydrate_offline_cache.cmd [--manifest <path>] [--cache-dir <dir>] [--platform <darwin-arm64|darwin-x64>] [--verify-only]
+REM # hydrate_offline_cache.cmd
+REM ## Overview
+REM Hydrates and verifies the macOS (darwin-arm64 / darwin-x64) offline air-gapped artifact cache on Windows hosts using native Batch and jq without PowerShell.
+REM ## Usage
+REM call synthesis\macos\hydrate_offline_cache.cmd [--manifest <path>] [--cache-dir <dir>] [--platform <darwin-arm64|darwin-x64>] [--verify-only]
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -25,8 +25,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -37,16 +37,21 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!LIBSCRIPT_HOME!"=="" set "LIBSCRIPT_HOME="
+if "!LIBSCRIPT_CACHE_DIR!"=="" set "LIBSCRIPT_CACHE_DIR="
+set "_LS_TMP=%TEMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=%TMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=!LIBSCRIPT_ROOT_DIR!\tests_tmp"
 set "_DELEGATE_DISTRO=0"
 call :prescan_distro %*
 if "!_DELEGATE_DISTRO!"=="1" (
@@ -63,54 +68,93 @@ set "VERIFY_ONLY=0"
 set "HYDRATE_WHEELS=0"
 set "HYDRATE_CODEBASE=0"
 set "TARGET_COMPONENT="
-goto :parse_args
+set "_HELP=0"
+call :parse_args %*
+if errorlevel 1 exit /b 1
+if "!_HELP!"=="1" (
+    call :show_help
+    exit /b 0
+)
+goto :run_hydration
 
-:: ## parse_args
-:: Parses CLI flags for macOS offline cache hydration and verification.
+REM ## parse_args
+REM Parses CLI flags for macOS offline cache hydration and verification.
 :parse_args
-if "%~1"=="" goto :run_hydration
+if "%~1"=="" exit /b 0
 set "_A=%~1"
-if /i "!_A!"=="--help" goto :show_help
-if /i "!_A!"=="-h" goto :show_help
-if /i "!_A!"=="/?" goto :show_help
-if /i "!_A!"=="--manifest" ( set "MANIFEST_PATH=%~2" & shift & shift & goto :parse_args )
-if /i "!_A:~0,11!"=="--manifest=" ( set "MANIFEST_PATH=!_A:~11!" & shift & goto :parse_args )
-if /i "!_A!"=="--cache-dir" ( set "CACHE_DIR=%~2" & shift & shift & goto :parse_args )
-if /i "!_A:~0,12!"=="--cache-dir=" ( set "CACHE_DIR=!_A:~12!" & shift & goto :parse_args )
-if /i "!_A!"=="--platform" (
+set "_SHIFT=1"
+if /i "!_A!"=="--help" (
+    set "_HELP=1"
+    exit /b 0
+) else if /i "!_A!"=="-h" (
+    set "_HELP=1"
+    exit /b 0
+) else if /i "!_A!"=="/?" (
+    set "_HELP=1"
+    exit /b 0
+) else if /i "!_A!"=="--manifest" (
+    set "MANIFEST_PATH=%~2"
+    set "_SHIFT=2"
+) else if /i "!_A:~0,11!"=="--manifest=" (
+    set "MANIFEST_PATH=!_A:~11!"
+) else if /i "!_A!"=="--cache-dir" (
+    set "CACHE_DIR=%~2"
+    set "_SHIFT=2"
+) else if /i "!_A:~0,12!"=="--cache-dir=" (
+    set "CACHE_DIR=!_A:~12!"
+) else if /i "!_A!"=="--platform" (
     set "TARGET_PLATFORM=%~2"
     if /i "!TARGET_PLATFORM!"=="darwin-x64" set "_ARCH_SHORT=x64"
-    if /i "!TARGET_PLATFORM!"=="x64" ( set "TARGET_PLATFORM=darwin-x64" & set "_ARCH_SHORT=x64" )
-    shift & shift
-    goto :parse_args
-)
-if /i "!_A:~0,11!"=="--platform=" (
+    if /i "!TARGET_PLATFORM!"=="x64" (
+        set "TARGET_PLATFORM=darwin-x64"
+        set "_ARCH_SHORT=x64"
+    )
+    set "_SHIFT=2"
+) else if /i "!_A:~0,11!"=="--platform=" (
     set "TARGET_PLATFORM=!_A:~11!"
     if /i "!TARGET_PLATFORM!"=="darwin-x64" set "_ARCH_SHORT=x64"
-    if /i "!TARGET_PLATFORM!"=="x64" ( set "TARGET_PLATFORM=darwin-x64" & set "_ARCH_SHORT=x64" )
-    shift
-    goto :parse_args
+    if /i "!TARGET_PLATFORM!"=="x64" (
+        set "TARGET_PLATFORM=darwin-x64"
+        set "_ARCH_SHORT=x64"
+    )
+) else if /i "!_A!"=="--arch" (
+    if /i "%~2"=="x64" (
+        set "TARGET_PLATFORM=darwin-x64"
+        set "_ARCH_SHORT=x64"
+    ) else (
+        set "TARGET_PLATFORM=darwin-arm64"
+        set "_ARCH_SHORT=arm64"
+    )
+    set "_SHIFT=2"
+) else if /i "!_A:~0,7!"=="--arch=" (
+    if /i "!_A:~7!"=="x64" (
+        set "TARGET_PLATFORM=darwin-x64"
+        set "_ARCH_SHORT=x64"
+    ) else (
+        set "TARGET_PLATFORM=darwin-arm64"
+        set "_ARCH_SHORT=arm64"
+    )
+) else if /i "!_A!"=="--component" (
+    set "TARGET_COMPONENT=%~2"
+    set "_SHIFT=2"
+) else if /i "!_A:~0,12!"=="--component=" (
+    set "TARGET_COMPONENT=!_A:~12!"
+) else if /i "!_A!"=="--verify-only" (
+    set "VERIFY_ONLY=1"
+) else if /i "!_A!"=="--wheels" (
+    set "HYDRATE_WHEELS=1"
+) else if /i "!_A!"=="--codebase" (
+    set "HYDRATE_CODEBASE=1"
+) else (
+    echo [ERROR] Unknown option: !_A! 1>&2
+    exit /b 1
 )
-if /i "!_A!"=="--arch" (
-    if /i "%~2"=="x64" ( set "TARGET_PLATFORM=darwin-x64" & set "_ARCH_SHORT=x64" ) else ( set "TARGET_PLATFORM=darwin-arm64" & set "_ARCH_SHORT=arm64" )
-    shift & shift
-    goto :parse_args
-)
-if /i "!_A:~0,7!"=="--arch=" (
-    if /i "!_A:~7!"=="x64" ( set "TARGET_PLATFORM=darwin-x64" & set "_ARCH_SHORT=x64" ) else ( set "TARGET_PLATFORM=darwin-arm64" & set "_ARCH_SHORT=arm64" )
-    shift
-    goto :parse_args
-)
-if /i "!_A!"=="--component" ( set "TARGET_COMPONENT=%~2" & shift & shift & goto :parse_args )
-if /i "!_A:~0,12!"=="--component=" ( set "TARGET_COMPONENT=!_A:~12!" & shift & goto :parse_args )
-if /i "!_A!"=="--verify-only" ( set "VERIFY_ONLY=1" & shift & goto :parse_args )
-if /i "!_A!"=="--wheels" ( set "HYDRATE_WHEELS=1" & shift & goto :parse_args )
-if /i "!_A!"=="--codebase" ( set "HYDRATE_CODEBASE=1" & shift & goto :parse_args )
-echo [ERROR] Unknown option: !_A! 1>&2
-exit /b 1
+shift
+if "!_SHIFT!"=="2" shift
+goto :parse_args
 
-:: ## show_help
-:: Displays command-line usage instructions and available options.
+REM ## show_help
+REM Displays command-line usage instructions and available options.
 :show_help
 echo Usage: %~nx0 [OPTIONS]
 echo.
@@ -126,12 +170,12 @@ echo   --codebase           Include codebase archives hydration
 echo   --help, -h           Show this help text
 exit /b 0
 
-:: ## run_hydration
-:: Resolves jq, flattens the target artifact list for TARGET_PLATFORM, and verifies or downloads each entry.
+REM ## run_hydration
+REM Resolves jq, flattens the target artifact list for TARGET_PLATFORM, and verifies or downloads each entry.
 :run_hydration
 if "!CACHE_DIR!"=="" (
-    if not "%LIBSCRIPT_CACHE_DIR%"=="" (
-        set "CACHE_DIR=%LIBSCRIPT_CACHE_DIR%"
+    if not "!LIBSCRIPT_CACHE_DIR!"=="" (
+        set "CACHE_DIR=!LIBSCRIPT_CACHE_DIR!"
     ) else (
         set "CACHE_DIR=!LIBSCRIPT_ROOT_DIR!\cache\macos-!_ARCH_SHORT!"
     )
@@ -150,7 +194,7 @@ for %%S in (runtimes databases webservers applications wheels npm codebase) do (
     if not exist "!CACHE_DIR!\%%S" mkdir "!CACHE_DIR!\%%S" 2>nul
 )
 
-set "TMP_WORK=%TEMP%\ls_mac_hydrate_%RANDOM%"
+set "TMP_WORK=!_LS_TMP!\ls_mac_hydrate_%RANDOM%"
 if not exist "!TMP_WORK!" mkdir "!TMP_WORK!"
 set "JQ_LIST=!TMP_WORK!\list.jq"
 (
@@ -163,11 +207,11 @@ set "JQ_LIST=!TMP_WORK!\list.jq"
     echo   ^(^(.wheels.packages // [] ^| .[]^) ^| {sub: "wheels", comp: "wheels", fn: .filename, url: .url, sha: .sha256}^),
     echo   ^(if .codebase.archive_filename then {sub: "codebase", comp: "codebase", fn: .codebase.archive_filename, url: .codebase.archive_url, sha: .codebase.archive_sha256} else empty end^),
     echo   ^(^(.codebase.demo_content // [] ^| .[]^) ^| {sub: "codebase", comp: "codebase", fn: .filename, url: .url, sha: .sha256}^)
-    echo ] ^| map^(select^(.fn ^^!= "" and ^($comp == "" or $comp == "all" or .comp == $comp^)^)^) ^| .[] ^| "\(.sub)|\(.fn)|\(.url)|\(.sha)"
+    echo ] ^| map^(select^(.fn ^^!= "" and ^($comp == "" or $comp == "all" or .comp == $comp or ^(.comp == "wheels" and $hw == "1"^) or ^(.comp == "codebase" and $hc == "1"^)^)^)^) ^| .[] ^| "\(.sub)|\(.fn)|\(.url)|\(.sha)"
 ) > "!JQ_LIST!"
 
 set "ITEMS_TXT=!TMP_WORK!\items.txt"
-"!JQ_BIN!" -r --arg plat "!TARGET_PLATFORM!" --arg comp "!TARGET_COMPONENT!" -f "!JQ_LIST!" "!MANIFEST_PATH!" > "!ITEMS_TXT!"
+"!JQ_BIN!" -r --arg plat "!TARGET_PLATFORM!" --arg comp "!TARGET_COMPONENT!" --arg hw "!HYDRATE_WHEELS!" --arg hc "!HYDRATE_CODEBASE!" -f "!JQ_LIST!" "!MANIFEST_PATH!" > "!ITEMS_TXT!"
 
 set "TOTAL_ERRORS=0"
 for /f "usebackq tokens=1,2,3,4 delims=|" %%A in ("!ITEMS_TXT!") do (
@@ -196,8 +240,8 @@ if not "!TOTAL_ERRORS!"=="0" (
 echo [INFO] macOS offline cache ^(!TARGET_PLATFORM!^) hydrated and verified successfully at !CACHE_DIR!
 exit /b 0
 
-:: ## process_entry
-:: Verifies or downloads a single offline cache item and validates its SHA-256 hash.
+REM ## process_entry
+REM Verifies or downloads a single offline cache item and validates its SHA-256 hash.
 :process_entry
 set "_SUB=%~1"
 set "_FN=%~2"
@@ -230,6 +274,7 @@ if "!VERIFY_ONLY!"=="1" (
 )
 
 echo [INFO]  [FETCHING] [!_SUB!] !_FN! ^(!TARGET_PLATFORM!^) from !_URL!...
+REM wincheck disable=CMD2013
 set "LIBSCRIPT_DISABLE_CHECKSUM_TXT_UPDATE=1"
 call "!LIBSCRIPT_ROOT_DIR!\engine\common\pkg_mgr.cmd" :libscript_download "!_URL!" "!_DST!" "SKIP"
 if errorlevel 1 (
@@ -247,8 +292,8 @@ if /i not "!FILE_SHA!"=="!_EXP!" (
 echo [INFO]  [STORED] [!_SUB!] !_FN! verified and cached.
 exit /b 0
 
-:: ## compute_sha256
-:: Computes lowercase 64-char SHA-256 digest of %1 into FILE_SHA using sha256sum or certutil.
+REM ## compute_sha256
+REM Computes lowercase 64-char SHA-256 digest of %1 into FILE_SHA using sha256sum or certutil.
 :compute_sha256
 set "FILE_SHA="
 where sha256sum >nul 2>&1
@@ -261,8 +306,8 @@ for /f "skip=1 tokens=1" %%H in ('certutil -hashfile "%~1" SHA256 2^>nul') do (
 )
 exit /b 0
 
-:: ## resolve_jq
-:: Locates or bootstraps jq.exe via LibScript component isolation.
+REM ## resolve_jq
+REM Locates or bootstraps jq.exe via LibScript component isolation.
 :resolve_jq
 set "JQ_BIN="
 for /f "delims=" %%P in ('where jq.exe 2^>nul') do if "!JQ_BIN!"=="" set "JQ_BIN=%%P"
@@ -281,8 +326,8 @@ if exist "!LIBSCRIPT_ROOT_DIR!\libscript.cmd" (
 )
 exit /b 0
 
-:: ## prescan_distro
-:: Pre-scans CLI arguments for distro-variant or OCI hydration flags.
+REM ## prescan_distro
+REM Pre-scans CLI arguments for distro-variant or OCI hydration flags.
 :prescan_distro
 if "%~1"=="" if "%1"=="" exit /b 0
 set "_PA=%~1"

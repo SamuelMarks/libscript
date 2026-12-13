@@ -1,16 +1,16 @@
 @echo off
-:: # iis.cmd
-::
-:: ## Overview
-:: Network control library module for iis.
-:: 
-:: ## Usage
-:: This script provides internal functions and should not be executed directly.
+REM # iis.cmd
+REM
+REM ## Overview
+REM Network control library module for iis.
+REM
+REM ## Usage
+REM This script provides internal functions and should not be executed directly.
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -27,8 +27,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -39,15 +39,15 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
 
 if "%NETCTL_STATE_FILE%"=="" set NETCTL_STATE_FILE=.netctl.json
@@ -64,7 +64,7 @@ echo     ^<rewrite^>
 echo       ^<rules^>
 
 set RULE_ID=1
-for /f "usebackq tokens=1,2,3,4 delims=|" %%a in (`jq -r --arg sep "|" ".routes | to_entries[] | (.key + $sep + (.value.type // \"\") + $sep + (.value.target // \"\") + $sep + (.value.pattern // \"\"))" "%NETCTL_STATE_FILE%"`) do (
+for /f "usebackq tokens=1,2,3,4 delims=|" %%a in (`jq -r --arg sep "|" --arg emp "" ".routes | to_entries[] | (.key + $sep + (.value.type // $emp) + $sep + (.value.target // $emp) + $sep + (.value.pattern // $emp))" "%NETCTL_STATE_FILE%"`) do (
     if "%%b"=="proxy" (
         echo         ^<rule name="ReverseProxy!RULE_ID!" stopProcessing="true"^>
         echo           ^<match url="^%%a(.*)" /^>
@@ -83,16 +83,16 @@ for /f "usebackq tokens=1,2,3,4 delims=|" %%a in (`jq -r --arg sep "|" ".routes 
 echo       ^</rules^>
 echo     ^</rewrite^>
 
-:: Note: IIS `appcmd` is usually required for setting Listen ports and Static paths via Virtual Directories.
-:: The web.config handles the rewriting and proxying.
-:: We will emit comments on how to complete the IIS setup.
+REM Note: IIS `appcmd` is usually required for setting Listen ports and Static paths via Virtual Directories.
+REM The web.config handles the rewriting and proxying.
+REM We will emit comments on how to complete the IIS setup.
 
 echo     ^<^^!-- To complete IIS Setup for Static paths and Listeners: --^>
 for /f "usebackq delims=" %%i in (`jq -r ".listen[]" "%NETCTL_STATE_FILE%"`) do (
     echo     ^<^^!-- appcmd set site /site.name:"Default Web Site" /+bindings.[protocol='http',bindingInformation='*:%%i:'] --^>
 )
 
-for /f "usebackq tokens=1,2,3,4 delims=|" %%a in (`jq -r --arg sep "|" ".routes | to_entries[] | (.key + $sep + (.value.type // \"\") + $sep + (.value.target // \"\") + $sep + (.value.pattern // \"\"))" "%NETCTL_STATE_FILE%"`) do (
+for /f "usebackq tokens=1,2,3,4 delims=|" %%a in (`jq -r --arg sep "|" --arg emp "" ".routes | to_entries[] | (.key + $sep + (.value.type // $emp) + $sep + (.value.target // $emp) + $sep + (.value.pattern // $emp))" "%NETCTL_STATE_FILE%"`) do (
     if "%%b"=="static" (
         echo     ^<^^!-- appcmd add vdir /app.name:"Default Web Site/" /path:"%%a" /physicalPath:"%%c" --^>
     )

@@ -1,14 +1,14 @@
 @echo off
-:: # LibScript Python Virtual Environment Module (Windows Batch)
-:: ## Overview
-:: This module provides utilities for managing Python virtual environments, resolving Python executable versions, and ensuring virtual environment readiness.
-:: ## Usage
-:: ```batch @echo off call "!LIBSCRIPT_ROOT_DIR!\engine\common\python_env.cmd" libscript_python_resolve "3.11" call "!LIBSCRIPT_ROOT_DIR!\engine\common\python_env.cmd" libscript_python_venv "C:\path\to\venv" "3.11" call "!LIBSCRIPT_ROOT_DIR!\engine\common\python_env.cmd" libscript_python_ensure_venv_owner "C:\path\to\project" "3.12" ```
+REM # LibScript Python Virtual Environment Module (Windows Batch)
+REM ## Overview
+REM This module provides utilities for managing Python virtual environments, resolving Python executable versions, and ensuring virtual environment readiness.
+REM ## Usage
+REM ```batch @echo off call "!LIBSCRIPT_ROOT_DIR!\engine\common\python_env.cmd" libscript_python_resolve "3.11" call "!LIBSCRIPT_ROOT_DIR!\engine\common\python_env.cmd" libscript_python_venv "C:\path\to\venv" "3.11" call "!LIBSCRIPT_ROOT_DIR!\engine\common\python_env.cmd" libscript_python_ensure_venv_owner "C:\path\to\project" "3.12" ```
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         if "%LIBSCRIPT_DEBUG%"=="1" echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -25,8 +25,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -37,31 +37,52 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!LIBSCRIPT_DEBUG!"=="" set "LIBSCRIPT_DEBUG="
+if "!LIBSCRIPT_PYTHON_BACKEND!"=="" set "LIBSCRIPT_PYTHON_BACKEND="
+if "!LIBSCRIPT_PYTHON_VENV_BACKEND!"=="" set "LIBSCRIPT_PYTHON_VENV_BACKEND="
+if "!LIBSCRIPT_OFFLINE!"=="" set "LIBSCRIPT_OFFLINE="
+if "!PIP_NO_INDEX!"=="" set "PIP_NO_INDEX="
+if "!PIP_FIND_LINKS!"=="" set "PIP_FIND_LINKS="
+if "!PIP_WHEEL_DIR!"=="" set "PIP_WHEEL_DIR="
+if "!LIBSCRIPT_CACHE_DIR!"=="" set "LIBSCRIPT_CACHE_DIR="
+if "!PYTHON_VERSION!"=="" set "PYTHON_VERSION="
+if "!FORCE_REINSTALL!"=="" set "FORCE_REINSTALL="
+if "!LIBSCRIPT_SKIP_SYSTEM_DEPS!"=="" set "LIBSCRIPT_SKIP_SYSTEM_DEPS="
+set "_LS_TMP=%TEMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=%TMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=!LIBSCRIPT_ROOT_DIR!\tests_tmp"
 
-if /i "%~1"=="libscript_python_venv" goto :libscript_python_venv
-if /i "%~1"==":libscript_python_venv" goto :libscript_python_venv
-if /i "%~1"=="libscript_python_resolve" goto :libscript_python_resolve
-if /i "%~1"==":libscript_python_resolve" goto :libscript_python_resolve
-if /i "%~1"=="libscript_python_ensure_venv_owner" goto :libscript_python_ensure_venv_owner
-if /i "%~1"==":libscript_python_ensure_venv_owner" goto :libscript_python_ensure_venv_owner
-if /i "%~1"=="libscript_python_sync_deps" goto :libscript_python_sync_deps
-if /i "%~1"==":libscript_python_sync_deps" goto :libscript_python_sync_deps
-if /i "%~1"=="libscript_python_ensure_runtime" goto :libscript_python_ensure_runtime
-if /i "%~1"==":libscript_python_ensure_runtime" goto :libscript_python_ensure_runtime
-goto :EOF
+set "_PE_SUB=%~1"
+set "_PE_TARGET="
+if /i "!_PE_SUB!"=="libscript_python_venv" set "_PE_TARGET=:libscript_python_venv"
+if /i "!_PE_SUB!"==":libscript_python_venv" set "_PE_TARGET=:libscript_python_venv"
+if /i "!_PE_SUB!"=="libscript_python_resolve" set "_PE_TARGET=:libscript_python_resolve"
+if /i "!_PE_SUB!"==":libscript_python_resolve" set "_PE_TARGET=:libscript_python_resolve"
+if /i "!_PE_SUB!"=="libscript_python_ensure_venv_owner" set "_PE_TARGET=:libscript_python_ensure_venv_owner"
+if /i "!_PE_SUB!"==":libscript_python_ensure_venv_owner" set "_PE_TARGET=:libscript_python_ensure_venv_owner"
+if /i "!_PE_SUB!"=="libscript_python_sync_deps" set "_PE_TARGET=:libscript_python_sync_deps"
+if /i "!_PE_SUB!"==":libscript_python_sync_deps" set "_PE_TARGET=:libscript_python_sync_deps"
+if /i "!_PE_SUB!"=="libscript_python_ensure_runtime" set "_PE_TARGET=:libscript_python_ensure_runtime"
+if /i "!_PE_SUB!"==":libscript_python_ensure_runtime" set "_PE_TARGET=:libscript_python_ensure_runtime"
+set "_PE_RC=0"
+if not "!_PE_TARGET!"=="" (
+    call !_PE_TARGET! "%~1" "%~2" "%~3" "%~4" "%~5" "%~6"
+    set "_PE_RC=!ERRORLEVEL!"
+)
+goto :_python_env_exit
 
-:: ## libscript_python_resolve
-:: Resolves the path to the Python executable for a given version.
+REM ## libscript_python_resolve
+REM Resolves the path to the Python executable for a given version.
 :libscript_python_resolve
 set "_version=%~2"
 set "_backend=%LIBSCRIPT_PYTHON_BACKEND%"
@@ -75,6 +96,7 @@ if "%_backend%"=="uv" (
     )
 ) else if "%_backend%"=="pyenv" (
     if not "%_version%"=="" (
+        REM wincheck disable=CMD2013
         set "PYENV_VERSION=%_version%"
         pyenv which python
     ) else (
@@ -89,9 +111,9 @@ if "%_backend%"=="uv" (
                 exit /b 0
             )
         )
-        call "!LIBSCRIPT_ROOT_DIR!\engine\common\versioning.cmd" libscript_get_version_dir python "%_version%" > "%TEMP%\libscript_py_dir.txt"
-        set /p _py_dir=<"%TEMP%\libscript_py_dir.txt"
-        del "%TEMP%\libscript_py_dir.txt"
+        call "!LIBSCRIPT_ROOT_DIR!\engine\common\versioning.cmd" libscript_get_version_dir python "%_version%" > "!_LS_TMP!\libscript_py_dir.txt"
+        set /p _py_dir=<"!_LS_TMP!\libscript_py_dir.txt"
+        del "!_LS_TMP!\libscript_py_dir.txt"
         if not exist "!_py_dir!" (
             echo [INFO] Python version %_version% not found locally. Installing via libscript... >&2
             call "!LIBSCRIPT_ROOT_DIR!\libscript.cmd" install python "%_version%" >&2
@@ -127,8 +149,8 @@ if "%_backend%"=="uv" (
 )
 exit /b 0
 
-:: ## libscript_python_venv
-:: Creates a Python virtual environment at the specified directory.
+REM ## libscript_python_venv
+REM Creates a Python virtual environment at the specified directory.
 :libscript_python_venv
 if "%~2"=="" (
     echo [ERROR] Usage: libscript_python_venv ^<target_dir^> [python_version] [req_file] >&2
@@ -213,8 +235,8 @@ if not "!_req_file!"=="" if exist "!_req_file!" (
 )
 exit /b 0
 
-:: ## libscript_python_sync_deps
-:: Synchronizes Python project dependencies (.venv) via uv sync or pip install -r with deterministic lockfile hash caching on Windows.
+REM ## libscript_python_sync_deps
+REM Synchronizes Python project dependencies (.venv) via uv sync or pip install -r with deterministic lockfile hash caching on Windows.
 :libscript_python_sync_deps
 set "_psd_dir=%~2"
 set "_psd_ver=%~3"
@@ -224,7 +246,7 @@ if "!_psd_ver!"=="" set "_psd_ver=%PYTHON_VERSION%"
 if "!_psd_ver!"=="" set "_psd_ver=3.12"
 
 set "_PY_DEPS_HASH=none"
-set "_PY_LOCK_TMP=%TEMP%\libscript_py_lock_%RANDOM%.txt"
+set "_PY_LOCK_TMP=!_LS_TMP!\libscript_py_lock_%RANDOM%.txt"
 if exist "!_PY_LOCK_TMP!" del /f /q "!_PY_LOCK_TMP!" >nul 2>&1
 for %%L in ("!_psd_dir!\uv.lock" "!_psd_dir!\pyproject.toml" "!_psd_dir!\requirements.txt" "!_psd_dir!\requirements-prod.txt" "!_psd_dir!\setup.py") do (
     if exist "%%~fL" type "%%~fL" >> "!_PY_LOCK_TMP!" 2>nul
@@ -320,8 +342,8 @@ if "!_psd_rc!"=="0" if exist "!_psd_dir!\.venv" (
 )
 exit /b !_psd_rc!
 
-:: ## libscript_python_ensure_venv_owner
-:: Ensures the target project directory has a valid .venv ready for service execution on Windows.
+REM ## libscript_python_ensure_venv_owner
+REM Ensures the target project directory has a valid .venv ready for service execution on Windows.
 :libscript_python_ensure_venv_owner
 set "_venv_dir=%~2"
 set "_venv_ver=%~3"
@@ -337,8 +359,8 @@ if "!_venv_ver!"=="" set "_venv_ver=3.12"
 call :libscript_python_sync_deps "" "!_venv_dir!" "!_venv_ver!"
 exit /b 0
 
-:: ## libscript_python_ensure_runtime
-:: Ensures either uv or a Python 3 runtime with ensurepip support is available via LibScript.
+REM ## libscript_python_ensure_runtime
+REM Ensures either uv or a Python 3 runtime with ensurepip support is available via LibScript.
 :libscript_python_ensure_runtime
 where uv >nul 2>&1
 if not errorlevel 1 exit /b 0
@@ -351,3 +373,8 @@ if not "%LIBSCRIPT_SKIP_SYSTEM_DEPS%"=="1" (
     call "!LIBSCRIPT_ROOT_DIR!\libscript.cmd" install python latest
 )
 exit /b 0
+
+REM ## _python_env_exit
+REM Preserves updated PATH across endlocal and returns the subroutine exit code.
+:_python_env_exit
+endlocal & set "PATH=%PATH%" & exit /b %_PE_RC%

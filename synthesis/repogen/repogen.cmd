@@ -1,15 +1,15 @@
 @echo off
-:: # repogen.cmd
-:: ## Overview
-:: Universal package repository generation engine on Windows for Debian (APT), Alpine (APKv2),
-:: and Red Hat (RPM/YUM/DNF) distribution archives.
-:: ## Usage
-:: call synthesis\repogen\repogen.cmd [--all | --apk | --deb | --rpm] [repo_base_dir]
+REM # repogen.cmd
+REM ## Overview
+REM Universal package repository generation engine on Windows for Debian (APT), Alpine (APKv2),
+REM and Red Hat (RPM/YUM/DNF) distribution archives.
+REM ## Usage
+REM call synthesis\repogen\repogen.cmd [--all | --apk | --deb | --rpm] [repo_base_dir]
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         if "%LIBSCRIPT_DEBUG%"=="1" echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -26,8 +26,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -38,49 +38,65 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!LIBSCRIPT_DEBUG!"=="" set "LIBSCRIPT_DEBUG="
 
 set "REPO_BASE=!LIBSCRIPT_ROOT_DIR!\build\packages"
 set "ACTION=all"
-goto :parse_loop
+call :parse_loop %*
+goto :run_gen
 
-:: ## parse_loop
-:: Parses command-line arguments and populates configuration variables.
+REM ## parse_loop
+REM Parses command-line arguments and populates configuration variables.
 :parse_loop
-if "%~1"=="" goto :run_gen
-if /i "%~1"=="--apk" ( set "ACTION=apk" & shift & goto :parse_loop )
-if /i "%~1"=="--deb" ( set "ACTION=deb" & shift & goto :parse_loop )
-if /i "%~1"=="--rpm" ( set "ACTION=rpm" & shift & goto :parse_loop )
-if /i "%~1"=="--all" ( set "ACTION=all" & shift & goto :parse_loop )
-if /i "%~1"=="--gpg-key" ( set "LINUX_GPG_KEY_ID=%~2" & shift & shift & goto :parse_loop )
-if /i "%~1"=="--apk-key" ( set "LINUX_APK_PRIVATE_KEY=%~2" & shift & shift & goto :parse_loop )
-if /i "%~1"=="repogen" ( shift & goto :parse_loop )
-set "REPO_BASE=%~1"
+if "%~1"=="" exit /b 0
+set "_SHIFT=1"
+if /i "%~1"=="--apk" (
+    set "ACTION=apk"
+) else if /i "%~1"=="--deb" (
+    set "ACTION=deb"
+) else if /i "%~1"=="--rpm" (
+    set "ACTION=rpm"
+) else if /i "%~1"=="--all" (
+    set "ACTION=all"
+) else if /i "%~1"=="--gpg-key" (
+    REM wincheck disable=CMD2013
+    set "LINUX_GPG_KEY_ID=%~2"
+    set "_SHIFT=2"
+) else if /i "%~1"=="--apk-key" (
+    REM wincheck disable=CMD2013
+    set "LINUX_APK_PRIVATE_KEY=%~2"
+    set "_SHIFT=2"
+) else if /i "%~1"=="repogen" (
+    set "_SHIFT=1"
+) else (
+    set "REPO_BASE=%~1"
+)
 shift
+if "!_SHIFT!"=="2" shift
 goto :parse_loop
 
-:: ## run_gen
-:: Dispatches repository metadata generation for the selected package format.
+REM ## run_gen
+REM Dispatches repository metadata generation for the selected package format.
 :run_gen
 echo [REPOGEN] Running repository generator for mode: !ACTION!...
 
-if /i "!ACTION!"=="all" goto :do_all
-if /i "!ACTION!"=="apk" goto :do_apk
-if /i "!ACTION!"=="deb" goto :do_deb
-if /i "!ACTION!"=="rpm" goto :do_rpm
+if /i "!ACTION!"=="apk" ( call :do_apk & exit /b !errorlevel! )
+if /i "!ACTION!"=="deb" ( call :do_deb & exit /b !errorlevel! )
+if /i "!ACTION!"=="rpm" ( call :do_rpm & exit /b !errorlevel! )
 goto :do_all
 
-:: ## do_all
-:: Executes repository generation across all supported formats.
+REM ## do_all
+REM Executes repository generation across all supported formats.
 :do_all
 if not exist "!REPO_BASE!\apk" mkdir "!REPO_BASE!\apk"
 if not exist "!REPO_BASE!\deb" mkdir "!REPO_BASE!\deb"
@@ -90,8 +106,8 @@ call "!SCRIPT_DIR!\deb_index.cmd" "!REPO_BASE!\deb"
 call "!SCRIPT_DIR!\rpm_index.cmd" "!REPO_BASE!\rpm"
 goto :finish
 
-:: ## do_apk
-:: Generates an Alpine Linux (.apk) repository index.
+REM ## do_apk
+REM Generates an Alpine Linux (.apk) repository index.
 :do_apk
 set "_APK_D=!REPO_BASE!"
 if exist "!REPO_BASE!\apk" set "_APK_D=!REPO_BASE!\apk"
@@ -99,8 +115,8 @@ if not exist "!_APK_D!" mkdir "!_APK_D!"
 call "!SCRIPT_DIR!\apk_index.cmd" "!_APK_D!"
 goto :finish
 
-:: ## do_deb
-:: Generates a Debian (.deb) APT repository index.
+REM ## do_deb
+REM Generates a Debian (.deb) APT repository index.
 :do_deb
 set "_DEB_D=!REPO_BASE!"
 if exist "!REPO_BASE!\deb" set "_DEB_D=!REPO_BASE!\deb"
@@ -108,8 +124,8 @@ if not exist "!_DEB_D!" mkdir "!_DEB_D!"
 call "!SCRIPT_DIR!\deb_index.cmd" "!_DEB_D!"
 goto :finish
 
-:: ## do_rpm
-:: Generates an RPM (.rpm) YUM/DNF repository metadata index.
+REM ## do_rpm
+REM Generates an RPM (.rpm) YUM/DNF repository metadata index.
 :do_rpm
 set "_RPM_D=!REPO_BASE!"
 if exist "!REPO_BASE!\rpm" set "_RPM_D=!REPO_BASE!\rpm"
@@ -117,8 +133,8 @@ if not exist "!_RPM_D!" mkdir "!_RPM_D!"
 call "!SCRIPT_DIR!\rpm_index.cmd" "!_RPM_D!"
 goto :finish
 
-:: ## finish
-:: Completes operation and exits with success status.
+REM ## finish
+REM Completes operation and exits with success status.
 :finish
 set "KEY_DIR=!REPO_BASE!\keys"
 if not exist "!KEY_DIR!" mkdir "!KEY_DIR!"

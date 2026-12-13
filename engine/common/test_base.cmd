@@ -1,15 +1,15 @@
 @echo off
-:: # LibScript Common Test Entrypoint (Windows Batch)
-:: ## Overview
-:: Standardized entrypoint for component testing on Windows. Resolves root, sets paths, and provides assertion helpers.
-:: ## Usage
-:: Your component's `test.cmd` should call this. ```batch @echo off call "!LIBSCRIPT_ROOT_DIR!\engine\common\test_base.cmd" ```
+REM # LibScript Common Test Entrypoint (Windows Batch)
+REM ## Overview
+REM Standardized entrypoint for component testing on Windows. Resolves root, sets paths, and provides assertion helpers.
+REM ## Usage
+REM Your component's `test.cmd` should call this. ```batch @echo off call "!LIBSCRIPT_ROOT_DIR!\engine\common\test_base.cmd" ```
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         if "%LIBSCRIPT_DEBUG%"=="1" echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -21,15 +21,15 @@ set "STACK=%STACK%:!THIS_FILE!:"
 set "SCRIPT_DIR=%~dp0"
 if "%SCRIPT_DIR:~-1%"=="\" set "SCRIPT_DIR=%SCRIPT_DIR:~0,-1%"
 
-:: Resolve LIBSCRIPT_ROOT_DIR
+REM Resolve LIBSCRIPT_ROOT_DIR
 if not defined LIBSCRIPT_ROOT_DIR (
     set "d=!SCRIPT_DIR!"
     call :find_root
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -40,19 +40,23 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!LIBSCRIPT_DEBUG!"=="" set "LIBSCRIPT_DEBUG="
+set "_LS_TMP=%TEMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=%TMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=!LIBSCRIPT_ROOT_DIR!\tests_tmp"
 
-if "%LIBSCRIPT_BUILD_DIR%"=="" set "LIBSCRIPT_BUILD_DIR=%TEMP%\libscript_build"
-if "%LIBSCRIPT_DATA_DIR%"=="" set "LIBSCRIPT_DATA_DIR=%TEMP%\libscript_data"
+if "%LIBSCRIPT_BUILD_DIR%"=="" set "LIBSCRIPT_BUILD_DIR=!_LS_TMP!\libscript_build"
+if "%LIBSCRIPT_DATA_DIR%"=="" set "LIBSCRIPT_DATA_DIR=!_LS_TMP!\libscript_data"
 if not exist "!LIBSCRIPT_BUILD_DIR!" mkdir "!LIBSCRIPT_BUILD_DIR!"
 if not exist "!LIBSCRIPT_DATA_DIR!" mkdir "!LIBSCRIPT_DATA_DIR!"
 
@@ -71,8 +75,8 @@ if not "!_FIRST_ARG!"=="" (
 )
 exit /b 0
 
-:: ## assert_version
-:: Verifies that a command exists in PATH and its --version output matches the expected pattern.
+REM ## assert_version
+REM Verifies that a command exists in PATH and its --version output matches the expected pattern.
 :assert_version
 set "_AV_CMD=%~1"
 set "_AV_EXP=%~2"
@@ -98,7 +102,7 @@ if "!_AV_EXP!"=="." (
     echo [PASS] !_AV_CMD! version check: !_AV_OUT! >&2
     exit /b 0
 )
-echo "!_AV_OUT!" | findstr /I /R "!_AV_EXP!" >nul 2>&1
+call :_tb_match_version "!_AV_OUT!" "!_AV_EXP!"
 if not errorlevel 1 (
     echo [PASS] !_AV_CMD! version check: !_AV_OUT! >&2
     exit /b 0
@@ -106,8 +110,14 @@ if not errorlevel 1 (
 echo [FAIL] !_AV_CMD! version check failed. Expected pattern: !_AV_EXP!, Got: !_AV_OUT! >&2
 exit /b 1
 
-:: ## assert_service_up
-:: Verifies that a TCP service on the target host and port is reachable within the timeout.
+REM ## _tb_match_version
+REM Checks whether version output %~1 matches expected pattern %~2.
+:_tb_match_version
+echo "%~1" | findstr /I /R /C:"%~2" >nul 2>&1
+exit /b %errorlevel%
+
+REM ## assert_service_up
+REM Verifies that a TCP service on the target host and port is reachable within the timeout.
 :assert_service_up
 set "_AS_HOST=%~1"
 set "_AS_PORT=%~2"
@@ -122,8 +132,8 @@ if not errorlevel 1 (
 echo [FAIL] Service at !_AS_HOST!:!_AS_PORT! is DOWN >&2
 exit /b 1
 
-:: ## assert_exists
-:: Verifies that the specified file or directory exists on the filesystem.
+REM ## assert_exists
+REM Verifies that the specified file or directory exists on the filesystem.
 :assert_exists
 set "_AE_PATH=%~1"
 if exist "!_AE_PATH!" (

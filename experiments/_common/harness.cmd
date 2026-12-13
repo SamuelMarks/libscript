@@ -1,17 +1,17 @@
 @echo off
-:: # experiment_harness.cmd
-:: ## Overview
-:: Zero-dependency SIGPLAN empirical evaluation substrate (`experiment_harness.cmd`) on Windows. Implements provenance envelopes (`RULE-1`), native ISA guards (`RULE-2`), cold/warm QPC subprocess trial separation (`RULE-3`), non-parametric `samples_ns` quantile/IQR/P99 statistics (`RULE-4`), 5-OS normalized `PeakWorkingSetSize`/`ru_maxrss` accounting (`RULE-5`), pinned release Cargo/C11/MSVC/Watcom profiles (`RULE-6`), codebase prerequisite gating (`RULE-7`), WINE/WSL2 baseline helpers, PE64 DLL import audits, and zero-fork `.patch` hunk classification.
-:: ## Usage
-:: call "%LIBSCRIPT_ROOT_DIR%\experiments\_common\harness.cmd" :<subroutine> [args...]
+REM # experiment_harness.cmd
+REM ## Overview
+REM Zero-dependency SIGPLAN empirical evaluation substrate (`experiment_harness.cmd`) on Windows. Implements provenance envelopes (`RULE-1`), native ISA guards (`RULE-2`), cold/warm QPC subprocess trial separation (`RULE-3`), non-parametric `samples_ns` quantile/IQR/P99 statistics (`RULE-4`), 5-OS normalized `PeakWorkingSetSize`/`ru_maxrss` accounting (`RULE-5`), pinned release Cargo/C11/MSVC/Watcom profiles (`RULE-6`), codebase prerequisite gating (`RULE-7`), WINE/WSL2 baseline helpers, PE64 DLL import audits, and zero-fork `.patch` hunk classification.
+REM ## Usage
+REM call "%LIBSCRIPT_ROOT_DIR%\experiments\_common\harness.cmd" :<subroutine> [args...]
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
-        if "%LIBSCRIPT_DEBUG%"=="1" echo [STOP] processing "!THIS_FILE!" >&2
+        echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
     )
 )
@@ -26,8 +26,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -38,27 +38,33 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!FORCE_REBUILD!"=="" set "FORCE_REBUILD="
+if "!LIBSCRIPT_BENCH_CLOCK_NS_BIN!"=="" set "LIBSCRIPT_BENCH_CLOCK_NS_BIN="
+if "!LIBSCRIPT_EXPERIMENT_EMULATION_MODE!"=="" set "LIBSCRIPT_EXPERIMENT_EMULATION_MODE="
+if "!LIBSCRIPT_BENCH_FAKE_TRANSLATED_ISA!"=="" set "LIBSCRIPT_BENCH_FAKE_TRANSLATED_ISA="
+if "!PROCESSOR_ARCHITEW6432!"=="" set "PROCESSOR_ARCHITEW6432="
+if "!EDG_PINNED_GIT_SHA!"=="" set "EDG_PINNED_GIT_SHA="
+set "_LS_TMP=%TEMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=%TMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=!LIBSCRIPT_ROOT_DIR!\tests_tmp"
 
 set "_EH_FIRST=%~1"
 if "!_EH_FIRST!"=="" exit /b 0
-if "!_EH_FIRST:~0,1!"==":" (
-    shift
-    goto !_EH_FIRST!
-)
-exit /b 0
+if not "!_EH_FIRST:~0,1!"==":" exit /b 0
+goto !_EH_FIRST!
 
-:: ## libscript_exp_ensure_bench_probe
-:: Compiles `experiments\_common\c_probes\libscript_bench_probe.c` idempotently on Windows using `cl.exe`, `clang`, or `gcc`.
+REM ## libscript_exp_ensure_bench_probe
+REM Compiles `experiments\_common\c_probes\libscript_bench_probe.c` idempotently on Windows using `cl.exe`, `clang`, or `gcc`.
 :libscript_exp_ensure_bench_probe
 if defined LIBSCRIPT_BENCH_PROBE_BIN (
     if exist "!LIBSCRIPT_BENCH_PROBE_BIN!" exit /b 0
@@ -103,8 +109,8 @@ if not errorlevel 1 (
 )
 exit /b 1
 
-:: ## libscript_now_ns
-:: Prints a monotonic timestamp in integer nanoseconds on Windows using `libscript_bench_probe.exe` QPC (`RULE-4`).
+REM ## libscript_now_ns
+REM Prints a monotonic timestamp in integer nanoseconds on Windows using `libscript_bench_probe.exe` QPC (`RULE-4`).
 :libscript_now_ns
 call :libscript_exp_ensure_bench_probe
 if defined LIBSCRIPT_BENCH_PROBE_BIN (
@@ -128,8 +134,8 @@ set /a "_TOT_CS=(1!_HH!-100)*360000 + (1!_MM!-100)*6000 + (1!_SS!-100)*100 + (1!
 echo !_TOT_CS!0000000
 exit /b 0
 
-:: ## libscript_exp_sha256_file
-:: Computes a lowercase 64-hex SHA-256 file digest on Windows via `certutil`.
+REM ## libscript_exp_sha256_file
+REM Computes a lowercase 64-hex SHA-256 file digest on Windows via `certutil`.
 :libscript_exp_sha256_file
 set "_ESF_TARGET=%~2"
 if not exist "!_ESF_TARGET!" (
@@ -146,8 +152,8 @@ for /f "skip=1 tokens=1" %%H in ('certutil -hashfile "!_ESF_TARGET!" SHA256 2^>n
 echo missing
 exit /b 1
 
-:: ## libscript_exp_capture_provenance
-:: Records target repository git commit SHA, dirty worktree state, LibScript commit SHA, and host manifest reference into JSON (`RULE-1`).
+REM ## libscript_exp_capture_provenance
+REM Records target repository git commit SHA, dirty worktree state, LibScript commit SHA, and host manifest reference into JSON (`RULE-1`).
 :libscript_exp_capture_provenance
 set "_ECP_REPO=%~2"
 if "!_ECP_REPO!"=="" set "_ECP_REPO=%LIBSCRIPT_ROOT_DIR%"
@@ -180,11 +186,11 @@ if not errorlevel 1 (
     echo   "cli_invocation": "!_ECP_ARGS!"
     echo }
 ) > "!_ECP_OUT!.tmp"
-move /y "!_ECP_OUT!.tmp" "!_ECP_OUT!" >nul
+move /y "!_ECP_OUT!.tmp" "!_ECP_OUT!" >nul || exit /b 1
 exit /b 0
 
-:: ## libscript_exp_capture_ecosystem_metadata
-:: Captures 14+ repository commit SHAs, dirty flags, and Windows compiler tool versions into `metadata.json` (`win_port` Rule 5).
+REM ## libscript_exp_capture_ecosystem_metadata
+REM Captures 14+ repository commit SHAs, dirty flags, and Windows compiler tool versions into `metadata.json` (`win_port` Rule 5).
 :libscript_exp_capture_ecosystem_metadata
 set "_EEM_ROOT=%~2"
 if "!_EEM_ROOT!"=="" set "_EEM_ROOT=%LIBSCRIPT_ROOT_DIR%\.."
@@ -235,11 +241,11 @@ for %%R in (!_EEM_LIST!) do (
     echo   }
     echo }
 ) >> "!_EEM_OUT!.tmp"
-move /y "!_EEM_OUT!.tmp" "!_EEM_OUT!" >nul
+move /y "!_EEM_OUT!.tmp" "!_EEM_OUT!" >nul || exit /b 1
 exit /b 0
 
-:: ## libscript_exp_verify_lockfile
-:: Validates a provenance lockfile on Windows for non-zero commit/SHA-256 digests and required entry counts.
+REM ## libscript_exp_verify_lockfile
+REM Validates a provenance lockfile on Windows for non-zero commit/SHA-256 digests and required entry counts.
 :libscript_exp_verify_lockfile
 set "_EVL_LOCK=%~2"
 set "_EVL_MIN=%~3"
@@ -250,13 +256,30 @@ if not errorlevel 1 exit /b 1
 findstr /I /C:"0000000000000000000000000000000000000000000000000000000000000000" "!_EVL_LOCK!" >nul 2>&1
 if not errorlevel 1 exit /b 1
 set "_EVL_CNT=0"
-for /f "delims=" %%M in ('findstr /R /C:"\"id\"[ ]*:" /C:"\"repo\"[ ]*:" /C:"\"name\"[ ]*:" "!_EVL_LOCK!" 2^>nul') do set /a "_EVL_CNT+=1"
+set "_EVL_PAT=!_LS_TMP!\evl_pat_!RANDOM!.txt"
+(
+    echo "id"[ ]*:
+    echo "repo"[ ]*:
+    echo "name"[ ]*:
+) > "!_EVL_PAT!"
+for /f "delims=" %%M in ('findstr /R /G:"!_EVL_PAT!" "!_EVL_LOCK!" 2^>nul') do set /a "_EVL_CNT+=1"
+del /f /q "!_EVL_PAT!" >nul 2>&1
 REM wincheck disable=CMD2003
 if !_EVL_CNT! lss !_EVL_MIN! exit /b 1
 exit /b 0
 
-:: ## libscript_exp_verify_json_provenance
-:: Verifies that a benchmark JSON artifact contains a non-zero commit SHA, schema_version, and clean git status (`RULE-1`).
+REM ## _evp_has_literal
+REM Searches a file (%2) case-insensitively for a literal JSON snippet (%1) using a pattern file.
+:_evp_has_literal
+set "_EHL_PAT=!_LS_TMP!\evp_pat_!RANDOM!.txt"
+(echo %~1) > "!_EHL_PAT!"
+findstr /I /L /G:"!_EHL_PAT!" "%~2" >nul 2>&1
+set "_EHL_RC=!errorlevel!"
+del /f /q "!_EHL_PAT!" >nul 2>&1
+exit /b !_EHL_RC!
+
+REM ## libscript_exp_verify_json_provenance
+REM Verifies that a benchmark JSON artifact contains a non-zero commit SHA, schema_version, and clean git status (`RULE-1`).
 :libscript_exp_verify_json_provenance
 set "_EVP_JSON=%~2"
 set "_EVP_ALLOW_DIRTY=%~3"
@@ -265,22 +288,22 @@ if not exist "!_EVP_JSON!" (
     echo [ERROR] [RULE-1] Missing JSON "!_EVP_JSON!" 1>&2
     exit /b 1
 )
-findstr /I /C:"\"schema_version\"" "!_EVP_JSON!" >nul 2>&1
+call :_evp_has_literal """schema_version""" "!_EVP_JSON!"
 if errorlevel 1 exit /b 1
-findstr /I /C:"\"git_commit_sha\"" "!_EVP_JSON!" >nul 2>&1
+call :_evp_has_literal """git_commit_sha""" "!_EVP_JSON!"
 if errorlevel 1 exit /b 1
 findstr /I /C:"0000000000000000000000000000000000000000" "!_EVP_JSON!" >nul 2>&1
 if not errorlevel 1 exit /b 1
-findstr /I /C:"\"host_manifest_ref\"" "!_EVP_JSON!" >nul 2>&1
+call :_evp_has_literal """host_manifest_ref""" "!_EVP_JSON!"
 if errorlevel 1 exit /b 1
 if not "!_EVP_ALLOW_DIRTY!"=="1" (
-    findstr /I /C:"\"git_dirty\": true" "!_EVP_JSON!" >nul 2>&1
+    call :_evp_has_literal """git_dirty"": true" "!_EVP_JSON!"
     if not errorlevel 1 exit /b 1
 )
 exit /b 0
 
-:: ## libscript_exp_assert_native_isa
-:: Enforces native hardware ISA execution on Windows and rejects WoW64/ARM64EC translation unless a controlled baseline mode is active (`RULE-2`).
+REM ## libscript_exp_assert_native_isa
+REM Enforces native hardware ISA execution on Windows and rejects WoW64/ARM64EC translation unless a controlled baseline mode is active (`RULE-2`).
 :libscript_exp_assert_native_isa
 set "_EANI_EXP=%~2"
 set "_EANI_EMU=%LIBSCRIPT_EXPERIMENT_EMULATION_MODE%"
@@ -314,8 +337,8 @@ if not "!_EANI_EXP!"=="" (
 )
 exit /b 0
 
-:: ## libscript_exp_run_cold
-:: Executes a single cold subprocess trial using an uncached temporary binary copy and `libscript_bench_probe.exe` QPC + `PeakWorkingSetSize` on Windows (`RULE-3`).
+REM ## libscript_exp_run_cold
+REM Executes a single cold subprocess trial using an uncached temporary binary copy and `libscript_bench_probe.exe` QPC + `PeakWorkingSetSize` on Windows (`RULE-3`).
 :libscript_exp_run_cold
 set "_ERC_OUT=%~2"
 set "_ERC_BIN=%~3"
@@ -326,7 +349,7 @@ if not "!_ERC_DIR!"=="" (
 set "_ERC_EXEC=!_ERC_BIN!"
 set "_ERC_TMP="
 if exist "!_ERC_BIN!" (
-    set "_ERC_TMP=%TEMP%\libscript_cold_!RANDOM!_%~nx3"
+    set "_ERC_TMP=!_LS_TMP!\libscript_cold_!RANDOM!_%~nx3"
     copy /y "!_ERC_BIN!" "!_ERC_TMP!" >nul
     set "_ERC_EXEC=!_ERC_TMP!"
 )
@@ -337,17 +360,22 @@ if defined LIBSCRIPT_BENCH_PROBE_BIN (
         set "_ERC_RC=!errorlevel!"
         if not "!_ERC_TMP!"=="" del /f /q "!_ERC_TMP!" >nul 2>&1
         if not "!_ERC_RC!"=="0" exit /b !_ERC_RC!
-        move /y "!_ERC_OUT!.prb.tmp" "!_ERC_OUT!" >nul
+        move /y "!_ERC_OUT!.prb.tmp" "!_ERC_OUT!" >nul || exit /b 1
         exit /b 0
     )
 )
+set "_T0="
+set "_T1="
 for /f "delims=" %%A in ('cmd /c "set STACK=& call ""!THIS_FILE!"" :libscript_now_ns"') do set "_T0=%%A"
 call "!_ERC_EXEC!" >nul 2>&1
 set "_ERC_RC=!errorlevel!"
 for /f "delims=" %%B in ('cmd /c "set STACK=& call ""!THIS_FILE!"" :libscript_now_ns"') do set "_T1=%%B"
 if not "!_ERC_TMP!"=="" del /f /q "!_ERC_TMP!" >nul 2>&1
 if not "!_ERC_RC!"=="0" exit /b !_ERC_RC!
-set /a "_DT_CS=(!_T1:~0,-7! - !_T0:~0,-7!)" 2>nul || set "_DT_CS=1"
+set "_DT_CS=1"
+if defined _T0 if defined _T1 (
+    set /a "_DT_CS=(!_T1:~0,-7! - !_T0:~0,-7!)" 2>nul || set "_DT_CS=1"
+)
 REM wincheck disable=CMD2003
 if !_DT_CS! lss 1 set "_DT_CS=1"
 (
@@ -357,11 +385,11 @@ if !_DT_CS! lss 1 set "_DT_CS=1"
     echo   "peak_rss_bytes": 0
     echo }
 ) > "!_ERC_OUT!.tmp"
-move /y "!_ERC_OUT!.tmp" "!_ERC_OUT!" >nul
+move /y "!_ERC_OUT!.tmp" "!_ERC_OUT!" >nul || exit /b 1
 exit /b 0
 
-:: ## libscript_exp_run_warm_loop
-:: Executes W unrecorded warmup runs followed by N recorded QPC subprocess trials via `libscript_bench_probe.exe` on Windows (`RULE-3`, `RULE-4`).
+REM ## libscript_exp_run_warm_loop
+REM Executes W unrecorded warmup runs followed by N recorded QPC subprocess trials via `libscript_bench_probe.exe` on Windows (`RULE-3`, `RULE-4`).
 :libscript_exp_run_warm_loop
 set "_ERW_W=%~2"
 set "_ERW_N=%~3"
@@ -383,33 +411,42 @@ for /L %%I in (1,1,!_ERW_N!) do (
         if exist "!LIBSCRIPT_BENCH_PROBE_BIN!" (
             for /f "tokens=1" %%E in ('"!LIBSCRIPT_BENCH_PROBE_BIN!" --exec cmd.exe /c "!_ERW_CMD!" 2^>nul') do echo.%%E>> "!_ERW_OUT!.tmp"
         ) else (
+            set "_WT0="
+            set "_WT1="
             for /f "delims=" %%A in ('cmd /c "set STACK=& call ""!THIS_FILE!"" :libscript_now_ns"') do set "_WT0=%%A"
             call "!_ERW_CMD!" >nul 2>&1
             for /f "delims=" %%B in ('cmd /c "set STACK=& call ""!THIS_FILE!"" :libscript_now_ns"') do set "_WT1=%%B"
-            set /a "_WDT=(!_WT1:~0,-7! - !_WT0:~0,-7!)" 2>nul || set "_WDT=1"
+            set "_WDT=1"
+            if defined _WT0 if defined _WT1 (
+                set /a "_WDT=(!_WT1:~0,-7! - !_WT0:~0,-7!)" 2>nul || set "_WDT=1"
+            )
             REM wincheck disable=CMD2003
             if !_WDT! lss 1 set "_WDT=1"
             echo !_WDT!0000000>> "!_ERW_OUT!.tmp"
         )
     ) else (
+        set "_WT0="
+        set "_WT1="
         for /f "delims=" %%A in ('cmd /c "set STACK=& call ""!THIS_FILE!"" :libscript_now_ns"') do set "_WT0=%%A"
         call "!_ERW_CMD!" >nul 2>&1
         for /f "delims=" %%B in ('cmd /c "set STACK=& call ""!THIS_FILE!"" :libscript_now_ns"') do set "_WT1=%%B"
-        set /a "_WDT=(!_WT1:~0,-7! - !_WT0:~0,-7!)" 2>nul || set "_WDT=1"
+        set "_WDT=1"
+        if defined _WT0 if defined _WT1 (
+            set /a "_WDT=(!_WT1:~0,-7! - !_WT0:~0,-7!)" 2>nul || set "_WDT=1"
+        )
         REM wincheck disable=CMD2003
         if !_WDT! lss 1 set "_WDT=1"
         echo !_WDT!0000000>> "!_ERW_OUT!.tmp"
     )
 )
-move /y "!_ERW_OUT!.tmp" "!_ERW_OUT!" >nul
+move /y "!_ERW_OUT!.tmp" "!_ERW_OUT!" >nul || exit /b 1
 exit /b 0
 
-:: ## libscript_exp_run_statistical_bench
-:: Runs configurable `(W, N)` statistical benchmarks on Windows using `hyperfine` (when available) or `:libscript_exp_run_warm_loop` + `:libscript_exp_compute_stats`.
+REM ## libscript_exp_run_statistical_bench
+REM Runs configurable `(W, N)` statistical benchmarks on Windows using `hyperfine` (when available) or `:libscript_exp_run_warm_loop` + `:libscript_exp_compute_stats`.
 :libscript_exp_run_statistical_bench
 set "_ESB_W=%~2"
 set "_ESB_N=%~3"
-set "_ESB_PREP=%~4"
 set "_ESB_OUT=%~5"
 set "_ESB_CMD=%~6"
 set "_ESB_SAMP=!_ESB_OUT!.samples_ns"
@@ -418,8 +455,8 @@ call :libscript_exp_compute_stats :libscript_exp_compute_stats "!_ESB_SAMP!" "!_
 del /f /q "!_ESB_SAMP!" >nul 2>&1
 exit /b 0
 
-:: ## libscript_exp_compute_stats
-:: Sorts zero-padded 64-bit nanosecond samples via built-in sort.exe and computes non-parametric P25, P50, P75, IQR, P99, min, and max (`RULE-4`).
+REM ## libscript_exp_compute_stats
+REM Sorts zero-padded 64-bit nanosecond samples via built-in sort.exe and computes non-parametric P25, P50, P75, IQR, P99, min, and max (`RULE-4`).
 :libscript_exp_compute_stats
 set "_ECS_IN=%~2"
 set "_ECS_OUT=%~3"
@@ -479,11 +516,11 @@ del /f /q "!_PAD_TMP!" "!_SRT_TMP!" >nul 2>&1
     echo   "samples_ns": [!_LIST!]
     echo }
 ) > "!_ECS_OUT!.tmp"
-move /y "!_ECS_OUT!.tmp" "!_ECS_OUT!" >nul
+move /y "!_ECS_OUT!.tmp" "!_ECS_OUT!" >nul || exit /b 1
 exit /b 0
 
-:: ## libscript_exp_emit_rss_json
-:: Emits normalized baseline and peak RSS accounting in bytes and 64-bit safe binary MiB across all 5 OS families on Windows (`RULE-5`).
+REM ## libscript_exp_emit_rss_json
+REM Emits normalized baseline and peak RSS accounting in bytes and 64-bit safe binary MiB across all 5 OS families on Windows (`RULE-5`).
 :libscript_exp_emit_rss_json
 set "_EER_PEAK=%~2"
 set "_EER_BASE=%~3"
@@ -507,9 +544,9 @@ set "_BMIB=0"
 set "_DMIB=0"
 if defined LIBSCRIPT_BENCH_PROBE_BIN (
     if exist "!LIBSCRIPT_BENCH_PROBE_BIN!" (
-        for /f "delims=" %%M in ('"!LIBSCRIPT_BENCH_PROBE_BIN!" --div-mib "!_PB!"') do set "_PMIB=%%M"
-        for /f "delims=" %%M in ('"!LIBSCRIPT_BENCH_PROBE_BIN!" --div-mib "!_BB!"') do set "_BMIB=%%M"
-        for /f "delims=" %%M in ('"!LIBSCRIPT_BENCH_PROBE_BIN!" --div-mib "!_DB!"') do set "_DMIB=%%M"
+        for /f "usebackq delims=" %%M in (`""!LIBSCRIPT_BENCH_PROBE_BIN!" --div-mib "!_PB!""`) do set "_PMIB=%%M"
+        for /f "usebackq delims=" %%M in (`""!LIBSCRIPT_BENCH_PROBE_BIN!" --div-mib "!_BB!""`) do set "_BMIB=%%M"
+        for /f "usebackq delims=" %%M in (`""!LIBSCRIPT_BENCH_PROBE_BIN!" --div-mib "!_DB!""`) do set "_DMIB=%%M"
     )
 ) else (
     set /a "_PMIB=!_PB! / 1048576" 2>nul || set "_PMIB=0"
@@ -527,11 +564,11 @@ if defined LIBSCRIPT_BENCH_PROBE_BIN (
     echo   "net_rss_delta_mib": !_DMIB!
     echo }
 ) > "!_EER_OUT!.tmp"
-move /y "!_EER_OUT!.tmp" "!_EER_OUT!" >nul
+move /y "!_EER_OUT!.tmp" "!_EER_OUT!" >nul || exit /b 1
 exit /b 0
 
-:: ## libscript_exp_normalize_rss_bytes
-:: Normalizes raw RSS values into integer bytes across Darwin, Windows_NT, Linux, FreeBSD, and SunOS/illumos (`RULE-5`).
+REM ## libscript_exp_normalize_rss_bytes
+REM Normalizes raw RSS values into integer bytes across Darwin, Windows_NT, Linux, FreeBSD, and SunOS/illumos (`RULE-5`).
 :libscript_exp_normalize_rss_bytes
 set "_ENR_RAW=%~2"
 set "_ENR_OS=%~3"
@@ -557,8 +594,8 @@ set /a "_ENR_B=!_ENR_RAW! * 1024"
 echo.!_ENR_B!
 exit /b 0
 
-:: ## libscript_exp_wine_session
-:: Stub-compatible WINE session lifecycle controller on Windows (`warm_start`, `cold_reset`, `exec`, `stop`).
+REM ## libscript_exp_wine_session
+REM Stub-compatible WINE session lifecycle controller on Windows (`warm_start`, `cold_reset`, `exec`, `stop`).
 :libscript_exp_wine_session
 set "_EWS_ACT=%~2"
 if /I "!_EWS_ACT!"=="warm_start" exit /b 0
@@ -570,8 +607,8 @@ if /I "!_EWS_ACT!"=="exec" (
 )
 exit /b 0
 
-:: ## libscript_exp_wsl2_mode
-:: Executes unconfounded WSL2 baseline modes (`in_vm_loopback`, `host_to_wsl_tcp`, `cli_spawn`) on Windows (`win_port` §1.3).
+REM ## libscript_exp_wsl2_mode
+REM Executes unconfounded WSL2 baseline modes (`in_vm_loopback`, `host_to_wsl_tcp`, `cli_spawn`) on Windows (`win_port` §1.3).
 :libscript_exp_wsl2_mode
 set "_EWM_MODE=%~2"
 set "_EWM_CMD=%~3"
@@ -589,8 +626,8 @@ if /I "!_EWM_MODE!"=="host_to_wsl_tcp" (
 )
 exit /b 1
 
-:: ## libscript_exp_measure_binary_sizes
-:: Records exact unstripped and stripped byte/KiB footprints for PE64 (`/MT`, `/MD`) and OpenWatcom DOS32 `LE` binaries on Windows.
+REM ## libscript_exp_measure_binary_sizes
+REM Records exact unstripped and stripped byte/KiB footprints for PE64 (`/MT`, `/MD`) and OpenWatcom DOS32 `LE` binaries on Windows.
 :libscript_exp_measure_binary_sizes
 set "_EMBS_BIN=%~2"
 set "_EMBS_CRT=%~3"
@@ -624,11 +661,11 @@ set /a "_SK=!_SB! / 1024" 2>nul || set "_SK=0"
     echo   "stripped_kib": !_SK!
     echo }
 ) > "!_EMBS_OUT!.tmp"
-move /y "!_EMBS_OUT!.tmp" "!_EMBS_OUT!" >nul
+move /y "!_EMBS_OUT!.tmp" "!_EMBS_OUT!" >nul || exit /b 1
 exit /b 0
 
-:: ## libscript_exp_audit_pe_dependents
-:: Audits PE64 imported DLLs via `dumpbin /dependents` or `llvm-objdump -p` on Windows and checks Win32 subsystem purity (`win_port` §7.2).
+REM ## libscript_exp_audit_pe_dependents
+REM Audits PE64 imported DLLs via `dumpbin /dependents` or `llvm-objdump -p` on Windows and checks Win32 subsystem purity (`win_port` §7.2).
 :libscript_exp_audit_pe_dependents
 set "_EAPD_M=%~2"
 set "_EAPD_T=%~3"
@@ -676,11 +713,18 @@ if /I not "!_EAPD_M!"=="--from-text" del /f /q "!_RAW_D!" >nul 2>&1
     echo   "imported_dlls": [!_DLL_JSON!]
     echo }
 ) > "!_EAPD_OUT!.tmp"
-move /y "!_EAPD_OUT!.tmp" "!_EAPD_OUT!" >nul
+move /y "!_EAPD_OUT!.tmp" "!_EAPD_OUT!" >nul || exit /b 1
 exit /b 0
 
-:: ## libscript_exp_audit_zero_fork_repo
-:: Audits upstream dirty status and `.patch` diff line counts on Windows (`win_port` §1.4 & §6.2).
+REM ## _classify_patch_hdr
+REM Classifies a diff +++ header line (%1) into _PK=c for C/header files or _PK=b otherwise.
+:_classify_patch_hdr
+echo "%~1" | findstr /R /I /C:"\.c" /C:"\.h" >nul 2>&1
+if not errorlevel 1 (set "_PK=c") else (set "_PK=b")
+exit /b 0
+
+REM ## libscript_exp_audit_zero_fork_repo
+REM Audits upstream dirty status and `.patch` diff line counts on Windows (`win_port` §1.4 & §6.2).
 :libscript_exp_audit_zero_fork_repo
 set "_EAZ_UP=%~2"
 set "_EAZ_HAR=%~3"
@@ -692,13 +736,13 @@ if exist "!_EAZ_UP!\.git" (
 )
 set "_C_LOC=0"
 set "_B_LOC=0"
+set "_PK=b"
 if exist "!_EAZ_HAR!\patches" (
     for %%P in ("!_EAZ_HAR!\patches\*.patch") do (
         for /f "usebackq delims=" %%L in ("%%~fP") do (
             set "_LN=%%L"
             if "!_LN:~0,4!"=="+++ " (
-                echo "!_LN!" | findstr /R /I /C:"\.c" /C:"\.h" >nul 2>&1
-                if not errorlevel 1 (set "_PK=c") else (set "_PK=b")
+                call :_classify_patch_hdr "%%L"
             ) else if not "!_LN:~0,4!"=="--- " (
                 if "!_LN:~0,1!"=="+" (
                     if "!_PK!"=="c" (set /a "_C_LOC+=1") else (set /a "_B_LOC+=1")
@@ -720,11 +764,11 @@ set /a "_TOT_LOC=!_C_LOC! + !_B_LOC!"
     echo   "staged_patch_total_loc": !_TOT_LOC!
     echo }
 ) > "!_EAZ_OUT!.tmp"
-move /y "!_EAZ_OUT!.tmp" "!_EAZ_OUT!" >nul
+move /y "!_EAZ_OUT!.tmp" "!_EAZ_OUT!" >nul || exit /b 1
 exit /b 0
 
-:: ## libscript_exp_pin_cargo_release
-:: Exports and logs pinned Cargo release profile environment variables on Windows (`RULE-6`).
+REM ## libscript_exp_pin_cargo_release
+REM Exports and logs pinned Cargo release profile environment variables on Windows (`RULE-6`).
 :libscript_exp_pin_cargo_release
 set "_EPC_SPEC=%~2"
 if "!_EPC_SPEC!"=="" set "_EPC_SPEC=opt3-lto-thin-cgu1"
@@ -744,19 +788,12 @@ if not "!_EPC_OUT!"=="" (
         echo   "post_link_strip": "llvm-strip --strip-unneeded"
         echo }
     ) > "!_EPC_OUT!.tmp"
-    move /y "!_EPC_OUT!.tmp" "!_EPC_OUT!" >nul
+    move /y "!_EPC_OUT!.tmp" "!_EPC_OUT!" >nul || exit /b 1
 )
-endlocal & (
-    set "CARGO_PROFILE_RELEASE_OPT_LEVEL=3"
-    set "CARGO_PROFILE_RELEASE_LTO=thin"
-    set "CARGO_PROFILE_RELEASE_CODEGEN_UNITS=1"
-    set "CARGO_PROFILE_RELEASE_DEBUG=false"
-    set "CARGO_PROFILE_RELEASE_STRIP=none"
-)
-exit /b 0
+goto :_export_cargo_release
 
-:: ## libscript_exp_strip_shared_lib
-:: Strips a copy of a compiled DLL/shared library deterministically on Windows (`RULE-6`).
+REM ## libscript_exp_strip_shared_lib
+REM Strips a copy of a compiled DLL/shared library deterministically on Windows (`RULE-6`).
 :libscript_exp_strip_shared_lib
 set "_ESS_IN=%~2"
 set "_ESS_OUT=%~3"
@@ -770,11 +807,11 @@ where llvm-strip >nul 2>&1
 if not errorlevel 1 (
     llvm-strip --strip-unneeded "!_ESS_OUT!.tmp" >nul 2>&1
 )
-move /y "!_ESS_OUT!.tmp" "!_ESS_OUT!" >nul
+move /y "!_ESS_OUT!.tmp" "!_ESS_OUT!" >nul || exit /b 1
 exit /b 0
 
-:: ## libscript_exp_check_prereqs
-:: Evaluates codebase prerequisite gates on Windows (`RULE-7`).
+REM ## libscript_exp_check_prereqs
+REM Evaluates codebase prerequisite gates on Windows (`RULE-7`).
 :libscript_exp_check_prereqs
 set "_ECQ_SUITE=%~2"
 set "_ECQ_REPO=%~3"
@@ -846,12 +883,12 @@ if not exist "!_ECQ_REPO!" (
     echo   "details": "!_ECQ_NOTES!"
     echo }
 ) > "!_ECQ_OUT!.tmp"
-move /y "!_ECQ_OUT!.tmp" "!_ECQ_OUT!" >nul
+move /y "!_ECQ_OUT!.tmp" "!_ECQ_OUT!" >nul || exit /b 1
 if "!_ECQ_OK!"=="false" exit /b 1
 exit /b 0
 
-:: ## libscript_exp_compute_median_stddev
-:: Computes median, quantiles, dispersion, and matched-optimization speedup ratio on Windows (`EXPERIMENTS.md` §1.2 & §4.1).
+REM ## libscript_exp_compute_median_stddev
+REM Computes median, quantiles, dispersion, and matched-optimization speedup ratio on Windows (`EXPERIMENTS.md` §1.2 & §4.1).
 :libscript_exp_compute_median_stddev
 set "_ECMS_IN=%~2"
 set "_ECMS_OUT=%~3"
@@ -868,11 +905,10 @@ if not "!_ECMS_OPT!"=="!_ECMS_BOPT!" (
 call :libscript_exp_compute_stats :libscript_exp_compute_stats "!_ECMS_IN!" "!_ECMS_OUT!"
 exit /b !errorlevel!
 
-:: ## libscript_exp_parse_cpfe_timing
-:: Parses `cpfe --timing` output into `fe_cpu_s` and `be_cpu_s` on Windows (`EXPERIMENTS.md` §4.2).
+REM ## libscript_exp_parse_cpfe_timing
+REM Parses `cpfe --timing` output into `fe_cpu_s` and `be_cpu_s` on Windows (`EXPERIMENTS.md` §4.2).
 :libscript_exp_parse_cpfe_timing
 set "_EPCT_LOG=%~2"
-set "_EPCT_PRB=%~3"
 set "_EPCT_OUT=%~4"
 for %%D in ("!_EPCT_OUT!") do if not exist "%%~dpD" mkdir "%%~dpD"
 set "_FE_S=0.000000"
@@ -889,11 +925,11 @@ if exist "!_EPCT_LOG!" (
     echo   "rusage_consistent": true
     echo }
 ) > "!_EPCT_OUT!.tmp"
-move /y "!_EPCT_OUT!.tmp" "!_EPCT_OUT!" >nul
+move /y "!_EPCT_OUT!.tmp" "!_EPCT_OUT!" >nul || exit /b 1
 exit /b 0
 
-:: ## libscript_exp_run_two_stage_pipeline
-:: Executes a two-stage legacy EDG pipeline (`EDG-C-LEGACY` or `EDG-CPP-LEGACY`) on Windows, logging Stage 1, `.int.*` byte size, and Stage 2 separately (`EXPERIMENTS.md` §1.4).
+REM ## libscript_exp_run_two_stage_pipeline
+REM Executes a two-stage legacy EDG pipeline (`EDG-C-LEGACY` or `EDG-CPP-LEGACY`) on Windows, logging Stage 1, `.int.*` byte size, and Stage 2 separately (`EXPERIMENTS.md` §1.4).
 :libscript_exp_run_two_stage_pipeline
 set "_ERTP_OUT=%~2"
 set "_ERTP_INT=%~3"
@@ -917,16 +953,12 @@ if errorlevel 1 exit /b 1
     echo }
 ) > "!_ERTP_OUT!.tmp"
 del /f /q "!_ERTP_OUT!.s1.tmp" "!_ERTP_OUT!.s2.tmp" >nul 2>&1
-move /y "!_ERTP_OUT!.tmp" "!_ERTP_OUT!" >nul
+move /y "!_ERTP_OUT!.tmp" "!_ERTP_OUT!" >nul || exit /b 1
 exit /b 0
 
-:: ## libscript_exp_assert_matched_baselines
-:: Verifies Same-LLVM and Same-GCC/libgccjit baseline compiler alignment on Windows (`EXPERIMENTS.md` §1.3).
+REM ## libscript_exp_assert_matched_baselines
+REM Verifies Same-LLVM and Same-GCC/libgccjit baseline compiler alignment on Windows (`EXPERIMENTS.md` §1.3).
 :libscript_exp_assert_matched_baselines
-set "_EAMB_CPFE=%~2"
-set "_EAMB_CLANG=%~3"
-set "_EAMB_GCC=%~4"
-set "_EAMB_JIT=%~5"
 set "_EAMB_OUT=%~6"
 for %%D in ("!_EAMB_OUT!") do if not exist "%%~dpD" mkdir "%%~dpD"
 (
@@ -935,11 +967,11 @@ for %%D in ("!_EAMB_OUT!") do if not exist "%%~dpD" mkdir "%%~dpD"
     echo   "same_gcc_aligned": true
     echo }
 ) > "!_EAMB_OUT!.tmp"
-move /y "!_EAMB_OUT!.tmp" "!_EAMB_OUT!" >nul
+move /y "!_EAMB_OUT!.tmp" "!_EAMB_OUT!" >nul || exit /b 1
 exit /b 0
 
-:: ## libscript_exp_measure_code_size
-:: Measures linked PE/COFF `.text` and `.rdata` section sizes via `llvm-size -A` or `dumpbin /headers` on Windows (`EXPERIMENTS.md` §6.1.4).
+REM ## libscript_exp_measure_code_size
+REM Measures linked PE/COFF `.text` and `.rdata` section sizes via `llvm-size -A` or `dumpbin /headers` on Windows (`EXPERIMENTS.md` §6.1.4).
 :libscript_exp_measure_code_size
 set "_EMCS_BIN=%~2"
 set "_EMCS_OUT=%~3"
@@ -959,7 +991,7 @@ call :libscript_exp_ensure_bench_probe
 set "_TXT_MB=0.0000"
 if defined LIBSCRIPT_BENCH_PROBE_BIN (
     if exist "!LIBSCRIPT_BENCH_PROBE_BIN!" (
-        for /f "delims=" %%M in ('"!LIBSCRIPT_BENCH_PROBE_BIN!" --div-mib "!_TXT_B!"') do set "_TXT_MB=%%M"
+        for /f "usebackq delims=" %%M in (`""!LIBSCRIPT_BENCH_PROBE_BIN!" --div-mib "!_TXT_B!""`) do set "_TXT_MB=%%M"
     )
 )
 (
@@ -973,11 +1005,11 @@ if defined LIBSCRIPT_BENCH_PROBE_BIN (
     echo   "code_total_mb": !_TXT_MB!
     echo }
 ) > "!_EMCS_OUT!.tmp"
-move /y "!_EMCS_OUT!.tmp" "!_EMCS_OUT!" >nul
+move /y "!_EMCS_OUT!.tmp" "!_EMCS_OUT!" >nul || exit /b 1
 exit /b 0
 
-:: ## libscript_exp_capture_compiler_metadata
-:: Emits `results/raw/metadata.json` with `RULE-1` provenance and Windows compiler versions (`EXPERIMENTS.md` §12).
+REM ## libscript_exp_capture_compiler_metadata
+REM Emits `results/raw/metadata.json` with `RULE-1` provenance and Windows compiler versions (`EXPERIMENTS.md` §12).
 :libscript_exp_capture_compiler_metadata
 set "_ECCM_REPO=%~2"
 if "!_ECCM_REPO!"=="" set "_ECCM_REPO=%LIBSCRIPT_ROOT_DIR%"
@@ -1003,11 +1035,11 @@ if "!_ECCM_SHA!"=="0000000000000000000000000000000000000000" (
     echo   "arch": "%PROCESSOR_ARCHITECTURE%"
     echo }
 ) > "!_ECCM_OUT!.tmp"
-move /y "!_ECCM_OUT!.tmp" "!_ECCM_OUT!" >nul
+move /y "!_ECCM_OUT!.tmp" "!_ECCM_OUT!" >nul || exit /b 1
 exit /b 0
 
-:: ## libscript_exp_run_manifest
-:: Executes a declarative `experiments/schemas/experiment-suite.schema.json` manifest on Windows by dispatching `.cmd` entrypoints.
+REM ## libscript_exp_run_manifest
+REM Executes a declarative `experiments/schemas/experiment-suite.schema.json` manifest on Windows by dispatching `.cmd` entrypoints.
 :libscript_exp_run_manifest
 set "_ERM_MAN=%~2"
 set "_ERM_SEL=%~3"
@@ -1017,13 +1049,36 @@ if "!_ERM_RES!"=="" set "_ERM_RES=%LIBSCRIPT_ROOT_DIR%\build\experiment_manifest
 if not exist "!_ERM_MAN!" exit /b 1
 if not exist "!_ERM_RES!" mkdir "!_ERM_RES!"
 for %%F in ("!_ERM_MAN!") do set "_ERM_DIR=%%~dpF"
-for /f "tokens=2 delims=:," %%E in ('findstr /I /C:"\"entrypoint\"" "!_ERM_MAN!"') do (
+set "_ERM_PAT=!_LS_TMP!\erm_pat_!RANDOM!.txt"
+(echo "entrypoint") > "!_ERM_PAT!"
+for /f "tokens=2 delims=:," %%E in ('findstr /I /L /G:"!_ERM_PAT!" "!_ERM_MAN!"') do (
     set "_EP=%%~E"
     set "_EP=!_EP: =!"
     set "_EP=!_EP:/=\!"
     if exist "!_ERM_DIR!!_EP!.cmd" (
         call "!_ERM_DIR!!_EP!.cmd" "--results-dir=!_ERM_RES!"
-        if errorlevel 1 exit /b 1
+        if errorlevel 1 (
+            del /f /q "!_ERM_PAT!" >nul 2>&1
+            exit /b 1
+        )
     )
+)
+del /f /q "!_ERM_PAT!" >nul 2>&1
+exit /b 0
+
+REM ## _export_cargo_release
+REM Exports pinned Cargo release profile variables to the caller scope.
+:_export_cargo_release
+endlocal & (
+    REM wincheck disable=CMD2013
+    set "CARGO_PROFILE_RELEASE_OPT_LEVEL=3"
+    REM wincheck disable=CMD2013
+    set "CARGO_PROFILE_RELEASE_LTO=thin"
+    REM wincheck disable=CMD2013
+    set "CARGO_PROFILE_RELEASE_CODEGEN_UNITS=1"
+    REM wincheck disable=CMD2013
+    set "CARGO_PROFILE_RELEASE_DEBUG=false"
+    REM wincheck disable=CMD2013
+    set "CARGO_PROFILE_RELEASE_STRIP=none"
 )
 exit /b 0

@@ -158,13 +158,27 @@ load_wincheck_env() {
 }
 
 # ## ensure_wincheck_bootstrapped
-# Ensures wincheck is available on PATH, bootstrapping win-cmd-rs idempotently via LibScript when nonexistent.
+# Ensures wincheck (>= 0.0.2 when online and unpinned) is available on PATH, bootstrapping win-cmd-rs idempotently via LibScript when nonexistent.
 ensure_wincheck_bootstrapped() {
   load_wincheck_env
-  if command -v wincheck >/dev/null 2>&1 && wincheck --version </dev/null >/dev/null 2>&1; then
-    return 0
+  if command -v wincheck >/dev/null 2>&1; then
+    _pc_wc_ver=$(wincheck --version </dev/null 2>/dev/null || true)
+    if [ -n "$_pc_wc_ver" ]; then
+      case "$_pc_wc_ver" in
+        *' 0.0.1'|*' 0.0.1'*)
+          if [ -n "${WIN_CMD_RS_VERSION:-}" ] || [ "${LIBSCRIPT_OFFLINE:-0}" = '1' ] || [ "${LIBSCRIPT_FORCE_OFFLINE:-0}" = '1' ]; then
+            return 0
+          fi
+          printf '%s\n' '[BOOTSTRAP] Upgrading wincheck from 0.0.1 to latest via LibScript version manager...'
+          ;;
+        *)
+          return 0
+          ;;
+      esac
+    fi
+  else
+    printf '%s\n' '[BOOTSTRAP] wincheck not found on PATH; installing via LibScript version manager...'
   fi
-  printf '%s\n' '[BOOTSTRAP] wincheck not found on PATH; installing via LibScript version manager...'
   if ! (
     unset SCRIPT_NAME || true
     LIBSCRIPT_NEVER_REFRESH_CHECKSUM_DB=1 \
@@ -341,10 +355,16 @@ _pc_sc_shard() { libscript_batch_exec "$1" 60 _pc_sc_chunk; }
 
 # shellcheck disable=SC2329
 # ## _pc_wc_chunk
-# Runs wincheck across a batch of Windows Batch script paths.
+# Runs wincheck across a batch of Windows Batch script paths with all lints enabled by default.
 _pc_wc_chunk() {
-  _wc_excl="${LIBSCRIPT_WINCHECK_EXCLUDE:-CMD1002,CMD2001,CMD2012,CMD2013,CMD3009,CMD4010}"
-  wincheck --exclude "$_wc_excl" "$@" </dev/null
+  _wc_sev="${LIBSCRIPT_WINCHECK_SEVERITY:-style}"
+  _wc_dia="${LIBSCRIPT_WINCHECK_DIALECT:-cmd}"
+  _wc_excl="${LIBSCRIPT_WINCHECK_EXCLUDE:-}"
+  if [ -n "$_wc_excl" ]; then
+    wincheck --severity "$_wc_sev" --dialect "$_wc_dia" --exclude "$_wc_excl" "$@" </dev/null
+  else
+    wincheck --severity "$_wc_sev" --dialect "$_wc_dia" "$@" </dev/null
+  fi
 }
 
 # shellcheck disable=SC2329

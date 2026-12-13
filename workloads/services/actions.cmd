@@ -1,16 +1,16 @@
 @echo off
-:: # actions.cmd
-:: ## Overview
-:: Provides a unified interface for managing service states (start, stop, restart, status, health, logs, down, uninstall-service, deprovision-db, export-state, import-state).
-:: ## Usage
-:: Execute this script to perform lifecycle actions on background services.
+REM # actions.cmd
+REM ## Overview
+REM Provides a unified interface for managing service states (start, stop, restart, status, health, logs, down, uninstall-service, deprovision-db, export-state, import-state).
+REM ## Usage
+REM Execute this script to perform lifecycle actions on background services.
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
-        if "%LIBSCRIPT_DEBUG%"=="1" echo [STOP] processing "!THIS_FILE!" >&2
+        echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
     )
 )
@@ -25,8 +25,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -37,18 +37,29 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!CMD!"=="" set "CMD="
+if "!DATA_DISK_MOUNT!"=="" set "DATA_DISK_MOUNT="
+if "!DATA_MOUNT_DIR!"=="" set "DATA_MOUNT_DIR="
+if "!OLLAMA_MODEL_LIST!"=="" set "OLLAMA_MODEL_LIST="
+if "!OLLAMA_MODELS!"=="" set "OLLAMA_MODELS="
+if "!OLLAMA_DEFAULT_MODEL!"=="" set "OLLAMA_DEFAULT_MODEL="
+if "!CERT_STORE_DIR!"=="" set "CERT_STORE_DIR="
+if "!LIBSCRIPT_SKIP_DB_INIT!"=="" set "LIBSCRIPT_SKIP_DB_INIT="
+set "_LS_TMP=%TEMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=%TMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=!LIBSCRIPT_ROOT_DIR!\tests_tmp"
 
-set "action=%cmd%"
+set "action=!CMD!"
 if /i "!action!"=="deprovision-db" (
     set "_db_json=%~2"
     if "!_db_json!"=="" set "_db_json=libscript.json"
@@ -87,17 +98,17 @@ if /i "!action!"=="prepare-storage" (
         )
     )
     for %%F in ("!_ps_json!") do set "_ps_dir=%%~dpF"
-    if "!_ps_dir:~-1!"=="\" set "_ps_dir=!_ps_dir:~0,-1!"
+    if defined _ps_dir if "!_ps_dir:~-1!"=="\" set "_ps_dir=!_ps_dir:~0,-1!"
     if defined OLLAMA_MODEL_LIST (
         if exist "!_ps_dir!\.env.libscript" (
             findstr /v /b /c:"OLLAMA_MODELS=/" /c:"OLLAMA_MODELS=\" "!_ps_dir!\.env.libscript" > "!_ps_dir!\.env.libscript.tmp" 2>nul
-            move /y "!_ps_dir!\.env.libscript.tmp" "!_ps_dir!\.env.libscript" >nul 2>&1
+            move /y "!_ps_dir!\.env.libscript.tmp" "!_ps_dir!\.env.libscript" >nul 2>&1 || exit /b 1
         )
     )
     set "_ol_ovr_dir="
     for /f "delims=" %%O in ('jq -r ".service_overrides.ollama.OLLAMA_MODELS_DIR // .service_overrides.ollama.OLLAMA_MODELS // .infrastructure.service_overrides.ollama.OLLAMA_MODELS_DIR // .infrastructure.service_overrides.ollama.OLLAMA_MODELS // empty" "!_ps_json!" 2^>nul') do set "_ol_ovr_dir=%%O"
     set "_has_ol=0"
-    for /f "delims=" %%O in ('jq -r --arg ol "ollama" --arg y "1" --arg n "0" "if (.deps.ollama != null) or (.dependencies.ollama != null) or ([.dependencies.runtime[]? | select(.name == $ol)] | length > 0) then $y else $n end" "!_ps_json!" 2^>nul') do set "_has_ol=%%O"
+    for /f "delims=" %%O in ('jq -r --arg ol "ollama" --arg y "1" --arg n "0" "if ((.deps.ollama == null | not) or (.dependencies.ollama == null | not) or ([.dependencies.runtime[]? | select(.name == $ol)] | length > 0)) then $y else $n end" "!_ps_json!" 2^>nul') do set "_has_ol=%%O"
     if not "!_ol_ovr_dir!"=="" set "_has_ol=1"
     if not "!OLLAMA_MODELS_DIR!"=="" set "_has_ol=1"
     if "!_has_ol!"=="1" (
@@ -137,7 +148,7 @@ if /i "!action!"=="prepare-storage" (
             call "!LIBSCRIPT_ROOT_DIR!\_lib\caches\valkey\service.cmd" configure "!_vk_ovr_dir!"
         )
     )
-    set "_ps_cert_store=%CERT_STORE_DIR%"
+    set "_ps_cert_store=!CERT_STORE_DIR!"
     if "!_ps_cert_store!"=="" set "_ps_cert_store=!_ps_def_mount!/certs"
     for /f "delims=" %%C in ('jq -r ".ingress.cert_store_dir // empty" "!_ps_json!" 2^>nul') do if not "%%C"=="" set "_ps_cert_store=%%C"
     if not exist "!_ps_cert_store!\live" mkdir "!_ps_cert_store!\live" >nul 2>&1
@@ -158,7 +169,7 @@ if /i "!action!"=="down" set "action=stop"
 if /i "!action!"=="uninstall-service" set "action=uninstall"
 
 set "skip_hooks=0"
-set "skip_db_init=%LIBSCRIPT_SKIP_DB_INIT%"
+set "skip_db_init=!LIBSCRIPT_SKIP_DB_INIT!"
 if "!skip_db_init!"=="" set "skip_db_init=0"
 set "remove_service=0"
 set "purge_data=0"
@@ -185,11 +196,13 @@ for %%A in (%2 %3 %4 %5 %6 %7 %8 %9) do (
         set "remediate=1"
     ) else if /i "!_ca!"=="--verify-ingress" (
         set "verify_ingress=1"
-    ) else if /i "!_ca:~0,13!"=="--public-url=" (
-        set "public_url=!_ca:~13!"
-        set "verify_ingress=1"
-    ) else if "!arg1!"=="" (
-        set "arg1=!_ca!"
+    ) else if defined _ca (
+        if /i "!_ca:~0,13!"=="--public-url=" (
+            set "public_url=!_ca:~13!"
+            set "verify_ingress=1"
+        ) else if "!arg1!"=="" (
+            set "arg1=!_ca!"
+        )
     )
 )
 
@@ -200,7 +213,7 @@ if /i "!action!"=="stop" (
 set "is_json=0"
 if "!arg1!"=="" set "is_json=1"
 if /i "!arg1!"=="libscript.json" set "is_json=1"
-echo.!arg1! | findstr /i "\.json$" >nul && set "is_json=1"
+if defined arg1 if /i "!arg1:~-5!"==".json" set "is_json=1"
 
 if "!is_json!"=="1" (
     set "json_file=!arg1!"
@@ -233,12 +246,13 @@ if "!is_json!"=="1" (
         )
     )
     if /i not "!action!"=="uninstall" (
-        set "_resolved_tmp=%TEMP%\libscript_resolved_!RANDOM!_!RANDOM!.json"
+        set "_resolved_tmp=!_LS_TMP!\libscript_resolved_!RANDOM!_!RANDOM!.json"
         call "!LIBSCRIPT_ROOT_DIR!\engine\solver\resolve_stack.cmd" "!json_file!" > "!_resolved_tmp!" 2>nul
         for /f "tokens=1,2 delims=	 " %%A in ('jq -r --arg def "latest" ".selected[] | [.name, .version // $def] | @tsv" "!_resolved_tmp!" 2^>nul') do (
             set "pkg=%%A"
             set "ver=%%B"
             if "!ver!"=="null" set "ver=latest"
+            REM wincheck disable=CMD2013
             set "LIBSCRIPT_INTERNAL_START=1"
             if /i "!action!"=="health" (
                 set "STACK="
@@ -268,11 +282,11 @@ if "!is_json!"=="1" (
                     call "!THIS_FILE!" !action! !pkg! !ver!
                 ) else (
                     set "STACK="
-                    start "" /b cmd /c call "!THIS_FILE!" !action! !pkg! !ver!
+                    start "" /b cmd /c call "!THIS_FILE!" !action! !pkg! !ver! <nul
                 )
             ) else (
                 set "STACK="
-                start "" /b cmd /c call "!THIS_FILE!" !action! !pkg! !ver!
+                start "" /b cmd /c call "!THIS_FILE!" !action! !pkg! !ver! <nul
             )
         )
         if exist "!_resolved_tmp!" del /f /q "!_resolved_tmp!" >nul 2>&1
@@ -295,7 +309,7 @@ if "!is_json!"=="1" (
         call "!LIBSCRIPT_ROOT_DIR!\engine\common\daemonize.cmd" "!action!" "!json_file!"
         if errorlevel 1 exit /b 1
         if "!skip_db_init!"=="0" (
-            jq -e ".ingress != null" "!json_file!" >nul 2>&1
+            jq -e "(.ingress == null | not)" "!json_file!" >nul 2>&1
             if not errorlevel 1 (
                 call "!LIBSCRIPT_ROOT_DIR!\engine\common\component_core.cmd" --synchronize-ingress "!json_file!" --reload
             )
@@ -317,7 +331,7 @@ if "!is_json!"=="1" (
         )
     ) else if /i "!action!"=="uninstall" (
         call "!LIBSCRIPT_ROOT_DIR!\engine\common\daemonize.cmd" "uninstall" "!json_file!"
-        jq -e ".ingress != null" "!json_file!" >nul 2>&1
+        jq -e "(.ingress == null | not)" "!json_file!" >nul 2>&1
         if not errorlevel 1 (
             call "!LIBSCRIPT_ROOT_DIR!\_lib\networking\netctl\cli.cmd" remove-ingress "!json_file!" --reload
         )
@@ -338,6 +352,7 @@ if "!is_json!"=="1" (
                 echo [INFO] Health check failed for !json_file!; running auto-remediation...
                 call "!LIBSCRIPT_ROOT_DIR!\engine\common\daemonize.cmd" "stop" "!json_file!"
                 if exist "!LIBSCRIPT_ROOT_DIR!\engine\hooks\databases\provision_db.cmd" (
+                    REM wincheck disable=CMD2013
                     set "LIBSCRIPT_FORCE_SEED=1"
                     call "!LIBSCRIPT_ROOT_DIR!\engine\hooks\databases\provision_db.cmd" "!json_file!"
                 )
@@ -357,7 +372,7 @@ if "!is_json!"=="1" (
         call "!LIBSCRIPT_ROOT_DIR!\engine\common\daemonize.cmd" "stop" "!json_file!"
         call :normalize_service_data_ownership "!json_file!"
         call "!LIBSCRIPT_ROOT_DIR!\engine\common\daemonize.cmd" "start" "!json_file!"
-        jq -e ".ingress != null" "!json_file!" >nul 2>&1
+        jq -e "(.ingress == null | not)" "!json_file!" >nul 2>&1
         if not errorlevel 1 (
             call "!LIBSCRIPT_ROOT_DIR!\engine\common\component_core.cmd" --synchronize-ingress "!json_file!" --reload
         )
@@ -365,28 +380,27 @@ if "!is_json!"=="1" (
 
     exit /b 0
 )
-:: wincheck disable=CMD3005
+REM wincheck disable=CMD3005
 
-:: ## loop_services
-:: Iterates through specified services and triggers execution.
+REM ## loop_services
+REM Iterates through specified services and triggers execution.
 :loop_services
 set "pkg=%~2"
-if not "!pkg!"=="" (
-    set "LIBSCRIPT_INTERNAL_START=1"
-    set "STACK="
-    if /i "!action!"=="health" (
-        call :perform_health_check "!pkg!" "%~3"
-        if errorlevel 1 exit /b 1
-    ) else (
-        call "!LIBSCRIPT_ROOT_DIR!\libscript.cmd" "!action!" "!pkg!" latest
-    )
-    shift
-    goto loop_services
+if "!pkg!"=="" exit /b 0
+REM wincheck disable=CMD2013
+set "LIBSCRIPT_INTERNAL_START=1"
+set "STACK="
+if /i "!action!"=="health" (
+    call :perform_health_check "!pkg!" "%~3"
+    if errorlevel 1 exit /b 1
+) else (
+    call "!LIBSCRIPT_ROOT_DIR!\libscript.cmd" "!action!" "!pkg!" latest
 )
-exit /b 0
+shift
+goto :loop_services
 
-:: ## perform_health_check
-:: Executes a health check for a single component on Windows by hydrating its env and delegating to test.cmd or daemon readiness tools.
+REM ## perform_health_check
+REM Executes a health check for a single component on Windows by hydrating its env and delegating to test.cmd or daemon readiness tools.
 :perform_health_check
 set "_hc_pkg=%~1"
 set "_hc_ver=%~2"
@@ -397,12 +411,12 @@ for /d %%C in ("!LIBSCRIPT_ROOT_DIR!\_lib\*") do (
         call "%%C\!_hc_pkg!\env.cmd" >nul 2>&1
     )
 )
-if /i "!_hc_pkg!"=="postgres" goto :hc_pg
-if /i "!_hc_pkg!"=="postgresql" goto :hc_pg
-if /i "!_hc_pkg!"=="mariadb" goto :hc_mysql
-if /i "!_hc_pkg!"=="mysql" goto :hc_mysql
-if /i "!_hc_pkg!"=="valkey" goto :hc_redis
-if /i "!_hc_pkg!"=="redis" goto :hc_redis
+if /i "!_hc_pkg!"=="postgres" (call :hc_pg & exit /b !errorlevel!)
+if /i "!_hc_pkg!"=="postgresql" (call :hc_pg & exit /b !errorlevel!)
+if /i "!_hc_pkg!"=="mariadb" (call :hc_mysql & exit /b !errorlevel!)
+if /i "!_hc_pkg!"=="mysql" (call :hc_mysql & exit /b !errorlevel!)
+if /i "!_hc_pkg!"=="valkey" (call :hc_redis & exit /b !errorlevel!)
+if /i "!_hc_pkg!"=="redis" (call :hc_redis & exit /b !errorlevel!)
 for /d %%C in ("!LIBSCRIPT_ROOT_DIR!\_lib\*") do (
     if exist "%%C\!_hc_pkg!\test.cmd" (
         set "STACK="
@@ -412,8 +426,8 @@ for /d %%C in ("!LIBSCRIPT_ROOT_DIR!\_lib\*") do (
 )
 exit /b 0
 
-:: ## hc_pg
-:: Verifies PostgreSQL daemon readiness via pg_isready on Windows.
+REM ## hc_pg
+REM Verifies PostgreSQL daemon readiness via pg_isready on Windows.
 :hc_pg
 where pg_isready >nul 2>&1
 if not errorlevel 1 (
@@ -422,8 +436,8 @@ if not errorlevel 1 (
 )
 exit /b 0
 
-:: ## hc_mysql
-:: Verifies MariaDB/MySQL daemon readiness via mysqladmin on Windows.
+REM ## hc_mysql
+REM Verifies MariaDB/MySQL daemon readiness via mysqladmin on Windows.
 :hc_mysql
 where mysqladmin >nul 2>&1
 if not errorlevel 1 (
@@ -432,8 +446,8 @@ if not errorlevel 1 (
 )
 exit /b 0
 
-:: ## hc_redis
-:: Verifies Valkey/Redis daemon readiness via valkey-cli or redis-cli on Windows.
+REM ## hc_redis
+REM Verifies Valkey/Redis daemon readiness via valkey-cli or redis-cli on Windows.
 :hc_redis
 where valkey-cli >nul 2>&1
 if not errorlevel 1 (
@@ -447,8 +461,8 @@ if not errorlevel 1 (
 )
 exit /b 0
 
-:: ## normalize_service_data_ownership
-:: Ensures data directories and OLLAMA_MODELS_DIR retain read/write permissions for the service user and Ollama daemon on Windows.
+REM ## normalize_service_data_ownership
+REM Ensures data directories and OLLAMA_MODELS_DIR retain read/write permissions for the service user and Ollama daemon on Windows.
 :normalize_service_data_ownership
 set "_NSDO_JSON=%~1"
 if exist "!LIBSCRIPT_ROOT_DIR!\engine\common\env_printer.cmd" (
@@ -468,8 +482,8 @@ if not "!_NSDO_OL!"=="" (
 )
 exit /b 0
 
-:: ## run_health_check
-:: Runs database, daemon, and hook health checks for the target manifest.
+REM ## run_health_check
+REM Runs database, daemon, and hook health checks for the target manifest.
 :run_health_check
 set "_dm_flags="
 if "!verify_ingress!"=="1" set "_dm_flags=--verify-ingress"
@@ -498,8 +512,8 @@ if "!skip_hooks!"=="0" (
 )
 exit /b 0
 
-:: ## ensure_jq_ready
-:: Ensures jq is on PATH, bootstrapping _lib\utilities\jq if needed.
+REM ## ensure_jq_ready
+REM Ensures jq is on PATH, bootstrapping _lib\utilities\jq if needed.
 :ensure_jq_ready
 jq --version >nul 2>&1
 if not errorlevel 1 exit /b 0
@@ -524,14 +538,14 @@ if errorlevel 1 (
 )
 exit /b 0
 
-:: ## dedup_path
-:: Deduplicates semicolon-separated entries in PATH, SERVICE_PATH, and SERVICE_EXTRA_PATH while preserving first-seen order.
+REM ## dedup_path
+REM Deduplicates semicolon-separated entries in PATH, SERVICE_PATH, and SERVICE_EXTRA_PATH while preserving first-seen order.
 :dedup_path
 set "_DP_OUT="
 for %%P in ("!PATH:;=" "!") do (
     set "_DP_SEG=%%~P"
     if not "!_DP_SEG!"=="" (
-        echo ";!_DP_OUT!;" | findstr /I /C:";!_DP_SEG!;" >nul 2>&1
+        call :path_contains "!_DP_OUT!" "!_DP_SEG!"
         if errorlevel 1 (
             if defined _DP_OUT (
                 set "_DP_OUT=!_DP_OUT!;!_DP_SEG!"
@@ -547,7 +561,7 @@ if defined SERVICE_PATH (
     for %%P in ("!SERVICE_PATH:;=" "!") do (
         set "_DP_SEG=%%~P"
         if not "!_DP_SEG!"=="" (
-            echo ";!_DP_SVC!;" | findstr /I /C:";!_DP_SEG!;" >nul 2>&1
+            call :path_contains "!_DP_SVC!" "!_DP_SEG!"
             if errorlevel 1 (
                 if defined _DP_SVC (
                     set "_DP_SVC=!_DP_SVC!;!_DP_SEG!"
@@ -564,7 +578,7 @@ if defined SERVICE_EXTRA_PATH (
     for %%P in ("!SERVICE_EXTRA_PATH:;=" "!") do (
         set "_DP_SEG=%%~P"
         if not "!_DP_SEG!"=="" (
-            echo ";!_DP_EXTRA!;" | findstr /I /C:";!_DP_SEG!;" >nul 2>&1
+            call :path_contains "!_DP_EXTRA!" "!_DP_SEG!"
             if errorlevel 1 (
                 if defined _DP_EXTRA (
                     set "_DP_EXTRA=!_DP_EXTRA!;!_DP_SEG!"
@@ -577,3 +591,10 @@ if defined SERVICE_EXTRA_PATH (
     if defined _DP_EXTRA set "SERVICE_EXTRA_PATH=!_DP_EXTRA!"
 )
 exit /b 0
+
+REM ## path_contains
+REM Checks case-insensitively whether the semicolon-delimited list in arg 1 contains arg 2.
+:path_contains
+if "%~1"=="" exit /b 1
+echo ";%~1;" | findstr /I /C:";%~2;" >nul 2>&1
+exit /b !errorlevel!

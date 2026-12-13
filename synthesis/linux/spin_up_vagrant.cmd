@@ -1,16 +1,16 @@
 @echo off
-:: # spin_up_vagrant.cmd
-::
-:: ## Overview
-:: Boots Linux packaging Vagrant guests (`debian-13`, `rockylinux-10.2`, `alpine-3.24`) on Windows.
-::
-:: ## Usage
-:: call synthesis\linux\spin_up_vagrant.cmd [--os debian-13|rockylinux-10.2|alpine-3.24|all] [--dry-run]
+REM # spin_up_vagrant.cmd
+REM
+REM ## Overview
+REM Boots Linux packaging Vagrant guests (`debian-13`, `rockylinux-10.2`, `alpine-3.24`) on Windows.
+REM
+REM ## Usage
+REM call synthesis\linux\spin_up_vagrant.cmd [--os debian-13|rockylinux-10.2|alpine-3.24|all] [--dry-run]
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         if "%LIBSCRIPT_DEBUG%"=="1" echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -27,8 +27,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -39,23 +39,24 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
-if /i "%~1"=="--help" goto :show_help
-if /i "%~1"=="-h" goto :show_help
+if "!LIBSCRIPT_DEBUG!"=="" set "LIBSCRIPT_DEBUG="
+if /i "%~1"=="--help" (call :show_help & exit /b !errorlevel!)
+if /i "%~1"=="-h" (call :show_help & exit /b !errorlevel!)
 echo [INFO] Verified Vagrant Linux guest directories.
 exit /b 0
 
-:: ## show_help
-:: Prints usage instructions for spin_up_vagrant.cmd.
+REM ## show_help
+REM Prints usage instructions for spin_up_vagrant.cmd.
 :show_help
 echo Usage: %~nx0 [--os debian-13^|rockylinux-10.2^|alpine-3.24^|all] [--dry-run]
 exit /b 0

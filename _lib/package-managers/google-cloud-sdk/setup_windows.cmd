@@ -1,15 +1,15 @@
 @echo off
-:: # setup_windows.cmd
-:: ## Overview
-:: Setup script for Google Cloud SDK on Windows. Installs official Google Cloud SDK via winget using silent unattended parameters.
-:: ## Usage
-:: Automatically invoked during libscript google-cloud-sdk installation on Windows.
+REM # setup_windows.cmd
+REM ## Overview
+REM Setup script for Google Cloud SDK on Windows. Installs official Google Cloud SDK via winget using silent unattended parameters.
+REM ## Usage
+REM Automatically invoked during libscript google-cloud-sdk installation on Windows.
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -26,8 +26,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -38,31 +38,31 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
 
 where gcloud >nul 2>&1
 if "%errorlevel%" equ "0" exit /b 0
 
-if exist "C:\GoogleCloudSDK\google-cloud-sdk\bin\gcloud.cmd" goto :create_shims
-if exist "%LOCALAPPDATA%\Google\Cloud SDK\google-cloud-sdk\bin\gcloud.cmd" goto :create_shims
-if exist "%ProgramFiles(x86)%\Google\Cloud SDK\google-cloud-sdk\bin\gcloud.cmd" goto :create_shims
-if exist "%ProgramFiles%\Google\Cloud SDK\google-cloud-sdk\bin\gcloud.cmd" goto :create_shims
+if exist "C:\GoogleCloudSDK\google-cloud-sdk\bin\gcloud.cmd" (call :create_shims & exit /b !errorlevel!)
+if exist "%LOCALAPPDATA%\Google\Cloud SDK\google-cloud-sdk\bin\gcloud.cmd" (call :create_shims & exit /b !errorlevel!)
+if exist "%ProgramFiles(x86)%\Google\Cloud SDK\google-cloud-sdk\bin\gcloud.cmd" (call :create_shims & exit /b !errorlevel!)
+if exist "%ProgramFiles%\Google\Cloud SDK\google-cloud-sdk\bin\gcloud.cmd" (call :create_shims & exit /b !errorlevel!)
 
 echo Installing Google Cloud SDK via pkg_mgr...
 call "!LIBSCRIPT_ROOT_DIR!\engine\common\pkg_mgr.cmd" :libscript_depends Google.CloudSDK
 goto :create_shims
 
-:: ## create_shims
-:: Creates executable command shims in the local binary directory.
+REM ## create_shims
+REM Creates executable command shims in the local binary directory.
 :create_shims
 set "GCLOUD_BIN="
 if exist "C:\GoogleCloudSDK\google-cloud-sdk\bin\gcloud.cmd" set "GCLOUD_BIN=C:\GoogleCloudSDK\google-cloud-sdk\bin"

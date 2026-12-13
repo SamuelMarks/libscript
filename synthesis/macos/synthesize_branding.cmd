@@ -1,14 +1,14 @@
 @echo off
-:: # synthesize_branding.cmd
-:: ## Overview
-:: Zero-dependency macOS branding synthesizer on Windows generating valid RGBA PNG backgrounds, Apple .icns icon containers (ic07/ic08), localized Resources/en.lproj HTML/RTF documents, and UDIF SLA definitions using Batch, jq, and gawk without PowerShell or Python.
-:: ## Usage
-:: call synthesis\macos\synthesize_branding.cmd <path_to_packaging.json_or_dir> [--output-dir DIR] [--force]
+REM # synthesize_branding.cmd
+REM ## Overview
+REM Zero-dependency macOS branding synthesizer on Windows generating valid RGBA PNG backgrounds, Apple .icns icon containers (ic07/ic08), localized Resources/en.lproj HTML/RTF documents, and UDIF SLA definitions using Batch, jq, and gawk without PowerShell or Python.
+REM ## Usage
+REM call synthesis\macos\synthesize_branding.cmd <path_to_packaging.json_or_dir> [--output-dir DIR] [--force]
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -25,8 +25,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -37,58 +37,77 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!LIBSCRIPT_HOME!"=="" set "LIBSCRIPT_HOME="
+set "_LS_TMP=%TEMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=%TMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=!LIBSCRIPT_ROOT_DIR!\tests_tmp"
 set "TARGET_SPEC="
 set "OUTPUT_DIR="
 set "FORCE=0"
-goto :parse_args
+set "_HELP=0"
+call :parse_args %*
+if errorlevel 1 exit /b 1
+if "!_HELP!"=="1" (
+    call :show_help
+    exit /b 0
+)
+goto :run_synth
 
-:: ## parse_args
-:: Parses CLI flags for macOS branding synthesis on Windows.
+REM ## parse_args
+REM Parses CLI flags for macOS branding synthesis on Windows.
 :parse_args
-if "%~1"=="" goto :run_synth
+if "%~1"=="" exit /b 0
 set "_A=%~1"
-if /i "!_A!"=="--help" goto :show_help
-if /i "!_A!"=="-h" goto :show_help
-if /i "!_A!"=="/?" goto :show_help
-if /i "!_A!"=="--output-dir" ( set "OUTPUT_DIR=%~2" & shift & shift & goto :parse_args )
-if /i "!_A!"=="-o" ( set "OUTPUT_DIR=%~2" & shift & shift & goto :parse_args )
-if /i "!_A:~0,13!"=="--output-dir=" ( set "OUTPUT_DIR=!_A:~13!" & shift & goto :parse_args )
-if /i "!_A!"=="--force" ( set "FORCE=1" & shift & goto :parse_args )
-if "!_A:~0,1!"=="-" (
+set "_SHIFT=1"
+if /i "!_A!"=="--help" (
+    set "_HELP=1"
+    exit /b 0
+) else if /i "!_A!"=="-h" (
+    set "_HELP=1"
+    exit /b 0
+) else if /i "!_A!"=="/?" (
+    set "_HELP=1"
+    exit /b 0
+) else if /i "!_A!"=="--output-dir" (
+    set "OUTPUT_DIR=%~2"
+    set "_SHIFT=2"
+) else if /i "!_A!"=="-o" (
+    set "OUTPUT_DIR=%~2"
+    set "_SHIFT=2"
+) else if /i "!_A:~0,13!"=="--output-dir=" (
+    set "OUTPUT_DIR=!_A:~13!"
+) else if /i "!_A!"=="--force" (
+    set "FORCE=1"
+) else if "!_A:~0,1!"=="-" (
     echo [ERROR] Unknown option: !_A! 1>&2
     exit /b 1
-)
-if "!TARGET_SPEC!"=="" (
+) else if "!TARGET_SPEC!"=="" (
     set "TARGET_SPEC=%~1"
-    shift
-    goto :parse_args
-)
-if "!OUTPUT_DIR!"=="" (
+) else if "!OUTPUT_DIR!"=="" (
     set "OUTPUT_DIR=%~1"
-    shift
-    goto :parse_args
 )
 shift
+if "!_SHIFT!"=="2" shift
 goto :parse_args
 
-:: ## show_help
-:: Displays command-line usage instructions.
+REM ## show_help
+REM Displays command-line usage instructions.
 :show_help
 echo Usage: %~nx0 ^<path_to_packaging.json_or_dir^> [--output-dir DIR] [--force]
 exit /b 0
 
-:: ## run_synth
-:: Resolves packaging.json, synthesizes PNGs, .icns containers, HTML/RTF docs, and UDIF SLA files via jq + gawk.
+REM ## run_synth
+REM Resolves packaging.json, synthesizes PNGs, .icns containers, HTML/RTF docs, and UDIF SLA files via jq + gawk.
 :run_synth
 if "!TARGET_SPEC!"=="" (
     echo [ERROR] No stack directory or packaging.json specified 1>&2
@@ -128,7 +147,7 @@ if "!FORCE!"=="0" if exist "!STAMP_FILE!" (
     )
 )
 
-set "TMP_WORK=%TEMP%\ls_mac_brand_%RANDOM%"
+set "TMP_WORK=!_LS_TMP!\ls_mac_brand_%RANDOM%"
 if not exist "!TMP_WORK!" mkdir "!TMP_WORK!"
 
 set "JQ_PROPS=!TMP_WORK!\props.jq"
@@ -269,17 +288,17 @@ set "AWK_ICNS=!TMP_WORK!\icns_hdr.awk"
     echo }
 ) > "!AWK_ICNS!"
 
-"!AWK_BIN!" -v w=620 -v h=418 -v style=aqua_light -v "phex=!PRIMARY_HEX!" -v "shex=!SECONDARY_HEX!" -v "dhex=!DARK_HEX!" -f "!AWK_PNG!" > "!OUTPUT_DIR!\installer_background.png"
-"!AWK_BIN!" -v w=620 -v h=418 -v style=aqua_dark -v "phex=!PRIMARY_HEX!" -v "shex=!SECONDARY_HEX!" -v "dhex=!DARK_HEX!" -f "!AWK_PNG!" > "!OUTPUT_DIR!\installer_background_dark.png"
-"!AWK_BIN!" -v w=600 -v h=400 -v style=dmg_canvas -v "phex=!PRIMARY_HEX!" -v "shex=!SECONDARY_HEX!" -v "dhex=!DARK_HEX!" -f "!AWK_PNG!" > "!OUTPUT_DIR!\dmg_background.png"
+"!AWK_BIN!" -v "w=620" -v "h=418" -v "style=aqua_light" -v "phex=!PRIMARY_HEX!" -v "shex=!SECONDARY_HEX!" -v "dhex=!DARK_HEX!" -f "!AWK_PNG!" > "!OUTPUT_DIR!\installer_background.png"
+"!AWK_BIN!" -v "w=620" -v "h=418" -v "style=aqua_dark" -v "phex=!PRIMARY_HEX!" -v "shex=!SECONDARY_HEX!" -v "dhex=!DARK_HEX!" -f "!AWK_PNG!" > "!OUTPUT_DIR!\installer_background_dark.png"
+"!AWK_BIN!" -v "w=600" -v "h=400" -v "style=dmg_canvas" -v "phex=!PRIMARY_HEX!" -v "shex=!SECONDARY_HEX!" -v "dhex=!DARK_HEX!" -f "!AWK_PNG!" > "!OUTPUT_DIR!\dmg_background.png"
 
 for %%K in (app volume shortcut) do (
-    "!AWK_BIN!" -v w=128 -v h=128 -v style=icon -v "phex=!PRIMARY_HEX!" -v "shex=!SECONDARY_HEX!" -v "dhex=!DARK_HEX!" -f "!AWK_PNG!" > "!TMP_WORK!\%%K_128.png"
-    "!AWK_BIN!" -v w=256 -v h=256 -v style=icon -v "phex=!PRIMARY_HEX!" -v "shex=!SECONDARY_HEX!" -v "dhex=!DARK_HEX!" -f "!AWK_PNG!" > "!TMP_WORK!\%%K_256.png"
+    "!AWK_BIN!" -v "w=128" -v "h=128" -v "style=icon" -v "phex=!PRIMARY_HEX!" -v "shex=!SECONDARY_HEX!" -v "dhex=!DARK_HEX!" -f "!AWK_PNG!" > "!TMP_WORK!\%%K_128.png"
+    "!AWK_BIN!" -v "w=256" -v "h=256" -v "style=icon" -v "phex=!PRIMARY_HEX!" -v "shex=!SECONDARY_HEX!" -v "dhex=!DARK_HEX!" -f "!AWK_PNG!" > "!TMP_WORK!\%%K_256.png"
     for %%A in ("!TMP_WORK!\%%K_128.png") do set "_S128=%%~zA"
     for %%B in ("!TMP_WORK!\%%K_256.png") do set "_S256=%%~zB"
-    "!AWK_BIN!" -v tag=icns -v "s1=!_S128!" -v "s2=!_S256!" -f "!AWK_ICNS!" > "!TMP_WORK!\%%K_h1.bin"
-    "!AWK_BIN!" -v tag=ic08 -v "s1=!_S128!" -v "s2=!_S256!" -f "!AWK_ICNS!" > "!TMP_WORK!\%%K_h2.bin"
+    "!AWK_BIN!" -v "tag=icns" -v "s1=!_S128!" -v "s2=!_S256!" -f "!AWK_ICNS!" > "!TMP_WORK!\%%K_h1.bin"
+    "!AWK_BIN!" -v "tag=ic08" -v "s1=!_S128!" -v "s2=!_S256!" -f "!AWK_ICNS!" > "!TMP_WORK!\%%K_h2.bin"
     copy /b "!TMP_WORK!\%%K_h1.bin"+"!TMP_WORK!\%%K_128.png"+"!TMP_WORK!\%%K_h2.bin"+"!TMP_WORK!\%%K_256.png" "!OUTPUT_DIR!\%%K.icns" >nul
 )
 copy /y "!TMP_WORK!\app_256.png" "!OUTPUT_DIR!\app_icon_256.png" >nul 2>&1
@@ -312,8 +331,8 @@ rmdir /s /q "!TMP_WORK!" >nul 2>&1
 echo [SUCCESS] macOS branding synthesis complete in !OUTPUT_DIR!
 exit /b 0
 
-:: ## compute_sha256
-:: Computes lowercase 64-char SHA-256 digest of %1 into FILE_SHA.
+REM ## compute_sha256
+REM Computes lowercase 64-char SHA-256 digest of %1 into FILE_SHA.
 :compute_sha256
 set "FILE_SHA="
 where sha256sum >nul 2>&1
@@ -326,8 +345,8 @@ for /f "skip=1 tokens=1" %%H in ('certutil -hashfile "%~1" SHA256 2^>nul') do (
 )
 exit /b 0
 
-:: ## resolve_jq
-:: Locates or bootstraps jq.exe via LibScript component isolation.
+REM ## resolve_jq
+REM Locates or bootstraps jq.exe via LibScript component isolation.
 :resolve_jq
 set "JQ_BIN="
 for /f "delims=" %%P in ('where jq.exe 2^>nul') do if "!JQ_BIN!"=="" set "JQ_BIN=%%P"
@@ -338,8 +357,8 @@ if "!_LS_H!"=="" set "_LS_H=%USERPROFILE%\.libscript"
 if exist "!_LS_H!\jq\default\bin\jq.exe" set "JQ_BIN=!_LS_H!\jq\default\bin\jq.exe"
 exit /b 0
 
-:: ## resolve_awk
-:: Locates or bootstraps gawk.exe/awk.exe via LibScript component isolation.
+REM ## resolve_awk
+REM Locates or bootstraps gawk.exe/awk.exe via LibScript component isolation.
 :resolve_awk
 set "AWK_BIN="
 for %%A in (gawk.exe awk.exe gawk awk) do (

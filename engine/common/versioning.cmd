@@ -1,15 +1,15 @@
 @echo off
-:: # versioning.cmd
-:: ## Overview
-:: Provides common utilities for managing component versions on Windows. It includes subroutines to resolve component version directories, create NTFS directory junctions (`mklink /J`) for version aliases, and inspect existing installations (`:libscript_check_installed_version`).
-:: ## Usage
-:: Call subroutines like `:libscript_symlink_alias` or `:libscript_check_installed_version` from other batch scripts.
+REM # versioning.cmd
+REM ## Overview
+REM Provides common utilities for managing component versions on Windows. It includes subroutines to resolve component version directories, create NTFS directory junctions (`mklink /J`) for version aliases, and inspect existing installations (`:libscript_check_installed_version`).
+REM ## Usage
+REM Call subroutines like `:libscript_symlink_alias` or `:libscript_check_installed_version` from other batch scripts.
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         if "%LIBSCRIPT_DEBUG%"=="1" echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -26,8 +26,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -38,32 +38,52 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!LIBSCRIPT_DEBUG!"=="" set "LIBSCRIPT_DEBUG="
+if "!DOS83_COMP!"=="" set "DOS83_COMP="
+if "!DOS83_HOME!"=="" set "DOS83_HOME="
+if "!DOS83_VER!"=="" set "DOS83_VER="
+if "!LIBSCRIPT_DOS_83!"=="" set "LIBSCRIPT_DOS_83="
+if "!IS_MSDOS!"=="" set "IS_MSDOS="
+if "!LIBSCRIPT_HOME!"=="" set "LIBSCRIPT_HOME="
+if "!DOWNLOAD_DIR!"=="" set "DOWNLOAD_DIR="
+if "!LIBSCRIPT_SERVICE_NAME!"=="" set "LIBSCRIPT_SERVICE_NAME="
+if "!PACKAGE_NAME!"=="" set "PACKAGE_NAME="
+if "!DIR!"=="" set "DIR="
+if "!COMP_DIR!"=="" set "COMP_DIR="
+if "!RECEIPT_FIELD_VALUE!"=="" set "RECEIPT_FIELD_VALUE="
+if "!EFFECTIVE_VARIANT!"=="" set "EFFECTIVE_VARIANT="
+if "!LIBSCRIPT_CLI_VARIANT!"=="" set "LIBSCRIPT_CLI_VARIANT="
+if "!LIBSCRIPT_VARIANT!"=="" set "LIBSCRIPT_VARIANT="
+if "!EXACT_VERSION!"=="" set "EXACT_VERSION="
+set "_LS_TMP=%TEMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=%TMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=!LIBSCRIPT_ROOT_DIR!\tests_tmp"
 
-if not "%~1"=="" (
-    set "_VER_SUB=%~1"
-    if "!_VER_SUB:~0,1!"==":" (
-        shift
-        goto !_VER_SUB!
-    )
-    if /i "!_VER_SUB!"=="libscript_get_version_dir" (
-        shift
-        goto :libscript_get_version_dir
-    )
+if "%~1"=="" exit /b 0
+set "_VER_SUB=%~1"
+set "_VER_TARGET="
+if "!_VER_SUB:~0,1!"==":" (
+    set "_VER_TARGET=!_VER_SUB!"
+    shift
+) else if /i "!_VER_SUB!"=="libscript_get_version_dir" (
+    set "_VER_TARGET=:libscript_get_version_dir"
+    shift
 )
-goto :eof
+if "!_VER_TARGET!"=="" exit /b 0
+goto !_VER_TARGET!
 
-:: ## libscript_get_version_dir
-:: Resolves and prints the installation directory path for a specific component version.
+REM ## libscript_get_version_dir
+REM Resolves and prints the installation directory path for a specific component version.
 :libscript_get_version_dir
 set "_gvd_in_c=%~1"
 set "_gvd_in_v=%~2"
@@ -71,12 +91,22 @@ call "!LIBSCRIPT_ROOT_DIR!\engine\common\dos_83.cmd" :libscript_dos83_home >nul
 call "!LIBSCRIPT_ROOT_DIR!\engine\common\dos_83.cmd" :libscript_dos83_comp "!_gvd_in_c!" >nul
 call "!LIBSCRIPT_ROOT_DIR!\engine\common\dos_83.cmd" :libscript_dos83_ver "!_gvd_in_v!" >nul
 set "LIBSCRIPT_VERSION_DIR=!DOS83_HOME!\!DOS83_COMP!\!DOS83_VER!"
-echo.!LIBSCRIPT_VERSION_DIR!
-endlocal & set "LIBSCRIPT_VERSION_DIR=%LIBSCRIPT_VERSION_DIR%"
+goto :_ver_emit_gvd
+
+REM ## _ver_ensure_junction
+REM Creates an NTFS junction %~1 -> %~2 if not already populated, falling back to .ver marker files.
+:_ver_ensure_junction
+if exist "%~1\" exit /b 0
+rmdir "%~1" >nul 2>&1
+mklink /J "%~1" "%~2" >nul 2>&1
+if errorlevel 1 (
+    > "%~3\%~4.ver" echo.%~5
+    if /i "%~4"=="default" > "%~3\ACTIVE.VER" echo.%~5
+)
 exit /b 0
 
-:: ## libscript_symlink_alias
-:: Updates the default or named version symlink/junction to point to the target version.
+REM ## libscript_symlink_alias
+REM Updates the default or named version symlink/junction to point to the target version.
 :libscript_symlink_alias
 set "_sa_orig_comp=%~1"
 set "alias_name=%~2"
@@ -89,7 +119,7 @@ set "LIBSCRIPT_BASE_DIR=!DOS83_HOME!"
 set "component=!DOS83_COMP!"
 set "exact_version=!DOS83_VER!"
 
-if "%alias_name%"=="%exact_version%" if not "%LIBSCRIPT_DOS_83%"=="1" goto :eof
+if "%alias_name%"=="%exact_version%" if not "%LIBSCRIPT_DOS_83%"=="1" exit /b 0
 
 set "base_dir=%LIBSCRIPT_BASE_DIR%\%component%"
 if not exist "%base_dir%" mkdir "%base_dir%"
@@ -103,7 +133,7 @@ if "%LIBSCRIPT_DOS_83%"=="1" (
     > "%base_dir%\!DOS83_VER!.VER" echo.%exact_version%
     if /i "%alias_name%"=="default" > "%base_dir%\ACTIVE.VER" echo.%exact_version%
     if /i "%alias_name%"=="default" call :libscript_sync_active_bin "!_sa_orig_comp!"
-    goto :eof
+    exit /b 0
 )
 
 if exist "%base_dir%" (
@@ -131,21 +161,16 @@ if exist "%alias_path%" (
 if "%IS_MSDOS%"=="1" (
     > "%base_dir%\%alias_name%.ver" echo.%exact_version%
     if /i "%alias_name%"=="default" > "%base_dir%\ACTIVE.VER" echo.%exact_version%
-    rmdir /q "%alias_path%" >nul 2>&1
+    rmdir "%alias_path%" >nul 2>&1
     mklink /J "%alias_path%" "%exact_path%" >nul 2>&1
-) else if not exist "%alias_path%\" (
-    rmdir /q "%alias_path%" >nul 2>&1
-    mklink /J "%alias_path%" "%exact_path%" >nul 2>&1
-    if errorlevel 1 (
-        > "%base_dir%\%alias_name%.ver" echo.%exact_version%
-        if /i "%alias_name%"=="default" > "%base_dir%\ACTIVE.VER" echo.%exact_version%
-    )
+) else (
+    call :_ver_ensure_junction "%alias_path%" "%exact_path%" "%base_dir%" "%alias_name%" "%exact_version%"
 )
 if /i "%alias_name%"=="default" call :libscript_sync_active_bin "!_sa_orig_comp!"
-goto :eof
+exit /b 0
 
-:: ## libscript_sync_active_bin
-:: Synchronizes .cmd/.bat shim dispatchers in LIBSCRIPT_HOME\bin for a component's active default version.
+REM ## libscript_sync_active_bin
+REM Synchronizes .cmd/.bat shim dispatchers in LIBSCRIPT_HOME\bin for a component's active default version.
 :libscript_sync_active_bin
 set "_sab_in_c=%~1"
 call "!LIBSCRIPT_ROOT_DIR!\engine\common\dos_83.cmd" :libscript_dos83_home >nul
@@ -192,11 +217,11 @@ for %%D in ("!_sab_home!\!_sab_comp!\!_sab_ver_sub!\bin" "!_sab_home!\!_sab_comp
         )
     )
 )
-move /y "!_sab_owner_file!.TMP" "!_sab_owner_file!" >nul 2>&1
+move /y "!_sab_owner_file!.TMP" "!_sab_owner_file!" >nul 2>&1 || exit /b 1
 exit /b 0
 
-:: ## libscript_cleanup_active_bin
-:: Redirects active bin shims to a remaining installed version or deletes stale shims on uninstall.
+REM ## libscript_cleanup_active_bin
+REM Redirects active bin shims to a remaining installed version or deletes stale shims on uninstall.
 :libscript_cleanup_active_bin
 set "_cab_comp=%~1"
 if "%LIBSCRIPT_HOME%"=="" (
@@ -235,8 +260,8 @@ if exist "!_cab_owner!" (
 )
 exit /b 0
 
-:: ## libscript_resolve_workspace_version
-:: Ascends from a directory looking for .libscript-version or libscript.json workspace pins.
+REM ## libscript_resolve_workspace_version
+REM Ascends from a directory looking for .libscript-version or libscript.json workspace pins.
 :libscript_resolve_workspace_version
 set "_rwv_comp=%~1"
 set "_rwv_dir=%~2"
@@ -244,8 +269,8 @@ if "!_rwv_dir!"=="" set "_rwv_dir=%CD%"
 if "!_rwv_dir:~-1!"=="\" set "_rwv_dir=!_rwv_dir:~0,-1!"
 goto :rwv_ascend
 
-:: ## rwv_ascend
-:: Internal loop ascending parent directories for workspace version resolution.
+REM ## rwv_ascend
+REM Internal loop ascending parent directories for workspace version resolution.
 :rwv_ascend
 set "_rwv_found="
 if exist "!_rwv_dir!\.libscript-version" (
@@ -267,32 +292,41 @@ if exist "!_rwv_dir!\.libscript-version" (
     )
     if "!_rwv_found!"=="" if "!_rwv_cnt!" EQU "1" if not "!_rwv_single!"=="" set "_rwv_found=!_rwv_single!"
 )
-if not "!_rwv_found!"=="" goto :rwv_emit
-if exist "!_rwv_dir!\libscript.json" (
+if "!_rwv_found!"=="" if exist "!_rwv_dir!\libscript.json" (
     where jq >nul 2>&1
     if not errorlevel 1 (
-        for /f "usebackq delims=" %%J in (`jq -r --arg c "!_rwv_comp!" "(.deps[$c] // .dependencies[$c] // .[$c] // empty) | if type == \"object\" then (.version // empty) elif type == \"string\" then . else empty end" "!_rwv_dir!\libscript.json" 2^>nul`) do (
+        for /f "usebackq delims=" %%J in (`jq -r --arg c "!_rwv_comp!" --arg t_obj "object" --arg t_str "string" "(.deps[$c] // .dependencies[$c] // .[$c] // empty) | if type == $t_obj then (.version // empty) elif type == $t_str then . else empty end" "!_rwv_dir!\libscript.json" 2^>nul`) do (
             if not "%%J"=="" if not "%%J"=="null" if "!_rwv_found!"=="" set "_rwv_found=%%J"
         )
     )
 )
-if not "!_rwv_found!"=="" goto :rwv_emit
-for %%P in ("!_rwv_dir!") do set "_rwv_parent=%%~dpP"
-set "_rwv_next=!_rwv_parent:~0,-1!"
-if "!_rwv_next!"=="" exit /b 1
-if /i "!_rwv_next!"=="!_rwv_dir!" exit /b 1
-set "_rwv_dir=!_rwv_next!"
-goto :rwv_ascend
+if not "!_rwv_found!"=="" (
+    set "_rwv_jump=:rwv_emit"
+) else (
+    for %%P in ("!_rwv_dir!") do set "_rwv_parent=%%~dpP"
+    set "_rwv_next="
+    if defined _rwv_parent set "_rwv_next=!_rwv_parent:~0,-1!"
+    if "!_rwv_next!"=="" exit /b 1
+    if /i "!_rwv_next!"=="!_rwv_dir!" exit /b 1
+    set "_rwv_dir=!_rwv_next!"
+    set "_rwv_jump=:rwv_ascend"
+)
+goto !_rwv_jump!
 
-:: ## rwv_emit
-:: Prints the resolved workspace version and exports LIBSCRIPT_WORKSPACE_VERSION across endlocal.
-:rwv_emit
-echo.!_rwv_found!
-endlocal & set "LIBSCRIPT_WORKSPACE_VERSION=%_rwv_found%"
+REM ## _ver_starts_with
+REM Returns 0 if version string (%~1) starts with prefix (%~2).
+:_ver_starts_with
+echo.%~1| findstr /b /c:"%~2" >nul 2>&1
+exit /b !errorlevel!
+
+REM ## _ver_git_ls_remote
+REM Lists remote semver tags for repository URL (%~1).
+:_ver_git_ls_remote
+git ls-remote --tags "%~1" 2>nul | findstr /R "[0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*"
 exit /b 0
 
-:: ## libscript_check_installed_version
-:: Checks whether a component satisfying the requested version is already installed in LIBSCRIPT_HOME or system PATH on Windows.
+REM ## libscript_check_installed_version
+REM Checks whether a component satisfying the requested version is already installed in LIBSCRIPT_HOME or system PATH on Windows.
 :libscript_check_installed_version
 set "_civ_comp=%~1"
 set "_civ_req=%~2"
@@ -314,7 +348,7 @@ if /i "!_civ_comp!"=="nodejs" (
                     set "_nv=%%V"
                     set "_nv=!_nv:v=!"
                     if /i "!_civ_req!"=="latest" exit /b 0
-                    echo.!_nv! | findstr /b /c:"!_civ_prefix!." >nul 2>&1
+                    call :_ver_starts_with "!_nv!" "!_civ_prefix!."
                     if not errorlevel 1 exit /b 0
                 )
             )
@@ -326,7 +360,7 @@ if /i "!_civ_comp!"=="nodejs" (
             set "_nv=%%V"
             set "_nv=!_nv:v=!"
             if /i "!_civ_req!"=="latest" exit /b 0
-            echo.!_nv! | findstr /b /c:"!_civ_prefix!." >nul 2>&1
+            call :_ver_starts_with "!_nv!" "!_civ_prefix!."
             if not errorlevel 1 exit /b 0
         )
     )
@@ -340,7 +374,7 @@ if /i "!_civ_comp!"=="python" (
         if errorlevel 1 (
             if /i "!_civ_req!"=="latest" exit /b 0
             for /f "tokens=2" %%V in ('"%%~fP" --version 2^>^&1') do (
-                echo.%%V | findstr /b /c:"!_civ_prefix!." >nul 2>&1
+                call :_ver_starts_with "%%V" "!_civ_prefix!."
                 if not errorlevel 1 exit /b 0
                 if "%%V"=="!_civ_prefix!" exit /b 0
             )
@@ -374,8 +408,8 @@ where !_civ_comp! >nul 2>&1
 if not errorlevel 1 exit /b 0
 exit /b 1
 
-:: ## libscript_handle_generic_action
-:: Centralizes common version manager lifecycle actions (ls, ls-remote, use, download, service, install-service, uninstall-service, uninstall) for setup_generic.cmd scripts.
+REM ## libscript_handle_generic_action
+REM Centralizes common version manager lifecycle actions (ls, ls-remote, use, download, service, install-service, uninstall-service, uninstall) for setup_generic.cmd scripts.
 :libscript_handle_generic_action
 set "_hga_comp=%~1"
 set "_hga_act=%~2"
@@ -395,7 +429,7 @@ if "%LIBSCRIPT_HOME%"=="" (
     set "_hga_home=%LIBSCRIPT_HOME%"
 )
 if "%DOWNLOAD_DIR%"=="" (
-    set "_hga_dldir=%TEMP%\libscript_downloads"
+    set "_hga_dldir=!_LS_TMP!\libscript_downloads"
 ) else (
     set "_hga_dldir=%DOWNLOAD_DIR%"
 )
@@ -409,7 +443,7 @@ if "%LIBSCRIPT_SERVICE_NAME%"=="" (
     set "_hga_svc=%LIBSCRIPT_SERVICE_NAME%"
 )
 if "!_hga_wd!"=="" set "_hga_wd=!_hga_home!\!_hga_comp!\!_hga_ver!"
-if "!_hga_exec!"=="" set "_hga_exec=\"!_hga_wd!\bin\!_hga_comp!.exe\""
+if "!_hga_exec!"=="" set "_hga_exec=!_hga_wd!\bin\!_hga_comp!.exe"
 
 if /i "!_hga_act!"=="ls" (
     if /i "!_hga_method!"=="system" (
@@ -440,7 +474,7 @@ if /i "!_hga_act!"=="ls-remote" (
         )
     )
     if not "!_hga_repo!"=="" (
-        git ls-remote --tags "!_hga_repo!" 2>nul | findstr /R "[0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*"
+        call :_ver_git_ls_remote "!_hga_repo!"
         exit /b 0
     )
     echo No versions found
@@ -484,6 +518,7 @@ if /i "!_hga_act!"=="use" (
         if exist "!_hga_sdir!\setup.cmd" (
             echo [INFO] !_hga_comp! !_hga_exact! is not installed. Installing it now...
             set "STACK="
+            REM wincheck disable=CMD2013
             set "ACTION=install"
             call "!_hga_sdir!\setup.cmd" install "!_hga_comp!" "!_hga_ver!"
             if errorlevel 1 exit /b !errorlevel!
@@ -562,3 +597,19 @@ if /i "!_hga_act!"=="uninstall" (
     exit /b 0
 )
 exit /b 1
+
+REM ## _ver_emit_gvd
+REM Prints the resolved component version directory and exports LIBSCRIPT_VERSION_DIR across endlocal.
+:_ver_emit_gvd
+echo.%LIBSCRIPT_VERSION_DIR%
+REM wincheck disable=CMD2013
+endlocal & set "LIBSCRIPT_VERSION_DIR=%LIBSCRIPT_VERSION_DIR%"
+exit /b 0
+
+REM ## rwv_emit
+REM Prints the resolved workspace version and exports LIBSCRIPT_WORKSPACE_VERSION across endlocal.
+:rwv_emit
+echo.%_rwv_found%
+REM wincheck disable=CMD2013
+endlocal & set "LIBSCRIPT_WORKSPACE_VERSION=%_rwv_found%"
+exit /b 0

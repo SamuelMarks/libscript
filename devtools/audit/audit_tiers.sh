@@ -188,7 +188,7 @@ _audit_lib_category() {
       for _comp_scr in "${_sub}"/*.sh "${_sub}"/*.cmd "${_sub}"/*.ps1; do
         [ -f "$_comp_scr" ] || continue
         if awk -v my_cat="$_bn" -v my_comp="$_sbn" '
-          /^[[:space:]]*(#|::|rem[[:space:]]|REM[[:space:]])/ { next }
+          /^[[:space:]]*(#|::|[Rr][Ee][Mm]([[:space:]]|$))/ { next }
           /(\.\.[\/\\]_common[\/\\]|\.\.[\/\\]\.\.[\/\\]_common[\/\\]|\.\.[\/\\][a-zA-Z0-9_-]+[\/\\](setup|cli|env|service|uninstall|test)\.(sh|cmd|ps1))/ { bad = 1; exit }
           match($0, /_lib[\/\\][a-z0-9-]+[\/\\][a-z0-9-]+[\/\\]/) {
             seg = substr($0, RSTART + 5, RLENGTH - 6)
@@ -300,7 +300,7 @@ _tier_scan_batch() {
           }
         }
       }
-      if (is_code && rel !~ /^devtools\/audit\// && $0 !~ /^[[:space:]]*(#|::|rem[[:space:]]|REM[[:space:]])/ && ($0 ~ /_common[\/\\](pkg_mgr|component_core|setup_base|env_base|service|log|os_info|priv)/ || $0 ~ /_lib[\/\\]databases[\/\\]provision_schema\.(sh|cmd|ps1)/ || $0 ~ /\$libDir[[:space:]]+"databases[\/\\]provision_schema/ || $0 ~ /_lib[\/\\]orchestration([\/\\"'\''[:space:]]|$)/ || $0 ~ /cli[\/\\]commands[\/\\]package_as([\/\\"'\''[:space:]]|$)/ || $0 ~ /(LIBSCRIPT_ROOT_DIR|REPO_ROOT)[}%!"]*[\/\\](topologies|payloads|profiles)[\/\\]/)) {
+      if (is_code && rel !~ /^devtools\/audit\// && $0 !~ /^[[:space:]]*(#|::|[Rr][Ee][Mm]([[:space:]]|$))/ && ($0 ~ /_common[\/\\](pkg_mgr|component_core|setup_base|env_base|service|log|os_info|priv)/ || $0 ~ /_lib[\/\\]databases[\/\\]provision_schema\.(sh|cmd|ps1)/ || $0 ~ /\$libDir[[:space:]]+"databases[\/\\]provision_schema/ || $0 ~ /_lib[\/\\]orchestration([\/\\"'\''[:space:]]|$)/ || $0 ~ /cli[\/\\]commands[\/\\]package_as([\/\\"'\''[:space:]]|$)/ || $0 ~ /(LIBSCRIPT_ROOT_DIR|REPO_ROOT)[}%!"]*[\/\\](topologies|payloads|profiles)[\/\\]/)) {
         print "[TIER VIOLATION] [NO_LEGACY_ALIASES] " rel ":" FNR ": Stale pre-T0-T5 _common or moved tier path reference: " $0
         errs++
       }

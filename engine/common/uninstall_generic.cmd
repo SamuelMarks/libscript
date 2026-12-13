@@ -1,17 +1,17 @@
 @echo off
-:: # uninstall_generic.cmd
-:: ## Overview
-:: Provides uninstallation logic for components on Windows, honoring `install_receipt.json`
-:: to safely remove LibScript-installed `winget`/`choco`/`scoop` packages while safeguarding pre-existing host packages.
-:: ## Usage
-:: Typically called internally by `uninstall.cmd`.
+REM # uninstall_generic.cmd
+REM ## Overview
+REM Provides uninstallation logic for components on Windows, honoring `install_receipt.json`
+REM to safely remove LibScript-installed `winget`/`choco`/`scoop` packages while safeguarding pre-existing host packages.
+REM ## Usage
+REM Typically called internally by `uninstall.cmd`.
 
 setlocal EnableDelayedExpansion
 set "CALLER_FILE=!THIS_FILE!"
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         if "%LIBSCRIPT_DEBUG%"=="1" echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -28,8 +28,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -40,16 +40,22 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!LIBSCRIPT_DEBUG!"=="" set "LIBSCRIPT_DEBUG="
+if "!PACKAGE_NAME!"=="" set "PACKAGE_NAME="
+if "!RECEIPT_FIELD_VALUE!"=="" set "RECEIPT_FIELD_VALUE="
+if "!RECEIPT_PATH!"=="" set "RECEIPT_PATH="
+if "!VERSION!"=="" set "VERSION="
+if "!LIBSCRIPT_HOME!"=="" set "LIBSCRIPT_HOME="
 set "VR_CMD=!LIBSCRIPT_ROOT_DIR!\engine\common\variant_resolver.cmd"
 set "PM_CMD=!LIBSCRIPT_ROOT_DIR!\engine\common\pkg_mgr.cmd"
 
@@ -62,14 +68,15 @@ if "%COMPONENT_NAME%"=="" (
     for %%I in ("%CD%") do set "COMPONENT_NAME=%%~nxI"
 )
 
+set "_UG_TARGET=:uninstall_native_dir"
 if exist "!VR_CMD!" (
     call "!VR_CMD!" :libscript_read_receipt_field "!COMPONENT_NAME!" "variant" >nul 2>&1
-    if /i "!RECEIPT_FIELD_VALUE!"=="distro" goto :uninstall_distro_receipt
+    if /i "!RECEIPT_FIELD_VALUE!"=="distro" set "_UG_TARGET=:uninstall_distro_receipt"
 )
-goto :uninstall_native_dir
+goto !_UG_TARGET!
 
-:: ## uninstall_distro_receipt
-:: Uninstalls Windows distro packages only when preexisting is false in install_receipt.json.
+REM ## uninstall_distro_receipt
+REM Uninstalls Windows distro packages only when preexisting is false in install_receipt.json.
 :uninstall_distro_receipt
 call "!VR_CMD!" :libscript_read_receipt_field "!COMPONENT_NAME!" "preexisting" >nul 2>&1
 set "_UG_PRE=!RECEIPT_FIELD_VALUE!"
@@ -87,11 +94,10 @@ call "!VR_CMD!" :libscript_receipt_path "!COMPONENT_NAME!" >nul 2>&1
 if exist "!RECEIPT_PATH!" del /f /q "!RECEIPT_PATH!" >nul 2>&1
 set "STACK="
 call "!LIBSCRIPT_ROOT_DIR!\engine\common\versioning.cmd" :libscript_cleanup_active_bin "!COMPONENT_NAME!"
-endlocal
-exit /b 0
+goto :_ug_done
 
-:: ## uninstall_native_dir
-:: Removes isolated LIBSCRIPT_HOME\<component> directories and cleans active shims.
+REM ## uninstall_native_dir
+REM Removes isolated LIBSCRIPT_HOME\<component> directories and cleans active shims.
 :uninstall_native_dir
 if not "%VERSION%"=="" (
     set "_IS_ALIAS_TOK=0"
@@ -120,5 +126,10 @@ if not "%VERSION%"=="" (
 )
 set "STACK="
 call "!LIBSCRIPT_ROOT_DIR!\engine\common\versioning.cmd" :libscript_cleanup_active_bin "%COMPONENT_NAME%"
+goto :_ug_done
+
+REM ## _ug_done
+REM Unwinds local scope and exits cleanly after uninstallation.
+:_ug_done
 endlocal
 exit /b 0

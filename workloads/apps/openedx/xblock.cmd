@@ -1,15 +1,15 @@
 @echo off
-:: # xblock.cmd
-:: ## Overview
-:: XBlock and stack plugin management utility for Open edX on Windows. Installs, uninstalls, and enumerates XBlocks and Python extension plugins.
-:: ## Usage
-:: call xblock.cmd install <package_spec_or_git_url> call xblock.cmd uninstall <package_name> call xblock.cmd list call xblock.cmd help ## Exit Codes 0 - Success 1 - Error
+REM # xblock.cmd
+REM ## Overview
+REM XBlock and stack plugin management utility for Open edX on Windows. Installs, uninstalls, and enumerates XBlocks and Python extension plugins.
+REM ## Usage
+REM call xblock.cmd install <package_spec_or_git_url> call xblock.cmd uninstall <package_name> call xblock.cmd list call xblock.cmd help ## Exit Codes 0 - Success 1 - Error
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -26,8 +26,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -38,16 +38,17 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!LIBSCRIPT_HOME!"=="" set "LIBSCRIPT_HOME="
 
 
 if "%OPENEDX_INSTALL_DIR%"=="" (
@@ -74,21 +75,22 @@ if not exist "%PYTHON_BIN%" (
 )
 
 set "CMD=%~1"
-if "%CMD%"=="" goto show_help
-if "%CMD%"=="help" goto show_help
-if "%CMD%"=="--help" goto show_help
-if "%CMD%"=="-h" goto show_help
+if "!CMD!"=="" (call :show_help & exit /b !errorlevel!)
+if /I "!CMD!"=="help" (call :show_help & exit /b !errorlevel!)
+if /I "!CMD!"=="--help" (call :show_help & exit /b !errorlevel!)
+if /I "!CMD!"=="-h" (call :show_help & exit /b !errorlevel!)
 
-if "%CMD%"=="install" goto do_install
-if "%CMD%"=="uninstall" goto do_uninstall
-if "%CMD%"=="remove" goto do_uninstall
-if "%CMD%"=="list" goto do_list
+if /I "!CMD!"=="install" (call :do_install %* & exit /b !errorlevel!)
+if /I "!CMD!"=="uninstall" (call :do_uninstall %* & exit /b !errorlevel!)
+if /I "!CMD!"=="remove" (call :do_uninstall %* & exit /b !errorlevel!)
+if /I "!CMD!"=="list" (call :do_list & exit /b !errorlevel!)
 
-echo [ERROR] Unknown xblock command: %CMD% >&2
-goto show_help
+echo [ERROR] Unknown xblock command: !CMD! >&2
+call :show_help
+exit /b !errorlevel!
 
-:: ## do_install
-:: Installs and migrates an Open edX XBlock plugin package.
+REM ## do_install
+REM Installs and migrates an Open edX XBlock plugin package.
 :do_install
 shift
 set "PKG=%~1"
@@ -106,12 +108,15 @@ if exist "%OPENEDX_INSTALL_DIR%\manage.py" (
 )
 for %%D in ("%XBLOCK_REGISTRY%") do if not exist "%%~dpD" mkdir "%%~dpD" >nul 2>&1
 if not exist "%XBLOCK_REGISTRY%" echo []> "%XBLOCK_REGISTRY%"
-jq --arg pkg "%PKG%" "if index($pkg) then . else . + [$pkg] end" "%XBLOCK_REGISTRY%" > "%XBLOCK_REGISTRY%.tmp" 2>nul && move /y "%XBLOCK_REGISTRY%.tmp" "%XBLOCK_REGISTRY%" >nul
+jq --arg pkg "%PKG%" "if index($pkg) then . else . + [$pkg] end" "%XBLOCK_REGISTRY%" > "%XBLOCK_REGISTRY%.tmp" 2>nul
+if not errorlevel 1 (
+    move /y "%XBLOCK_REGISTRY%.tmp" "%XBLOCK_REGISTRY%" >nul 2>&1 || exit /b 1
+)
 echo [INFO] XBlock '%PKG%' installed.
 exit /b 0
 
-:: ## do_uninstall
-:: Uninstalls and unregisters an Open edX XBlock plugin package.
+REM ## do_uninstall
+REM Uninstalls and unregisters an Open edX XBlock plugin package.
 :do_uninstall
 shift
 set "PKG=%~1"
@@ -123,13 +128,16 @@ call :ensure_jq
 echo [INFO] Uninstalling XBlock '%PKG%'...
 "%PYTHON_BIN%" -m pip uninstall -y "%PKG%" 2>nul
 if exist "%XBLOCK_REGISTRY%" (
-    jq --arg pkg "%PKG%" "map(select(. != $pkg))" "%XBLOCK_REGISTRY%" > "%XBLOCK_REGISTRY%.tmp" 2>nul && move /y "%XBLOCK_REGISTRY%.tmp" "%XBLOCK_REGISTRY%" >nul
+    jq --arg pkg "%PKG%" "map(select((. == $pkg) | not))" "%XBLOCK_REGISTRY%" > "%XBLOCK_REGISTRY%.tmp" 2>nul
+    if not errorlevel 1 (
+        move /y "%XBLOCK_REGISTRY%.tmp" "%XBLOCK_REGISTRY%" >nul 2>&1 || exit /b 1
+    )
 )
 echo [INFO] XBlock '%PKG%' uninstalled.
 exit /b 0
 
-:: ## do_list
-:: Lists discovered and registered XBlocks in the Open edX environment.
+REM ## do_list
+REM Lists discovered and registered XBlocks in the Open edX environment.
 :do_list
 call :ensure_jq
 echo ==========================================================================
@@ -146,8 +154,8 @@ if "!_XB_COUNT!"=="0" echo ^(No XBlocks currently discovered^)
 echo ==========================================================================
 exit /b 0
 
-:: ## ensure_jq
-:: Ensures jq is available on PATH via LibScript's _lib\utilities\jq component.
+REM ## ensure_jq
+REM Ensures jq is available on PATH via LibScript's _lib\utilities\jq component.
 :ensure_jq
 where jq >nul 2>&1
 if errorlevel 1 if exist "!LIBSCRIPT_ROOT_DIR!\_lib\utilities\jq\env.cmd" (
@@ -163,8 +171,8 @@ if errorlevel 1 (
 )
 exit /b 0
 
-:: ## show_help
-:: Displays XBlock management CLI command usage.
+REM ## show_help
+REM Displays XBlock management CLI command usage.
 :show_help
 echo Open edX XBlock ^& Plugin Management CLI (Windows)
 echo.

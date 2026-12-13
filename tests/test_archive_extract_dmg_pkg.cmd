@@ -1,15 +1,15 @@
 @echo off
-:: # test_archive_extract_dmg_pkg.cmd
-:: ## Overview
-:: Tests unprivileged userland archive & installer extraction (`engine\common\extract.cmd`) across
-:: `.pkg`, `.dmg`, `.msi`, and `.zip` on Windows, including 2x consecutive idempotent re-runs.
-:: ## Usage
-:: tests\test_archive_extract_dmg_pkg.cmd
+REM # test_archive_extract_dmg_pkg.cmd
+REM ## Overview
+REM Tests unprivileged userland archive & installer extraction (`engine\common\extract.cmd`) across
+REM `.pkg`, `.dmg`, `.msi`, and `.zip` on Windows, including 2x consecutive idempotent re-runs.
+REM ## Usage
+REM tests\test_archive_extract_dmg_pkg.cmd
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -26,8 +26,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -38,18 +38,19 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
 set "TEST_TMP_DIR=!LIBSCRIPT_ROOT_DIR!\tests_tmp\test_extract_dmg_pkg_%RANDOM%"
 if not exist "!TEST_TMP_DIR!" mkdir "!TEST_TMP_DIR!"
+REM wincheck disable=CMD2013
 set "LIBSCRIPT_FAST_SMOKE_PAYLOAD=1"
 
 echo === Test: Unprivileged .pkg, .dmg ^& .msi Extraction on Windows ===

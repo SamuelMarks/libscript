@@ -1,15 +1,15 @@
 @echo off
-:: # test_msi_rs_vagrant.cmd
-:: ## Overview
-:: Orchestrates isolated Vagrant-only testing for msi-rs on Windows Command Prompt. Validates installation, functionality, and idempotency across all 5 target platform environments.
-:: ## Usage
-:: Execute this script to perform multi-platform Vagrant tests for msi-rs: test_msi_rs_vagrant.cmd [--all]
+REM # test_msi_rs_vagrant.cmd
+REM ## Overview
+REM Orchestrates isolated Vagrant-only testing for msi-rs on Windows Command Prompt. Validates installation, functionality, and idempotency across all 5 target platform environments.
+REM ## Usage
+REM Execute this script to perform multi-platform Vagrant tests for msi-rs: test_msi_rs_vagrant.cmd [--all]
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -26,8 +26,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -38,22 +38,22 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
 
 
-if "%~1"=="--help" goto show_help
-if "%~1"=="-h" goto show_help
-if "%~1"=="/?" goto show_help
-if "%~1"=="-?" goto show_help
+if "%~1"=="--help" (call :show_help & exit /b !errorlevel!)
+if "%~1"=="-h" (call :show_help & exit /b !errorlevel!)
+if "%~1"=="/?" (call :show_help & exit /b !errorlevel!)
+if "%~1"=="-?" (call :show_help & exit /b !errorlevel!)
 
 set "REPO_ROOT=!LIBSCRIPT_ROOT_DIR!"
 
@@ -96,8 +96,8 @@ echo [OK] Vagrant testing for msi-rs completed successfully^^!
 echo [OK] Summary written to %SUMMARY_FILE%
 exit /b 0
 
-:: ## show_help
-:: Displays command-line usage instructions and available options.
+REM ## show_help
+REM Displays command-line usage instructions and available options.
 :show_help
 echo Usage: %~nx0 [--all]
 echo Runs msi-rs verification exclusively inside isolated Vagrant virtual machines.

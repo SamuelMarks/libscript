@@ -1,19 +1,19 @@
 @echo off
-:: # variant_resolver.cmd
-::
-:: ## Overview
-:: Tier 0 (T0) unified variant resolver engine on Windows evaluating the 8-level deterministic
-:: precedence chain, resolving OS-specific official distro package specs, probing candidate versions,
-:: enforcing exact/major/distro-default version policies (exit 65 on strict mismatch), and returning FHS paths.
-::
-:: ## Usage
-:: call "%LIBSCRIPT_ROOT_DIR%\engine\common\variant_resolver.cmd" :libscript_resolve_variant <component> [version] [context]
+REM # variant_resolver.cmd
+REM
+REM ## Overview
+REM Tier 0 (T0) unified variant resolver engine on Windows evaluating the 8-level deterministic
+REM precedence chain, resolving OS-specific official distro package specs, probing candidate versions,
+REM enforcing exact/major/distro-default version policies (exit 65 on strict mismatch), and returning FHS paths.
+REM
+REM ## Usage
+REM call "%LIBSCRIPT_ROOT_DIR%\engine\common\variant_resolver.cmd" :libscript_resolve_variant <component> [version] [context]
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         if "%LIBSCRIPT_DEBUG%"=="1" echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -30,8 +30,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -42,64 +42,81 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!LIBSCRIPT_CLI_VARIANT!"=="" set "LIBSCRIPT_CLI_VARIANT="
+if "!LIBSCRIPT_CLI_VARIANT_FALLBACK!"=="" set "LIBSCRIPT_CLI_VARIANT_FALLBACK="
+if "!LIBSCRIPT_CLI_VERSION_POLICY!"=="" set "LIBSCRIPT_CLI_VERSION_POLICY="
+if "!LIBSCRIPT_CONFIG_DIR!"=="" set "LIBSCRIPT_CONFIG_DIR="
+if "!LIBSCRIPT_DATA_DIR!"=="" set "LIBSCRIPT_DATA_DIR="
+if "!LIBSCRIPT_DEBUG!"=="" set "LIBSCRIPT_DEBUG="
+if "!LIBSCRIPT_DEFAULT_INSTALL_METHOD!"=="" set "LIBSCRIPT_DEFAULT_INSTALL_METHOD="
+if "!LIBSCRIPT_DISTRO_COMPONENTS!"=="" set "LIBSCRIPT_DISTRO_COMPONENTS="
+if "!LIBSCRIPT_DRY_RUN_PKG_MGR!"=="" set "LIBSCRIPT_DRY_RUN_PKG_MGR="
+if "!LIBSCRIPT_FORCE_OFFLINE!"=="" set "LIBSCRIPT_FORCE_OFFLINE="
+if "!LIBSCRIPT_HOME!"=="" set "LIBSCRIPT_HOME="
+if "!LIBSCRIPT_LIBSCRIPT_COMPONENTS!"=="" set "LIBSCRIPT_LIBSCRIPT_COMPONENTS="
+if "!LIBSCRIPT_MANIFEST_FILE!"=="" set "LIBSCRIPT_MANIFEST_FILE="
+if "!LIBSCRIPT_MOCK_CANDIDATE_VERSION!"=="" set "LIBSCRIPT_MOCK_CANDIDATE_VERSION="
+if "!LIBSCRIPT_PKG_MGR!"=="" set "LIBSCRIPT_PKG_MGR="
+if "!LIBSCRIPT_PREFERENCES_FILE!"=="" set "LIBSCRIPT_PREFERENCES_FILE="
+if "!LIBSCRIPT_STRICT_VARIANT!"=="" set "LIBSCRIPT_STRICT_VARIANT="
+if "!LIBSCRIPT_TARGET_DISTRO!"=="" set "LIBSCRIPT_TARGET_DISTRO="
+if "!LIBSCRIPT_TARGET_OS!"=="" set "LIBSCRIPT_TARGET_OS="
+if "!LIBSCRIPT_VARIANT!"=="" set "LIBSCRIPT_VARIANT="
+if "!LIBSCRIPT_VARIANT_FALLBACK!"=="" set "LIBSCRIPT_VARIANT_FALLBACK="
+if "!LIBSCRIPT_VERSION_POLICY!"=="" set "LIBSCRIPT_VERSION_POLICY="
+if "!LIBSCRIPT_WINDOWS_PKG_MGR!"=="" set "LIBSCRIPT_WINDOWS_PKG_MGR="
+if "!MAPPED_PKG!"=="" set "MAPPED_PKG="
+if "!TARGET_OS!"=="" set "TARGET_OS="
+if "!LIBSCRIPT_WINNING_POLICY!"=="" set "LIBSCRIPT_WINNING_POLICY="
+if "!LIBSCRIPT_WINNING_VARIANT!"=="" set "LIBSCRIPT_WINNING_VARIANT="
+if "!LIBSCRIPT_WINNING_PROVENANCE!"=="" set "LIBSCRIPT_WINNING_PROVENANCE="
+if "!RESOLVED_DISTRO_PKGS!"=="" set "RESOLVED_DISTRO_PKGS="
+if "!RESOLVED_DNF_MODULE_STREAM!"=="" set "RESOLVED_DNF_MODULE_STREAM="
+if "!RESOLVED_IPS_MEDIATOR!"=="" set "RESOLVED_IPS_MEDIATOR="
+if "!RESOLVED_REQUIRES_EPEL!"=="" set "RESOLVED_REQUIRES_EPEL="
+if "!RESOLVED_REQUIRES_EXTRA_PUB!"=="" set "RESOLVED_REQUIRES_EXTRA_PUB="
+if "!RESOLVED_CHANNEL!"=="" set "RESOLVED_CHANNEL="
+if "!PROBED_CANDIDATE_VERSION!"=="" set "PROBED_CANDIDATE_VERSION="
+if "!DISTRO_BIN_DIR!"=="" set "DISTRO_BIN_DIR="
+if "!DISTRO_CONF_DIR!"=="" set "DISTRO_CONF_DIR="
+if "!DISTRO_DATA_DIR!"=="" set "DISTRO_DATA_DIR="
+if "!DISTRO_LOG_DIR!"=="" set "DISTRO_LOG_DIR="
+if "!DISTRO_SERVICE_UNIT!"=="" set "DISTRO_SERVICE_UNIT="
+if "!DISTRO_SERVICE_RCVAR!"=="" set "DISTRO_SERVICE_RCVAR="
+if "!DISTRO_INITDB_CMD!"=="" set "DISTRO_INITDB_CMD="
+if "!RECEIPT_PATH!"=="" set "RECEIPT_PATH="
+if "!RECEIPT_FIELD_VALUE!"=="" set "RECEIPT_FIELD_VALUE="
 set "LIBSCRIPT_VARIANT_CATALOG=!LIBSCRIPT_ROOT_DIR!\engine\catalog\official_variants.json"
 
 if "%~1"=="" (
     echo Usage: variant_resolver.cmd ^<:libscript_resolve_variant^|:libscript_resolve_distro_pkg_spec^|:libscript_probe_distro_candidate_version^|:libscript_check_version_policy^|:libscript_resolve_distro_paths^> [args...] 1>&2
     exit /b 1
 )
-if /i "%~1"=="--help" goto :show_help
-if /i "%~1"=="-h" goto :show_help
+if /i "%~1"=="--help" (call :show_help & exit /b !errorlevel!)
+if /i "%~1"=="-h" (call :show_help & exit /b !errorlevel!)
 
 call %1 "%~2" "%~3" "%~4" "%~5" "%~6" "%~7" "%~8"
 set "_VR_RC=!ERRORLEVEL!"
-endlocal & (
-    set "LIBSCRIPT_WINNING_POLICY=%LIBSCRIPT_WINNING_POLICY%"
-    set "LIBSCRIPT_WINNING_VARIANT=%LIBSCRIPT_WINNING_VARIANT%"
-    set "LIBSCRIPT_WINNING_PROVENANCE=%LIBSCRIPT_WINNING_PROVENANCE%"
-    set "RESOLVED_DISTRO_PKGS=%RESOLVED_DISTRO_PKGS%"
-    set "RESOLVED_DNF_MODULE_STREAM=%RESOLVED_DNF_MODULE_STREAM%"
-    set "RESOLVED_IPS_MEDIATOR=%RESOLVED_IPS_MEDIATOR%"
-    set "RESOLVED_REQUIRES_EPEL=%RESOLVED_REQUIRES_EPEL%"
-    set "RESOLVED_REQUIRES_EXTRA_PUB=%RESOLVED_REQUIRES_EXTRA_PUB%"
-    set "RESOLVED_CHANNEL=%RESOLVED_CHANNEL%"
-    set "PROBED_CANDIDATE_VERSION=%PROBED_CANDIDATE_VERSION%"
-    set "DISTRO_BIN_DIR=%DISTRO_BIN_DIR%"
-    set "DISTRO_CONF_DIR=%DISTRO_CONF_DIR%"
-    set "DISTRO_DATA_DIR=%DISTRO_DATA_DIR%"
-    set "DISTRO_LOG_DIR=%DISTRO_LOG_DIR%"
-    set "DISTRO_SERVICE_UNIT=%DISTRO_SERVICE_UNIT%"
-    set "DISTRO_SERVICE_RCVAR=%DISTRO_SERVICE_RCVAR%"
-    set "DISTRO_INITDB_CMD=%DISTRO_INITDB_CMD%"
-    set "FHS_BIN_DIR=%DISTRO_BIN_DIR%"
-    set "FHS_CONF_DIR=%DISTRO_CONF_DIR%"
-    set "FHS_DATA_DIR=%DISTRO_DATA_DIR%"
-    set "FHS_LOG_DIR=%DISTRO_LOG_DIR%"
-    set "SERVICE_UNIT=%DISTRO_SERVICE_UNIT%"
-    set "RECEIPT_PATH=%RECEIPT_PATH%"
-    set "RECEIPT_FIELD_VALUE=%RECEIPT_FIELD_VALUE%"
-    exit /b %_VR_RC%
-)
-:: wincheck disable=CMD3005
+goto :_vr_export
 
-:: ## show_help
-:: Displays CLI usage help for variant_resolver.cmd.
+REM ## show_help
+REM Displays CLI usage help for variant_resolver.cmd.
 :show_help
 echo Usage: variant_resolver.cmd ^<:subroutine^> [args...]
 exit /b 0
 
-:: ## ensure_jq
-:: Ensures jq.exe is available on PATH, loading _lib\utilities\jq\env.cmd if needed.
+REM ## ensure_jq
+REM Ensures jq.exe is available on PATH, loading _lib\utilities\jq\env.cmd if needed.
 :ensure_jq
 where jq >nul 2>&1
 if not errorlevel 1 exit /b 0
@@ -109,8 +126,8 @@ if exist "!LIBSCRIPT_ROOT_DIR!\_lib\utilities\jq\env.cmd" (
 where jq >nul 2>&1
 exit /b !ERRORLEVEL!
 
-:: ## canonical_comp
-:: Maps component aliases into canonical catalog identifiers.
+REM ## canonical_comp
+REM Maps component aliases into canonical catalog identifiers.
 :canonical_comp
 set "_CC_OUT=%~1"
 if /i "!_CC_OUT!"=="postgresql" set "_CC_OUT=postgres"
@@ -128,8 +145,8 @@ if /i "!_CC_OUT!"=="apache" set "_CC_OUT=httpd"
 if /i "!_CC_OUT!"=="apache2" set "_CC_OUT=httpd"
 exit /b 0
 
-:: ## comp_to_upper
-:: Converts component name into uppercase variable prefix.
+REM ## comp_to_upper
+REM Converts component name into uppercase variable prefix.
 :comp_to_upper
 set "_CU_TMP=%~1"
 set "_CU_TMP=!_CU_TMP:-=_!"
@@ -139,8 +156,8 @@ if /i "!_CU_TMP!"=="7ZIP" set "_CU_TMP=SEVENZIP"
 set "_CU_OUT=!_CU_TMP!"
 exit /b 0
 
-:: ## normalize_variant
-:: Normalizes variant aliases into canonical taxonomy identifiers.
+REM ## normalize_variant
+REM Normalizes variant aliases into canonical taxonomy identifiers.
 :normalize_variant
 set "_NV_IN=%~1"
 set "_NV_OUT="
@@ -193,8 +210,8 @@ if /i "!_NV_IN!"=="source" set "_NV_OUT=from-source"
 if /i "!_NV_IN:~0,8!"=="pkg_mgr:" set "_NV_OUT=distro"
 exit /b 0
 
-:: ## resolve_target_platform
-:: Maps target OS identifier to canonical catalog platform key.
+REM ## resolve_target_platform
+REM Maps target OS identifier to canonical catalog platform key.
 :resolve_target_platform
 set "_RTP_IN=%~1"
 if "!_RTP_IN!"=="" set "_RTP_IN=!LIBSCRIPT_TARGET_DISTRO!"
@@ -221,8 +238,8 @@ if /i "!_RTP_IN!"=="illumos" set "_RTP_OUT=omnios"
 if /i "!_RTP_IN!"=="freebsd" set "_RTP_OUT=freebsd"
 exit /b 0
 
-:: ## default_pkg_mgr
-:: Resolves default package manager key for platform (%1) and optional override (%2).
+REM ## default_pkg_mgr
+REM Resolves default package manager key for platform (%1) and optional override (%2).
 :default_pkg_mgr
 set "_DPM_PLAT=%~1"
 set "_DPM_OVR=%~2"
@@ -270,8 +287,8 @@ if not "!_DPM_OVR!"=="" (
 )
 exit /b 0
 
-:: ## expand_hybrid
-:: Expands distro-backing and distro-runtimes into concrete distro or libscript for component (%2).
+REM ## expand_hybrid
+REM Expands distro-backing and distro-runtimes into concrete distro or libscript for component (%2).
 :expand_hybrid
 set "_EH_POL=%~1"
 set "_EH_CMP=%~2"
@@ -290,8 +307,20 @@ if /i "!_EH_POL!"=="distro-runtimes" (
 )
 exit /b 0
 
-:: ## libscript_resolve_variant
-:: Evaluates the 8-level deterministic variant precedence chain on Windows.
+REM ## _vr_csv_contains
+REM Returns 0 if comma-delimited list (%~1) contains token (%~2) or (%~3).
+:_vr_csv_contains
+echo ,%~1, | findstr /I /C:",%~2," /C:",%~3," >nul 2>&1
+exit /b !errorlevel!
+
+REM ## _vr_starts_with
+REM Returns 0 if string (%~1) starts with literal prefix (%~2).
+:_vr_starts_with
+echo.%~1| findstr /B /C:"%~2" >nul 2>&1
+exit /b !errorlevel!
+
+REM ## libscript_resolve_variant
+REM Evaluates the 8-level deterministic variant precedence chain on Windows.
 :libscript_resolve_variant
 set "_VRV_RAW=%~1"
 set "_VRV_VER=%~2"
@@ -312,39 +341,47 @@ if /i "!_VRV_CTX!"=="compose" set "_VRV_PLAT_LOOK=docker"
 set "_WIN_RAW="
 set "_PROV="
 
-:: Level 1: Per-component CLI override
+REM Level 1: Per-component CLI override
+REM wincheck disable=CMD2012
 if defined LIBSCRIPT_CLI_COMPONENT_VARIANT_!_VRV_UP! (
+    REM wincheck disable=CMD2012
     call :normalize_variant "!LIBSCRIPT_CLI_COMPONENT_VARIANT_%_VRV_UP%!"
     set "_WIN_RAW=!_NV_OUT!"
     set "_PROV=1:cli-component-flag"
 )
 if "!_WIN_RAW!"=="" if defined LIBSCRIPT_DISTRO_COMPONENTS (
-    echo ,!LIBSCRIPT_DISTRO_COMPONENTS!, | findstr /I /C:",!_VRV_RAW!," /C:",!_VRV_CMP!," >nul 2>&1
+    call :_vr_csv_contains "!LIBSCRIPT_DISTRO_COMPONENTS!" "!_VRV_RAW!" "!_VRV_CMP!"
     if not errorlevel 1 (
         set "_WIN_RAW=distro"
         set "_PROV=1:cli-distro-components"
     )
 )
 if "!_WIN_RAW!"=="" if defined LIBSCRIPT_LIBSCRIPT_COMPONENTS (
-    echo ,!LIBSCRIPT_LIBSCRIPT_COMPONENTS!, | findstr /I /C:",!_VRV_RAW!," /C:",!_VRV_CMP!," >nul 2>&1
+    call :_vr_csv_contains "!LIBSCRIPT_LIBSCRIPT_COMPONENTS!" "!_VRV_RAW!" "!_VRV_CMP!"
     if not errorlevel 1 (
         set "_WIN_RAW=libscript"
         set "_PROV=1:cli-libscript-components"
     )
 )
 
-:: Level 2: Per-component environment variable
+REM Level 2: Per-component environment variable
+REM wincheck disable=CMD2012
 if "!_WIN_RAW!"=="" if defined !_VRV_UP!_VARIANT (
+    REM wincheck disable=CMD2012
     for %%V in ("!%_VRV_UP%_VARIANT!") do call :normalize_variant "%%~V"
     set "_WIN_RAW=!_NV_OUT!"
     set "_PROV=2:env:!_VRV_UP!_VARIANT"
 )
+REM wincheck disable=CMD2012
 if "!_WIN_RAW!"=="" if defined !_VRV_UP!_INSTALL_METHOD (
+    REM wincheck disable=CMD2012
     for %%V in ("!%_VRV_UP%_INSTALL_METHOD!") do call :normalize_variant "%%~V"
     set "_WIN_RAW=!_NV_OUT!"
     set "_PROV=2:env:!_VRV_UP!_INSTALL_METHOD"
 )
+REM wincheck disable=CMD2012
 if "!_WIN_RAW!"=="" if defined !_VRV_UP!_PKG_MGR (
+    REM wincheck disable=CMD2012
     for %%V in ("!%_VRV_UP%_PKG_MGR!") do call :normalize_variant "%%~V"
     set "_WIN_RAW=!_NV_OUT!"
     set "_PROV=2:env:!_VRV_UP!_PKG_MGR"
@@ -357,11 +394,11 @@ if "!_MF!"=="" if exist "libscript.json" (
     )
 )
 
-:: Level 3: Per-dependency manifest field
+REM Level 3: Per-dependency manifest field
 if "!_WIN_RAW!"=="" if not "!_MF!"=="" if exist "!_MF!" (
     call :ensure_jq
     if not errorlevel 1 (
-        for /f "usebackq delims=" %%M in (`jq -r --arg r "!_VRV_RAW!" --arg c "!_VRV_CMP!" "if ((.deps[$r] | type) == \"object\" and (.deps[$r].variant // \"\") != \"\") then .deps[$r].variant elif ((.deps[$c] | type) == \"object\" and (.deps[$c].variant // \"\") != \"\") then .deps[$c].variant elif ((.deps[$r] | type) == \"object\" and .deps[$r].build_custom == true) then \"libscript\" elif ((.deps[$c] | type) == \"object\" and .deps[$c].build_custom == true) then \"libscript\" else \"\" end" "!_MF!" 2^>nul`) do (
+        for /f "usebackq delims=" %%M in (`jq -r --arg r "!_VRV_RAW!" --arg c "!_VRV_CMP!" --arg t_obj "object" --arg e "" --arg ls "libscript" "if ((.deps[$r] | type) == $t_obj and (((.deps[$r].variant // $e) == $e) | not)) then .deps[$r].variant elif ((.deps[$c] | type) == $t_obj and (((.deps[$c].variant // $e) == $e) | not)) then .deps[$c].variant elif ((.deps[$r] | type) == $t_obj and .deps[$r].build_custom == true) then $ls elif ((.deps[$c] | type) == $t_obj and .deps[$c].build_custom == true) then $ls else $e end" "!_MF!" 2^>nul`) do (
             if not "%%M"=="" (
                 call :normalize_variant "%%M"
                 set "_WIN_RAW=!_NV_OUT!"
@@ -371,18 +408,18 @@ if "!_WIN_RAW!"=="" if not "!_MF!"=="" if exist "!_MF!" (
     )
 )
 
-:: Level 4: Global CLI flag
+REM Level 4: Global CLI flag
 if "!_WIN_RAW!"=="" if defined LIBSCRIPT_CLI_VARIANT (
     call :normalize_variant "!LIBSCRIPT_CLI_VARIANT!"
     set "_WIN_RAW=!_NV_OUT!"
     set "_PROV=4:cli-global-flag"
 )
 
-:: Level 5: Stack/profile manifest default
+REM Level 5: Stack/profile manifest default
 if "!_WIN_RAW!"=="" if not "!_MF!"=="" if exist "!_MF!" (
     call :ensure_jq
     if not errorlevel 1 (
-        for /f "usebackq delims=" %%P in (`jq -r --arg p "!_VRV_PLAT_LOOK!" --arg p2 "!_VRV_PLAT!" "if (.variant_policy.per_platform[$p] // \"\") != \"\" then .variant_policy.per_platform[$p] elif (.variant_policy.per_platform[$p2] // \"\") != \"\" then .variant_policy.per_platform[$p2] elif (.variant_policy.default_variant // \"\") != \"\" then .variant_policy.default_variant else \"\" end" "!_MF!" 2^>nul`) do (
+        for /f "usebackq delims=" %%P in (`jq -r --arg p "!_VRV_PLAT_LOOK!" --arg p2 "!_VRV_PLAT!" --arg e "" "if (((.variant_policy.per_platform[$p] // $e) == $e) | not) then .variant_policy.per_platform[$p] elif (((.variant_policy.per_platform[$p2] // $e) == $e) | not) then .variant_policy.per_platform[$p2] elif (((.variant_policy.default_variant // $e) == $e) | not) then .variant_policy.default_variant else $e end" "!_MF!" 2^>nul`) do (
             if not "%%P"=="" (
                 call :normalize_variant "%%P"
                 set "_WIN_RAW=!_NV_OUT!"
@@ -392,7 +429,7 @@ if "!_WIN_RAW!"=="" if not "!_MF!"=="" if exist "!_MF!" (
     )
 )
 
-:: Level 6: Global environment variable
+REM Level 6: Global environment variable
 if "!_WIN_RAW!"=="" if defined LIBSCRIPT_VARIANT (
     call :normalize_variant "!LIBSCRIPT_VARIANT!"
     set "_WIN_RAW=!_NV_OUT!"
@@ -404,7 +441,7 @@ if "!_WIN_RAW!"=="" if defined LIBSCRIPT_DEFAULT_INSTALL_METHOD (
     set "_PROV=6:env:LIBSCRIPT_DEFAULT_INSTALL_METHOD"
 )
 
-:: Level 7: Host/user persistent preferences.json
+REM Level 7: Host/user persistent preferences.json
 if "!_WIN_RAW!"=="" (
     set "_PREF=!LIBSCRIPT_PREFERENCES_FILE!"
     if "!_PREF!"=="" if defined LIBSCRIPT_CONFIG_DIR set "_PREF=!LIBSCRIPT_CONFIG_DIR!\preferences.json"
@@ -412,7 +449,7 @@ if "!_WIN_RAW!"=="" (
     if not "!_PREF!"=="" if exist "!_PREF!" (
         call :ensure_jq
         if not errorlevel 1 (
-            for /f "usebackq delims=" %%U in (`jq -r --arg r "!_VRV_RAW!" --arg c "!_VRV_CMP!" --arg p "!_VRV_PLAT!" "if (.pins[$r] // \"\") != \"\" then .pins[$r] elif (.pins[$c] // \"\") != \"\" then .pins[$c] elif (.per_platform[$p] // \"\") != \"\" then .per_platform[$p] elif (.default_variant // \"\") != \"\" then .default_variant else \"\" end" "!_PREF!" 2^>nul`) do (
+            for /f "usebackq delims=" %%U in (`jq -r --arg r "!_VRV_RAW!" --arg c "!_VRV_CMP!" --arg p "!_VRV_PLAT!" --arg e "" "if (((.pins[$r] // $e) == $e) | not) then .pins[$r] elif (((.pins[$c] // $e) == $e) | not) then .pins[$c] elif (((.per_platform[$p] // $e) == $e) | not) then .per_platform[$p] elif (((.default_variant // $e) == $e) | not) then .default_variant else $e end" "!_PREF!" 2^>nul`) do (
                 if not "%%U"=="" (
                     call :normalize_variant "%%U"
                     set "_WIN_RAW=!_NV_OUT!"
@@ -423,7 +460,7 @@ if "!_WIN_RAW!"=="" (
     )
 )
 
-:: Level 8: Built-in default
+REM Level 8: Built-in default
 if "!_WIN_RAW!"=="" (
     if /i "!_VRV_CTX!"=="docker-compose" (
         set "_WIN_RAW=distro-backing"
@@ -444,8 +481,8 @@ set "LIBSCRIPT_WINNING_PROVENANCE=!_PROV!"
 echo(!LIBSCRIPT_WINNING_VARIANT!
 exit /b 0
 
-:: ## libscript_resolve_distro_pkg_spec
-:: Resolves native package names for <component> <version> <target_os> <pkg_mgr>.
+REM ## libscript_resolve_distro_pkg_spec
+REM Resolves native package names for <component> <version> <target_os> <pkg_mgr>.
 :libscript_resolve_distro_pkg_spec
 set "_RDS_RAW=%~1"
 set "_RDS_VER=%~2"
@@ -473,7 +510,7 @@ if errorlevel 1 (
     exit /b 0
 )
 
-for /f "usebackq tokens=1,2,3,4,5* delims=	" %%A in (`jq -r --arg c "!_RDS_CMP!" --arg v "!_RDS_VER!" --arg p "!_RDS_PLAT!" --arg pm "!_RDS_PM!" "(.components[$c].platforms[$p]) as $pd | if $pd == null then \"__UNSUPPORTED__\" elif ($pd.pkg_mgr != $pm and $pd.alt_pkg_mgrs[$pm] != null) then ($pd + $pd.alt_pkg_mgrs[$pm]) else $pd end | if type == \"string\" then . elif .supported == false then \"__UNSUPPORTED__\" else (($v | sub(\"^v\"; \"\")) as $cv | ($cv | split(\".\")[0]) as $mj | (if ($cv | contains(\".\")) then (($cv | split(\".\")[0]) + \".\" + (($cv | split(\".\")[1]) | split(\"-\")[0])) else $mj end) as $mm | ($mm | gsub(\"\\.\"; \"\")) as $mnd | (if ($cv == \"\" or $cv == \"latest\" or $cv == \"lts\" or $cv == \"stable\" or $cv == \"default\") then (.default_packages | join(\" \")) else ((.versioned_packages[$cv] // .versioned_packages[$mm] // .versioned_packages[$mj] // .versioned_packages.template // (.default_packages | join(\" \"))) | gsub(\"\\{VERSION\\}\"; $cv) | gsub(\"\\{MAJOR\\}\"; $mj) | gsub(\"\\{MAJOR_MINOR\\}\"; $mm) | gsub(\"\\{MAJOR_NODOT\\}\"; $mnd)) end) as $pkgs | [(.channel // \"-\"), (if .requires_epel == true then \"1\" else \"0\" end), (if .requires_extra_publisher == true then \"1\" else \"0\" end), ((.dnf_module_stream // \"-\") | gsub(\"\\{MAJOR\\}\"; $mj)), (.ips_mediator // \"-\"), $pkgs] | join(\"\t\")) end" "!LIBSCRIPT_VARIANT_CATALOG!" 2^>nul`) do (
+for /f "usebackq tokens=1,2,3,4,5* delims=	" %%A in (`jq -r --arg c "!_RDS_CMP!" --arg v "!_RDS_VER!" --arg p "!_RDS_PLAT!" --arg pm "!_RDS_PM!" --arg unsupported "__UNSUPPORTED__" --arg t_str "string" --arg pv "^v" --arg e "" --arg dt "." --arg hy "-" --arg p_dot "\." --arg lt "latest" --arg lts "lts" --arg stb "stable" --arg def "default" --arg sp " " --arg gv "\{VERSION\}" --arg gmj "\{MAJOR\}" --arg gmm "\{MAJOR_MINOR\}" --arg g_mnd "\{MAJOR_NODOT\}" --arg one "1" --arg zero "0" "(.components[$c].platforms[$p]) as $pd | if $pd == null then $unsupported elif ((($pd.pkg_mgr == $pm) | not) and ((($pd.alt_pkg_mgrs[$pm] == null) | not))) then ($pd + $pd.alt_pkg_mgrs[$pm]) else $pd end | if type == $t_str then . elif .supported == false then $unsupported else (($v | sub($pv; $e)) as $cv | ($cv | split($dt)[0]) as $mj | (if ($cv | contains($dt)) then (($cv | split($dt)[0]) + $dt + (($cv | split($dt)[1]) | split($hy)[0])) else $mj end) as $mm | ($mm | gsub($p_dot; $e)) as $mnd | (if ($cv == $e or $cv == $lt or $cv == $lts or $cv == $stb or $cv == $def) then (.default_packages | join($sp)) else ((.versioned_packages[$cv] // .versioned_packages[$mm] // .versioned_packages[$mj] // .versioned_packages.template // (.default_packages | join($sp))) | gsub($gv; $cv) | gsub($gmj; $mj) | gsub($gmm; $mm) | gsub($g_mnd; $mnd)) end) as $pkgs | [(.channel // $hy), (if .requires_epel == true then $one else $zero end), (if .requires_extra_publisher == true then $one else $zero end), ((.dnf_module_stream // $hy) | gsub($gmj; $mj)), (.ips_mediator // $hy), $pkgs] | join(([9] | implode))) end" "!LIBSCRIPT_VARIANT_CATALOG!" 2^>nul`) do (
     if "%%A"=="__UNSUPPORTED__" exit /b 1
     set "RESOLVED_CHANNEL=%%A"
     if "!RESOLVED_CHANNEL!"=="-" set "RESOLVED_CHANNEL="
@@ -491,8 +528,8 @@ if "!RESOLVED_DISTRO_PKGS!"=="__UNSUPPORTED__" exit /b 1
 echo(!RESOLVED_DISTRO_PKGS!
 exit /b 0
 
-:: ## libscript_probe_distro_candidate_version
-:: Queries live or mocked Windows/OS package manager metadata for candidate version.
+REM ## libscript_probe_distro_candidate_version
+REM Queries live or mocked Windows/OS package manager metadata for candidate version.
 :libscript_probe_distro_candidate_version
 call :canonical_comp "%~1"
 set "_PDC_CMP=!_CC_OUT!"
@@ -502,7 +539,9 @@ set "_PDC_PM=%~2"
 set "_PDC_SPEC=%~3"
 set "PROBED_CANDIDATE_VERSION="
 
+REM wincheck disable=CMD2012
 if defined LIBSCRIPT_MOCK_CANDIDATE_VERSION_!_PDC_UP! (
+    REM wincheck disable=CMD2012
     for %%V in ("!LIBSCRIPT_MOCK_CANDIDATE_VERSION_%_PDC_UP%!") do set "PROBED_CANDIDATE_VERSION=%%~V"
     echo.!PROBED_CANDIDATE_VERSION!
     exit /b 0
@@ -535,8 +574,8 @@ if "!PROBED_CANDIDATE_VERSION!"=="" exit /b 1
 echo(!PROBED_CANDIDATE_VERSION!
 exit /b 0
 
-:: ## libscript_check_version_policy
-:: Verifies requested (%2) vs candidate (%3) version under policy (%4) and fallback (%5).
+REM ## libscript_check_version_policy
+REM Verifies requested (%2) vs candidate (%3) version under policy (%4) and fallback (%5).
 :libscript_check_version_policy
 call :canonical_comp "%~1"
 set "_CVP_CMP=!_CC_OUT!"
@@ -575,7 +614,7 @@ set "_OK=0"
 if /i "!_CVP_POL!"=="exact" (
     if "!_NORM_CAND!"=="!_NORM_REQ!" set "_OK=1"
     for %%R in ("!_NORM_REQ!") do if "!_NORM_CAND:.=!" neq "!_NORM_CAND!" (
-        echo.!_NORM_CAND!| findstr /B /C:"%%~R." >nul 2>&1
+        call :_vr_starts_with "!_NORM_CAND!" "%%~R."
         if not errorlevel 1 set "_OK=1"
     )
 ) else (
@@ -604,8 +643,8 @@ echo [WARN] Distro candidate '!_CVP_CAND!' for '!_CVP_CMP!' does not satisfy '!_
 set "LIBSCRIPT_WINNING_VARIANT=libscript"
 exit /b 2
 
-:: ## libscript_resolve_distro_paths
-:: Resolves FHS BIN_DIR, CONF_DIR, DATA_DIR, LOG_DIR, and SERVICE_UNIT for <component> <target_os> <pkg_mgr> [version].
+REM ## libscript_resolve_distro_paths
+REM Resolves FHS BIN_DIR, CONF_DIR, DATA_DIR, LOG_DIR, and SERVICE_UNIT for <component> <target_os> <pkg_mgr> [version].
 :libscript_resolve_distro_paths
 call :canonical_comp "%~1"
 set "_RDP_CMP=!_CC_OUT!"
@@ -627,7 +666,7 @@ set "DISTRO_INITDB_CMD="
 call :ensure_jq
 if errorlevel 1 exit /b 0
 
-for /f "usebackq tokens=1,2,3,4,5,6 delims=	" %%A in (`jq -r --arg c "!_RDP_CMP!" --arg p "!_RDP_PLAT!" --arg pm "!_RDP_PM!" --arg v "!_RDP_VER!" "(.components[$c].platforms[$p]) as $pd | if $pd == null then empty elif ($pd.pkg_mgr != $pm and $pd.alt_pkg_mgrs[$pm] != null) then ($pd + $pd.alt_pkg_mgrs[$pm]) else $pd end | (($v | sub(\"^v\"; \"\") | split(\".\")[0]) as $mj | [(.paths.bin_dir // \"-\"), (.paths.conf_dir // \"-\"), (.paths.data_dir // \"-\"), (.paths.log_dir // \"-\"), (.service.unit // \"-\"), (.service.rcvar // \"-\")] | map(gsub(\"\\{MAJOR\\}\"; $mj) | gsub(\"\\{VERSION\\}\"; $v)) | join(\"\t\"))" "!LIBSCRIPT_VARIANT_CATALOG!" 2^>nul`) do (
+for /f "usebackq tokens=1,2,3,4,5,6 delims=	" %%A in (`jq -r --arg c "!_RDP_CMP!" --arg p "!_RDP_PLAT!" --arg pm "!_RDP_PM!" --arg v "!_RDP_VER!" --arg pv "^v" --arg e "" --arg dt "." --arg hy "-" --arg gmj "\{MAJOR\}" --arg gv "\{VERSION\}" "(.components[$c].platforms[$p]) as $pd | if $pd == null then empty elif ((($pd.pkg_mgr == $pm) | not) and ((($pd.alt_pkg_mgrs[$pm] == null) | not))) then ($pd + $pd.alt_pkg_mgrs[$pm]) else $pd end | (($v | sub($pv; $e) | split($dt)[0]) as $mj | [(.paths.bin_dir // $hy), (.paths.conf_dir // $hy), (.paths.data_dir // $hy), (.paths.log_dir // $hy), (.service.unit // $hy), (.service.rcvar // $hy)] | map(gsub($gmj; $mj) | gsub($gv; $v)) | join(([9] | implode)))" "!LIBSCRIPT_VARIANT_CATALOG!" 2^>nul`) do (
     set "DISTRO_BIN_DIR=%%A"
     set "DISTRO_CONF_DIR=%%B"
     set "DISTRO_DATA_DIR=%%C"
@@ -639,8 +678,8 @@ for /f "usebackq tokens=1,2,3,4,5,6 delims=	" %%A in (`jq -r --arg c "!_RDP_CMP!
 )
 exit /b 0
 
-:: ## libscript_receipt_path
-:: Resolves the canonical install_receipt.json path on Windows (or strict FAT16 8.3 DATA\RECEIPTS\<COMP83>\RECEIPT.JSN on MS-DOS) for component (%1).
+REM ## libscript_receipt_path
+REM Resolves the canonical install_receipt.json path on Windows (or strict FAT16 8.3 DATA\RECEIPTS\<COMP83>\RECEIPT.JSN on MS-DOS) for component (%1).
 :libscript_receipt_path
 call :canonical_comp "%~1"
 set "_LRP_CMP=!_CC_OUT!"
@@ -680,8 +719,8 @@ if "!_LRP_IS_83!"=="1" (
 echo(!RECEIPT_PATH!
 exit /b 0
 
-:: ## libscript_read_receipt_field
-:: Reads a top-level field (%2) from install_receipt.json for component (%1) into RECEIPT_FIELD_VALUE.
+REM ## libscript_read_receipt_field
+REM Reads a top-level field (%2) from install_receipt.json for component (%1) into RECEIPT_FIELD_VALUE.
 :libscript_read_receipt_field
 call :libscript_receipt_path "%~1" >nul
 set "_RRF_KEY=%~2"
@@ -689,15 +728,15 @@ set "RECEIPT_FIELD_VALUE="
 if not exist "!RECEIPT_PATH!" exit /b 1
 call :ensure_jq
 if errorlevel 1 exit /b 1
-for /f "usebackq delims=" %%R in (`jq -r --arg k "!_RRF_KEY!" "(.[$k]) as $v | if $v == null then \"\" elif ($v | type) == \"array\" then ($v | join(\" \")) else ($v | tostring) end" "!RECEIPT_PATH!" 2^>nul`) do (
+for /f "usebackq delims=" %%R in (`jq -r --arg k "!_RRF_KEY!" --arg e "" --arg sp " " --arg t_arr "array" "(.[$k]) as $v | if $v == null then $e elif ($v | type) == $t_arr then ($v | join($sp)) else ($v | tostring) end" "!RECEIPT_PATH!" 2^>nul`) do (
     set "RECEIPT_FIELD_VALUE=%%R"
 )
 if "!RECEIPT_FIELD_VALUE!"=="" exit /b 1
 echo(!RECEIPT_FIELD_VALUE!
 exit /b 0
 
-:: ## libscript_write_install_receipt
-:: Atomically writes install_receipt.json for <comp> <variant> <version> <pkg_mgr> <native_pkgs> <service_unit> <preexisting>.
+REM ## libscript_write_install_receipt
+REM Atomically writes install_receipt.json for <comp> <variant> <version> <pkg_mgr> <native_pkgs> <service_unit> <preexisting>.
 :libscript_write_install_receipt
 call :canonical_comp "%~1"
 set "_WIR_CMP=!_CC_OUT!"
@@ -717,7 +756,7 @@ if /i not "!_WIR_PRE!"=="true" set "_WIR_PRE=false"
 
 call :libscript_receipt_path "!_WIR_CMP!" >nul
 for %%D in ("!RECEIPT_PATH!") do set "_WIR_DIR=%%~dpD"
-if "!_WIR_DIR:~-1!"=="\" set "_WIR_DIR=!_WIR_DIR:~0,-1!"
+if defined _WIR_DIR if "!_WIR_DIR:~-1!"=="\" set "_WIR_DIR=!_WIR_DIR:~0,-1!"
 if not exist "!_WIR_DIR!" mkdir "!_WIR_DIR!"
 
 if exist "!RECEIPT_PATH!" (
@@ -736,7 +775,7 @@ if "!_LRP_IS_83!"=="1" (
 )
 call :ensure_jq
 if not errorlevel 1 (
-    jq -n --arg comp "!_WIR_CMP!" --arg var "!_WIR_VAR!" --arg ver "!_WIR_VER!" --arg pm "!_WIR_PM!" --arg pkgs "!_WIR_PKGS!" --arg svc "!_WIR_SVC!" --argjson pre "!_WIR_PRE!" "{component:$comp,variant:$var,version:$ver,pkg_mgr:$pm,native_packages:(if $pkgs == \"\" then [] else ($pkgs | split(\" \") | map(select(length > 0))) end),service_unit:$svc,preexisting:$pre}" > "!_WIR_TMP!"
+    jq -n --arg comp "!_WIR_CMP!" --arg var "!_WIR_VAR!" --arg ver "!_WIR_VER!" --arg pm "!_WIR_PM!" --arg pkgs "!_WIR_PKGS!" --arg svc "!_WIR_SVC!" --arg e "" --arg sp " " --argjson pre "!_WIR_PRE!" "{component:$comp,variant:$var,version:$ver,pkg_mgr:$pm,native_packages:(if $pkgs == $e then [] else ($pkgs | split($sp) | map(select(length > 0))) end),service_unit:$svc,preexisting:$pre}" > "!_WIR_TMP!"
 ) else (
     > "!_WIR_TMP!" echo {"component":"!_WIR_CMP!","variant":"!_WIR_VAR!","version":"!_WIR_VER!","pkg_mgr":"!_WIR_PM!","native_packages":[],"service_unit":"!_WIR_SVC!","preexisting":!_WIR_PRE!}
 )
@@ -751,8 +790,8 @@ if exist "!RECEIPT_PATH!" (
 move /y "!_WIR_TMP!" "!RECEIPT_PATH!" >nul 2>&1
 exit /b 0
 
-:: ## libscript_distro_use
-:: Aligns LIBSCRIPT_HOME\bin shims to the installed Windows distro package path or emits a single-version diagnostic.
+REM ## libscript_distro_use
+REM Aligns LIBSCRIPT_HOME\bin shims to the installed Windows distro package path or emits a single-version diagnostic.
 :libscript_distro_use
 call :canonical_comp "%~1"
 set "_LDU_CMP=!_CC_OUT!"
@@ -765,3 +804,39 @@ set "_LDU_PM=!_DPM_OUT!"
 call :libscript_resolve_distro_paths "!_LDU_CMP!" "!_LDU_PLAT!" "!_LDU_PM!" "!_LDU_VER!" >nul 2>&1
 echo [INFO] Active distro variant for '!_LDU_CMP!' ^(!_LDU_VER!^) managed via !_LDU_PM! ^(FHS bin: !DISTRO_BIN_DIR!^).
 exit /b 0
+
+REM ## _vr_export
+REM Unwinds local scope and exports resolved variant, package, path, and receipt variables to the caller.
+:_vr_export
+endlocal & (
+    set "LIBSCRIPT_WINNING_POLICY=%LIBSCRIPT_WINNING_POLICY%"
+    set "LIBSCRIPT_WINNING_VARIANT=%LIBSCRIPT_WINNING_VARIANT%"
+    set "LIBSCRIPT_WINNING_PROVENANCE=%LIBSCRIPT_WINNING_PROVENANCE%"
+    set "RESOLVED_DISTRO_PKGS=%RESOLVED_DISTRO_PKGS%"
+    set "RESOLVED_DNF_MODULE_STREAM=%RESOLVED_DNF_MODULE_STREAM%"
+    set "RESOLVED_IPS_MEDIATOR=%RESOLVED_IPS_MEDIATOR%"
+    set "RESOLVED_REQUIRES_EPEL=%RESOLVED_REQUIRES_EPEL%"
+    set "RESOLVED_REQUIRES_EXTRA_PUB=%RESOLVED_REQUIRES_EXTRA_PUB%"
+    set "RESOLVED_CHANNEL=%RESOLVED_CHANNEL%"
+    set "PROBED_CANDIDATE_VERSION=%PROBED_CANDIDATE_VERSION%"
+    set "DISTRO_BIN_DIR=%DISTRO_BIN_DIR%"
+    set "DISTRO_CONF_DIR=%DISTRO_CONF_DIR%"
+    set "DISTRO_DATA_DIR=%DISTRO_DATA_DIR%"
+    set "DISTRO_LOG_DIR=%DISTRO_LOG_DIR%"
+    set "DISTRO_SERVICE_UNIT=%DISTRO_SERVICE_UNIT%"
+    set "DISTRO_SERVICE_RCVAR=%DISTRO_SERVICE_RCVAR%"
+    set "DISTRO_INITDB_CMD=%DISTRO_INITDB_CMD%"
+    REM wincheck disable=CMD2013
+    set "FHS_BIN_DIR=%DISTRO_BIN_DIR%"
+    REM wincheck disable=CMD2013
+    set "FHS_CONF_DIR=%DISTRO_CONF_DIR%"
+    REM wincheck disable=CMD2013
+    set "FHS_DATA_DIR=%DISTRO_DATA_DIR%"
+    REM wincheck disable=CMD2013
+    set "FHS_LOG_DIR=%DISTRO_LOG_DIR%"
+    REM wincheck disable=CMD2013
+    set "SERVICE_UNIT=%DISTRO_SERVICE_UNIT%"
+    set "RECEIPT_PATH=%RECEIPT_PATH%"
+    set "RECEIPT_FIELD_VALUE=%RECEIPT_FIELD_VALUE%"
+    exit /b %_VR_RC%
+)

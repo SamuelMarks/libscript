@@ -1,15 +1,15 @@
 @echo off
-:: # import_demo.cmd
-:: ## Overview
-:: Demo course and library content ingestion utility for Open edX on Windows. Provides automated, idempotent import of demonstration courses and libraries.
-:: ## Usage
-:: call import_demo.cmd course [--course-id <id>] [--repo <url>] call import_demo.cmd libraries [--owner <username>] call import_demo.cmd help ## Exit Codes 0 - Success (or already imported) 1 - Import failure
+REM # import_demo.cmd
+REM ## Overview
+REM Demo course and library content ingestion utility for Open edX on Windows. Provides automated, idempotent import of demonstration courses and libraries.
+REM ## Usage
+REM call import_demo.cmd course [--course-id <id>] [--repo <url>] call import_demo.cmd libraries [--owner <username>] call import_demo.cmd help ## Exit Codes 0 - Success (or already imported) 1 - Import failure
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -26,8 +26,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -38,16 +38,17 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!LIBSCRIPT_HOME!"=="" set "LIBSCRIPT_HOME="
 
 
 if "%OPENEDX_INSTALL_DIR%"=="" (
@@ -59,11 +60,13 @@ if "%OPENEDX_INSTALL_DIR%"=="" (
         set "OPENEDX_INSTALL_DIR=%USERPROFILE%\.libscript\openedx"
     )
 )
-if "%OPENEDX_INSTALL_DIR:~-1%"==" " set "OPENEDX_INSTALL_DIR=%OPENEDX_INSTALL_DIR:~0,-1%"
-if "%OPENEDX_INSTALL_DIR:~-1%"=="\" set "OPENEDX_INSTALL_DIR=%OPENEDX_INSTALL_DIR:~0,-1%"
-if not "%OPENEDX_DATA_DIR%"=="" (
-    if "%OPENEDX_DATA_DIR:~-1%"==" " set "OPENEDX_DATA_DIR=%OPENEDX_DATA_DIR:~0,-1%"
-    if "!OPENEDX_DATA_DIR:~-1!"=="\" set "OPENEDX_DATA_DIR=!OPENEDX_DATA_DIR:~0,-1!"
+if defined OPENEDX_INSTALL_DIR (
+    if "!OPENEDX_INSTALL_DIR:~-1!"==" " set "OPENEDX_INSTALL_DIR=!OPENEDX_INSTALL_DIR:~0,-1!"
+    if defined OPENEDX_INSTALL_DIR if "!OPENEDX_INSTALL_DIR:~-1!"=="\" set "OPENEDX_INSTALL_DIR=!OPENEDX_INSTALL_DIR:~0,-1!"
+)
+if defined OPENEDX_DATA_DIR (
+    if "!OPENEDX_DATA_DIR:~-1!"==" " set "OPENEDX_DATA_DIR=!OPENEDX_DATA_DIR:~0,-1!"
+    if defined OPENEDX_DATA_DIR if "!OPENEDX_DATA_DIR:~-1!"=="\" set "OPENEDX_DATA_DIR=!OPENEDX_DATA_DIR:~0,-1!"
 )
 
 set "PYTHON_BIN=%OPENEDX_INSTALL_DIR%\.venv\Scripts\python.exe"
@@ -78,49 +81,54 @@ if not exist "%PYTHON_BIN%" (
 )
 
 set "CMD=%~1"
-if "%CMD%"=="" goto show_help
-if "%CMD%"=="help" goto show_help
-if "%CMD%"=="--help" goto show_help
-if "%CMD%"=="-h" goto show_help
-if "%CMD%"=="/?" goto show_help
-if "%CMD%"=="-?" goto show_help
+if "!CMD!"=="" (call :show_help & exit /b !errorlevel!)
+if /I "!CMD!"=="help" (call :show_help & exit /b !errorlevel!)
+if /I "!CMD!"=="--help" (call :show_help & exit /b !errorlevel!)
+if /I "!CMD!"=="-h" (call :show_help & exit /b !errorlevel!)
+if /I "!CMD!"=="/?" (call :show_help & exit /b !errorlevel!)
+if /I "!CMD!"=="-?" (call :show_help & exit /b !errorlevel!)
 
-if "%CMD%"=="course" goto do_course
-if "%CMD%"=="libraries" goto do_libraries
-if "%CMD%"=="library" goto do_libraries
+if /I "!CMD!"=="course" (call :do_course %* & exit /b !errorlevel!)
+if /I "!CMD!"=="libraries" (call :do_libraries %* & exit /b !errorlevel!)
+if /I "!CMD!"=="library" (call :do_libraries %* & exit /b !errorlevel!)
 
-echo [ERROR] Unknown command: %CMD% >&2
-goto show_help
+echo [ERROR] Unknown command: !CMD! >&2
+call :show_help
+exit /b !errorlevel!
 
-:: ## do_course
-:: Handles course import command setup.
+REM ## do_course
+REM Handles course import command setup.
 :do_course
-shift
 set "COURSE_ID=course-v1:edX+DemoX+Demo_Course"
 set "REPO_URL=https://github.com/openedx/edx-demo-course.git"
+call :parse_course_args_entry %*
+if errorlevel 1 exit /b 1
+goto :run_import_course
+
+REM ## parse_course_args_entry
+REM Skips the subcommand argument and enters the course option loop.
+:parse_course_args_entry
+shift
 goto :parse_course_args
 
-:: ## parse_course_args
-:: Parses command-line arguments for demo course import.
+REM ## parse_course_args
+REM Parses command-line arguments for demo course import.
 :parse_course_args
-if "%~1"=="" goto run_import_course
+if "%~1"=="" exit /b 0
 if "%~1"=="--course-id" (
     set "COURSE_ID=%~2"
-    shift
-    shift
-    goto parse_course_args
-)
-if "%~1"=="--repo" (
+) else if "%~1"=="--repo" (
     set "REPO_URL=%~2"
-    shift
-    shift
-    goto parse_course_args
+) else (
+    echo [ERROR] Unknown option: %~1 >&2
+    exit /b 1
 )
-echo [ERROR] Unknown option: %~1 >&2
-exit /b 1
+shift
+shift
+goto :parse_course_args
 
-:: ## run_import_course
-:: Executes demo course ingestion and reindexing pipeline via import_demo.ps1.
+REM ## run_import_course
+REM Executes demo course ingestion and reindexing pipeline via import_demo.ps1.
 :run_import_course
 where powershell >nul 2>&1
 if not errorlevel 1 (
@@ -130,8 +138,8 @@ if not errorlevel 1 (
 echo [ERROR] PowerShell interpreter not found to execute import_demo.ps1. >&2
 exit /b 1
 
-:: ## do_libraries
-:: Imports sample content libraries into Open edX via import_demo.ps1.
+REM ## do_libraries
+REM Imports sample content libraries into Open edX via import_demo.ps1.
 :do_libraries
 shift
 set "OWNER=admin"
@@ -148,8 +156,8 @@ if not errorlevel 1 (
 echo [ERROR] PowerShell interpreter not found to execute import_demo.ps1. >&2
 exit /b 1
 
-:: ## show_help
-:: Displays demo content ingestion usage.
+REM ## show_help
+REM Displays demo content ingestion usage.
 :show_help
 echo Open edX Demo Content Ingestion CLI (Windows)
 echo.

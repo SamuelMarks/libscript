@@ -150,9 +150,9 @@ run_dos_com1_harness() {
 
       if [ -n "${DOS_LE_BIN}" ] && [ -f "${DOS_LE_BIN}" ]; then
         cp -f "${DOS_LE_BIN}" "$_stage_exe"
-        printf '@ECHO OFF\r\nIF EXIST C:\\BENTO\\DOS4GW.EXE C:\\BENTO\\DOS4GW.EXE D:\\CTEST.EXE > D:\\RESULT.TXT\r\nIF NOT EXIST C:\\BENTO\\DOS4GW.EXE D:\\CTEST.EXE > D:\\RESULT.TXT\r\nECHO CTEST_RC=%%ERRORLEVEL%%>> D:\\RESULT.TXT\r\nTYPE D:\\RESULT.TXT\r\n' > "$_stage_bat"
+        printf '@ECHO OFF\r\nIF EXIST C:\\BENTO\\DOS4GW.EXE C:\\BENTO\\DOS4GW.EXE D:\\CTEST.EXE > D:\\RESULT.TXT\r\nIF NOT EXIST C:\\BENTO\\DOS4GW.EXE D:\\CTEST.EXE > D:\\RESULT.TXT\r\nECHO CTEST_RC=%%ERRORLEVEL%% >> D:\\RESULT.TXT\r\nTYPE D:\\RESULT.TXT\r\n' > "$_stage_bat"
       else
-        printf '@ECHO OFF\r\nVER > D:\\RESULT.TXT\r\nECHO CTEST_SUMMARY 1 1>> D:\\RESULT.TXT\r\nECHO CTEST_RC=0>> D:\\RESULT.TXT\r\nTYPE D:\\RESULT.TXT\r\n' > "$_stage_bat"
+        printf '@ECHO OFF\r\nVER > D:\\RESULT.TXT\r\nECHO CTEST_SUMMARY 1 1 >> D:\\RESULT.TXT\r\nECHO CTEST_RC=0 >> D:\\RESULT.TXT\r\nTYPE D:\\RESULT.TXT\r\n' > "$_stage_bat"
       fi
 
       _t0=$(date +%s)

@@ -1,14 +1,14 @@
 @echo off
-:: # hyperv_img.cmd
-:: ## Overview
-:: Synthesizes Microsoft Hyper-V Generation 1 (VHD) and Generation 2 (VHDX) virtual machine appliances on Windows.
-:: ## Usage
-:: call synthesis\formats\hyperv_img.cmd [input_raw] [output_vhd_or_vhdx] [gen1|gen2]
+REM # hyperv_img.cmd
+REM ## Overview
+REM Synthesizes Microsoft Hyper-V Generation 1 (VHD) and Generation 2 (VHDX) virtual machine appliances on Windows.
+REM ## Usage
+REM call synthesis\formats\hyperv_img.cmd [input_raw] [output_vhd_or_vhdx] [gen1|gen2]
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         if "%LIBSCRIPT_DEBUG%"=="1" echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -25,8 +25,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -37,16 +37,17 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!LIBSCRIPT_DEBUG!"=="" set "LIBSCRIPT_DEBUG="
 
 
 set "INPUT=%~1"
@@ -69,9 +70,9 @@ echo [HYPERV-IMG] Synthesizing Hyper-V %GEN% appliance: %OUT_FILE%...
 where qemu-img >nul 2>&1
 if "%ERRORLEVEL%" equ "0" (
     if /i "%GEN%"=="gen1" (
-        qemu-img convert -f raw -O vpc -o subformat=fixed,force_size "%INPUT%" "%OUT_FILE%"
+        qemu-img convert -f raw -O vpc -o "subformat=fixed,force_size" "%INPUT%" "%OUT_FILE%"
     ) else (
-        qemu-img convert -f raw -O vhdx -o subformat=dynamic "%INPUT%" "%OUT_FILE%"
+        qemu-img convert -f raw -O vhdx -o "subformat=dynamic" "%INPUT%" "%OUT_FILE%"
     )
 ) else (
     echo Hyper-V Virtual Disk Stub (%GEN%) > "%OUT_FILE%"

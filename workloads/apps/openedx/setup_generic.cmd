@@ -1,15 +1,15 @@
 @echo off
-:: # setup_generic.cmd
-:: ## Overview
-:: Generic setup and provisioning module for the Open edX platform stack on Windows.
-:: ## Usage
-:: setup_generic.cmd [ACTION] [OPTIONS]
+REM # setup_generic.cmd
+REM ## Overview
+REM Generic setup and provisioning module for the Open edX platform stack on Windows.
+REM ## Usage
+REM setup_generic.cmd [ACTION] [OPTIONS]
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -27,8 +27,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -39,16 +39,23 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!OPENEDX_OFFLINE!"=="" set "OPENEDX_OFFLINE="
+if "!LIBSCRIPT_OFFLINE!"=="" set "LIBSCRIPT_OFFLINE="
+if "!offline!"=="" set "offline="
+if "!TARGET_ROOT!"=="" set "TARGET_ROOT="
+if "!LIBSCRIPT_TARGET_SYSROOT!"=="" set "LIBSCRIPT_TARGET_SYSROOT="
+if "!LIBSCRIPT_HOME!"=="" set "LIBSCRIPT_HOME="
+if "!VERSION!"=="" set "VERSION="
 
 
 
@@ -78,8 +85,10 @@ if "!OPENEDX_INSTALL_DIR!"=="" (
         set "OPENEDX_INSTALL_DIR=%USERPROFILE%\.libscript\openedx"
     )
 )
-if "!OPENEDX_INSTALL_DIR:~-1!"==" " set "OPENEDX_INSTALL_DIR=!OPENEDX_INSTALL_DIR:~0,-1!"
-if "!OPENEDX_INSTALL_DIR:~-1!"=="\" set "OPENEDX_INSTALL_DIR=!OPENEDX_INSTALL_DIR:~0,-1!"
+if defined OPENEDX_INSTALL_DIR (
+    if "!OPENEDX_INSTALL_DIR:~-1!"==" " set "OPENEDX_INSTALL_DIR=!OPENEDX_INSTALL_DIR:~0,-1!"
+    if defined OPENEDX_INSTALL_DIR if "!OPENEDX_INSTALL_DIR:~-1!"=="\" set "OPENEDX_INSTALL_DIR=!OPENEDX_INSTALL_DIR:~0,-1!"
+)
 if /I "!data_dir!"=="true" set "data_dir="
 if not "!data_dir!"=="" set "OPENEDX_DATA_DIR=!data_dir!"
 if not "!OPENEDX_DATA_DIR!"=="" (
@@ -142,92 +151,205 @@ if "%MYSQL_PASS%"=="" set "MYSQL_PASS="
 if "%REDIS_PORT%"=="" set "REDIS_PORT=6379"
 
 set "IS_OFFLINE=0"
-if "%OPENEDX_OFFLINE%"=="1" set "IS_OFFLINE=1"
-if "%LIBSCRIPT_OFFLINE%"=="1" set "IS_OFFLINE=1"
-if "%offline%"=="1" set "IS_OFFLINE=1"
-if /I "%offline%"=="true" set "IS_OFFLINE=1"
+if "!OPENEDX_OFFLINE!"=="1" set "IS_OFFLINE=1"
+if "!LIBSCRIPT_OFFLINE!"=="1" set "IS_OFFLINE=1"
+if "!offline!"=="1" set "IS_OFFLINE=1"
+if /I "!offline!"=="true" set "IS_OFFLINE=1"
 set "OFFLINE_CACHE_DIR="
+call :parse_args %*
+goto :after_args
+
+REM ## parse_args
+REM Parses command-line flags and parameters for Open edX provisioning.
+:parse_args
+if "%~1"=="" exit /b 0
+set "_opt_arg=%~1"
+set "_SHIFT=1"
+if /I "!_opt_arg!"=="install" (
+    set "ACTION=install"
+) else if /I "!_opt_arg!"=="start" (
+    set "ACTION=start"
+) else if /I "!_opt_arg!"=="stop" (
+    set "ACTION=stop"
+) else if /I "!_opt_arg!"=="restart" (
+    set "ACTION=restart"
+) else if /I "!_opt_arg!"=="status" (
+    set "ACTION=status"
+) else if /I "!_opt_arg!"=="test" (
+    set "ACTION=test"
+) else if /I "!_opt_arg!"=="uninstall" (
+    set "ACTION=uninstall"
+) else if /I "!_opt_arg!"=="--offline" (
+    if "%~2"=="0" (
+        set "IS_OFFLINE=0"
+        set "_SHIFT=2"
+    ) else if "%~2"=="1" (
+        set "IS_OFFLINE=1"
+        set "_SHIFT=2"
+    ) else (
+        set "IS_OFFLINE=1"
+    )
+) else if /I "!_opt_arg!"=="--offline=1" (
+    set "IS_OFFLINE=1"
+) else if /I "!_opt_arg!"=="--offline=0" (
+    set "IS_OFFLINE=0"
+) else if /I "!_opt_arg!"=="--role" (
+    set "OPENEDX_ROLE=%~2"
+    set "_SHIFT=2"
+) else if /I "!_opt_arg!"=="-o" (
+    set "IS_OFFLINE=1"
+) else if /I "!_opt_arg!"=="--online" (
+    set "IS_OFFLINE=0"
+) else if /I "!_opt_arg!"=="--cache-dir" (
+    set "OFFLINE_CACHE_DIR=%~2"
+    set "_SHIFT=2"
+) else if /I "!_opt_arg!"=="--admin-user" (
+    set "ADMIN_USER=%~2"
+    set "_SHIFT=2"
+) else if /I "!_opt_arg!"=="--admin-username" (
+    set "ADMIN_USER=%~2"
+    set "_SHIFT=2"
+) else if /I "!_opt_arg!"=="--admin-password" (
+    set "ADMIN_PASS=%~2"
+    set "_SHIFT=2"
+) else if /I "!_opt_arg!"=="--admin-email" (
+    set "ADMIN_EMAIL=%~2"
+    set "_SHIFT=2"
+) else if /I "!_opt_arg!"=="--import-demo" (
+    if "%~2"=="0" (
+        set "IMPORT_DEMO=0"
+        set "_SHIFT=2"
+    ) else if "%~2"=="1" (
+        set "IMPORT_DEMO=1"
+        set "_SHIFT=2"
+    ) else (
+        set "IMPORT_DEMO=1"
+    )
+) else if /I "!_opt_arg!"=="--enable-workers" (
+    if "%~2"=="0" (
+        set "ENABLE_WORKERS=0"
+        set "_SHIFT=2"
+    ) else if "%~2"=="1" (
+        set "ENABLE_WORKERS=1"
+        set "_SHIFT=2"
+    ) else (
+        set "ENABLE_WORKERS=1"
+    )
+) else if /I "!_opt_arg!"=="--install-workers" (
+    if "%~2"=="0" (
+        set "ENABLE_WORKERS=0"
+        set "_SHIFT=2"
+    ) else if "%~2"=="1" (
+        set "ENABLE_WORKERS=1"
+        set "_SHIFT=2"
+    ) else (
+        set "ENABLE_WORKERS=1"
+    )
+) else if /I "!_opt_arg!"=="--use-existing-python" (
+    REM wincheck disable=CMD2013
+    set "USE_EXISTING_PYTHON=%~2"
+    set "_SHIFT=2"
+) else if /I "!_opt_arg!"=="--use-existing-node" (
+    REM wincheck disable=CMD2013
+    set "USE_EXISTING_NODE=%~2"
+    set "_SHIFT=2"
+) else if /I "!_opt_arg!"=="--install-mysql" (
+    REM wincheck disable=CMD2013
+    set "INSTALL_MYSQL=%~2"
+    set "_SHIFT=2"
+) else if /I "!_opt_arg!"=="--install-redis" (
+    REM wincheck disable=CMD2013
+    set "INSTALL_REDIS=%~2"
+    set "_SHIFT=2"
+) else if /I "!_opt_arg!"=="--install-mongodb" (
+    REM wincheck disable=CMD2013
+    set "INSTALL_MONGODB=%~2"
+    set "_SHIFT=2"
+) else if /I "!_opt_arg!"=="--install-meilisearch" (
+    REM wincheck disable=CMD2013
+    set "INSTALL_MEILISEARCH=%~2"
+    set "_SHIFT=2"
+) else if /I "!_opt_arg!"=="--install-lms" (
+    REM wincheck disable=CMD2013
+    set "INSTALL_LMS=%~2"
+    set "_SHIFT=2"
+) else if /I "!_opt_arg!"=="--install-cms" (
+    REM wincheck disable=CMD2013
+    set "INSTALL_CMS=%~2"
+    set "_SHIFT=2"
+) else if /I "!_opt_arg!"=="--install-dir" (
+    set "OPENEDX_INSTALL_DIR=%~2"
+    set "_SHIFT=2"
+) else if /I "!_opt_arg!"=="--data-dir" (
+    set "OPENEDX_DATA_DIR=%~2"
+    set "_SHIFT=2"
+) else if /I "!_opt_arg!"=="--log-dir" (
+    set "OPENEDX_LOG_DIR=%~2"
+    set "_SHIFT=2"
+) else if /I "!_opt_arg!"=="--backup-dir" (
+    set "BACKUP_DIR=%~2"
+    set "_SHIFT=2"
+) else if /I "!_opt_arg!"=="--theme" (
+    set "THEME_NAME=%~2"
+    set "_SHIFT=2"
+) else if /I "!_opt_arg!"=="--enable-mfes" (
+    if "%~2"=="0" (
+        set "ENABLE_MFES=0"
+        set "_SHIFT=2"
+    ) else if "%~2"=="1" (
+        set "ENABLE_MFES=1"
+        set "_SHIFT=2"
+    ) else (
+        set "ENABLE_MFES=1"
+    )
+) else if /I "!_opt_arg!"=="--lms-port" (
+    set "LMS_PORT=%~2"
+    set "_SHIFT=2"
+) else if /I "!_opt_arg!"=="--cms-port" (
+    set "CMS_PORT=%~2"
+    set "_SHIFT=2"
+) else if /I "!_opt_arg!"=="--mysql-port" (
+    set "MYSQL_PORT=%~2"
+    set "_SHIFT=2"
+) else if /I "!_opt_arg!"=="--mysql-url" (
+    set "MYSQL_URL=%~2"
+    set "_SHIFT=2"
+) else if /I "!_opt_arg!"=="--redis-port" (
+    set "REDIS_PORT=%~2"
+    set "_SHIFT=2"
+) else if /I "!_opt_arg!"=="--redis-url" (
+    REM wincheck disable=CMD2013
+    set "REDIS_URL=%~2"
+    set "_SHIFT=2"
+) else if /I "!_opt_arg!"=="--mongodb-port" (
+    set "MONGODB_PORT=%~2"
+    set "_SHIFT=2"
+) else if /I "!_opt_arg!"=="--mongodb-uri" (
+    REM wincheck disable=CMD2013
+    set "MONGODB_URI=%~2"
+    set "_SHIFT=2"
+) else if /I "!_opt_arg!"=="--meilisearch-port" (
+    set "MEILISEARCH_PORT=%~2"
+    set "_SHIFT=2"
+) else if /I "!_opt_arg!"=="--meilisearch-url" (
+    REM wincheck disable=CMD2013
+    set "MEILISEARCH_URL=%~2"
+    set "_SHIFT=2"
+) else if /I "!_opt_arg!"=="--repo" (
+    set "REPO_URL=%~2"
+    set "_SHIFT=2"
+) else if /I "!_opt_arg!"=="--version" (
+    set "BRANCH=%~2"
+    set "_SHIFT=2"
+) else if defined _opt_arg (
+    if /I "!_opt_arg:~0,7!"=="--role=" set "OPENEDX_ROLE=!_opt_arg:~7!"
+)
+shift
+if "!_SHIFT!"=="2" shift
 goto :parse_args
 
-:: ## parse_args
-:: Parses command-line flags and parameters for Open edX provisioning.
-:parse_args
-if "%~1"=="" goto after_args
-if /I "%~1"=="install" ( set "ACTION=install" & shift & goto parse_args )
-if /I "%~1"=="start" ( set "ACTION=start" & shift & goto parse_args )
-if /I "%~1"=="stop" ( set "ACTION=stop" & shift & goto parse_args )
-if /I "%~1"=="restart" ( set "ACTION=restart" & shift & goto parse_args )
-if /I "%~1"=="status" ( set "ACTION=status" & shift & goto parse_args )
-if /I "%~1"=="test" ( set "ACTION=test" & shift & goto parse_args )
-if /I "%~1"=="uninstall" ( set "ACTION=uninstall" & shift & goto parse_args )
-
-if /I "%~1"=="--offline" (
-    if "%~2"=="0" ( set "IS_OFFLINE=0" & shift & shift & goto parse_args )
-    if "%~2"=="1" ( set "IS_OFFLINE=1" & shift & shift & goto parse_args )
-    set "IS_OFFLINE=1" & shift & goto parse_args
-)
-if /I "%~1"=="--offline=1" ( set "IS_OFFLINE=1" & shift & goto parse_args )
-if /I "%~1"=="--offline=0" ( set "IS_OFFLINE=0" & shift & goto parse_args )
-if /I "%~1"=="--role" ( set "OPENEDX_ROLE=%~2" & shift & shift & goto parse_args )
-set "_opt_arg=%~1"
-if /I "!_opt_arg:~0,7!"=="--role=" ( set "OPENEDX_ROLE=!_opt_arg:~7!" & shift & goto parse_args )
-if /I "%~1"=="-o" ( set "IS_OFFLINE=1" & shift & goto parse_args )
-if /I "%~1"=="--online" ( set "IS_OFFLINE=0" & shift & goto parse_args )
-if /I "%~1"=="--cache-dir" ( set "OFFLINE_CACHE_DIR=%~2" & shift & shift & goto parse_args )
-if /I "%~1"=="--admin-user" ( set "ADMIN_USER=%~2" & shift & shift & goto parse_args )
-if /I "%~1"=="--admin-username" ( set "ADMIN_USER=%~2" & shift & shift & goto parse_args )
-if /I "%~1"=="--admin-password" ( set "ADMIN_PASS=%~2" & shift & shift & goto parse_args )
-if /I "%~1"=="--admin-email" ( set "ADMIN_EMAIL=%~2" & shift & shift & goto parse_args )
-if /I "%~1"=="--import-demo" (
-    if "%~2"=="0" ( set "IMPORT_DEMO=0" & shift & shift & goto parse_args )
-    if "%~2"=="1" ( set "IMPORT_DEMO=1" & shift & shift & goto parse_args )
-    set "IMPORT_DEMO=1" & shift & goto parse_args
-)
-if /I "%~1"=="--enable-workers" (
-    if "%~2"=="0" ( set "ENABLE_WORKERS=0" & shift & shift & goto parse_args )
-    if "%~2"=="1" ( set "ENABLE_WORKERS=1" & shift & shift & goto parse_args )
-    set "ENABLE_WORKERS=1" & shift & goto parse_args
-)
-if /I "%~1"=="--install-workers" (
-    if "%~2"=="0" ( set "ENABLE_WORKERS=0" & shift & shift & goto parse_args )
-    if "%~2"=="1" ( set "ENABLE_WORKERS=1" & shift & shift & goto parse_args )
-    set "ENABLE_WORKERS=1" & shift & goto parse_args
-)
-if /I "%~1"=="--use-existing-python" ( set "USE_EXISTING_PYTHON=%~2" & shift & shift & goto parse_args )
-if /I "%~1"=="--use-existing-node" ( set "USE_EXISTING_NODE=%~2" & shift & shift & goto parse_args )
-if /I "%~1"=="--install-mysql" ( set "INSTALL_MYSQL=%~2" & shift & shift & goto parse_args )
-if /I "%~1"=="--install-redis" ( set "INSTALL_REDIS=%~2" & shift & shift & goto parse_args )
-if /I "%~1"=="--install-mongodb" ( set "INSTALL_MONGODB=%~2" & shift & shift & goto parse_args )
-if /I "%~1"=="--install-meilisearch" ( set "INSTALL_MEILISEARCH=%~2" & shift & shift & goto parse_args )
-if /I "%~1"=="--install-lms" ( set "INSTALL_LMS=%~2" & shift & shift & goto parse_args )
-if /I "%~1"=="--install-cms" ( set "INSTALL_CMS=%~2" & shift & shift & goto parse_args )
-if /I "%~1"=="--install-dir" ( set "OPENEDX_INSTALL_DIR=%~2" & shift & shift & goto parse_args )
-if /I "%~1"=="--data-dir" ( set "OPENEDX_DATA_DIR=%~2" & shift & shift & goto parse_args )
-if /I "%~1"=="--log-dir" ( set "OPENEDX_LOG_DIR=%~2" & shift & shift & goto parse_args )
-if /I "%~1"=="--backup-dir" ( set "BACKUP_DIR=%~2" & shift & shift & goto parse_args )
-if /I "%~1"=="--theme" ( set "THEME_NAME=%~2" & shift & shift & goto parse_args )
-if /I "%~1"=="--enable-mfes" (
-    if "%~2"=="0" ( set "ENABLE_MFES=0" & shift & shift & goto parse_args )
-    if "%~2"=="1" ( set "ENABLE_MFES=1" & shift & shift & goto parse_args )
-    set "ENABLE_MFES=1" & shift & goto parse_args
-)
-if /I "%~1"=="--lms-port" ( set "LMS_PORT=%~2" & shift & shift & goto parse_args )
-if /I "%~1"=="--cms-port" ( set "CMS_PORT=%~2" & shift & shift & goto parse_args )
-if /I "%~1"=="--mysql-port" ( set "MYSQL_PORT=%~2" & shift & shift & goto parse_args )
-if /I "%~1"=="--mysql-url" ( set "MYSQL_URL=%~2" & shift & shift & goto parse_args )
-if /I "%~1"=="--redis-port" ( set "REDIS_PORT=%~2" & shift & shift & goto parse_args )
-if /I "%~1"=="--redis-url" ( set "REDIS_URL=%~2" & shift & shift & goto parse_args )
-if /I "%~1"=="--mongodb-port" ( set "MONGODB_PORT=%~2" & shift & shift & goto parse_args )
-if /I "%~1"=="--mongodb-uri" ( set "MONGODB_URI=%~2" & shift & shift & goto parse_args )
-if /I "%~1"=="--meilisearch-port" ( set "MEILISEARCH_PORT=%~2" & shift & shift & goto parse_args )
-if /I "%~1"=="--meilisearch-url" ( set "MEILISEARCH_URL=%~2" & shift & shift & goto parse_args )
-if /I "%~1"=="--repo" ( set "REPO_URL=%~2" & shift & shift & goto parse_args )
-if /I "%~1"=="--version" ( set "BRANCH=%~2" & shift & shift & goto parse_args )
-shift
-goto parse_args
-
-:: ## after_args
-:: Dispatches actions after command-line argument processing.
+REM ## after_args
+REM Dispatches actions after command-line argument processing.
 :after_args
 set "_STAGE_SYSROOT=%TARGET_ROOT%"
 if "!_STAGE_SYSROOT!"=="" set "_STAGE_SYSROOT=%LIBSCRIPT_TARGET_SYSROOT%"
@@ -250,8 +372,10 @@ if /I "!ACTION!"=="install" if /I not "!OPENEDX_ROLE!"=="all" if not "!_STAGE_SY
     echo [INFO] Staged Open edX single-process role '!OPENEDX_ROLE!' into !_ROLE_ROOT!.
     exit /b 0
 )
-if "!OPENEDX_INSTALL_DIR:~-1!"==" " set "OPENEDX_INSTALL_DIR=!OPENEDX_INSTALL_DIR:~0,-1!"
-if "!OPENEDX_INSTALL_DIR:~-1!"=="\" set "OPENEDX_INSTALL_DIR=!OPENEDX_INSTALL_DIR:~0,-1!"
+if defined OPENEDX_INSTALL_DIR (
+    if "!OPENEDX_INSTALL_DIR:~-1!"==" " set "OPENEDX_INSTALL_DIR=!OPENEDX_INSTALL_DIR:~0,-1!"
+    if defined OPENEDX_INSTALL_DIR if "!OPENEDX_INSTALL_DIR:~-1!"=="\" set "OPENEDX_INSTALL_DIR=!OPENEDX_INSTALL_DIR:~0,-1!"
+)
 if not "!OPENEDX_DATA_DIR!"=="" (
     if "!OPENEDX_DATA_DIR:~-1!"==" " set "OPENEDX_DATA_DIR=!OPENEDX_DATA_DIR:~0,-1!"
     if "!OPENEDX_DATA_DIR:~-1!"=="\" set "OPENEDX_DATA_DIR=!OPENEDX_DATA_DIR:~0,-1!"
@@ -264,7 +388,7 @@ if not "!BACKUP_DIR!"=="" (
     if "!BACKUP_DIR:~-1!"==" " set "BACKUP_DIR=!BACKUP_DIR:~0,-1!"
     if "!BACKUP_DIR:~-1!"=="\" set "BACKUP_DIR=!BACKUP_DIR:~0,-1!"
 )
-if "!ACTION!"=="install" goto :action_install
+if "!ACTION!"=="install" (call :action_install & exit /b !errorlevel!)
 if "!ACTION!"=="start" (
     if exist "!SCRIPT_DIR!\service.cmd" call "!SCRIPT_DIR!\service.cmd" start
     if exist "!SCRIPT_DIR!\workers.cmd" call "!SCRIPT_DIR!\workers.cmd" start 2>nul
@@ -283,11 +407,11 @@ if "!ACTION!"=="start" (
 ) else if "!ACTION!"=="test" (
     if exist "!SCRIPT_DIR!\healthcheck.cmd" if exist "!OPENEDX_INSTALL_DIR!" (
         call "!SCRIPT_DIR!\healthcheck.cmd" 2>nul
-        echo [INFO] Open edX directory exists at !OPENEDX_INSTALL_DIR!.
+        echo [INFO] Open edX directory exists at !OPENEDX_INSTALL_DIR!\.
         exit /b 0
     )
     if exist "!OPENEDX_INSTALL_DIR!" (
-        echo [INFO] Open edX directory exists at !OPENEDX_INSTALL_DIR!.
+        echo [INFO] Open edX directory exists at !OPENEDX_INSTALL_DIR!\.
         exit /b 0
     ) else (
         echo [INFO] Open edX directory not created yet.
@@ -306,8 +430,8 @@ if "!ACTION!"=="start" (
 
 exit /b 0
 
-:: ## extract_zip
-:: Extracts a zip archive to a target directory using tar or powershell.
+REM ## extract_zip
+REM Extracts a zip archive to a target directory using tar or powershell.
 :extract_zip
 if not exist "%~2" mkdir "%~2" 2>nul
 tar -xf "%~1" -C "%~2" 2>nul
@@ -316,8 +440,8 @@ if errorlevel 1 (
 )
 exit /b 0
 
-:: ## action_install
-:: Provisions Open edX runtimes, databases, virtualenvs, and services.
+REM ## action_install
+REM Provisions Open edX runtimes, databases, virtualenvs, and services.
 :action_install
 if not exist "%ProgramData%\OpenEdX" mkdir "%ProgramData%\OpenEdX" 2>nul
 echo.!OPENEDX_INSTALL_DIR!> "%ProgramData%\OpenEdX\install_dir.txt"
@@ -337,11 +461,11 @@ if exist "!LIBSCRIPT_ROOT_DIR!\engine\hooks\databases\parse_connection_uri.cmd" 
 
 if /i not "!ACTION!"=="install" exit /b 0
 if exist "!OPENEDX_INSTALL_DIR!\codebase\lms\envs\libscript_win.py" (
-    echo [INFO] openedx is already installed at !OPENEDX_INSTALL_DIR!.
+    echo [INFO] openedx is already installed at !OPENEDX_INSTALL_DIR!\.
     exit /b 0
 )
 if exist "!OPENEDX_INSTALL_DIR!\lms\envs\libscript.py" (
-    echo [INFO] openedx is already installed at !OPENEDX_INSTALL_DIR!.
+    echo [INFO] openedx is already installed at !OPENEDX_INSTALL_DIR!\.
     if exist "!OPENEDX_SCRIPT_DIR!\service.cmd" call "!OPENEDX_SCRIPT_DIR!\service.cmd" start >nul 2>&1
     exit /b 0
 )
@@ -358,7 +482,7 @@ if defined LIBSCRIPT_FOLDER (
     if "!LIBSCRIPT_FOLDER:~-1!"==" " set "LIBSCRIPT_FOLDER=!LIBSCRIPT_FOLDER:~0,-1!"
     if "!LIBSCRIPT_FOLDER:~-1!"=="\" set "LIBSCRIPT_FOLDER=!LIBSCRIPT_FOLDER:~0,-1!"
 )
-:: Resolve Cache Directory if offline mode active or local cache present
+REM Resolve Cache Directory if offline mode active or local cache present
 if "!OFFLINE_CACHE_DIR!"=="" (
     if defined LIBSCRIPT_CACHE_DIR if exist "!LIBSCRIPT_CACHE_DIR!" set "OFFLINE_CACHE_DIR=!LIBSCRIPT_CACHE_DIR!"
     if not defined OFFLINE_CACHE_DIR if exist "!LIBSCRIPT_ROOT_DIR!\cache" set "OFFLINE_CACHE_DIR=!LIBSCRIPT_ROOT_DIR!\cache"
@@ -424,7 +548,9 @@ set "LIBSCRIPT_BIN=!OPENEDX_ROOT_DIR!\libscript.cmd"
 
 if exist "!OPENEDX_SCRIPT_DIR!\build-constraints.txt" (
     copy /y "!OPENEDX_SCRIPT_DIR!\build-constraints.txt" "!OPENEDX_INSTALL_DIR!\build-constraints.txt" >nul 2>&1
+    REM wincheck disable=CMD2013
     set "PIP_CONSTRAINT=!OPENEDX_INSTALL_DIR!\build-constraints.txt"
+    REM wincheck disable=CMD2013
     set "UV_BUILD_CONSTRAINT=!OPENEDX_INSTALL_DIR!\build-constraints.txt"
 )
 
@@ -436,7 +562,7 @@ if "!USE_OFFLINE!"=="1" (
             if not exist "!OPENEDX_INSTALL_DIR!\codebase" mkdir "!OPENEDX_INSTALL_DIR!\codebase" 2>nul
             for %%F in ("!OFFLINE_CACHE_DIR!\codebase\*openedx-release*.zip" "!OFFLINE_CACHE_DIR!\codebase\*edx-platform*.zip") do (
                 if exist "%%~fF" (
-                    tar -xf "%%~fF" -C "!OPENEDX_INSTALL_DIR!\codebase" --strip-components=1 2>nul || tar -xf "%%~fF" -C "!OPENEDX_INSTALL_DIR!\codebase" 2>nul
+                    tar -xf "%%~fF" -C "!OPENEDX_INSTALL_DIR!\codebase" "--strip-components=1" 2>nul || tar -xf "%%~fF" -C "!OPENEDX_INSTALL_DIR!\codebase" 2>nul
                 )
             )
         )
@@ -463,7 +589,7 @@ if "!USE_OFFLINE!"=="1" (
             if not exist "!OPENEDX_INSTALL_DIR!\codebase" mkdir "!OPENEDX_INSTALL_DIR!\codebase" 2>nul
             for %%F in ("!OFFLINE_CACHE_DIR!\codebase\*openedx-release*.zip" "!OFFLINE_CACHE_DIR!\codebase\*edx-platform*.zip") do (
                 if exist "%%~fF" (
-                    tar -xf "%%~fF" -C "!OPENEDX_INSTALL_DIR!\codebase" --strip-components=1 2>nul || tar -xf "%%~fF" -C "!OPENEDX_INSTALL_DIR!\codebase" 2>nul
+                    tar -xf "%%~fF" -C "!OPENEDX_INSTALL_DIR!\codebase" "--strip-components=1" 2>nul || tar -xf "%%~fF" -C "!OPENEDX_INSTALL_DIR!\codebase" 2>nul
                 )
             )
         )
@@ -483,26 +609,9 @@ echo [INFO] Cloning openedx-platform ^(!BRANCH!^) codebase...
     )
 )
 
-echo [INFO] 2/7: Preparing directories at !OPENEDX_INSTALL_DIR!...
-for %%D in (
-    "!OPENEDX_INSTALL_DIR!\config"
-    "!OPENEDX_INSTALL_DIR!\data"
-    "!OPENEDX_INSTALL_DIR!\data\mako_lms"
-    "!OPENEDX_INSTALL_DIR!\data\mako_cms"
-    "!OPENEDX_INSTALL_DIR!\data\grades"
-    "!OPENEDX_INSTALL_DIR!\data\financial-reports"
-    "!OPENEDX_INSTALL_DIR!\data\django-pyfs\static\django-pyfs"
-    "!OPENEDX_INSTALL_DIR!\logs"
-    "!OPENEDX_INSTALL_DIR!\media"
-    "!OPENEDX_INSTALL_DIR!\media\profile-images"
-    "!OPENEDX_INSTALL_DIR!\media-private"
-    "!OPENEDX_INSTALL_DIR!\staticfiles"
-    "!OPENEDX_INSTALL_DIR!\staticfiles\studio"
-    "!OPENEDX_INSTALL_DIR!\course_repos"
-    "!OPENEDX_INSTALL_DIR!\export_course_repos"
-    "!OPENEDX_INSTALL_DIR!\mfe_dist"
-) do (
-    if not exist "%%~fD" mkdir "%%~fD" 2>nul
+echo [INFO] 2/7: Preparing directories at !OPENEDX_INSTALL_DIR!\...
+for %%S in (config data data\mako_lms data\mako_cms data\grades data\financial-reports data\django-pyfs\static\django-pyfs logs media media\profile-images media-private staticfiles staticfiles\studio course_repos export_course_repos mfe_dist) do (
+    if not exist "!OPENEDX_INSTALL_DIR!\%%S" mkdir "!OPENEDX_INSTALL_DIR!\%%S" 2>nul
 )
 if not exist "!OPENEDX_INSTALL_DIR!\codebase\manage.py" if not exist "!OPENEDX_INSTALL_DIR!\manage.py" (
     echo [ERROR] Real openedx-platform codebase ^(manage.py, lms/wsgi.py, cms/wsgi.py^) is missing at !OPENEDX_INSTALL_DIR!\codebase. >&2
@@ -512,9 +621,9 @@ if not exist "!OPENEDX_INSTALL_DIR!\codebase\manage.py" if not exist "!OPENEDX_I
 if exist "!OPENEDX_SCRIPT_DIR!\requirements-windows.txt" if exist "!OPENEDX_INSTALL_DIR!\codebase" (
     copy /y "!OPENEDX_SCRIPT_DIR!\requirements-windows.txt" "!OPENEDX_INSTALL_DIR!\codebase\requirements-windows.txt" >nul 2>&1
 )
-echo [INFO] Initializing Open edX Windows installation at !OPENEDX_INSTALL_DIR!... >> "!OPENEDX_INSTALL_DIR!\logs\install.log"
+echo [INFO] Initializing Open edX Windows installation at !OPENEDX_INSTALL_DIR!\... >> "!OPENEDX_INSTALL_DIR!\logs\install.log"
 
-:: Pre-flight python check
+REM Pre-flight python check
 set "PY_EXE=python"
 if exist "%USERPROFILE%\.libscript\python\latest\python.exe" set "PY_EXE=%USERPROFILE%\.libscript\python\latest\python.exe"
 if exist "%USERPROFILE%\.libscript\python\latest\bin\python.exe" set "PY_EXE=%USERPROFILE%\.libscript\python\latest\bin\python.exe"
@@ -547,7 +656,9 @@ if not exist "!OPENEDX_INSTALL_DIR!\.venv\Scripts\python.exe" (
         if not exist "!OPENEDX_INSTALL_DIR!\.venv\Scripts" mkdir "!OPENEDX_INSTALL_DIR!\.venv\Scripts" 2>nul
         if not exist "!OPENEDX_INSTALL_DIR!\.venv\Lib\site-packages" mkdir "!OPENEDX_INSTALL_DIR!\.venv\Lib\site-packages" 2>nul
         for %%D in ("!PY_EXE!") do (
-            xcopy /E /I /Y "%%~dpD*" "!OPENEDX_INSTALL_DIR!\.venv\Scripts\" >nul 2>&1
+            set "_PY_DIR=%%~dpD"
+            if defined _PY_DIR if "!_PY_DIR:~-1!"=="\" set "_PY_DIR=!_PY_DIR:~0,-1!"
+            xcopy /E /I /Y "!_PY_DIR!\*" "!OPENEDX_INSTALL_DIR!\.venv\Scripts\." >nul 2>&1
         )
         powershell -NoProfile -Command "Get-ChildItem '!OPENEDX_INSTALL_DIR!\.venv\Scripts\python*._pth' -ErrorAction SilentlyContinue | ForEach-Object { $c = (Get-Content $_.FullName) -replace '#import site', 'import site'; if ($c -notcontains '..\Lib\site-packages') { $c += '..\Lib\site-packages' }; Set-Content $_.FullName -Value $c -Encoding Ascii }" 2>nul
     )
@@ -574,7 +685,7 @@ if not exist "!_sp_dir!\imghdr.py" (
     )
 )
 
-:: Install Python Requirements if repo exists
+REM Install Python Requirements if repo exists
 if exist "!OPENEDX_INSTALL_DIR!\codebase\requirements\edx\base.txt" if not "!USE_OFFLINE!"=="1" (
     echo [INFO] Installing Python dependencies with setuptools==80.9.0 build constraint...
     echo [INFO] Installing Python dependencies into virtualenv... >> "!OPENEDX_INSTALL_DIR!\logs\install.log"
@@ -592,7 +703,7 @@ if exist "!OPENEDX_INSTALL_DIR!\codebase\requirements\edx\base.txt" if not "!USE
     echo [PASS] Installed Python dependencies ^(requirements-windows.txt, waitress, django-redis, libsass^). >> "!OPENEDX_INSTALL_DIR!\logs\install.log"
 )
 
-:: Delegate Configuration Synthesis to Reusable config.cmd
+REM Delegate Configuration Synthesis to Reusable config.cmd
 if exist "!OPENEDX_SCRIPT_DIR!\config.cmd" (
     call "!OPENEDX_SCRIPT_DIR!\config.cmd" generate >nul 2>&1
     if not "!BACKUP_DIR!"=="" call "!OPENEDX_SCRIPT_DIR!\config.cmd" set BACKUP_DIR "!BACKUP_DIR!" >nul 2>&1
@@ -604,7 +715,7 @@ if exist "!OPENEDX_SCRIPT_DIR!\windows_runtime_setup.ps1" (
     powershell -NoProfile -ExecutionPolicy Bypass -File "!OPENEDX_SCRIPT_DIR!\windows_runtime_setup.ps1" -InstallDir "!OPENEDX_INSTALL_DIR!" -AdminUser "!ADMIN_USER!" -AdminEmail "!ADMIN_EMAIL!" -AdminPassword "!ADMIN_PASS!" >> "!OPENEDX_INSTALL_DIR!\logs\install.log" 2>&1
 )
 
-:: Database Schema Provisioning via Reusable engine\hooks\databases\provision_schema.cmd
+REM Database Schema Provisioning via Reusable engine\hooks\databases\provision_schema.cmd
 echo [INFO] Initializing databases via reusable schema provisioner...
 echo [INFO] Initializing MySQL database schema ^(!MYSQL_DB! utf8mb4^)... >> "!OPENEDX_INSTALL_DIR!\logs\install.log"
 set "_DB_PASS=!MYSQL_PASS!"
@@ -613,14 +724,14 @@ if exist "!OPENEDX_ROOT_DIR!\engine\hooks\databases\provision_schema.cmd" (
     call "!OPENEDX_ROOT_DIR!\engine\hooks\databases\provision_schema.cmd" --engine mysql --schema "!MYSQL_DB!" --user "!MYSQL_USER!" --password "!_DB_PASS!" --host "!MYSQL_HOST!" --port "!MYSQL_PORT!" >> "!OPENEDX_INSTALL_DIR!\logs\install.log" 2>&1
 )
 
-:: Tutor Platform Initialization (Migrations, Casbin Policies, OAuth2 SSO, SiteConfigurations, 12 Studio MFE Waffle Switches, Taxonomies)
+REM Tutor Platform Initialization (Migrations, Casbin Policies, OAuth2 SSO, SiteConfigurations, 12 Studio MFE Waffle Switches, Taxonomies)
 echo [INFO] Applying database migrations, Casbin policies, OAuth2 SSO, and waffle switches...
 echo [INFO] Applying LMS and Studio CMS database migrations and initialization... >> "!OPENEDX_INSTALL_DIR!\logs\install.log"
 if exist "!OPENEDX_SCRIPT_DIR!\init_platform.cmd" (
     call "!OPENEDX_SCRIPT_DIR!\init_platform.cmd" -InstallDir "!OPENEDX_INSTALL_DIR!" >> "!OPENEDX_INSTALL_DIR!\logs\install.log" 2>&1
 )
 
-:: Frontend Asset & i18n Compilation (npm clean-install, compile-sass, webpack, collectstatic)
+REM Frontend Asset & i18n Compilation (npm clean-install, compile-sass, webpack, collectstatic)
 set "CODEBASE_DIR=!OPENEDX_INSTALL_DIR!\codebase"
 if not exist "!CODEBASE_DIR!\manage.py" set "CODEBASE_DIR=!OPENEDX_INSTALL_DIR!"
 if exist "!OFFLINE_CACHE_DIR!\codebase\openedx-staticfiles-verawood.1.tar.gz" (
@@ -641,16 +752,22 @@ if exist "!CODEBASE_DIR!\package.json" if not "!USE_OFFLINE!"=="1" (
 )
 if exist "!OPENEDX_INSTALL_DIR!\.venv\Scripts\python.exe" if exist "!OPENEDX_INSTALL_DIR!\.venv\Lib\site-packages\edx_django_utils" if exist "!CODEBASE_DIR!\manage.py" (
     pushd "!CODEBASE_DIR!"
+    REM wincheck disable=CMD2013
     set "PYTHONPATH=!CODEBASE_DIR!"
+    REM wincheck disable=CMD2013
     set "LMS_CFG=!OPENEDX_INSTALL_DIR!\config\lms.yml"
+    REM wincheck disable=CMD2013
     set "CMS_CFG=!OPENEDX_INSTALL_DIR!\config\cms.yml"
+    REM wincheck disable=CMD2013
     set "REVISION_CFG=!OPENEDX_INSTALL_DIR!\config\revisions.yml"
+    REM wincheck disable=CMD2013
     set "STATIC_ROOT_LMS=!OPENEDX_INSTALL_DIR!\staticfiles"
+    REM wincheck disable=CMD2013
     set "STATIC_ROOT_CMS=!OPENEDX_INSTALL_DIR!\staticfiles\studio"
     "!OPENEDX_INSTALL_DIR!\.venv\Scripts\python.exe" -c "import os, sass; [sass.compile(dirname=(s, d), output_style='compressed', include_paths=['common/static/sass', 'lms/static/sass', 'cms/static/sass', 'node_modules']) for s, d in [('lms/static/sass', 'lms/static/css'), ('cms/static/sass', 'cms/static/css')] if os.path.isdir(s)]" 2>nul
     if not exist "!OPENEDX_INSTALL_DIR!\staticfiles\studio" mkdir "!OPENEDX_INSTALL_DIR!\staticfiles\studio" 2>nul
-    "!OPENEDX_INSTALL_DIR!\.venv\Scripts\python.exe" manage.py lms collectstatic --settings=production --noinput >> "!OPENEDX_INSTALL_DIR!\logs\install.log" 2>&1
-    "!OPENEDX_INSTALL_DIR!\.venv\Scripts\python.exe" manage.py cms collectstatic --settings=production --noinput >> "!OPENEDX_INSTALL_DIR!\logs\install.log" 2>&1
+    "!OPENEDX_INSTALL_DIR!\.venv\Scripts\python.exe" manage.py lms collectstatic "--settings=production" --noinput >> "!OPENEDX_INSTALL_DIR!\logs\install.log" 2>&1
+    "!OPENEDX_INSTALL_DIR!\.venv\Scripts\python.exe" manage.py cms collectstatic "--settings=production" --noinput >> "!OPENEDX_INSTALL_DIR!\logs\install.log" 2>&1
     popd
 )
 
@@ -688,7 +805,9 @@ if "!ENABLE_MFES!"=="1" (
 
 if exist "!OPENEDX_SCRIPT_DIR!\service.cmd" (
     echo [INFO] Starting Open edX platform services...
+    REM wincheck disable=CMD2013
     set "OPENEDX_LMS_PORT=!LMS_PORT!"
+    REM wincheck disable=CMD2013
     set "OPENEDX_CMS_PORT=!CMS_PORT!"
     call "!OPENEDX_SCRIPT_DIR!\service.cmd" start
 )

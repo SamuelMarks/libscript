@@ -1,15 +1,15 @@
 @echo off
-:: # setup_generic.cmd
-:: ## Overview
-:: Windows setup module for Rust acting as an isolated side-by-side version manager
-:: (`rustup` replacement) with cross-compilation target and component management.
-::
-:: ## Usage
-:: Invoked via `libscript.cmd <install|use|ls|ls-remote|target-add|target-rm|target-ls|component-add|component-ls|uninstall> rust [version] [args...]`.
+REM # setup_generic.cmd
+REM ## Overview
+REM Windows setup module for Rust acting as an isolated side-by-side version manager
+REM (`rustup` replacement) with cross-compilation target and component management.
+REM
+REM ## Usage
+REM Invoked via `libscript.cmd <install|use|ls|ls-remote|target-add|target-rm|target-ls|component-add|component-ls|uninstall> rust [version] [args...]`.
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -26,8 +26,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -38,16 +38,28 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!FORCE_REINSTALL!"=="" set "FORCE_REINSTALL="
+if "!LIBSCRIPT_AUTO_USE!"=="" set "LIBSCRIPT_AUTO_USE="
+if "!LIBSCRIPT_DEFAULT_INSTALL_METHOD!"=="" set "LIBSCRIPT_DEFAULT_INSTALL_METHOD="
+if "!LIBSCRIPT_OFFLINE!"=="" set "LIBSCRIPT_OFFLINE="
+if "!RUST_COMPONENTS!"=="" set "RUST_COMPONENTS="
+if "!RUST_DOWNLOAD_URL!"=="" set "RUST_DOWNLOAD_URL="
+if "!RUST_RELEASES_URL!"=="" set "RUST_RELEASES_URL="
+if "!RUST_TARGETS!"=="" set "RUST_TARGETS="
+if "!VERSION!"=="" set "VERSION="
+set "_LS_TMP=%TEMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=%TMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=!LIBSCRIPT_ROOT_DIR!\tests_tmp"
 
 if "%ACTION%"=="" set "ACTION=install"
 if "%RUST_VERSION%"=="" (
@@ -60,7 +72,7 @@ if "%RUST_VERSION%"=="" (
 if /i "%RUST_VERSION%"=="latest" set "RUST_VERSION=stable"
 
 if "%LIBSCRIPT_HOME%"=="" set "LIBSCRIPT_HOME=%USERPROFILE%\.libscript"
-if "%DOWNLOAD_DIR%"=="" set "DOWNLOAD_DIR=%TEMP%\libscript_downloads"
+if "%DOWNLOAD_DIR%"=="" set "DOWNLOAD_DIR=!_LS_TMP!\libscript_downloads"
 
 if "%RUST_INSTALL_METHOD%"=="" (
     if not "%LIBSCRIPT_DEFAULT_INSTALL_METHOD%"=="" (
@@ -73,32 +85,32 @@ if "%RUST_INSTALL_METHOD%"=="" (
 set "RUST_HOST_TRIPLE=x86_64-pc-windows-msvc"
 if /i "%PROCESSOR_ARCHITECTURE%"=="ARM64" set "RUST_HOST_TRIPLE=aarch64-pc-windows-msvc"
 
-if /i "%ACTION%"=="ls" goto :action_ls
-if /i "%ACTION%"=="ls-remote" goto :action_ls_remote
-if /i "%ACTION%"=="use" goto :action_use
-if /i "%ACTION%"=="download" goto :action_download
-if /i "%ACTION%"=="target-add" goto :action_target_add
-if /i "%ACTION%"=="target-rm" goto :action_target_rm
-if /i "%ACTION%"=="target-ls" goto :action_target_ls
-if /i "%ACTION%"=="component-add" goto :action_component_add
-if /i "%ACTION%"=="component-ls" goto :action_component_ls
-if /i "%ACTION%"=="install" goto :action_install
-if /i "%ACTION%"=="status" goto :action_generic
-if /i "%ACTION%"=="health" goto :action_generic
-if /i "%ACTION%"=="logs" goto :action_generic
-if /i "%ACTION%"=="uninstall" goto :action_generic
+if /i "%ACTION%"=="ls" (call :action_ls & exit /b !errorlevel!)
+if /i "%ACTION%"=="ls-remote" (call :action_ls_remote & exit /b !errorlevel!)
+if /i "%ACTION%"=="use" (call :action_use & exit /b !errorlevel!)
+if /i "%ACTION%"=="download" (call :action_download & exit /b !errorlevel!)
+if /i "%ACTION%"=="target-add" (call :action_target_add %* & exit /b !errorlevel!)
+if /i "%ACTION%"=="target-rm" (call :action_target_rm & exit /b !errorlevel!)
+if /i "%ACTION%"=="target-ls" (call :action_target_ls & exit /b !errorlevel!)
+if /i "%ACTION%"=="component-add" (call :action_component_add & exit /b !errorlevel!)
+if /i "%ACTION%"=="component-ls" (call :action_component_ls & exit /b !errorlevel!)
+if /i "%ACTION%"=="install" (call :action_install & exit /b !errorlevel!)
+if /i "%ACTION%"=="status" (call :action_generic & exit /b !errorlevel!)
+if /i "%ACTION%"=="health" (call :action_generic & exit /b !errorlevel!)
+if /i "%ACTION%"=="logs" (call :action_generic & exit /b !errorlevel!)
+if /i "%ACTION%"=="uninstall" (call :action_generic & exit /b !errorlevel!)
 echo [ERROR] Unsupported rust action: %ACTION% >&2
 exit /b 1
 
-:: ## action_ls
-:: Lists locally installed Rust toolchains under LIBSCRIPT_HOME\rust.
+REM ## action_ls
+REM Lists locally installed Rust toolchains under LIBSCRIPT_HOME\rust.
 :action_ls
 if /i "%RUST_INSTALL_METHOD%"=="system" ( rustc --version 2>nul & exit /b 0 )
 if exist "%LIBSCRIPT_HOME%\rust" dir /b "%LIBSCRIPT_HOME%\rust"
 exit /b 0
 
-:: ## action_ls_remote
-:: Lists available Rust channels and upstream semver release tags.
+REM ## action_ls_remote
+REM Lists available Rust channels and upstream semver release tags.
 :action_ls_remote
 if /i "%RUST_INSTALL_METHOD%"=="system" (
     echo System package manager does not support ls-remote directly here.
@@ -120,14 +132,20 @@ if not errorlevel 1 (
     for /f "tokens=2" %%T in ('git ls-remote --tags "https://github.com/rust-lang/rust.git" 2^>nul') do (
         set "_tag=%%T"
         set "_tag=!_tag:refs/tags/=!"
-        echo.!_tag! | findstr /R "^[0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*$" >nul 2>&1
+        call :is_rust_semver "!_tag!"
         if not errorlevel 1 echo.!_tag!
     )
 )
 exit /b 0
 
-:: ## action_use
-:: Activates the specified Rust toolchain version and updates LIBSCRIPT_HOME\bin shims.
+REM ## is_rust_semver
+REM Returns 0 if %~1 matches an X.Y.Z semver version string.
+:is_rust_semver
+echo.%~1| findstr /R "^[0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*$" >nul 2>&1
+exit /b !ERRORLEVEL!
+
+REM ## action_use
+REM Activates the specified Rust toolchain version and updates LIBSCRIPT_HOME\bin shims.
 :action_use
 if /i "%RUST_INSTALL_METHOD%"=="system" (
     echo [ERROR] Cannot 'use' specific version with system package manager. >&2
@@ -143,8 +161,8 @@ call "!LIBSCRIPT_ROOT_DIR!\engine\common\versioning.cmd" :libscript_symlink_alia
 echo Active rust toolchain set to %RUST_VERSION%.
 exit /b 0
 
-:: ## action_download
-:: Downloads the standalone Rust toolchain archive into DOWNLOAD_DIR\rust.
+REM ## action_download
+REM Downloads the standalone Rust toolchain archive into DOWNLOAD_DIR\rust.
 :action_download
 if not exist "%DOWNLOAD_DIR%\rust" mkdir "%DOWNLOAD_DIR%\rust"
 set "_DL_URL=%RUST_DOWNLOAD_URL%"
@@ -157,40 +175,42 @@ if exist "!_DL_DEST!" (
 call "!LIBSCRIPT_ROOT_DIR!\engine\common\pkg_mgr.cmd" :libscript_download "!_DL_URL!" "!_DL_DEST!"
 exit /b !errorlevel!
 
-:: ## extract_rust_archive
-:: Extracts a standalone Rust toolchain or sub-artifact archive into TARGET_DIR.
+REM ## extract_rust_archive
+REM Extracts a standalone Rust toolchain or sub-artifact archive into TARGET_DIR.
 :extract_rust_archive
 set "_ERA_ARC=%~1"
 set "_ERA_DST=%~2"
 if not exist "!_ERA_DST!\bin" mkdir "!_ERA_DST!\bin"
 if not exist "!_ERA_DST!\lib\rustlib" mkdir "!_ERA_DST!\lib\rustlib"
-set "_ERA_TMP=%TEMP%\rust_ext_%RANDOM%"
+set "_ERA_TMP=!_LS_TMP!\rust_ext_%RANDOM%"
 if not exist "!_ERA_TMP!" mkdir "!_ERA_TMP!"
 tar -xf "!_ERA_ARC!" -C "!_ERA_TMP!"
 set "_ERA_INNER=!_ERA_TMP!"
 for /d %%S in ("!_ERA_TMP!\*") do set "_ERA_INNER=%%~fS"
-if exist "!_ERA_INNER!\bin" xcopy /E /I /Y "!_ERA_INNER!\bin\*" "!_ERA_DST!\bin\" >nul 2>&1
-if exist "!_ERA_INNER!\lib" xcopy /E /I /Y "!_ERA_INNER!\lib\*" "!_ERA_DST!\lib\" >nul 2>&1
+if exist "!_ERA_INNER!\bin" xcopy /E /I /Y "!_ERA_INNER!\bin\*" "!_ERA_DST!\bin" >nul 2>&1
+if exist "!_ERA_INNER!\lib" xcopy /E /I /Y "!_ERA_INNER!\lib\*" "!_ERA_DST!\lib" >nul 2>&1
 for /d %%C in ("!_ERA_INNER!\rustc" "!_ERA_INNER!\cargo" "!_ERA_INNER!\rust-std-*" "!_ERA_INNER!\clippy*" "!_ERA_INNER!\rustfmt*") do (
-    if exist "%%~fC\bin" xcopy /E /I /Y "%%~fC\bin\*" "!_ERA_DST!\bin\" >nul 2>&1
-    if exist "%%~fC\lib" xcopy /E /I /Y "%%~fC\lib\*" "!_ERA_DST!\lib\" >nul 2>&1
+    if exist "%%~fC\bin" xcopy /E /I /Y "%%~fC\bin\*" "!_ERA_DST!\bin" >nul 2>&1
+    if exist "%%~fC\lib" xcopy /E /I /Y "%%~fC\lib\*" "!_ERA_DST!\lib" >nul 2>&1
 )
 rmdir /s /q "!_ERA_TMP!" >nul 2>&1
 exit /b 0
 
-:: ## action_target_add
-:: Installs one or more cross-compilation targets into the selected Rust toolchain.
+REM ## action_target_add
+REM Installs one or more cross-compilation targets into the selected Rust toolchain.
 :action_target_add
 set "TARGET_DIR=%LIBSCRIPT_HOME%\rust\%RUST_VERSION%"
 if not exist "%TARGET_DIR%\bin" (
     echo [ERROR] Rust toolchain %RUST_VERSION% is not installed at %TARGET_DIR%. >&2
     exit /b 1
 )
-:: wincheck disable=CMD3005
-:: ## target_add_loop
-:: Iterates positional target triples passed to target-add.
+call :target_add_loop %*
+exit /b !errorlevel!
+
+REM ## target_add_loop
+REM Iterates positional target triples passed to target-add.
 :target_add_loop
-if "%~1"=="" goto :target_add_done
+if "%~1"=="" exit /b 0
 set "_T_ARG=%~1"
 if not "!_T_ARG:~0,2!"=="--" if /i not "!_T_ARG!"=="target-add" if /i not "!_T_ARG!"=="rust" if /i not "!_T_ARG!"=="%RUST_VERSION%" (
     call :install_one_target "!_T_ARG!"
@@ -199,13 +219,13 @@ if not "!_T_ARG:~0,2!"=="--" if /i not "!_T_ARG!"=="target-add" if /i not "!_T_A
 shift
 goto :target_add_loop
 
-:: ## target_add_done
-:: Completes target-add invocation.
+REM ## target_add_done
+REM Completes target-add invocation.
 :target_add_done
 exit /b 0
 
-:: ## install_one_target
-:: Installs a single rust-std cross-compilation target archive idempotently.
+REM ## install_one_target
+REM Installs a single rust-std cross-compilation target archive idempotently.
 :install_one_target
 set "_IOT=%~1"
 set "_IOT_DIR=%LIBSCRIPT_HOME%\rust\%RUST_VERSION%\lib\rustlib\!_IOT!"
@@ -224,12 +244,12 @@ if not exist "!_IOT_DIR!" mkdir "!_IOT_DIR!"
 echo.!_IOT!> "!_IOT_DIR!\.libscript_target_stamp"
 exit /b 0
 
-:: ## action_target_rm
-:: Removes an installed cross-compilation target from the selected Rust toolchain.
+REM ## action_target_rm
+REM Removes an installed cross-compilation target from the selected Rust toolchain.
 :action_target_rm
 goto :target_rm_loop
-:: ## target_rm_loop
-:: Iterates positional target triples passed to target-rm.
+REM ## target_rm_loop
+REM Iterates positional target triples passed to target-rm.
 :target_rm_loop
 if "%~1"=="" exit /b 0
 set "_TRM=%~1"
@@ -241,8 +261,8 @@ if not "!_TRM:~0,2!"=="--" if /i not "!_TRM!"=="target-rm" if /i not "!_TRM!"=="
 shift
 goto :target_rm_loop
 
-:: ## action_target_ls
-:: Lists installed cross-compilation targets in the selected Rust toolchain.
+REM ## action_target_ls
+REM Lists installed cross-compilation targets in the selected Rust toolchain.
 :action_target_ls
 if exist "%LIBSCRIPT_HOME%\rust\%RUST_VERSION%\lib\rustlib" (
     for /d %%T in ("%LIBSCRIPT_HOME%\rust\%RUST_VERSION%\lib\rustlib\*") do (
@@ -251,12 +271,12 @@ if exist "%LIBSCRIPT_HOME%\rust\%RUST_VERSION%\lib\rustlib" (
 )
 exit /b 0
 
-:: ## action_component_add
-:: Installs optional toolchain sub-components (e.g. clippy, rustfmt) idempotently.
+REM ## action_component_add
+REM Installs optional toolchain sub-components (e.g. clippy, rustfmt) idempotently.
 :action_component_add
 goto :comp_add_loop
-:: ## comp_add_loop
-:: Iterates positional component names passed to component-add.
+REM ## comp_add_loop
+REM Iterates positional component names passed to component-add.
 :comp_add_loop
 if "%~1"=="" exit /b 0
 set "_CA=%~1"
@@ -267,8 +287,8 @@ if not "!_CA:~0,2!"=="--" if /i not "!_CA!"=="component-add" if /i not "!_CA!"==
 shift
 goto :comp_add_loop
 
-:: ## install_one_component
-:: Installs a single optional Rust sub-component archive idempotently.
+REM ## install_one_component
+REM Installs a single optional Rust sub-component archive idempotently.
 :install_one_component
 set "_IOC=%~1"
 set "_IOC_REG=%LIBSCRIPT_HOME%\rust\%RUST_VERSION%\.libscript_components"
@@ -290,16 +310,16 @@ call :extract_rust_archive "!_IOC_ARC!" "%LIBSCRIPT_HOME%\rust\%RUST_VERSION%"
 echo.!_IOC!>> "!_IOC_REG!"
 exit /b 0
 
-:: ## action_component_ls
-:: Lists installed optional Rust toolchain sub-components.
+REM ## action_component_ls
+REM Lists installed optional Rust toolchain sub-components.
 :action_component_ls
 if exist "%LIBSCRIPT_HOME%\rust\%RUST_VERSION%\.libscript_components" (
     type "%LIBSCRIPT_HOME%\rust\%RUST_VERSION%\.libscript_components"
 )
 exit /b 0
 
-:: ## action_install
-:: Installs the requested Rust toolchain version into an isolated directory under LIBSCRIPT_HOME\rust.
+REM ## action_install
+REM Installs the requested Rust toolchain version into an isolated directory under LIBSCRIPT_HOME\rust.
 :action_install
 if /i "%RUST_INSTALL_METHOD%"=="system" (
     call "!LIBSCRIPT_ROOT_DIR!\engine\common\pkg_mgr.cmd" :libscript_depends rust
@@ -343,9 +363,9 @@ if "%LIBSCRIPT_AUTO_USE%"=="1" (
 )
 exit /b 0
 
-:: ## action_generic
-:: Delegates generic status/uninstall lifecycle actions to setup_base.cmd.
+REM ## action_generic
+REM Delegates generic status/uninstall lifecycle actions to setup_base.cmd.
 :action_generic
 set "STACK="
-call "!LIBSCRIPT_ROOT_DIR!\engine\common\setup_base.cmd" :libscript_handle_generic_action "rust" "%ACTION%" "%RUST_VERSION%" "%RUST_INSTALL_METHOD%" "" "" "" "\"%LIBSCRIPT_HOME%\rust\%RUST_VERSION%\\bin\\rustc.exe\"" "%LIBSCRIPT_HOME%\rust\%RUST_VERSION%"
+call "!LIBSCRIPT_ROOT_DIR!\engine\common\setup_base.cmd" :libscript_handle_generic_action "rust" "%ACTION%" "%RUST_VERSION%" "%RUST_INSTALL_METHOD%" "" "" "" "%LIBSCRIPT_HOME%\rust\%RUST_VERSION%\bin\rustc.exe" "%LIBSCRIPT_HOME%\rust\%RUST_VERSION%"
 exit /b !errorlevel!

@@ -1,18 +1,18 @@
 @echo off
-:: # setup_generic.cmd
-::
-:: ## Overview
-:: Generic Windows and ReactOS setup module for rapps.
-:: Provisions isolated rapps-db baseline definitions and CLI wrapper scripts.
-::
-:: ## Usage
-:: _lib\package-managers\rapps\setup_generic.cmd
+REM # setup_generic.cmd
+REM
+REM ## Overview
+REM Generic Windows and ReactOS setup module for rapps.
+REM Provisions isolated rapps-db baseline definitions and CLI wrapper scripts.
+REM
+REM ## Usage
+REM _lib\package-managers\rapps\setup_generic.cmd
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -29,8 +29,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -41,16 +41,23 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!LIBSCRIPT_OFFLINE!"=="" set "LIBSCRIPT_OFFLINE="
+if "!LIBSCRIPT_RAPPS_DB_URL!"=="" set "LIBSCRIPT_RAPPS_DB_URL="
+if "!LIBSCRIPT_RAPPS_VERSION!"=="" set "LIBSCRIPT_RAPPS_VERSION="
+if "!RAPPS_DOWNLOAD_URL!"=="" set "RAPPS_DOWNLOAD_URL="
+set "_LS_TMP=%TEMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=%TMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=!LIBSCRIPT_ROOT_DIR!\tests_tmp"
 
 if "%ACTION%"=="" set "ACTION=install"
 if "%RAPPS_VERSION%"=="" (
@@ -62,34 +69,34 @@ if "%RAPPS_VERSION%"=="" (
 )
 if "%LIBSCRIPT_HOME%"=="" set "LIBSCRIPT_HOME=%USERPROFILE%\.libscript"
 
-if /i "%ACTION%"=="ls" goto :action_generic
-if /i "%ACTION%"=="use" goto :action_generic
-if /i "%ACTION%"=="ls-remote" goto :action_ls_remote
-if /i "%ACTION%"=="download" goto :action_download
-if /i "%ACTION%"=="install" goto :action_install
+if /i "%ACTION%"=="ls" (call :action_generic & exit /b !errorlevel!)
+if /i "%ACTION%"=="use" (call :action_generic & exit /b !errorlevel!)
+if /i "%ACTION%"=="ls-remote" (call :action_ls_remote & exit /b !errorlevel!)
+if /i "%ACTION%"=="download" (call :action_download & exit /b !errorlevel!)
+if /i "%ACTION%"=="install" (call :action_install & exit /b !errorlevel!)
 goto :action_generic
 
-:: ## action_ls_remote
-:: Lists known rapps catalog versions.
+REM ## action_ls_remote
+REM Lists known rapps catalog versions.
 :action_ls_remote
 echo 0.4.15
 echo 0.4.16
 exit /b 0
 
-:: ## action_download
-:: Downloads upstream rapps-db archive when online.
+REM ## action_download
+REM Downloads upstream rapps-db archive when online.
 :action_download
 if "%LIBSCRIPT_OFFLINE%"=="1" exit /b 0
 set "_DB_URL=%RAPPS_DOWNLOAD_URL%"
 if "!_DB_URL!"=="" set "_DB_URL=%LIBSCRIPT_RAPPS_DB_URL%"
 if "!_DB_URL!"=="" set "_DB_URL=https://github.com/reactos/rapps-db/archive/refs/heads/master.tar.gz"
-if "%DOWNLOAD_DIR%"=="" set "DOWNLOAD_DIR=%TEMP%\libscript_downloads"
+if "%DOWNLOAD_DIR%"=="" set "DOWNLOAD_DIR=!_LS_TMP!\libscript_downloads"
 if not exist "%DOWNLOAD_DIR%\rapps" mkdir "%DOWNLOAD_DIR%\rapps"
 call "%LIBSCRIPT_ROOT_DIR%\engine\common\pkg_mgr.cmd" :libscript_download "!_DB_URL!" "%DOWNLOAD_DIR%\rapps\rapps-db-%RAPPS_VERSION%.tar.gz" "SKIP"
 exit /b 0
 
-:: ## action_install
-:: Stages isolated rapps catalog and CLI wrapper idempotently.
+REM ## action_install
+REM Stages isolated rapps catalog and CLI wrapper idempotently.
 :action_install
 set "_VER=%RAPPS_VERSION%"
 if /i "!_VER!"=="latest" set "_VER=0.4.16"
@@ -112,8 +119,8 @@ echo installed> "!_STAMP!"
 echo [OK] Installed rapps !_VER! to !_INST_DIR!.
 exit /b 0
 
-:: ## seed_db
-:: Writes baseline RAPPS .txt INI entries for offline package metadata lookup.
+REM ## seed_db
+REM Writes baseline RAPPS .txt INI entries for offline package metadata lookup.
 :seed_db
 set "_DBD=%~1"
 (
@@ -159,8 +166,8 @@ set "_DBD=%~1"
 ) > "!_DBD!\vlc.txt"
 exit /b 0
 
-:: ## action_generic
-:: Delegates generic lifecycle actions to versioning.cmd.
+REM ## action_generic
+REM Delegates generic lifecycle actions to versioning.cmd.
 :action_generic
 call "%LIBSCRIPT_ROOT_DIR%\engine\common\versioning.cmd" :libscript_handle_generic_action "rapps" "%ACTION%" "%RAPPS_VERSION%" "libscript_native"
 exit /b !errorlevel!

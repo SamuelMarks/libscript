@@ -1,19 +1,19 @@
 @echo off
-:: # test_tier15_2_3_system_orchestration_cloud.cmd
-::
-:: ## Overview
-:: End-to-end Windows Batch behavioral test suite for the 51 Tier 1.5, Tier 2, and Tier 3
-:: Base System, Init, Networking, Audio, Desktop, Bootloader, Virtualization, Orchestration,
-:: and Cloud Provider recipes added in Section 10.8.
-::
-:: ## Usage
-:: tests\test_tier15_2_3_system_orchestration_cloud.cmd
+REM # test_tier15_2_3_system_orchestration_cloud.cmd
+REM
+REM ## Overview
+REM End-to-end Windows Batch behavioral test suite for the 51 Tier 1.5, Tier 2, and Tier 3
+REM Base System, Init, Networking, Audio, Desktop, Bootloader, Virtualization, Orchestration,
+REM and Cloud Provider recipes added in Section 10.8.
+REM
+REM ## Usage
+REM tests\test_tier15_2_3_system_orchestration_cloud.cmd
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -30,8 +30,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -42,21 +42,24 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+set "_LS_TMP=%TEMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=%TMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=!LIBSCRIPT_ROOT_DIR!\tests_tmp"
 cd /d "%LIBSCRIPT_ROOT_DIR%"
 
 set "FAILURES=0"
 set "CHECKS=0"
-set "TEST_WS=%TEMP%\libscript_tier15_2_3_test_%RANDOM%"
+set "TEST_WS=!_LS_TMP!\libscript_tier15_2_3_test_%RANDOM%"
 if not exist "!TEST_WS!" mkdir "!TEST_WS!"
 set "FAKE_LS_HOME=!TEST_WS!\ls_home"
 set "FAKE_DL_DIR=!TEST_WS!\downloads"
@@ -167,6 +170,8 @@ for %%C in (oci ovh) do (
 )
 
 echo === 2. Verifying Windows Package Mapper Resolution ===
+set "MAPPED_PKG="
+REM wincheck disable=CMD2013
 set "PKG_MGR=winget"
 call "!LIBSCRIPT_ROOT_DIR!\engine\common\pkg_mapper.cmd" :map_package terraform
 if "!MAPPED_PKG!"=="Hashicorp.Terraform" (
@@ -175,6 +180,7 @@ if "!MAPPED_PKG!"=="Hashicorp.Terraform" (
     call :fail_check "pkg_mapper.cmd terraform winget mismatch: !MAPPED_PKG!"
 )
 
+REM wincheck disable=CMD2013
 set "PKG_MGR=winget"
 call "!LIBSCRIPT_ROOT_DIR!\engine\common\pkg_mapper.cmd" :map_package oci
 if "!MAPPED_PKG!"=="Oracle.OCICLI" (
@@ -194,9 +200,13 @@ if not exist "!STAGE_DIR!\terraform-1.10.3\bin" mkdir "!STAGE_DIR!\terraform-1.1
 if not exist "!FAKE_DL_DIR!\terraform" mkdir "!FAKE_DL_DIR!\terraform"
 powershell -NoProfile -ExecutionPolicy Bypass -Command "Compress-Archive -Path '!STAGE_DIR!\terraform-1.10.3' -DestinationPath '!FAKE_DL_DIR!\terraform\terraform-1.10.3.zip' -Force"
 
+REM wincheck disable=CMD2013
 set "LIBSCRIPT_HOME=!FAKE_LS_HOME!"
+REM wincheck disable=CMD2013
 set "DOWNLOAD_DIR=!FAKE_DL_DIR!"
+REM wincheck disable=CMD2013
 set "TERRAFORM_INSTALL_METHOD=libscript_native"
+REM wincheck disable=CMD2013
 set "TERRAFORM_DOWNLOAD_URL=https://example.invalid/terraform/terraform-1.10.3.zip"
 set "STACK="
 call "%LIBSCRIPT_ROOT_DIR%\libscript.cmd" install terraform 1.10.3 >nul 2>&1
@@ -216,6 +226,7 @@ if not errorlevel 1 (
 )
 
 echo === 4. Verifying OCI ^& OVHcloud DRY_RUN Cloud Drivers ===
+REM wincheck disable=CMD2013
 set "DRY_RUN=true"
 set "STACK="
 call "!LIBSCRIPT_ROOT_DIR!\infrastructure\providers\oci\cli.cmd" node ip demo-oci-vm > "!TEST_WS!\oci_ip.txt" 2>nul
@@ -245,15 +256,15 @@ if !FAILURES! gtr 0 (
 echo [SUCCESS] All !CHECKS! Windows behavioral checks passed^^!
 exit /b 0
 
-:: ## pass_check
-:: Records a passing test assertion.
+REM ## pass_check
+REM Records a passing test assertion.
 :pass_check
 set /a CHECKS+=1
 echo [PASS] %~1
 exit /b 0
 
-:: ## fail_check
-:: Records a failing test assertion and increments FAILURES.
+REM ## fail_check
+REM Records a failing test assertion and increments FAILURES.
 :fail_check
 set /a CHECKS+=1
 set /a FAILURES+=1

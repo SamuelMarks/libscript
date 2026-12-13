@@ -1,15 +1,15 @@
 @echo off
-:: # setup_generic.cmd
-:: ## Overview
-:: Generic Windows setup script for `libtpu-rs` (`SamuelMarks/libtpu-rs`) supporting GitHub Releases (`tpu.dll` + PEP 427 wheel) with automatic Cargo source-build fallback under SIGPLAN `RULE-6` pinned release profiles.
-:: ## Usage
-:: Called internally by `_lib\toolchains\libtpu-rs\setup.cmd`.
+REM # setup_generic.cmd
+REM ## Overview
+REM Generic Windows setup script for `libtpu-rs` (`SamuelMarks/libtpu-rs`) supporting GitHub Releases (`tpu.dll` + PEP 427 wheel) with automatic Cargo source-build fallback under SIGPLAN `RULE-6` pinned release profiles.
+REM ## Usage
+REM Called internally by `_lib\toolchains\libtpu-rs\setup.cmd`.
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -26,8 +26,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -38,16 +38,23 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!FORCE_REINSTALL!"=="" set "FORCE_REINSTALL="
+if "!LIBSCRIPT_OFFLINE!"=="" set "LIBSCRIPT_OFFLINE="
+if "!LIBTPU_RS_DOWNLOAD_URL!"=="" set "LIBTPU_RS_DOWNLOAD_URL="
+if "!LIBTPU_RS_REPO_DIR!"=="" set "LIBTPU_RS_REPO_DIR="
+if "!LIBTPU_RS_SDK_SO_PATH!"=="" set "LIBTPU_RS_SDK_SO_PATH="
+if "!LIBTPU_RS_SO_PATH!"=="" set "LIBTPU_RS_SO_PATH="
+if "!LIBTPU_RS_WHEEL_PATH!"=="" set "LIBTPU_RS_WHEEL_PATH="
 
 if "%LIBSCRIPT_HOME%"=="" set "LIBSCRIPT_HOME=%USERPROFILE%\.libscript"
 if "%ACTION%"=="" set "ACTION=install"
@@ -76,11 +83,11 @@ if /i "%ACTION%"=="use" (
     exit /b 0
 )
 if /i "%ACTION%"=="download" exit /b 0
-if /i "%ACTION%"=="install" goto :do_install
+if /i "%ACTION%"=="install" (call :do_install & exit /b !errorlevel!)
 exit /b 0
 
-:: ## compute_sha256
-:: Computes lowercase SHA-256 of a file using certutil and writes it atomically to an output path.
+REM ## compute_sha256
+REM Computes lowercase SHA-256 of a file using certutil and writes it atomically to an output path.
 :compute_sha256
 set "_CS_IN=%~1"
 set "_CS_OUT=%~2"
@@ -92,12 +99,12 @@ if exist "!_CS_IN!" (
 )
 if not "!_CS_VAL!"=="" (
     > "!_CS_OUT!.tmp" echo.!_CS_VAL!
-    move /y "!_CS_OUT!.tmp" "!_CS_OUT!" >nul
+    move /y "!_CS_OUT!.tmp" "!_CS_OUT!" >nul || exit /b 1
 )
 exit /b 0
 
-:: ## finalize_windows_libs
-:: Writes backward-compatible libtpu_c_api.dll aliases, SHA-256 stamps, and wheel_path.txt metadata.
+REM ## finalize_windows_libs
+REM Writes backward-compatible libtpu_c_api.dll aliases, SHA-256 stamps, and wheel_path.txt metadata.
 :finalize_windows_libs
 set "_FWL_DIR=%~1"
 if exist "!_FWL_DIR!\lib\tpu.dll" (
@@ -107,22 +114,18 @@ if exist "!_FWL_DIR!\lib\tpu.dll" (
 if exist "!_FWL_DIR!\lib\tpu_slim.dll" (
     copy /y "!_FWL_DIR!\lib\tpu_slim.dll" "!_FWL_DIR!\lib\libtpu_c_api_slim.dll" >nul
 )
+set "_FWL_DONE=0"
 for %%W in ("!_FWL_DIR!\wheels\*.whl") do (
-    if exist "%%~fW" (
+    if "!_FWL_DONE!"=="0" if exist "%%~fW" (
         > "!_FWL_DIR!\wheels\wheel_path.txt.tmp" echo.%%~fW
-        move /y "!_FWL_DIR!\wheels\wheel_path.txt.tmp" "!_FWL_DIR!\wheels\wheel_path.txt" >nul
-        goto :fwl_whl_done
+        move /y "!_FWL_DIR!\wheels\wheel_path.txt.tmp" "!_FWL_DIR!\wheels\wheel_path.txt" >nul || exit /b 1
+        set "_FWL_DONE=1"
     )
 )
-goto :fwl_whl_done
-
-:: ## fwl_whl_done
-:: Continues after recording the first wheel path.
-:fwl_whl_done
 exit /b 0
 
-:: ## try_windows_release_download
-:: Attempts to download prebuilt Windows x86_64 release zip via pkg_mgr.cmd when LIBTPU_RS_DOWNLOAD_URL is provided.
+REM ## try_windows_release_download
+REM Attempts to download prebuilt Windows x86_64 release zip via pkg_mgr.cmd when LIBTPU_RS_DOWNLOAD_URL is provided.
 :try_windows_release_download
 set "_TWR_DIR=%~1"
 if "%LIBSCRIPT_OFFLINE%"=="1" exit /b 1
@@ -140,8 +143,8 @@ if not "%LIBTPU_RS_DOWNLOAD_URL%"=="" (
 )
 exit /b 1
 
-:: ## do_install
-:: Installs libtpu-rs (`tpu.dll`, `libtpu_c_api.dll`, PEP 427 wheel, and helper shim) idempotently on Windows.
+REM ## do_install
+REM Installs libtpu-rs (`tpu.dll`, `libtpu_c_api.dll`, PEP 427 wheel, and helper shim) idempotently on Windows.
 :do_install
 set "TARGET_DIR=%LIBSCRIPT_HOME%\libtpu-rs\!EXACT_VERSION!"
 if exist "!TARGET_DIR!\bin\libtpu-rs-env.cmd" (
@@ -155,11 +158,14 @@ if exist "!TARGET_DIR!\bin\libtpu-rs-env.cmd" (
 if not exist "!TARGET_DIR!\bin" mkdir "!TARGET_DIR!\bin"
 if not exist "!TARGET_DIR!\lib" mkdir "!TARGET_DIR!\lib"
 if not exist "!TARGET_DIR!\wheels" mkdir "!TARGET_DIR!\wheels"
+REM wincheck disable=CMD2013
 set "CARGO_PROFILE_RELEASE_OPT_LEVEL=3"
+REM wincheck disable=CMD2013
 set "CARGO_PROFILE_RELEASE_LTO=thin"
+REM wincheck disable=CMD2013
 set "CARGO_PROFILE_RELEASE_CODEGEN_UNITS=1"
 > "!TARGET_DIR!\cargo_profile.json.tmp" echo {"profile":"%LIBTPU_RS_CARGO_PROFILE%","opt_level":"3","lto":"thin","codegen_units":1}
-move /y "!TARGET_DIR!\cargo_profile.json.tmp" "!TARGET_DIR!\cargo_profile.json" >nul
+move /y "!TARGET_DIR!\cargo_profile.json.tmp" "!TARGET_DIR!\cargo_profile.json" >nul || exit /b 1
 
 if not "%LIBTPU_RS_SO_PATH%"=="" (
     if exist "%LIBTPU_RS_SO_PATH%" (
@@ -173,14 +179,18 @@ if not "%LIBTPU_RS_SO_PATH%"=="" (
             )
         )
         call :finalize_windows_libs "!TARGET_DIR!"
-        goto :after_native_or_source
+        call :after_native_or_source
+        exit /b !errorlevel!
     )
 )
 
 if /i "%LIBTPU_RS_INSTALL_METHOD%"=="libscript_native" (
     if "%LIBTPU_RS_REPO_DIR%"=="" (
         call :try_windows_release_download "!TARGET_DIR!"
-        if not errorlevel 1 goto :after_native_or_source
+        if not errorlevel 1 (
+            call :after_native_or_source
+            exit /b !errorlevel!
+        )
     )
 )
 
@@ -246,8 +256,8 @@ if not "!_SRC_REPO!"=="" (
 
 goto :after_native_or_source
 
-:: ## after_native_or_source
-:: Continues installation after binary/wheel acquisition completes.
+REM ## after_native_or_source
+REM Continues installation after binary/wheel acquisition completes.
 :after_native_or_source
 set "_REQ_F=!TARGET_DIR!\jax_requirements.txt"
 (
@@ -263,7 +273,7 @@ if not "%LIBSCRIPT_OFFLINE%"=="1" (
     echo @echo off
     echo echo libtpu-rs !EXACT_VERSION! ^(!TARGET_DIR!^)
 ) > "!TARGET_DIR!\bin\libtpu-rs-env.cmd.tmp"
-move /y "!TARGET_DIR!\bin\libtpu-rs-env.cmd.tmp" "!TARGET_DIR!\bin\libtpu-rs-env.cmd" >nul
+move /y "!TARGET_DIR!\bin\libtpu-rs-env.cmd.tmp" "!TARGET_DIR!\bin\libtpu-rs-env.cmd" >nul || exit /b 1
 call "%LIBSCRIPT_ROOT_DIR%\engine\common\versioning.cmd" :libscript_symlink_alias "libtpu-rs" "%LIBTPU_RS_VERSION%" "!EXACT_VERSION!"
 call "%LIBSCRIPT_ROOT_DIR%\engine\common\versioning.cmd" :libscript_symlink_alias "libtpu-rs" "default" "!EXACT_VERSION!"
 exit /b 0

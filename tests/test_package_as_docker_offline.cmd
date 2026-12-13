@@ -1,14 +1,14 @@
 @echo off
-:: # test_package_as_docker_offline.cmd
-:: ## Overview
-:: Validates Dockerfile and Docker Compose export architecture on Windows. Tests both online ADD layer caching and completely air-gapped offline modes.
-:: ## Usage
-:: call tests\test_package_as_docker_offline.cmd
+REM # test_package_as_docker_offline.cmd
+REM ## Overview
+REM Validates Dockerfile and Docker Compose export architecture on Windows. Tests both online ADD layer caching and completely air-gapped offline modes.
+REM ## Usage
+REM call tests\test_package_as_docker_offline.cmd
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -25,8 +25,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -37,15 +37,15 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
 
 
@@ -92,8 +92,8 @@ if exist "%TEST_TMP_DIR%" rd /s /q "%TEST_TMP_DIR%"
 echo === All Container Offline Export Tests Passed Successfully^^! ===
 exit /b 0
 
-:: ## assert_contains
-:: Asserts that a specified pattern exists within a target file.
+REM ## assert_contains
+REM Asserts that a specified pattern exists within a target file.
 :assert_contains
 findstr /C:"%~2" "%~1" >nul 2>&1
 if errorlevel 1 (
@@ -103,8 +103,8 @@ if errorlevel 1 (
 echo [PASS] Verified: %~3
 exit /b 0
 
-:: ## assert_not_contains
-:: Asserts that a prohibited pattern does not exist within a target file.
+REM ## assert_not_contains
+REM Asserts that a prohibited pattern does not exist within a target file.
 :assert_not_contains
 findstr /C:"%~2" "%~1" >nul 2>&1
 if not errorlevel 1 (

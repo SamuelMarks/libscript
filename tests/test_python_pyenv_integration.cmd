@@ -1,15 +1,15 @@
 @echo off
-:: # Validates the 'pyenv' backend integration for Python virtual environments.
-:: ## Overview
-:: Execute this script to verify that components can successfully resolve and use Python via 'pyenv'.
-:: ## Usage
-:: call tests\test_python_pyenv_integration.cmd
+REM # Validates the 'pyenv' backend integration for Python virtual environments.
+REM ## Overview
+REM Execute this script to verify that components can successfully resolve and use Python via 'pyenv'.
+REM ## Usage
+REM call tests\test_python_pyenv_integration.cmd
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -26,8 +26,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -38,16 +38,19 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+set "_LS_TMP=%TEMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=%TMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=!LIBSCRIPT_ROOT_DIR!\tests_tmp"
 
 for %%i in ("%LIBSCRIPT_ROOT_DIR%") do set "LIBSCRIPT_ROOT_DIR=%%~fi"
 
@@ -57,25 +60,27 @@ if errorlevel 1 (
     exit /b 0
 )
 
-:: Set global environment variables to force 'pyenv'
+REM Set global environment variables to force 'pyenv'
+REM wincheck disable=CMD2013
 set "LIBSCRIPT_PYTHON_BACKEND=pyenv"
+REM wincheck disable=CMD2013
 set "LIBSCRIPT_PYTHON_VENV_BACKEND=venv"
-set "LIBSCRIPT_HOME=%TEMP%\libscript_pyenv_test"
+set "LIBSCRIPT_HOME=!_LS_TMP!\libscript_pyenv_test"
 
 echo [INFO] Testing pyenv integration...
 
-:: Test 1: Resolve python executable via pyenv
+REM Test 1: Resolve python executable via pyenv
 echo [INFO] Testing Python resolution via pyenv...
-call "%LIBSCRIPT_ROOT_DIR%\engine\common\python_env.cmd" libscript_python_resolve > "%TEMP%\resolved_py.txt"
+call "%LIBSCRIPT_ROOT_DIR%\engine\common\python_env.cmd" libscript_python_resolve > "!_LS_TMP!\resolved_py.txt"
 if errorlevel 1 (
     echo [ERROR] Failed to resolve python via pyenv.
     exit /b 1
 )
-set /p py_path=<"%TEMP%\resolved_py.txt"
-del "%TEMP%\resolved_py.txt"
+set /p py_path=<"!_LS_TMP!\resolved_py.txt"
+del "!_LS_TMP!\resolved_py.txt"
 echo [INFO] Resolved python: %py_path%
 
-:: Test 2: Create a venv using the resolved pyenv executable
+REM Test 2: Create a venv using the resolved pyenv executable
 echo [INFO] Testing venv creation using pyenv executable...
 set "VENV_DIR=%LIBSCRIPT_HOME%\test_venv"
 call "%LIBSCRIPT_ROOT_DIR%\engine\common\python_env.cmd" libscript_python_venv "%VENV_DIR%"

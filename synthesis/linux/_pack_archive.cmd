@@ -1,18 +1,18 @@
 @echo off
-:: # _pack_archive.cmd
-::
-:: ## Overview
-:: Unified low-level Linux binary archive assembler on Windows compiling a staged FHS root
-:: directory, hooks, and metadata into spec-compliant `.deb`, `.rpm`, or `.apk` packages via
-:: LibScript's zero-dependency ISO C11 cross-OS packers (`ls-deb-pack.exe`, `ls-rpm-pack.exe`, `ls-apk-pack.exe`).
-::
-:: ## Usage
-:: call synthesis\linux\_pack_archive.cmd --format <deb|rpm|apk> --out <file> --name <pkg> --version <ver> --root-dir <dir> [OPTIONS]
+REM # _pack_archive.cmd
+REM
+REM ## Overview
+REM Unified low-level Linux binary archive assembler on Windows compiling a staged FHS root
+REM directory, hooks, and metadata into spec-compliant `.deb`, `.rpm`, or `.apk` packages via
+REM LibScript's zero-dependency ISO C11 cross-OS packers (`ls-deb-pack.exe`, `ls-rpm-pack.exe`, `ls-apk-pack.exe`).
+REM
+REM ## Usage
+REM call synthesis\linux\_pack_archive.cmd --format <deb|rpm|apk> --out <file> --name <pkg> --version <ver> --root-dir <dir> [OPTIONS]
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         if "%LIBSCRIPT_DEBUG%"=="1" echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -29,8 +29,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -41,16 +41,20 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!LIBSCRIPT_DEBUG!"=="" set "LIBSCRIPT_DEBUG="
+set "_LS_TMP=%TEMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=%TMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=!LIBSCRIPT_ROOT_DIR!\tests_tmp"
 set "FMT="
 set "OUT_PATH="
 set "PKG_NAME=libscript-pkg"
@@ -68,45 +72,63 @@ set "CONFLICTS_STR="
 set "ROOT_DIR="
 set "HOOKS_DIR="
 set "DEBCONF_DIR="
-goto :parse_args
+set "_SHOW_HELP=0"
+call :parse_args %*
+if "!_SHOW_HELP!"=="1" (
+    call :show_help
+    exit /b 0
+)
+call :run_pack
+exit /b !ERRORLEVEL!
 
-:: ## parse_args
-:: Parses CLI options for _pack_archive.cmd.
+REM ## parse_args
+REM Parses CLI options for _pack_archive.cmd.
 :parse_args
-if "%~1"=="" goto :run_pack
+if "%~1"=="" exit /b 0
 set "_A=%~1"
-if /i "!_A!"=="--help" goto :show_help
-if /i "!_A!"=="-h" goto :show_help
-if /i "!_A!"=="--format" ( set "FMT=%~2" & shift & shift & goto :parse_args )
-if /i "!_A!"=="--out" ( set "OUT_PATH=%~2" & shift & shift & goto :parse_args )
-if /i "!_A!"=="--output" ( set "OUT_PATH=%~2" & shift & shift & goto :parse_args )
-if /i "!_A!"=="--name" ( set "PKG_NAME=%~2" & shift & shift & goto :parse_args )
-if /i "!_A!"=="--version" ( set "RAW_VER=%~2" & shift & shift & goto :parse_args )
-if /i "!_A!"=="--release" ( set "PKG_REL=%~2" & shift & shift & goto :parse_args )
-if /i "!_A!"=="--arch" ( set "ARCH_IN=%~2" & shift & shift & goto :parse_args )
-if /i "!_A!"=="--summary" ( set "SUMMARY=%~2" & shift & shift & goto :parse_args )
-if /i "!_A!"=="--maintainer" ( set "MAINTAINER=%~2" & shift & shift & goto :parse_args )
-if /i "!_A!"=="--license" ( set "LICENSE_STR=%~2" & shift & shift & goto :parse_args )
-if /i "!_A!"=="--url" ( set "URL_STR=%~2" & shift & shift & goto :parse_args )
-if /i "!_A!"=="--depends" ( set "DEPENDS_STR=%~2" & shift & shift & goto :parse_args )
-if /i "!_A!"=="--provides" ( set "PROVIDES_STR=%~2" & shift & shift & goto :parse_args )
-if /i "!_A!"=="--recommends" ( set "RECOMMENDS_STR=%~2" & shift & shift & goto :parse_args )
-if /i "!_A!"=="--conflicts" ( set "CONFLICTS_STR=%~2" & shift & shift & goto :parse_args )
-if /i "!_A!"=="--root-dir" ( set "ROOT_DIR=%~2" & shift & shift & goto :parse_args )
-if /i "!_A!"=="--hooks-dir" ( set "HOOKS_DIR=%~2" & shift & shift & goto :parse_args )
-if /i "!_A!"=="--debconf-dir" ( set "DEBCONF_DIR=%~2" & shift & shift & goto :parse_args )
-if /i "!_A!"=="--force-cross" ( shift & goto :parse_args )
+set "_N=%~2"
+set "_SHIFT=1"
+call :parse_one_arg
+if "!_SHOW_HELP!"=="1" exit /b 0
 shift
+if "!_SHIFT!"=="2" shift
 goto :parse_args
 
-:: ## show_help
-:: Prints usage instructions for _pack_archive.cmd.
+REM ## parse_one_arg
+REM Evaluates a single CLI token (_A and optional _N) and sets _SHIFT accordingly.
+:parse_one_arg
+if not defined _A exit /b 0
+if /i "!_A!"=="--help" ( set "_SHOW_HELP=1" & exit /b 0 )
+if /i "!_A!"=="-h" ( set "_SHOW_HELP=1" & exit /b 0 )
+if /i "!_A!"=="--format" ( set "FMT=!_N!" & set "_SHIFT=2" & exit /b 0 )
+if /i "!_A!"=="--out" ( set "OUT_PATH=!_N!" & set "_SHIFT=2" & exit /b 0 )
+if /i "!_A!"=="--output" ( set "OUT_PATH=!_N!" & set "_SHIFT=2" & exit /b 0 )
+if /i "!_A!"=="--name" ( set "PKG_NAME=!_N!" & set "_SHIFT=2" & exit /b 0 )
+if /i "!_A!"=="--version" ( set "RAW_VER=!_N!" & set "_SHIFT=2" & exit /b 0 )
+if /i "!_A!"=="--release" ( set "PKG_REL=!_N!" & set "_SHIFT=2" & exit /b 0 )
+if /i "!_A!"=="--arch" ( set "ARCH_IN=!_N!" & set "_SHIFT=2" & exit /b 0 )
+if /i "!_A!"=="--summary" ( set "SUMMARY=!_N!" & set "_SHIFT=2" & exit /b 0 )
+if /i "!_A!"=="--maintainer" ( set "MAINTAINER=!_N!" & set "_SHIFT=2" & exit /b 0 )
+if /i "!_A!"=="--license" ( set "LICENSE_STR=!_N!" & set "_SHIFT=2" & exit /b 0 )
+if /i "!_A!"=="--url" ( set "URL_STR=!_N!" & set "_SHIFT=2" & exit /b 0 )
+if /i "!_A!"=="--depends" ( set "DEPENDS_STR=!_N!" & set "_SHIFT=2" & exit /b 0 )
+if /i "!_A!"=="--provides" ( set "PROVIDES_STR=!_N!" & set "_SHIFT=2" & exit /b 0 )
+if /i "!_A!"=="--recommends" ( set "RECOMMENDS_STR=!_N!" & set "_SHIFT=2" & exit /b 0 )
+if /i "!_A!"=="--conflicts" ( set "CONFLICTS_STR=!_N!" & set "_SHIFT=2" & exit /b 0 )
+if /i "!_A!"=="--root-dir" ( set "ROOT_DIR=!_N!" & set "_SHIFT=2" & exit /b 0 )
+if /i "!_A!"=="--hooks-dir" ( set "HOOKS_DIR=!_N!" & set "_SHIFT=2" & exit /b 0 )
+if /i "!_A!"=="--debconf-dir" ( set "DEBCONF_DIR=!_N!" & set "_SHIFT=2" & exit /b 0 )
+if /i "!_A!"=="--force-cross" exit /b 0
+exit /b 0
+
+REM ## show_help
+REM Prints usage instructions for _pack_archive.cmd.
 :show_help
 echo Usage: %~nx0 --format ^<deb^|rpm^|apk^> --out ^<file^> --name ^<pkg^> --version ^<ver^> --root-dir ^<dir^>
 exit /b 0
 
-:: ## run_pack
-:: Dispatches to DEB, RPM, or APK binary assembly via C11 packers and gzip/tar.
+REM ## run_pack
+REM Dispatches to DEB, RPM, or APK binary assembly via C11 packers and gzip/tar.
 :run_pack
 if "!FMT!"=="" ( echo [ERROR] --format is required. 1>&2 & exit /b 1 )
 if "!OUT_PATH!"=="" ( echo [ERROR] --out is required. 1>&2 & exit /b 1 )
@@ -118,19 +140,29 @@ set "RPM_PACK=!PACKER_BIN!\ls-rpm-pack.exe"
 set "APK_PACK=!PACKER_BIN!\ls-apk-pack.exe"
 
 for %%O in ("!OUT_PATH!") do if not exist "%%~dpO" mkdir "%%~dpO"
-set "WORK_TMP=%TEMP%\ls_pack_!FMT!_%RANDOM%_%RANDOM%"
+set "WORK_TMP=!_LS_TMP!\ls_pack_!FMT!_!RANDOM!_!RANDOM!"
 if not exist "!WORK_TMP!" mkdir "!WORK_TMP!"
 
-set "CLEAN_VER=!RAW_VER:-=.!"
-if /i "!FMT!"=="deb" goto :pack_deb
-if /i "!FMT!"=="rpm" goto :pack_rpm
-if /i "!FMT!"=="apk" goto :pack_apk
+set "CLEAN_VER=1.0.0"
+if defined RAW_VER set "CLEAN_VER=!RAW_VER:-=.!"
+if /i "!FMT!"=="deb" (
+    call :pack_deb
+    exit /b !ERRORLEVEL!
+)
+if /i "!FMT!"=="rpm" (
+    call :pack_rpm
+    exit /b !ERRORLEVEL!
+)
+if /i "!FMT!"=="apk" (
+    call :pack_apk
+    exit /b !ERRORLEVEL!
+)
 rmdir /s /q "!WORK_TMP!" 2>nul
 echo [ERROR] Unsupported format: !FMT! 1>&2
 exit /b 1
 
-:: ## pack_deb
-:: Builds a Debian 2.0 ar binary archive on Windows.
+REM ## pack_deb
+REM Builds a Debian 2.0 ar binary archive on Windows.
 :pack_deb
 set "DEB_ARCH=amd64"
 if /i "!ARCH_IN!"=="all" set "DEB_ARCH=all"
@@ -148,6 +180,7 @@ if not exist "!WORK_TMP!\control" mkdir "!WORK_TMP!\control"
     if not "!DEPENDS_STR!"=="" echo Depends: !DEPENDS_STR!
     if not "!RECOMMENDS_STR!"=="" echo Recommends: !RECOMMENDS_STR!
     if not "!PROVIDES_STR!"=="" echo Provides: !PROVIDES_STR!
+    if not "!CONFLICTS_STR!"=="" echo Conflicts: !CONFLICTS_STR!
     echo Maintainer: !MAINTAINER!
     echo Homepage: !URL_STR!
     echo Description: !SUMMARY!
@@ -174,8 +207,8 @@ set "_RC=!ERRORLEVEL!"
 rmdir /s /q "!WORK_TMP!" 2>nul
 exit /b !_RC!
 
-:: ## pack_rpm
-:: Builds an RPM v4 binary archive on Windows.
+REM ## pack_rpm
+REM Builds an RPM v4 binary archive on Windows.
 :pack_rpm
 set "RPM_ARCH=x86_64"
 if /i "!ARCH_IN!"=="all" set "RPM_ARCH=noarch"
@@ -212,8 +245,8 @@ set "_RC=!ERRORLEVEL!"
 rmdir /s /q "!WORK_TMP!" 2>nul
 exit /b !_RC!
 
-:: ## pack_apk
-:: Builds a multi-stream Alpine APKv2 binary archive on Windows.
+REM ## pack_apk
+REM Builds a multi-stream Alpine APKv2 binary archive on Windows.
 :pack_apk
 set "APK_ARCH=x86_64"
 if /i "!ARCH_IN!"=="all" set "APK_ARCH=noarch"
@@ -224,7 +257,7 @@ if /i "!ARCH_IN!"=="aarch64" set "APK_ARCH=aarch64"
 if not exist "!WORK_TMP!\apk_ctrl" mkdir "!WORK_TMP!\apk_ctrl"
 "!APK_PACK!" --make-tar "!ROOT_DIR!" "!WORK_TMP!\data.tar"
 gzip -9 -n -c "!WORK_TMP!\data.tar" > "!WORK_TMP!\data.tar.gz"
-for /f "usebackq delims=" %%H in (`"!APK_PACK!" --sha256 "!WORK_TMP!\data.tar.gz"`) do set "DATA_HASH=%%H"
+for /f "usebackq delims=" %%H in (`""!APK_PACK!" --sha256 "!WORK_TMP!\data.tar.gz""`) do set "DATA_HASH=%%H"
 
 if not "!HOOKS_DIR!"=="" if exist "!HOOKS_DIR!" (
     if exist "!HOOKS_DIR!\preinst" copy /Y "!HOOKS_DIR!\preinst" "!WORK_TMP!\apk_ctrl\.pre-install" >nul

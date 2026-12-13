@@ -1,18 +1,18 @@
 @echo off
-:: # test_os_info_matrix.cmd
-::
-:: ## Overview
-:: Hermetic Windows Batch test suite verifying `engine\common\os_info.cmd` across architecture variants (AMD64, ARM64, x86), 2x idempotent sourcing, `INIT_SYS=windows-scm`, and absence of `NGINX_SERVERS_ROOT` side-effect leaks.
-::
-:: ## Usage
-:: call tests\test_os_info_matrix.cmd
+REM # test_os_info_matrix.cmd
+REM
+REM ## Overview
+REM Hermetic Windows Batch test suite verifying `engine\common\os_info.cmd` across architecture variants (AMD64, ARM64, x86), 2x idempotent sourcing, `INIT_SYS=windows-scm`, and absence of `NGINX_SERVERS_ROOT` side-effect leaks.
+REM
+REM ## Usage
+REM call tests\test_os_info_matrix.cmd
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
-        if "%LIBSCRIPT_DEBUG%"=="1" echo [STOP] processing "!THIS_FILE!" >&2
+        echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
     )
 )
@@ -27,8 +27,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -39,15 +39,15 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
 
 set "SAVED_ARCH=%PROCESSOR_ARCHITECTURE%"
@@ -63,6 +63,8 @@ if errorlevel 1 exit /b 1
 
 set "PROCESSOR_ARCHITECTURE=%SAVED_ARCH%"
 set "NGINX_SERVERS_ROOT="
+set "TARGET_OS="
+set "INIT_SYS="
 set "STACK="
 call "!LIBSCRIPT_ROOT_DIR!\engine\common\os_info.cmd"
 call "!LIBSCRIPT_ROOT_DIR!\engine\common\os_info.cmd"
@@ -84,10 +86,12 @@ echo [PASS] All Windows architecture mappings ^(AMD64, ARM64, x86^) resolved cle
 echo [PASS] Windows os_info.cmd is side-effect-free, idempotent ^(2x^), and exports INIT_SYS=windows-scm.
 exit /b 0
 
-:: ## check_arch
-:: Verifies PROCESSOR_ARCHITECTURE maps to expected ARCH and ARCH_ALT across os_info.cmd.
+REM ## check_arch
+REM Verifies PROCESSOR_ARCHITECTURE maps to expected ARCH and ARCH_ALT across os_info.cmd.
 :check_arch
 set "PROCESSOR_ARCHITECTURE=%~1"
+set "ARCH="
+set "ARCH_ALT="
 set "STACK="
 call "!LIBSCRIPT_ROOT_DIR!\engine\common\os_info.cmd"
 if not "!ARCH!"=="%~2" (
@@ -100,8 +104,8 @@ if not "!ARCH_ALT!"=="%~3" (
 )
 exit /b 0
 
-:: ## fail_test
-:: Prints a failure diagnostic to stderr and returns exit code 1.
+REM ## fail_test
+REM Prints a failure diagnostic to stderr and returns exit code 1.
 :fail_test
 echo [FAIL] %~1 >&2
 exit /b 1

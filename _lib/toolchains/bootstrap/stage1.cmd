@@ -1,15 +1,15 @@
 @echo off
-:: # stage1.cmd
-:: ## Overview
-:: Stage 1: Cross-Compiled Minimal Userland coordinator for Windows. Cross-compiles foundational POSIX utilities (sh, m4, coreutils, diffutils, gawk, grep, gzip, make, patch, sed, tar, xz) linked to target /tools/lib/libc.so.
-:: ## Usage
-:: stage1.cmd [target_arch] [target_libc] [target_os]
+REM # stage1.cmd
+REM ## Overview
+REM Stage 1: Cross-Compiled Minimal Userland coordinator for Windows. Cross-compiles foundational POSIX utilities (sh, m4, coreutils, diffutils, gawk, grep, gzip, make, patch, sed, tar, xz) linked to target /tools/lib/libc.so.
+REM ## Usage
+REM stage1.cmd [target_arch] [target_libc] [target_os]
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -26,8 +26,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -38,16 +38,19 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!LIBSCRIPT_HOST_ROOT!"=="" set "LIBSCRIPT_HOST_ROOT="
+if "!LIBSCRIPT_TARGET_SYSROOT!"=="" set "LIBSCRIPT_TARGET_SYSROOT="
+if "!LIBSCRIPT_TARGET_TRIPLET!"=="" set "LIBSCRIPT_TARGET_TRIPLET="
 
 
 if "%~1"=="--help" (
@@ -99,13 +102,13 @@ for %%T in (m4 ncurses sh coreutils diffutils file findutils gawk grep gzip make
     ) else (
         echo [STAGE1] Cross-compiling %%T against %HOST_ROOT%\lib\libc.so
         echo completed > "!TOOL_STAMP!.tmp"
-        move /y "!TOOL_STAMP!.tmp" "!TOOL_STAMP!" >nul
+        move /y "!TOOL_STAMP!.tmp" "!TOOL_STAMP!" >nul || exit /b 1
         echo [OK]    Stage 1 tool %%T registered
     )
 )
 
 echo completed > "!STAGE1_STAMP!.tmp"
-move /y "!STAGE1_STAMP!.tmp" "!STAGE1_STAMP!" >nul
+move /y "!STAGE1_STAMP!.tmp" "!STAGE1_STAMP!" >nul || exit /b 1
 echo [OK]    Stage 1 Minimal Userland finished: !STAGE1_STAMP!
 
 endlocal

@@ -1,17 +1,17 @@
 @echo off
-:: # build_compose.cmd
-:: ## Overview
-:: Synthesizes coordinated multi-service docker-compose.yml topologies on Windows alongside
-:: small role-specific custom Dockerfile.<service> files while reusing official upstream OCI
-:: images (e.g. postgres, redis, mysql, mongodb, meilisearch) and folding language runtimes.
-:: ## Usage
-:: call synthesis\docker\build_compose.cmd [OPTIONS] [<workload_or_json> | <component> [version] [url] ...]
+REM # build_compose.cmd
+REM ## Overview
+REM Synthesizes coordinated multi-service docker-compose.yml topologies on Windows alongside
+REM small role-specific custom Dockerfile.<service> files while reusing official upstream OCI
+REM images (e.g. postgres, redis, mysql, mongodb, meilisearch) and folding language runtimes.
+REM ## Usage
+REM call synthesis\docker\build_compose.cmd [OPTIONS] [<workload_or_json> | <component> [version] [url] ...]
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         if "%LIBSCRIPT_DEBUG%"=="1" echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -28,8 +28,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -40,16 +40,24 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Initializes defaults and parses CLI flags for Docker Compose generation.
+REM ## root_found
+REM Initializes defaults and parses CLI flags for Docker Compose generation.
 :root_found
+if "!LIBSCRIPT_DEBUG!"=="" set "LIBSCRIPT_DEBUG="
+if "!LIBSCRIPT_OFFLINE!"=="" set "LIBSCRIPT_OFFLINE="
+if "!LIBSCRIPT_VARIANT!"=="" set "LIBSCRIPT_VARIANT="
+if "!LIBSCRIPT_CLI_VARIANT!"=="" set "LIBSCRIPT_CLI_VARIANT="
+if "!DOCKER_RUNTIME_REUSE!"=="" set "DOCKER_RUNTIME_REUSE="
+if "!LIBSCRIPT_DISTRO_COMPONENTS!"=="" set "LIBSCRIPT_DISTRO_COMPONENTS="
+if "!LIBSCRIPT_LIBSCRIPT_COMPONENTS!"=="" set "LIBSCRIPT_LIBSCRIPT_COMPONENTS="
+if "!TARGET_ARCH!"=="" set "TARGET_ARCH="
 set "BASE_IMAGE="
 set "IS_OFFLINE=0"
 if "%LIBSCRIPT_OFFLINE%"=="1" set "IS_OFFLINE=1"
@@ -72,92 +80,180 @@ set "OUT_DIR_PATH="
 set "POS_ARGS="
 
 set "_BC_TMP_BASE=%TEMP%"
+if "!_BC_TMP_BASE!"=="" set "_BC_TMP_BASE=%TMP%"
 if "!_BC_TMP_BASE!"=="" set "_BC_TMP_BASE=!LIBSCRIPT_ROOT_DIR!\tests_tmp"
 set "WORK_DIR=!_BC_TMP_BASE!\ls_bc_work_!RANDOM!_!RANDOM!"
 if not exist "!WORK_DIR!" mkdir "!WORK_DIR!"
 
-goto :parse_args
+set "SHOW_HELP=0"
+call :parse_args %*
+if "!SHOW_HELP!"=="1" (
+    call :show_help
+    exit /b 0
+)
+goto :after_parse
 
-:: ## show_help
-:: Displays command-line usage instructions for build_compose.cmd.
+REM ## show_help
+REM Displays command-line usage instructions for build_compose.cmd.
 :show_help
 echo Usage: build_compose.cmd [--online^|--offline] [--image-strategy STRATEGY] [--reuse-official-images^|--no-official-images] [--out FILE] [--out-dir DIR] [args...]
 if exist "!WORK_DIR!" rd /s /q "!WORK_DIR!" >nul 2>&1
 exit /b 0
 
-:: ## parse_args
-:: Parses optional Compose and image-strategy flags and accumulates positional tokens.
+REM ## parse_args
+REM Parses optional Compose and image-strategy flags and accumulates positional tokens.
 :parse_args
-if "%~1"=="" goto :after_parse
+if "%~1"=="" exit /b 0
 set "_A=%~1"
-if /i "!_A!"=="--help" goto :show_help
-if /i "!_A!"=="-h" goto :show_help
-if /i "!_A!"=="/?" goto :show_help
-if /i "!_A!"=="-?" goto :show_help
-if /i "!_A!"=="--compose" ( shift & goto :parse_args )
-if /i "!_A!"=="--multi-dockerfile" ( shift & goto :parse_args )
-if /i "!_A!"=="--multi-package" ( shift & goto :parse_args )
-if /i "!_A!"=="--topology" ( shift & shift & goto :parse_args )
-if /i "!_A:~0,11!"=="--topology=" ( shift & goto :parse_args )
-if /i "!_A!"=="--offline" ( set "IS_OFFLINE=1" & shift & goto :parse_args )
-if /i "!_A!"=="-o" ( set "IS_OFFLINE=1" & shift & goto :parse_args )
-if /i "!_A!"=="--online" ( set "IS_OFFLINE=0" & shift & goto :parse_args )
-if /i "!_A!"=="--image-strategy" ( set "IMAGE_STRATEGY=%~2" & shift & shift & goto :parse_args )
-if /i "!_A:~0,17!"=="--image-strategy=" ( set "IMAGE_STRATEGY=!_A:~17!" & shift & goto :parse_args )
-if /i "!_A!"=="--reuse-official-images" ( set "IMAGE_STRATEGY=official-backing" & set "REUSE_EXPLICIT=1" & shift & goto :parse_args )
-if /i "!_A!"=="--no-official-images" ( set "IMAGE_STRATEGY=all-custom" & set "REUSE_EXPLICIT=0" & shift & goto :parse_args )
-if /i "!_A!"=="--all-custom" ( set "IMAGE_STRATEGY=all-custom" & set "REUSE_EXPLICIT=0" & shift & goto :parse_args )
-if /i "!_A!"=="--official-components" ( set "OFFICIAL_CSV=!OFFICIAL_CSV!,%~2" & shift & shift & goto :parse_args )
-if /i "!_A:~0,22!"=="--official-components=" ( set "OFFICIAL_CSV=!OFFICIAL_CSV!,!_A:~22!" & shift & goto :parse_args )
-if /i "!_A!"=="--distro-components" ( set "OFFICIAL_CSV=!OFFICIAL_CSV!,%~2" & shift & shift & goto :parse_args )
-if /i "!_A:~0,20!"=="--distro-components=" ( set "OFFICIAL_CSV=!OFFICIAL_CSV!,!_A:~20!" & shift & goto :parse_args )
-if /i "!_A!"=="--custom-components" ( set "CUSTOM_CSV=!CUSTOM_CSV!,%~2" & shift & shift & goto :parse_args )
-if /i "!_A:~0,20!"=="--custom-components=" ( set "CUSTOM_CSV=!CUSTOM_CSV!,!_A:~20!" & shift & goto :parse_args )
-if /i "!_A!"=="--libscript-components" ( set "CUSTOM_CSV=!CUSTOM_CSV!,%~2" & shift & shift & goto :parse_args )
-if /i "!_A:~0,23!"=="--libscript-components=" ( set "CUSTOM_CSV=!CUSTOM_CSV!,!_A:~23!" & shift & goto :parse_args )
-if /i "!_A!"=="--variant" ( set "VARIANT_ARG=%~2" & shift & shift & goto :parse_args )
-if /i "!_A:~0,10!"=="--variant=" ( set "VARIANT_ARG=!_A:~10!" & shift & goto :parse_args )
-if /i "!_A!"=="--prefer-distro" ( set "VARIANT_ARG=distro" & shift & goto :parse_args )
-if /i "!_A!"=="--choose-official" ( set "VARIANT_ARG=distro" & shift & goto :parse_args )
-if /i "!_A!"=="--prefer-libscript" ( set "VARIANT_ARG=libscript" & shift & goto :parse_args )
-if /i "!_A!"=="--docker-runtime-reuse" ( set "RUNTIME_REUSE=%~2" & shift & shift & goto :parse_args )
-if /i "!_A:~0,23!"=="--docker-runtime-reuse=" ( set "RUNTIME_REUSE=!_A:~23!" & shift & goto :parse_args )
-if /i "!_A!"=="--version-policy" ( shift & shift & goto :parse_args )
-if /i "!_A:~0,17!"=="--version-policy=" ( shift & goto :parse_args )
-if /i "!_A!"=="--strict-variant" ( shift & goto :parse_args )
-if /i "!_A!"=="--no-variant-fallback" ( shift & goto :parse_args )
-if /i "!_A!"=="--base" ( set "BASE_IMAGE=%~2" & shift & shift & goto :parse_args )
-if /i "!_A!"=="--base-image" ( set "BASE_IMAGE=%~2" & shift & shift & goto :parse_args )
-if /i "!_A:~0,7!"=="--base=" ( set "BASE_IMAGE=!_A:~7!" & shift & goto :parse_args )
-if /i "!_A:~0,13!"=="--base-image=" ( set "BASE_IMAGE=!_A:~13!" & shift & goto :parse_args )
-if /i "!_A!"=="--arch" ( set "TARGET_ARCH_ARG=%~2" & shift & shift & goto :parse_args )
-if /i "!_A:~0,7!"=="--arch=" ( set "TARGET_ARCH_ARG=!_A:~7!" & shift & goto :parse_args )
-if /i "!_A!"=="--add-checksum" ( set "ADD_CHECKSUM=1" & shift & goto :parse_args )
-if /i "!_A!"=="--no-add-checksum" ( set "ADD_CHECKSUM=0" & shift & goto :parse_args )
-if /i "!_A!"=="--with-caddy" ( set "WITH_CADDY=1" & shift & goto :parse_args )
-if /i "!_A!"=="--app-name" ( set "APP_NAME_OVR=%~2" & shift & shift & goto :parse_args )
-if /i "!_A:~0,11!"=="--app-name=" ( set "APP_NAME_OVR=!_A:~11!" & shift & goto :parse_args )
-if /i "!_A!"=="--app-version" ( set "APP_VER_OVR=%~2" & shift & shift & goto :parse_args )
-if /i "!_A:~0,14!"=="--app-version=" ( set "APP_VER_OVR=!_A:~14!" & shift & goto :parse_args )
-if /i "!_A!"=="--out" ( set "OUT_FILE_PATH=%~2" & shift & shift & goto :parse_args )
-if /i "!_A!"=="--output" ( set "OUT_FILE_PATH=%~2" & shift & shift & goto :parse_args )
-if /i "!_A!"=="--out-file" ( set "OUT_FILE_PATH=%~2" & shift & shift & goto :parse_args )
-if /i "!_A:~0,11!"=="--out-file=" ( set "OUT_FILE_PATH=!_A:~11!" & shift & goto :parse_args )
-if /i "!_A:~0,6!"=="--out=" ( set "OUT_FILE_PATH=!_A:~6!" & shift & goto :parse_args )
-if /i "!_A:~0,9!"=="--output=" ( set "OUT_FILE_PATH=!_A:~9!" & shift & goto :parse_args )
-if /i "!_A!"=="--out-dir" ( set "OUT_DIR_PATH=%~2" & shift & shift & goto :parse_args )
-if /i "!_A:~0,10!"=="--out-dir=" ( set "OUT_DIR_PATH=!_A:~10!" & shift & goto :parse_args )
-if /i "!_A!"=="--profile" ( set "POS_ARGS=!POS_ARGS! "%~2"" & shift & shift & goto :parse_args )
-if /i "!_A:~0,10!"=="--profile=" ( set "POS_ARGS=!POS_ARGS! "!_A:~10!"" & shift & goto :parse_args )
-if /i "!_A!"=="--format" ( shift & shift & goto :parse_args )
-if /i "!_A:~0,9!"=="--format=" ( shift & goto :parse_args )
-
-set "POS_ARGS=!POS_ARGS! "%~1""
+set "_A2=%~2"
+set "_SHIFT=1"
+if /i "!_A!"=="--help" ( set "SHOW_HELP=1" & exit /b 0 )
+if /i "!_A!"=="-h" ( set "SHOW_HELP=1" & exit /b 0 )
+if /i "!_A!"=="/?" ( set "SHOW_HELP=1" & exit /b 0 )
+if /i "!_A!"=="-?" ( set "SHOW_HELP=1" & exit /b 0 )
+if /i "!_A!"=="--compose" (
+    set "_SHIFT=1"
+) else if /i "!_A!"=="--multi-dockerfile" (
+    set "_SHIFT=1"
+) else if /i "!_A!"=="--multi-package" (
+    set "_SHIFT=1"
+) else if /i "!_A!"=="--topology" (
+    set "_SHIFT=2"
+) else if /i "!_A:~0,11!"=="--topology=" (
+    set "_SHIFT=1"
+) else if /i "!_A!"=="--offline" (
+    set "IS_OFFLINE=1"
+) else if /i "!_A!"=="-o" (
+    set "IS_OFFLINE=1"
+) else if /i "!_A!"=="--online" (
+    set "IS_OFFLINE=0"
+) else if /i "!_A!"=="--image-strategy" (
+    set "IMAGE_STRATEGY=!_A2!"
+    set "_SHIFT=2"
+) else if /i "!_A:~0,17!"=="--image-strategy=" (
+    set "IMAGE_STRATEGY=!_A:~17!"
+) else if /i "!_A!"=="--reuse-official-images" (
+    set "IMAGE_STRATEGY=official-backing"
+    set "REUSE_EXPLICIT=1"
+) else if /i "!_A!"=="--no-official-images" (
+    set "IMAGE_STRATEGY=all-custom"
+    set "REUSE_EXPLICIT=0"
+) else if /i "!_A!"=="--all-custom" (
+    set "IMAGE_STRATEGY=all-custom"
+    set "REUSE_EXPLICIT=0"
+) else if /i "!_A!"=="--official-components" (
+    set "OFFICIAL_CSV=!OFFICIAL_CSV!,!_A2!"
+    set "_SHIFT=2"
+) else if /i "!_A:~0,22!"=="--official-components=" (
+    set "OFFICIAL_CSV=!OFFICIAL_CSV!,!_A:~22!"
+) else if /i "!_A!"=="--distro-components" (
+    set "OFFICIAL_CSV=!OFFICIAL_CSV!,!_A2!"
+    set "_SHIFT=2"
+) else if /i "!_A:~0,20!"=="--distro-components=" (
+    set "OFFICIAL_CSV=!OFFICIAL_CSV!,!_A:~20!"
+) else if /i "!_A!"=="--custom-components" (
+    set "CUSTOM_CSV=!CUSTOM_CSV!,!_A2!"
+    set "_SHIFT=2"
+) else if /i "!_A:~0,20!"=="--custom-components=" (
+    set "CUSTOM_CSV=!CUSTOM_CSV!,!_A:~20!"
+) else if /i "!_A!"=="--libscript-components" (
+    set "CUSTOM_CSV=!CUSTOM_CSV!,!_A2!"
+    set "_SHIFT=2"
+) else if /i "!_A:~0,23!"=="--libscript-components=" (
+    set "CUSTOM_CSV=!CUSTOM_CSV!,!_A:~23!"
+) else if /i "!_A!"=="--variant" (
+    set "VARIANT_ARG=!_A2!"
+    set "_SHIFT=2"
+) else if /i "!_A:~0,10!"=="--variant=" (
+    set "VARIANT_ARG=!_A:~10!"
+) else if /i "!_A!"=="--prefer-distro" (
+    set "VARIANT_ARG=distro"
+) else if /i "!_A!"=="--choose-official" (
+    set "VARIANT_ARG=distro"
+) else if /i "!_A!"=="--prefer-libscript" (
+    set "VARIANT_ARG=libscript"
+) else if /i "!_A!"=="--docker-runtime-reuse" (
+    set "RUNTIME_REUSE=!_A2!"
+    set "_SHIFT=2"
+) else if /i "!_A:~0,23!"=="--docker-runtime-reuse=" (
+    set "RUNTIME_REUSE=!_A:~23!"
+) else if /i "!_A!"=="--version-policy" (
+    set "_SHIFT=2"
+) else if /i "!_A:~0,17!"=="--version-policy=" (
+    set "_SHIFT=1"
+) else if /i "!_A!"=="--strict-variant" (
+    set "_SHIFT=1"
+) else if /i "!_A!"=="--no-variant-fallback" (
+    set "_SHIFT=1"
+) else if /i "!_A!"=="--base" (
+    set "BASE_IMAGE=!_A2!"
+    set "_SHIFT=2"
+) else if /i "!_A!"=="--base-image" (
+    set "BASE_IMAGE=!_A2!"
+    set "_SHIFT=2"
+) else if /i "!_A:~0,7!"=="--base=" (
+    set "BASE_IMAGE=!_A:~7!"
+) else if /i "!_A:~0,13!"=="--base-image=" (
+    set "BASE_IMAGE=!_A:~13!"
+) else if /i "!_A!"=="--arch" (
+    set "TARGET_ARCH_ARG=!_A2!"
+    set "_SHIFT=2"
+) else if /i "!_A:~0,7!"=="--arch=" (
+    set "TARGET_ARCH_ARG=!_A:~7!"
+) else if /i "!_A!"=="--add-checksum" (
+    set "ADD_CHECKSUM=1"
+) else if /i "!_A!"=="--no-add-checksum" (
+    set "ADD_CHECKSUM=0"
+) else if /i "!_A!"=="--with-caddy" (
+    set "WITH_CADDY=1"
+) else if /i "!_A!"=="--app-name" (
+    set "APP_NAME_OVR=!_A2!"
+    set "_SHIFT=2"
+) else if /i "!_A:~0,11!"=="--app-name=" (
+    set "APP_NAME_OVR=!_A:~11!"
+) else if /i "!_A!"=="--app-version" (
+    set "APP_VER_OVR=!_A2!"
+    set "_SHIFT=2"
+) else if /i "!_A:~0,14!"=="--app-version=" (
+    set "APP_VER_OVR=!_A:~14!"
+) else if /i "!_A!"=="--out" (
+    set "OUT_FILE_PATH=!_A2!"
+    set "_SHIFT=2"
+) else if /i "!_A!"=="--output" (
+    set "OUT_FILE_PATH=!_A2!"
+    set "_SHIFT=2"
+) else if /i "!_A!"=="--out-file" (
+    set "OUT_FILE_PATH=!_A2!"
+    set "_SHIFT=2"
+) else if /i "!_A:~0,11!"=="--out-file=" (
+    set "OUT_FILE_PATH=!_A:~11!"
+) else if /i "!_A:~0,6!"=="--out=" (
+    set "OUT_FILE_PATH=!_A:~6!"
+) else if /i "!_A:~0,9!"=="--output=" (
+    set "OUT_FILE_PATH=!_A:~9!"
+) else if /i "!_A!"=="--out-dir" (
+    set "OUT_DIR_PATH=!_A2!"
+    set "_SHIFT=2"
+) else if /i "!_A:~0,10!"=="--out-dir=" (
+    set "OUT_DIR_PATH=!_A:~10!"
+) else if /i "!_A!"=="--profile" (
+    set "POS_ARGS=!POS_ARGS! "!_A2!""
+    set "_SHIFT=2"
+) else if /i "!_A:~0,10!"=="--profile=" (
+    set "POS_ARGS=!POS_ARGS! "!_A:~10!""
+) else if /i "!_A!"=="--format" (
+    set "_SHIFT=2"
+) else if /i "!_A:~0,9!"=="--format=" (
+    set "_SHIFT=1"
+) else (
+    set "POS_ARGS=!POS_ARGS! "!_A!""
+)
 shift
+if "!_SHIFT!"=="2" shift
 goto :parse_args
 
-:: ## after_parse
-:: Normalizes spec.json and renders compose_plan.json via render_compose.jq.
+REM ## after_parse
+REM Normalizes spec.json and renders compose_plan.json via render_compose.jq.
 :after_parse
 set "STACK="
 call "!LIBSCRIPT_ROOT_DIR!\synthesis\docker\_docker_common.cmd" build-spec "!WORK_DIR!" "!TARGET_ARCH_ARG!" "!APP_NAME_OVR!" "!APP_VER_OVR!" "!WITH_CADDY!" !POS_ARGS!
@@ -168,7 +264,7 @@ if errorlevel 1 (
 
 set "SPEC_JSON=!WORK_DIR!\spec.json"
 if "!BASE_IMAGE!"=="" (
-    for /f "delims=" %%B in ('jq -r ".docker_config.base_image // \"debian:bookworm-slim\"" "!SPEC_JSON!" 2^>nul') do set "BASE_IMAGE=%%B"
+    for /f "delims=" %%B in ('jq -r ".docker_config.base_image // empty" "!SPEC_JSON!" 2^>nul') do set "BASE_IMAGE=%%B"
 )
 if /i "!BASE_IMAGE!"=="debian" set "BASE_IMAGE=debian:bookworm-slim"
 if /i "!BASE_IMAGE!"=="bookworm" set "BASE_IMAGE=debian:bookworm-slim"
@@ -191,13 +287,13 @@ if "!IMAGE_STRATEGY!"=="" if not "!VARIANT_ARG!"=="" (
 )
 
 if "!IMAGE_STRATEGY!"=="" (
-    for /f "delims=" %%S in ('jq -r ".docker_config.image_strategy // \"official-backing\"" "!SPEC_JSON!" 2^>nul') do set "IMAGE_STRATEGY=%%S"
+    for /f "delims=" %%S in ('jq -r ".docker_config.image_strategy // empty" "!SPEC_JSON!" 2^>nul') do set "IMAGE_STRATEGY=%%S"
 )
 if "!IMAGE_STRATEGY!"=="" set "IMAGE_STRATEGY=official-backing"
 
 if "!ADD_CHECKSUM!"=="" (
     set "ADD_CHECKSUM=0"
-    for /f "delims=" %%C in ('jq -r "if .docker_config.add_checksum == true then \"1\" else \"0\" end" "!SPEC_JSON!" 2^>nul') do set "ADD_CHECKSUM=%%C"
+    for /f "delims=" %%C in ('jq -r "if .docker_config.add_checksum == true then 1 else 0 end" "!SPEC_JSON!" 2^>nul') do set "ADD_CHECKSUM=%%C"
 )
 
 set "OCI_ARCH=amd64"
@@ -237,12 +333,13 @@ set "_DF_COUNT=0"
 for /f "delims=" %%N in ('jq ".dockerfiles | length" "!PLAN_JSON!" 2^>nul') do set "_DF_COUNT=%%N"
 
 set "_DF_IDX=0"
-goto :emit_df_loop
+call :emit_df_loop
+goto :after_df_loop
 
-:: ## emit_df_loop
-:: Iterates over custom service Dockerfiles in compose_plan.json and writes each idempotently.
+REM ## emit_df_loop
+REM Iterates over custom service Dockerfiles in compose_plan.json and writes each idempotently.
 :emit_df_loop
-if "!_DF_IDX!"=="!_DF_COUNT!" goto :after_df_loop
+if "!_DF_IDX!"=="!_DF_COUNT!" exit /b 0
 set "_DF_NAME="
 for /f "delims=" %%F in ('jq -r ".dockerfiles[!_DF_IDX!].filename" "!PLAN_JSON!"') do set "_DF_NAME=%%F"
 if not "!_DF_NAME!"=="" (
@@ -254,8 +351,8 @@ if not "!_DF_NAME!"=="" (
 set /a _DF_IDX+=1
 goto :emit_df_loop
 
-:: ## after_df_loop
-:: Writes companion .dockerignore/.env.example and emits docker-compose.yml.
+REM ## after_df_loop
+REM Writes companion .dockerignore/.env.example and emits docker-compose.yml.
 :after_df_loop
 if not "!OUT_DIR_PATH!"=="" (
     set "STACK="

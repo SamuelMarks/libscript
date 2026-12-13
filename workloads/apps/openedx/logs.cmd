@@ -1,14 +1,14 @@
 @echo off
-:: # logs.cmd
-:: ## Overview
-:: Command-line interface to tail log files for the Open edX stack on Windows. Supports tailing install logs, web server logs, or worker logs.
-:: ## Usage
-:: call logs.cmd [target] [-n NUM]
+REM # logs.cmd
+REM ## Overview
+REM Command-line interface to tail log files for the Open edX stack on Windows. Supports tailing install logs, web server logs, or worker logs.
+REM ## Usage
+REM call logs.cmd [target] [-n NUM]
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -25,8 +25,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -37,82 +37,77 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!LIBSCRIPT_HOME!"=="" set "LIBSCRIPT_HOME="
 
 set "TARGET=install"
 set "LINES=50"
 set "FOLLOW=0"
-goto :parse_args
+set "_WANT_HELP=0"
+call :parse_args %*
+if "!_WANT_HELP!"=="1" (
+    call :show_help
+    exit /b 0
+)
+goto :run_logs
 
-:: ## parse_args
-:: Parses command-line arguments and populates configuration variables.
+REM ## parse_args
+REM Parses command-line arguments and populates configuration variables.
 :parse_args
-if "%~1"=="" goto run_logs
+if "%~1"=="" exit /b 0
+set "_SHIFT=1"
 if /i "%~1"=="-n" (
     set "LINES=%~2"
-    shift
-    shift
-    goto parse_args
-)
-if /i "%~1"=="--lines" (
+    set "_SHIFT=2"
+) else if /i "%~1"=="--lines" (
     set "LINES=%~2"
-    shift
-    shift
-    goto parse_args
-)
-if /i "%~1"=="--tail" (
+    set "_SHIFT=2"
+) else if /i "%~1"=="--tail" (
     set "LINES=%~2"
-    shift
-    shift
-    goto parse_args
-)
-if /i "%~1"=="-f" (
+    set "_SHIFT=2"
+) else if /i "%~1"=="-f" (
     set "FOLLOW=1"
-    shift
-    goto parse_args
-)
-if /i "%~1"=="--follow" (
+) else if /i "%~1"=="--follow" (
     set "FOLLOW=1"
-    shift
-    goto parse_args
+) else if /i "%~1"=="help" (
+    set "_WANT_HELP=1"
+    exit /b 0
+) else if /i "%~1"=="--help" (
+    set "_WANT_HELP=1"
+    exit /b 0
+) else if /i "%~1"=="-h" (
+    set "_WANT_HELP=1"
+    exit /b 0
+) else if /i "%~1"=="logs" (
+    set "_SHIFT=1"
+) else if /i "%~1"=="openedx" (
+    set "_SHIFT=1"
+) else if /i "%~1"=="latest" (
+    set "_SHIFT=1"
+) else (
+    set "TARGET=%~1"
 )
-if /i "%~1"=="help" goto show_help
-if /i "%~1"=="--help" goto show_help
-if /i "%~1"=="-h" goto show_help
-if /i "%~1"=="logs" (
-    shift
-    goto parse_args
-)
-if /i "%~1"=="openedx" (
-    shift
-    goto parse_args
-)
-if /i "%~1"=="latest" (
-    shift
-    goto parse_args
-)
-
-set "TARGET=%~1"
 shift
-goto parse_args
+if "!_SHIFT!"=="2" shift
+goto :parse_args
 
-:: ## show_help
-:: Displays command-line usage instructions and available options.
+REM ## show_help
+REM Displays command-line usage instructions and available options.
 :show_help
 echo Usage: logs.cmd [install^|lms^|cms^|worker] [-n NUM^|--tail NUM] [-f^|--follow]
 exit /b 0
 
-:: ## run_logs
-:: Streams or displays log output for the selected Open edX service.
+REM ## run_logs
+REM Streams or displays log output for the selected Open edX service.
 :run_logs
 if "%OPENEDX_INSTALL_DIR%"=="" (
     if defined LIBSCRIPT_HOME (

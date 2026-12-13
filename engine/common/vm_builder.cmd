@@ -1,15 +1,15 @@
 @echo off
-:: # vm_builder.cmd
-:: ## Overview
-:: Cross-platform kernel virtualization bridge on Windows. Delegates Linux kernel-dependent operations (loopback partitioning, mkfs, VFS mount) to a lightweight Alpine Linux worker running in Docker or WSL2.
-:: ## Usage
-:: Run `vm_builder.cmd [--worker=docker|wsl2] <command...>` to execute inside worker.
+REM # vm_builder.cmd
+REM ## Overview
+REM Cross-platform kernel virtualization bridge on Windows. Delegates Linux kernel-dependent operations (loopback partitioning, mkfs, VFS mount) to a lightweight Alpine Linux worker running in Docker or WSL2.
+REM ## Usage
+REM Run `vm_builder.cmd [--worker=docker|wsl2] <command...>` to execute inside worker.
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -26,8 +26,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -38,17 +38,18 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
-
+if "!LIBSCRIPT_TARGET_SYSROOT!"=="" set "LIBSCRIPT_TARGET_SYSROOT="
+if "!LIBSCRIPT_OFFLINE!"=="" set "LIBSCRIPT_OFFLINE="
 
 if "%~1"=="--help" (
     echo Usage: %~nx0 [--worker=docker^|wsl2] ^<command...^>
@@ -63,23 +64,38 @@ if "%~1"=="-h" (
 
 set "WORKER_TYPE=auto"
 set "CMD_ARGS="
+set "_VMB_COLLECT=0"
 goto :parse_loop
 
-:: ## parse_loop
-:: Parses command-line arguments and populates configuration variables.
+REM ## parse_loop
+REM Parses command-line arguments and populates configuration variables.
 :parse_loop
-if "%~1"=="" goto after_parse
-set "arg=%~1"
-if "!arg:~0,9!"=="--worker=" (
-    set "WORKER_TYPE=!arg:~9!"
-    shift
-    goto parse_loop
+set "_VMB_NEXT=:after_parse"
+set "_VMB_DO_SHIFT=0"
+if not "%~1"=="" (
+    set "arg=%~1"
+    set "_VMB_DO_SHIFT=1"
+    set "_VMB_NEXT=:parse_loop"
+    if "!_VMB_COLLECT!"=="0" (
+        if "!arg:~0,9!"=="--worker=" (
+            set "WORKER_TYPE=!arg:~9!"
+        ) else (
+            set "_VMB_COLLECT=1"
+            set "CMD_ARGS=!arg!"
+        )
+    ) else (
+        if defined CMD_ARGS (
+            set "CMD_ARGS=!CMD_ARGS! !arg!"
+        ) else (
+            set "CMD_ARGS=!arg!"
+        )
+    )
 )
-set "CMD_ARGS=%*"
-goto after_parse
+if "!_VMB_DO_SHIFT!"=="1" shift
+goto !_VMB_NEXT!
 
-:: ## after_parse
-:: Validates parsed command-line options and dispatches execution.
+REM ## after_parse
+REM Validates parsed command-line options and dispatches execution.
 :after_parse
 if "%CMD_ARGS%"=="" (
     echo [ERROR] No command specified for vm_builder.

@@ -1,14 +1,14 @@
 @echo off
-:: # user.cmd
-:: ## Overview
-:: User management utility for Open edX on native Windows. Provides interactive and scriptable administration for Django users (create, set_password, list).
-:: ## Usage
-:: call user.cmd create <username> <email> [--password <password>] [--staff] [--superuser] call user.cmd set_password <username> <password> call user.cmd list ## Exit Codes 0 - Success 1 - Error or invalid arguments
+REM # user.cmd
+REM ## Overview
+REM User management utility for Open edX on native Windows. Provides interactive and scriptable administration for Django users (create, set_password, list).
+REM ## Usage
+REM call user.cmd create <username> <email> [--password <password>] [--staff] [--superuser] call user.cmd set_password <username> <password> call user.cmd list ## Exit Codes 0 - Success 1 - Error or invalid arguments
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -25,8 +25,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -37,16 +37,17 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!LIBSCRIPT_HOME!"=="" set "LIBSCRIPT_HOME="
 
 
 if "!OPENEDX_INSTALL_DIR!"=="" (
@@ -58,73 +59,80 @@ if "!OPENEDX_INSTALL_DIR!"=="" (
         set "OPENEDX_INSTALL_DIR=%USERPROFILE%\.libscript\openedx"
     )
 )
-if "!OPENEDX_INSTALL_DIR:~-1!"==" " set "OPENEDX_INSTALL_DIR=!OPENEDX_INSTALL_DIR:~0,-1!"
-if "!OPENEDX_INSTALL_DIR:~-1!"=="\" set "OPENEDX_INSTALL_DIR=!OPENEDX_INSTALL_DIR:~0,-1!"
+if defined OPENEDX_INSTALL_DIR (
+    if "!OPENEDX_INSTALL_DIR:~-1!"==" " set "OPENEDX_INSTALL_DIR=!OPENEDX_INSTALL_DIR:~0,-1!"
+    if defined OPENEDX_INSTALL_DIR if "!OPENEDX_INSTALL_DIR:~-1!"=="\" set "OPENEDX_INSTALL_DIR=!OPENEDX_INSTALL_DIR:~0,-1!"
+)
 
 set "USER_HELPER=!SCRIPT_DIR!\user_helper.cmd"
 
 set "CMD=%~1"
-if "%CMD%"=="" goto show_help
-if "%CMD%"=="help" goto show_help
-if "%CMD%"=="--help" goto show_help
-if "%CMD%"=="-h" goto show_help
+if "!CMD!"=="" (call :show_help & exit /b !errorlevel!)
+if /I "!CMD!"=="help" (call :show_help & exit /b !errorlevel!)
+if /I "!CMD!"=="--help" (call :show_help & exit /b !errorlevel!)
+if /I "!CMD!"=="-h" (call :show_help & exit /b !errorlevel!)
 
-if "%CMD%"=="create" goto do_create
-if "%CMD%"=="set_password" goto do_set_password
-if "%CMD%"=="set-password" goto do_set_password
-if "%CMD%"=="list" goto do_list
+if /I "!CMD!"=="create" (call :do_create %* & exit /b !errorlevel!)
+if /I "!CMD!"=="set_password" (call :do_set_password %* & exit /b !errorlevel!)
+if /I "!CMD!"=="set-password" (call :do_set_password %* & exit /b !errorlevel!)
+if /I "!CMD!"=="list" (call :do_list & exit /b !errorlevel!)
 
-echo [ERROR] Unknown command: %CMD% >&2
-goto show_help
+echo [ERROR] Unknown command: !CMD! >&2
+call :show_help
+exit /b !errorlevel!
 
-:: ## do_create
-:: Creates a new Open edX user account or updates an existing one.
+REM ## do_create
+REM Creates a new Open edX user account or updates an existing one.
 :do_create
-shift
-set "USERNAME=%~1"
-set "EMAIL=%~2"
-if "%USERNAME%"=="" (
+set "USERNAME=%~2"
+set "EMAIL=%~3"
+if "!USERNAME!"=="" (
     echo [ERROR] Username is required. >&2
     exit /b 1
 )
-if "%EMAIL%"=="" (
+if "!EMAIL!"=="" (
     echo [ERROR] Email is required. >&2
     exit /b 1
 )
-shift
-shift
 
 set "PASSWORD="
 set "IS_STAFF=False"
 set "IS_SUPERUSER=False"
+call :parse_create_args_entry %*
+if errorlevel 1 exit /b 1
+goto :finish_create_args
+
+REM ## parse_create_args_entry
+REM Skips subcommand, username, and email tokens before parsing options.
+:parse_create_args_entry
+shift
+shift
+shift
 goto :parse_create_args
 
-:: ## parse_create_args
-:: Parses user creation options and flags.
+REM ## parse_create_args
+REM Parses user creation options and flags.
 :parse_create_args
-if "%~1"=="" goto finish_create_args
+if "%~1"=="" exit /b 0
+set "_SHIFT=1"
 if "%~1"=="--password" (
     set "PASSWORD=%~2"
-    shift
-    shift
-    goto parse_create_args
-)
-if "%~1"=="--staff" (
+    set "_SHIFT=2"
+) else if "%~1"=="--staff" (
     set "IS_STAFF=True"
-    shift
-    goto parse_create_args
-)
-if "%~1"=="--superuser" (
+) else if "%~1"=="--superuser" (
     set "IS_STAFF=True"
     set "IS_SUPERUSER=True"
-    shift
-    goto parse_create_args
+) else (
+    echo [ERROR] Unknown parameter: %~1 >&2
+    exit /b 1
 )
-echo [ERROR] Unknown parameter: %~1 >&2
-exit /b 1
+shift
+if "!_SHIFT!"=="2" shift
+goto :parse_create_args
 
-:: ## finish_create_args
-:: Finalizes password prompt and executes user creation helper.
+REM ## finish_create_args
+REM Finalizes password prompt and executes user creation helper.
 :finish_create_args
 if "%PASSWORD%"=="" (
     set /p "PASSWORD=Enter password for user %USERNAME%: "
@@ -139,8 +147,8 @@ if errorlevel 1 exit /b !ERRORLEVEL!
 echo [INFO] User '%USERNAME%' created/updated successfully.
 exit /b 0
 
-:: ## do_set_password
-:: Sets password for an existing Open edX user.
+REM ## do_set_password
+REM Sets password for an existing Open edX user.
 :do_set_password
 shift
 set "USERNAME=%~1"
@@ -159,14 +167,14 @@ if errorlevel 1 exit /b !ERRORLEVEL!
 echo [INFO] Password updated for '%USERNAME%'.
 exit /b 0
 
-:: ## do_list
-:: Lists registered Open edX users.
+REM ## do_list
+REM Lists registered Open edX users.
 :do_list
 call "%USER_HELPER%" list "%OPENEDX_INSTALL_DIR%"
 exit /b %errorlevel%
 
-:: ## show_help
-:: Displays user management CLI command usage.
+REM ## show_help
+REM Displays user management CLI command usage.
 :show_help
 echo Open edX User Management CLI (Windows)
 echo.

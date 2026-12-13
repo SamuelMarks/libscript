@@ -1,17 +1,17 @@
 @echo off
-:: # docker_validation.cmd
-:: ## Overview
-:: Structural auditor on Windows for LibScript-synthesized `Dockerfile` and `docker-compose.yml`
-:: artifacts, verifying ADD-before-COPY ordering, empty-SHA rejection, offline air-gapped guards,
-:: and official image reuse vs custom Dockerfile existence.
-:: ## Usage
-:: call devtools\audit\docker_validation.cmd <TARGET_FILE> [--mode <online|offline>] [--expect-official <csv>] [--expect-custom <csv>]
+REM # docker_validation.cmd
+REM ## Overview
+REM Structural auditor on Windows for LibScript-synthesized `Dockerfile` and `docker-compose.yml`
+REM artifacts, verifying ADD-before-COPY ordering, empty-SHA rejection, offline air-gapped guards,
+REM and official image reuse vs custom Dockerfile existence.
+REM ## Usage
+REM call devtools\audit\docker_validation.cmd <TARGET_FILE> [--mode <online|offline>] [--expect-official <csv>] [--expect-custom <csv>]
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -28,8 +28,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -40,15 +40,15 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Parses validation options and dispatches Dockerfile or Compose structural checks.
+REM ## root_found
+REM Parses validation options and dispatches Dockerfile or Compose structural checks.
 :root_found
 set "TARGET_FILE="
 set "VAL_MODE=online"
@@ -56,38 +56,60 @@ set "EXPECT_OFFICIAL="
 set "EXPECT_CUSTOM="
 set "VAL_TYPE=auto"
 set "ERRORS=0"
+set "_DV_HELP=0"
+call :parse_args %*
+if "!_DV_HELP!"=="1" (
+    call :show_help
+    exit /b !errorlevel!
+)
+goto :after_parse
 
-goto :parse_args
-
-:: ## show_help
-:: Prints CLI usage options for docker_validation.cmd.
+REM ## show_help
+REM Prints CLI usage options for docker_validation.cmd.
 :show_help
 echo Usage: docker_validation.cmd ^<TARGET_FILE^> [--mode ^<online^|offline^>] [--expect-official ^<csv^>] [--expect-custom ^<csv^>]
 exit /b 0
 
-:: ## parse_args
-:: Parses validation flags and target file path.
+REM ## parse_args
+REM Parses validation flags and target file path.
 :parse_args
-if "%~1"=="" goto :after_parse
+if "%~1"=="" exit /b 0
 set "_A=%~1"
-if /i "!_A!"=="--help" goto :show_help
-if /i "!_A!"=="-h" goto :show_help
-if /i "!_A!"=="/?" goto :show_help
-if /i "!_A!"=="-?" goto :show_help
-if /i "!_A!"=="--mode" ( set "VAL_MODE=%~2" & shift & shift & goto :parse_args )
-if /i "!_A:~0,7!"=="--mode=" ( set "VAL_MODE=!_A:~7!" & shift & goto :parse_args )
-if /i "!_A!"=="--expect-official" ( set "EXPECT_OFFICIAL=%~2" & shift & shift & goto :parse_args )
-if /i "!_A:~0,18!"=="--expect-official=" ( set "EXPECT_OFFICIAL=!_A:~18!" & shift & goto :parse_args )
-if /i "!_A!"=="--expect-custom" ( set "EXPECT_CUSTOM=%~2" & shift & shift & goto :parse_args )
-if /i "!_A:~0,16!"=="--expect-custom=" ( set "EXPECT_CUSTOM=!_A:~16!" & shift & goto :parse_args )
-if /i "!_A!"=="--type" ( set "VAL_TYPE=%~2" & shift & shift & goto :parse_args )
-if /i "!_A:~0,7!"=="--type=" ( set "VAL_TYPE=!_A:~7!" & shift & goto :parse_args )
-if "!TARGET_FILE!"=="" set "TARGET_FILE=%~1"
+if /i "!_A!"=="--help" set "_DV_HELP=1"
+if /i "!_A!"=="-h" set "_DV_HELP=1"
+if /i "!_A!"=="/?" set "_DV_HELP=1"
+if /i "!_A!"=="-?" set "_DV_HELP=1"
+if "!_DV_HELP!"=="1" exit /b 0
+set "_DV_SH=1"
+if /i "!_A!"=="--mode" (
+    set "VAL_MODE=%~2"
+    set "_DV_SH=2"
+) else if /i "!_A:~0,7!"=="--mode=" (
+    set "VAL_MODE=!_A:~7!"
+) else if /i "!_A!"=="--expect-official" (
+    set "EXPECT_OFFICIAL=%~2"
+    set "_DV_SH=2"
+) else if /i "!_A:~0,18!"=="--expect-official=" (
+    set "EXPECT_OFFICIAL=!_A:~18!"
+) else if /i "!_A!"=="--expect-custom" (
+    set "EXPECT_CUSTOM=%~2"
+    set "_DV_SH=2"
+) else if /i "!_A:~0,16!"=="--expect-custom=" (
+    set "EXPECT_CUSTOM=!_A:~16!"
+) else if /i "!_A!"=="--type" (
+    set "VAL_TYPE=%~2"
+    set "_DV_SH=2"
+) else if /i "!_A:~0,7!"=="--type=" (
+    set "VAL_TYPE=!_A:~7!"
+) else if "!TARGET_FILE!"=="" (
+    set "TARGET_FILE=%~1"
+)
 shift
+if "!_DV_SH!"=="2" shift
 goto :parse_args
 
-:: ## after_parse
-:: Determines artifact type and executes validation subroutines.
+REM ## after_parse
+REM Determines artifact type and executes validation subroutines.
 :after_parse
 if "!TARGET_FILE!"=="" (
     echo Error: Target file is required. >&2
@@ -120,8 +142,8 @@ if not "!ERRORS!"=="0" (
 echo [PASS] Structural Docker/Compose validation passed for !TARGET_FILE! ^(!VAL_MODE! mode^).
 exit /b 0
 
-:: ## validate_dockerfile
-:: Validates structural, caching, checksum, and offline invariants on a single Dockerfile.
+REM ## validate_dockerfile
+REM Validates structural, caching, checksum, and offline invariants on a single Dockerfile.
 :validate_dockerfile
 set "_VDF=%~1"
 findstr /B /C:"FROM " "!_VDF!" >nul 2>&1
@@ -197,12 +219,12 @@ if /i "!VAL_MODE!"=="offline" (
 )
 exit /b 0
 
-:: ## validate_compose
-:: Validates docker-compose.yml structure, official image reuse, and companion Dockerfiles.
+REM ## validate_compose
+REM Validates docker-compose.yml structure, official image reuse, and companion Dockerfiles.
 :validate_compose
 set "_VCF=%~1"
 for %%D in ("!_VCF!") do set "_VCD=%%~dpD"
-if "!_VCD:~-1!"=="\" set "_VCD=!_VCD:~0,-1!"
+if defined _VCD if "!_VCD:~-1!"=="\" set "_VCD=!_VCD:~0,-1!"
 
 findstr /B /C:"services:" "!_VCF!" >nul 2>&1
 if errorlevel 1 (

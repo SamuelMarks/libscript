@@ -1,17 +1,17 @@
 @echo off
-:: # build_rpm.cmd
-::
-:: ## Overview
-:: Declarative Red Hat RPM v4 (`.rpm`) stack, modular component, 4-way air-gapped offline,
-:: and meta-package builder on Windows compiling via ISO C11 `ls-rpm-pack.exe`.
-::
-:: ## Usage
-:: call synthesis\linux\build_rpm.cmd <TARGET_DIR_OR_PACKAGING_JSON> [--out <path.rpm>] [--online|--offline] [OPTIONS]
+REM # build_rpm.cmd
+REM
+REM ## Overview
+REM Declarative Red Hat RPM v4 (`.rpm`) stack, modular component, 4-way air-gapped offline,
+REM and meta-package builder on Windows compiling via ISO C11 `ls-rpm-pack.exe`.
+REM
+REM ## Usage
+REM call synthesis\linux\build_rpm.cmd <TARGET_DIR_OR_PACKAGING_JSON> [--out <path.rpm>] [--online|--offline] [OPTIONS]
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         if "%LIBSCRIPT_DEBUG%"=="1" echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -28,8 +28,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -40,15 +40,16 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!LIBSCRIPT_DEBUG!"=="" set "LIBSCRIPT_DEBUG="
 call "!SCRIPT_DIR!\_build_stack_common.cmd" --format "rpm" %*
 exit /b !ERRORLEVEL!

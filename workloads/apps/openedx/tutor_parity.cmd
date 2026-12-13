@@ -1,15 +1,15 @@
 @echo off
-:: # tutor_parity.cmd
-:: ## Overview
-:: Tutor CLI parity dispatcher for the Open edX component on Windows (`local`, `dev`, `k8s`, `images`, `mounts`, `plugins`, `config`). Maps Tutor subcommands onto native LibScript Open edX lifecycle, configuration, and service modules.
-:: ## Usage
-:: tutor_parity.cmd <local|dev|k8s|images|mounts|plugins|config> [subcommand] [args...]
+REM # tutor_parity.cmd
+REM ## Overview
+REM Tutor CLI parity dispatcher for the Open edX component on Windows (`local`, `dev`, `k8s`, `images`, `mounts`, `plugins`, `config`). Maps Tutor subcommands onto native LibScript Open edX lifecycle, configuration, and service modules.
+REM ## Usage
+REM tutor_parity.cmd <local|dev|k8s|images|mounts|plugins|config> [subcommand] [args...]
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -26,8 +26,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -38,15 +38,15 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
 
 if not defined LIBSCRIPT_HOME set "LIBSCRIPT_HOME=%USERPROFILE%\.libscript"
@@ -57,29 +57,28 @@ if exist "%ProgramData%\OpenEdX\install_dir.txt" (
 )
 
 set "GROUP=%~1"
-if "%GROUP%"=="" goto :show_help
-if /I "%GROUP%"=="help" goto :show_help
-if /I "%GROUP%"=="--help" goto :show_help
-if /I "%GROUP%"=="-h" goto :show_help
+if "!GROUP!"=="" (call :show_help & exit /b !errorlevel!)
+if /I "!GROUP!"=="help" (call :show_help & exit /b !errorlevel!)
+if /I "!GROUP!"=="--help" (call :show_help & exit /b !errorlevel!)
+if /I "!GROUP!"=="-h" (call :show_help & exit /b !errorlevel!)
 
-if /I "%GROUP%"=="config" (
-    shift
-    call "!SCRIPT_DIR!\config.cmd" %1 %2 %3 %4 %5 %6 %7 %8 %9
+if /I "!GROUP!"=="config" (
+    call "!SCRIPT_DIR!\config.cmd" %2 %3 %4 %5 %6 %7 %8 %9
     exit /b !ERRORLEVEL!
 )
-if /I "%GROUP%"=="local" goto :handle_local
-if /I "%GROUP%"=="dev" goto :handle_local
-if /I "%GROUP%"=="k8s" goto :handle_local
-if /I "%GROUP%"=="images" goto :handle_images
-if /I "%GROUP%"=="mounts" goto :handle_mounts
-if /I "%GROUP%"=="plugins" goto :handle_plugins
+if /I "!GROUP!"=="local" (call :handle_local %* & exit /b !errorlevel!)
+if /I "!GROUP!"=="dev" (call :handle_local %* & exit /b !errorlevel!)
+if /I "!GROUP!"=="k8s" (call :handle_local %* & exit /b !errorlevel!)
+if /I "!GROUP!"=="images" (call :handle_images %* & exit /b !errorlevel!)
+if /I "!GROUP!"=="mounts" (call :handle_mounts & exit /b !errorlevel!)
+if /I "!GROUP!"=="plugins" (call :handle_plugins %* & exit /b !errorlevel!)
 
 echo [ERROR] Unknown Tutor parity command: %GROUP% >&2
 call :show_help
 exit /b 1
 
-:: ## handle_local
-:: Handles `tutor local` lifecycle commands by delegating to native LibScript Open edX scripts.
+REM ## handle_local
+REM Handles `tutor local` lifecycle commands by delegating to native LibScript Open edX scripts.
 :handle_local
 set "SUB=%~2"
 if "%SUB%"=="" set "SUB=help"
@@ -125,8 +124,8 @@ if /I "%SUB%"=="logs" (
 )
 goto :show_help
 
-:: ## handle_images
-:: Handles `tutor images` commands.
+REM ## handle_images
+REM Handles `tutor images` commands.
 :handle_images
 set "SUB=%~2"
 set "TARGET=%~3"
@@ -146,16 +145,16 @@ if /I "%SUB%"=="build" (
 echo [INFO] Native LibScript runtime uses direct host binaries/venvs.
 exit /b 0
 
-:: ## handle_mounts
-:: Handles `tutor mounts` inspection commands.
+REM ## handle_mounts
+REM Handles `tutor mounts` inspection commands.
 :handle_mounts
 echo OPENEDX_INSTALL_DIR=!OPENEDX_INSTALL_DIR!
 echo CODEBASE=!OPENEDX_INSTALL_DIR!\codebase
 echo MFE_DIST=!OPENEDX_INSTALL_DIR!\mfe_dist
 exit /b 0
 
-:: ## handle_plugins
-:: Handles `tutor plugins` commands by delegating to theme and xblock managers.
+REM ## handle_plugins
+REM Handles `tutor plugins` commands by delegating to theme and xblock managers.
 :handle_plugins
 set "SUB=%~2"
 set "PLUG=%~3"
@@ -164,16 +163,16 @@ if /I "%SUB%"=="list" (
     call "!SCRIPT_DIR!\xblock.cmd" list
     exit /b !ERRORLEVEL!
 )
-if /I "%SUB%"=="install" goto :enable_plugin
-if /I "%SUB%"=="enable" goto :enable_plugin
+if /I "%SUB%"=="install" (call :enable_plugin & exit /b !errorlevel!)
+if /I "%SUB%"=="enable" (call :enable_plugin & exit /b !errorlevel!)
 if /I "%SUB%"=="disable" (
     if not "%PLUG%"=="" call "!SCRIPT_DIR!\xblock.cmd" uninstall "%PLUG%"
     exit /b !ERRORLEVEL!
 )
 goto :show_help
 
-:: ## enable_plugin
-:: Enables or installs a named plugin (indigo, mfe, or xblock).
+REM ## enable_plugin
+REM Enables or installs a named plugin (indigo, mfe, or xblock).
 :enable_plugin
 if /I "%PLUG%"=="indigo" (
     call "!SCRIPT_DIR!\theme.cmd" apply indigo
@@ -190,8 +189,8 @@ if not "%PLUG%"=="" (
 )
 exit /b 0
 
-:: ## show_help
-:: Displays usage instructions for the Tutor CLI parity router.
+REM ## show_help
+REM Displays usage instructions for the Tutor CLI parity router.
 :show_help
 echo Open edX Tutor CLI Parity Router (Windows)
 echo.

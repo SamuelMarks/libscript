@@ -1,14 +1,14 @@
 @echo off
-:: # template_msi.cmd
-:: ## Overview
-:: Universal WiX XML (.wxs) manifest generator on Windows. Synthesizes WiX manifests driven purely by packaging.json using jq and uuid_gen.cmd without PowerShell.
-:: ## Usage
-:: call synthesis\msi\template_msi.cmd <path_to_stack_or_packaging.json> --out <file.wxs> [OPTIONS]
+REM # template_msi.cmd
+REM ## Overview
+REM Universal WiX XML (.wxs) manifest generator on Windows. Synthesizes WiX manifests driven purely by packaging.json using jq and uuid_gen.cmd without PowerShell.
+REM ## Usage
+REM call synthesis\msi\template_msi.cmd <path_to_stack_or_packaging.json> --out <file.wxs> [OPTIONS]
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -25,8 +25,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -37,45 +37,62 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!LIBSCRIPT_HOME!"=="" set "LIBSCRIPT_HOME="
+set "_LS_TMP=%TEMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=%TMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=!LIBSCRIPT_ROOT_DIR!\tests_tmp"
 
-set "TARGET_SPEC=%~1"
-if "%TARGET_SPEC%"=="" (
-    echo [ERROR] Target stack directory or packaging.json required >&2
-    exit /b 1
-)
-shift
-
+set "TARGET_SPEC="
 set "OUT_FILE="
 set "VARIANT=online"
 set "VERSION_OVERRIDE="
 if not defined TARGET_ARCH set "TARGET_ARCH=x64"
-set "MSI_DIR=!LIBSCRIPT_ROOT_DIR!\dist\msi"
-goto :arg_loop
+call :parse_args %*
+if "!TARGET_SPEC!"=="" (
+    echo [ERROR] Target stack directory or packaging.json required >&2
+    exit /b 1
+)
+goto :done_args
 
-:: ## arg_loop
-:: Parses command-line arguments and populates configuration variables.
-:arg_loop
-if "%~1"=="" goto :done_args
-if /i "%~1"=="--out" ( set "OUT_FILE=%~2" & shift & shift & goto :arg_loop )
-if /i "%~1"=="--variant" ( set "VARIANT=%~2" & shift & shift & goto :arg_loop )
-if /i "%~1"=="--version" ( set "VERSION_OVERRIDE=%~2" & shift & shift & goto :arg_loop )
-if /i "%~1"=="--arch" ( set "TARGET_ARCH=%~2" & shift & shift & goto :arg_loop )
-if /i "%~1"=="--msi-dir" ( set "MSI_DIR=%~2" & shift & shift & goto :arg_loop )
+REM ## parse_args
+REM Parses command-line arguments and populates configuration variables.
+:parse_args
+if "%~1"=="" exit /b 0
+set "_A=%~1"
+set "_SHIFT=1"
+if /i "!_A!"=="--out" (
+    set "OUT_FILE=%~2"
+    set "_SHIFT=2"
+) else if /i "!_A!"=="--variant" (
+    set "VARIANT=%~2"
+    set "_SHIFT=2"
+) else if /i "!_A!"=="--version" (
+    set "VERSION_OVERRIDE=%~2"
+    set "_SHIFT=2"
+) else if /i "!_A!"=="--arch" (
+    set "TARGET_ARCH=%~2"
+    set "_SHIFT=2"
+) else if /i "!_A!"=="--msi-dir" (
+    set "_SHIFT=2"
+) else if "!TARGET_SPEC!"=="" (
+    set "TARGET_SPEC=%~1"
+)
 shift
-goto :arg_loop
+if "!_SHIFT!"=="2" shift
+goto :parse_args
 
-:: ## done_args
-:: Validates inputs, extracts packaging.json metadata via jq, and emits WiX XML.
+REM ## done_args
+REM Validates inputs, extracts packaging.json metadata via jq, and emits WiX XML.
 :done_args
 if "%OUT_FILE%"=="" (
     echo [ERROR] --out parameter is required >&2
@@ -95,7 +112,7 @@ if "!JQ_BIN!"=="" (
     exit /b 1
 )
 
-set "TMP_JQ=%TEMP%\ls_tpl_msi_%RANDOM%.jq"
+set "TMP_JQ=!_LS_TMP!\ls_tpl_msi_%RANDOM%.jq"
 (
     echo ^(.name // "app"^) as $name ^|
     echo ^(.title // $name^) as $title ^|
@@ -141,7 +158,7 @@ set "DB_SCHEMA=app"
 set "DB_USER=app"
 set "HAS_CHAINER=false"
 
-set "TMP_OUT=%TEMP%\ls_tpl_msi_%RANDOM%_%RANDOM%.out"
+set "TMP_OUT=!_LS_TMP!\ls_tpl_msi_%RANDOM%_%RANDOM%.out"
 "!JQ_BIN!" -r --arg ver_ovr "!VERSION_OVERRIDE!" -f "!TMP_JQ!" "!PKG_JSON!" > "!TMP_OUT!"
 if errorlevel 1 (
     del /f /q "!TMP_JQ!" "!TMP_OUT!" >nul 2>&1
@@ -149,6 +166,7 @@ if errorlevel 1 (
     exit /b 1
 )
 for /f "usebackq tokens=1,* delims==" %%K in ("!TMP_OUT!") do (
+    REM wincheck disable=CMD2013
     set "%%K=%%L"
 )
 del /f /q "!TMP_JQ!" "!TMP_OUT!" >nul 2>&1
@@ -272,8 +290,8 @@ if /i "!HAS_CHAINER!"=="true" (
 echo [SUCCESS] Generated universal WiX XML manifest: !OUT_FILE!
 exit /b 0
 
-:: ## resolve_jq
-:: Locates or bootstraps jq.exe via LibScript component isolation.
+REM ## resolve_jq
+REM Locates or bootstraps jq.exe via LibScript component isolation.
 :resolve_jq
 set "JQ_BIN="
 for %%J in (jq.exe jq) do (

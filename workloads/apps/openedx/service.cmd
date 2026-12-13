@@ -1,14 +1,14 @@
 @echo off
-:: # service.cmd
-:: ## Overview
-:: Service lifecycle manager for the Open edX stack on Windows. Controls starting, stopping, restarting, and status monitoring of LMS, Studio CMS, and supporting stack infrastructure.
-:: ## Usage
-:: call service.cmd start call service.cmd stop call service.cmd restart call service.cmd status call service.cmd lms call service.cmd studio call service.cmd help ## Exit Codes 0 - Success 1 - Error
+REM # service.cmd
+REM ## Overview
+REM Service lifecycle manager for the Open edX stack on Windows. Controls starting, stopping, restarting, and status monitoring of LMS, Studio CMS, and supporting stack infrastructure.
+REM ## Usage
+REM call service.cmd start call service.cmd stop call service.cmd restart call service.cmd status call service.cmd lms call service.cmd studio call service.cmd help ## Exit Codes 0 - Success 1 - Error
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -26,8 +26,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -38,16 +38,18 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!LIBSCRIPT_HOME!"=="" set "LIBSCRIPT_HOME="
+if "!RUN_CADDY!"=="" set "RUN_CADDY="
 
 
 if "!OPENEDX_INSTALL_DIR!"=="" (
@@ -59,8 +61,10 @@ if "!OPENEDX_INSTALL_DIR!"=="" (
         set "OPENEDX_INSTALL_DIR=%USERPROFILE%\.libscript\openedx"
     )
 )
-if "!OPENEDX_INSTALL_DIR:~-1!"==" " set "OPENEDX_INSTALL_DIR=!OPENEDX_INSTALL_DIR:~0,-1!"
-if "!OPENEDX_INSTALL_DIR:~-1!"=="\" set "OPENEDX_INSTALL_DIR=!OPENEDX_INSTALL_DIR:~0,-1!"
+if defined OPENEDX_INSTALL_DIR (
+    if "!OPENEDX_INSTALL_DIR:~-1!"==" " set "OPENEDX_INSTALL_DIR=!OPENEDX_INSTALL_DIR:~0,-1!"
+    if defined OPENEDX_INSTALL_DIR if "!OPENEDX_INSTALL_DIR:~-1!"=="\" set "OPENEDX_INSTALL_DIR=!OPENEDX_INSTALL_DIR:~0,-1!"
+)
 
 set "RUN_DIR=!OPENEDX_INSTALL_DIR!\run"
 set "LOG_DIR=!OPENEDX_INSTALL_DIR!\logs"
@@ -73,27 +77,28 @@ if "%OPENEDX_LMS_PORT%"=="" set "OPENEDX_LMS_PORT=8000"
 if "%OPENEDX_CMS_PORT%"=="" set "OPENEDX_CMS_PORT=8001"
 
 set "ACTION=%~1"
-if "%ACTION%"=="" set "ACTION=status"
-if "%ACTION%"=="help" goto show_help
-if "%ACTION%"=="--help" goto show_help
-if "%ACTION%"=="-h" goto show_help
-if "%ACTION%"=="/?" goto show_help
+if "!ACTION!"=="" set "ACTION=status"
+if /I "!ACTION!"=="help" (call :show_help & exit /b !errorlevel!)
+if /I "!ACTION!"=="--help" (call :show_help & exit /b !errorlevel!)
+if /I "!ACTION!"=="-h" (call :show_help & exit /b !errorlevel!)
+if /I "!ACTION!"=="/?" (call :show_help & exit /b !errorlevel!)
 
-if "%ACTION%"=="start" goto do_start
-if "%ACTION%"=="stop" goto do_stop
-if "%ACTION%"=="restart" goto do_restart
-if "%ACTION%"=="status" goto do_status
-if "%ACTION%"=="install-service" goto do_install_service
-if "%ACTION%"=="uninstall-service" goto do_uninstall_service
-if "%ACTION%"=="lms" goto do_lms
-if "%ACTION%"=="studio" goto do_studio
-if "%ACTION%"=="cms" goto do_studio
+if /I "!ACTION!"=="start" (call :do_start & exit /b !errorlevel!)
+if /I "!ACTION!"=="stop" (call :do_stop & exit /b !errorlevel!)
+if /I "!ACTION!"=="restart" (call :do_restart & exit /b !errorlevel!)
+if /I "!ACTION!"=="status" (call :do_status & exit /b !errorlevel!)
+if /I "!ACTION!"=="install-service" (call :do_install_service & exit /b !errorlevel!)
+if /I "!ACTION!"=="uninstall-service" (call :do_uninstall_service & exit /b !errorlevel!)
+if /I "!ACTION!"=="lms" (call :do_lms & exit /b !errorlevel!)
+if /I "!ACTION!"=="studio" (call :do_studio & exit /b !errorlevel!)
+if /I "!ACTION!"=="cms" (call :do_studio & exit /b !errorlevel!)
 
-echo [ERROR] Unknown subcommand: %ACTION% >&2
-goto show_help
+echo [ERROR] Unknown subcommand: !ACTION! >&2
+call :show_help
+exit /b !errorlevel!
 
-:: ## show_help
-:: Displays command-line usage instructions and available options.
+REM ## show_help
+REM Displays command-line usage instructions and available options.
 :show_help
 echo Open edX Service Manager (Windows)
 echo.
@@ -109,12 +114,12 @@ echo   studio    Check Studio status or launch in browser
 echo   help, -h  Show this help text
 exit /b 0
 
-:: ## do_start
-:: Starts the managed application services.
+REM ## do_start
+REM Starts the managed application services.
 :do_start
 echo [INFO] Starting Open edX platform services...
 
-:: Start LMS
+REM Start LMS
 powershell -NoProfile -Command "try { $c = [System.Net.Sockets.TcpClient]::new('127.0.0.1', %OPENEDX_LMS_PORT%); $c.Close(); exit 0 } catch { exit 1 }"
 if "%ERRORLEVEL%"=="0" (
     echo [INFO] Open edX LMS is already listening on port %OPENEDX_LMS_PORT%
@@ -127,11 +132,17 @@ if "%ERRORLEVEL%"=="0" (
     ) else if exist "!OPENEDX_INSTALL_DIR!\.venv\Scripts\waitress-serve.exe" (
         if exist "!OPENEDX_INSTALL_DIR!\codebase" (
             cd /D "!OPENEDX_INSTALL_DIR!\codebase"
+            REM wincheck disable=CMD2013
             set "PYTHONPATH=!OPENEDX_INSTALL_DIR!\codebase"
+            REM wincheck disable=CMD2013
             set "LMS_CFG=!OPENEDX_INSTALL_DIR!\config\lms.yml"
+            REM wincheck disable=CMD2013
             set "CMS_CFG=!OPENEDX_INSTALL_DIR!\config\cms.yml"
+            REM wincheck disable=CMD2013
             set "REVISION_CFG=!OPENEDX_INSTALL_DIR!\config\revisions.yml"
+            REM wincheck disable=CMD2013
             set "STATIC_ROOT_LMS=!OPENEDX_INSTALL_DIR!\staticfiles"
+            REM wincheck disable=CMD2013
             set "STATIC_ROOT_CMS=!OPENEDX_INSTALL_DIR!\staticfiles\studio"
             powershell -WindowStyle Hidden -Command "Start-Process '!OPENEDX_INSTALL_DIR!\.venv\Scripts\waitress-serve.exe' -ArgumentList '--listen=0.0.0.0:!OPENEDX_LMS_PORT! --threads=8 --channel-timeout=300 --max-request-header-size=32768 --max-request-body-size=2147483648 lms.wsgi:application' -RedirectStandardOutput '!LOG_DIR!\lms.log' -RedirectStandardError '!LOG_DIR!\lms_err.log' -WindowStyle Hidden"
             set "LMS_LAUNCHED=1"
@@ -143,15 +154,15 @@ if "%ERRORLEVEL%"=="0" (
     )
 )
 
-:: Start Caddy Reverse Proxy if enabled and Caddyfile exists
-if /I "%RUN_CADDY%"=="true" if exist "!OPENEDX_INSTALL_DIR!\config\Caddyfile" (
+REM Start Caddy Reverse Proxy if enabled and Caddyfile exists
+if /I "!RUN_CADDY!"=="true" if exist "!OPENEDX_INSTALL_DIR!\config\Caddyfile" (
     where caddy >nul 2>&1
     if not errorlevel 1 (
-        powershell -WindowStyle Hidden -Command "Start-Process 'caddy' -ArgumentList 'run --config \"!OPENEDX_INSTALL_DIR!\config\Caddyfile\"' -WindowStyle Hidden" 2>nul
+        powershell -WindowStyle Hidden -Command "Start-Process -FilePath 'caddy' -ArgumentList @('run', '--config', '!OPENEDX_INSTALL_DIR!\config\Caddyfile') -WindowStyle Hidden" 2>nul
     )
 )
 
-:: Start Workers
+REM Start Workers
 if exist "!SVC_SCRIPT_DIR!\workers.cmd" call "!SVC_SCRIPT_DIR!\workers.cmd" start
 
 echo [INFO] Waiting for LMS and CMS to become responsive...
@@ -163,15 +174,15 @@ if "%ERRORLEVEL%" neq "0" (
 
 exit /b 0
 
-:: ## do_stop
-:: Stops the managed application services.
+REM ## do_stop
+REM Stops the managed application services.
 :do_stop
 echo [INFO] Stopping Open edX platform services...
 
-:: Stop workers
+REM Stop workers
 if exist "!SCRIPT_DIR!\workers.cmd" call "!SCRIPT_DIR!\workers.cmd" stop
 
-:: Terminate background python waitress WSGI listeners on ports if tracked
+REM Terminate background python waitress WSGI listeners on ports if tracked
 if exist "!SCRIPT_DIR!\service_worker.ps1" (
     powershell.exe -NoProfile -ExecutionPolicy Bypass -File "!SCRIPT_DIR!\service_worker.ps1" stop %OPENEDX_LMS_PORT% %OPENEDX_CMS_PORT%
 )
@@ -182,15 +193,15 @@ if exist "%CMS_PID_FILE%" del /f /q "%CMS_PID_FILE%" 2>nul
 echo [PASS] Open edX platform services stopped.
 exit /b 0
 
-:: ## do_restart
-:: Restarts the managed application services.
+REM ## do_restart
+REM Restarts the managed application services.
 :do_restart
 call :do_stop
 call :do_start
 exit /b 0
 
-:: ## do_status
-:: Queries and displays the operational status of the managed services.
+REM ## do_status
+REM Queries and displays the operational status of the managed services.
 :do_status
 echo ======================================================
 echo              Open edX Platform Status (Windows)
@@ -200,22 +211,22 @@ if exist "!SCRIPT_DIR!\workers.cmd" call "!SCRIPT_DIR!\workers.cmd" status
 echo ======================================================
 exit /b 0
 
-:: ## do_lms
-:: Starts or manages the Open edX LMS (Learning Management System) service.
+REM ## do_lms
+REM Starts or manages the Open edX LMS (Learning Management System) service.
 :do_lms
 call :do_status
 start http://localhost:%OPENEDX_LMS_PORT%
 exit /b 0
 
-:: ## do_studio
-:: Starts or manages the Open edX Studio (CMS) service.
+REM ## do_studio
+REM Starts or manages the Open edX Studio (CMS) service.
 :do_studio
 call :do_status
 start http://localhost:%OPENEDX_CMS_PORT%
 exit /b 0
 
-:: ## do_install_service
-:: Registers and enables the Open edX Windows background services.
+REM ## do_install_service
+REM Registers and enables the Open edX Windows background services.
 :do_install_service
 echo [INFO] Installing Open edX native services...
 
@@ -237,8 +248,8 @@ call "!LIBSCRIPT_ROOT_DIR!\engine\common\service_install.cmd" --override "opened
 echo [PASS] Successfully installed Open edX services.
 exit /b 0
 
-:: ## do_uninstall_service
-:: Stops and removes the registered Open edX Windows services.
+REM ## do_uninstall_service
+REM Stops and removes the registered Open edX Windows services.
 :do_uninstall_service
 echo [INFO] Uninstalling Open edX native services...
 call "!LIBSCRIPT_ROOT_DIR!\engine\common\service_install.cmd" --uninstall "openedx-lms"

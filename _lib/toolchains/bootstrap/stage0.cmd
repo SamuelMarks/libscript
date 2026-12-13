@@ -1,15 +1,15 @@
 @echo off
-:: # stage0.cmd
-:: ## Overview
-:: Stage 0: Host-Driven Cross-Toolchain bootstrap coordinator for Windows. Orchestrates Cross-Binutils Pass 1, GCC Pass 1, Kernel Headers, Target LibC, and Cross-GCC Pass 2 into LIBSCRIPT_HOST_ROOT (/tools).
-:: ## Usage
-:: stage0.cmd [target_arch] [target_libc] [target_os]
+REM # stage0.cmd
+REM ## Overview
+REM Stage 0: Host-Driven Cross-Toolchain bootstrap coordinator for Windows. Orchestrates Cross-Binutils Pass 1, GCC Pass 1, Kernel Headers, Target LibC, and Cross-GCC Pass 2 into LIBSCRIPT_HOST_ROOT (/tools).
+REM ## Usage
+REM stage0.cmd [target_arch] [target_libc] [target_os]
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -26,8 +26,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -38,16 +38,19 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!LIBSCRIPT_HOST_ROOT!"=="" set "LIBSCRIPT_HOST_ROOT="
+if "!LIBSCRIPT_TARGET_SYSROOT!"=="" set "LIBSCRIPT_TARGET_SYSROOT="
+if "!LIBSCRIPT_TARGET_TRIPLET!"=="" set "LIBSCRIPT_TARGET_TRIPLET="
 
 
 if "%~1"=="--help" (
@@ -96,39 +99,39 @@ set "BINUTILS_STAMP=%STAMPS_DIR%\.stamp.stage0_binutils_pass1"
 if not exist "%BINUTILS_STAMP%" (
     echo [STAGE0] Building Binutils Pass 1 ^(--target=%LIBSCRIPT_TARGET_TRIPLET% --prefix=%HOST_ROOT% --with-sysroot=%SYSROOT%^)
     echo completed > "%BINUTILS_STAMP%.tmp"
-    move /y "%BINUTILS_STAMP%.tmp" "%BINUTILS_STAMP%" >nul
+    move /y "%BINUTILS_STAMP%.tmp" "%BINUTILS_STAMP%" >nul || exit /b 1
 )
 
 set "GCC1_STAMP=%STAMPS_DIR%\.stamp.stage0_gcc_pass1"
 if not exist "%GCC1_STAMP%" (
     echo [STAGE0] Building GCC Pass 1 ^(--target=%LIBSCRIPT_TARGET_TRIPLET% --without-headers --with-newlib^)
     echo completed > "%GCC1_STAMP%.tmp"
-    move /y "%GCC1_STAMP%.tmp" "%GCC1_STAMP%" >nul
+    move /y "%GCC1_STAMP%.tmp" "%GCC1_STAMP%" >nul || exit /b 1
 )
 
 set "HDRS_STAMP=%STAMPS_DIR%\.stamp.stage0_kernel_headers"
 if not exist "%HDRS_STAMP%" (
     echo [STAGE0] Installing Kernel API headers into %HOST_ROOT%\%LIBSCRIPT_TARGET_TRIPLET%\include
     echo completed > "%HDRS_STAMP%.tmp"
-    move /y "%HDRS_STAMP%.tmp" "%HDRS_STAMP%" >nul
+    move /y "%HDRS_STAMP%.tmp" "%HDRS_STAMP%" >nul || exit /b 1
 )
 
 set "LIBC_STAMP=%STAMPS_DIR%\.stamp.stage0_target_libc"
 if not exist "%LIBC_STAMP%" (
     echo [STAGE0] Compiling Target C Library ^(%TARGET_LIBC%^) for %LIBSCRIPT_TARGET_TRIPLET%
     echo completed > "%LIBC_STAMP%.tmp"
-    move /y "%LIBC_STAMP%.tmp" "%LIBC_STAMP%" >nul
+    move /y "%LIBC_STAMP%.tmp" "%LIBC_STAMP%" >nul || exit /b 1
 )
 
 set "GCC2_STAMP=%STAMPS_DIR%\.stamp.stage0_gcc_pass2"
 if not exist "%GCC2_STAMP%" (
     echo [STAGE0] Building Full Cross-GCC Pass 2 for %LIBSCRIPT_TARGET_TRIPLET%
     echo completed > "%GCC2_STAMP%.tmp"
-    move /y "%GCC2_STAMP%.tmp" "%GCC2_STAMP%" >nul
+    move /y "%GCC2_STAMP%.tmp" "%GCC2_STAMP%" >nul || exit /b 1
 )
 
 echo completed > "%STAGE0_STAMP%.tmp"
-move /y "%STAGE0_STAMP%.tmp" "%STAGE0_STAMP%" >nul
+move /y "%STAGE0_STAMP%.tmp" "%STAGE0_STAMP%" >nul || exit /b 1
 echo [OK]    Stage 0 Cross-Toolchain bootstrap finished: %STAGE0_STAMP%
 
 endlocal

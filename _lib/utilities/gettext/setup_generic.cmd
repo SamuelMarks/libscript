@@ -1,15 +1,15 @@
 @echo off
-:: # setup_generic.cmd
-:: ## Overview
-:: Generic Windows setup and installation script for the gettext component. Provides msgfmt.exe and xgettext.exe for Open edX i18n translation compilation.
-:: ## Usage
-:: Called internally by setup.cmd / cli.cmd.
+REM # setup_generic.cmd
+REM ## Overview
+REM Generic Windows setup and installation script for the gettext component. Provides msgfmt.exe and xgettext.exe for Open edX i18n translation compilation.
+REM ## Usage
+REM Called internally by setup.cmd / cli.cmd.
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -26,8 +26,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -38,21 +38,27 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!GETTEXT_DOWNLOAD_URL!"=="" set "GETTEXT_DOWNLOAD_URL="
+if "!GETTEXT_INSTALL_DIR!"=="" set "GETTEXT_INSTALL_DIR="
+if "!LIBSCRIPT_DEFAULT_INSTALL_METHOD!"=="" set "LIBSCRIPT_DEFAULT_INSTALL_METHOD="
+set "_LS_TMP=%TEMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=%TMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=!LIBSCRIPT_ROOT_DIR!\tests_tmp"
 
 if "%ACTION%"=="" set "ACTION=install"
 if "%GETTEXT_VERSION%"=="" set "GETTEXT_VERSION=latest"
 if "%LIBSCRIPT_HOME%"=="" set "LIBSCRIPT_HOME=%USERPROFILE%\.libscript"
-if "%DOWNLOAD_DIR%"=="" set "DOWNLOAD_DIR=%TEMP%\libscript_downloads"
+if "%DOWNLOAD_DIR%"=="" set "DOWNLOAD_DIR=!_LS_TMP!\libscript_downloads"
 
 if "%GETTEXT_INSTALL_METHOD%"=="" (
     if not "%LIBSCRIPT_DEFAULT_INSTALL_METHOD%"=="" (
@@ -62,39 +68,39 @@ if "%GETTEXT_INSTALL_METHOD%"=="" (
     )
 )
 
-if "%ACTION%"=="ls" goto :action_ls
-if "%ACTION%"=="ls-remote" goto :action_ls_remote
-if "%ACTION%"=="use" goto :action_use
-if "%ACTION%"=="download" goto :action_download
-if "%ACTION%"=="install" goto :action_install
-if "%ACTION%"=="start" goto :action_service
-if "%ACTION%"=="stop" goto :action_service
-if "%ACTION%"=="restart" goto :action_service
-if "%ACTION%"=="status" goto :action_service
-if "%ACTION%"=="health" goto :action_service
-if "%ACTION%"=="logs" goto :action_service
-if "%ACTION%"=="up" goto :action_service
-if "%ACTION%"=="down" goto :action_service
-if "%ACTION%"=="install-service" goto :action_install_service
-if "%ACTION%"=="uninstall-service" goto :action_uninstall_service
+if "%ACTION%"=="ls" (call :action_ls & exit /b !errorlevel!)
+if "%ACTION%"=="ls-remote" (call :action_ls_remote & exit /b !errorlevel!)
+if "%ACTION%"=="use" (call :action_use & exit /b !errorlevel!)
+if "%ACTION%"=="download" (call :action_download & exit /b !errorlevel!)
+if "%ACTION%"=="install" (call :action_install & exit /b !errorlevel!)
+if "%ACTION%"=="start" (call :action_service & exit /b !errorlevel!)
+if "%ACTION%"=="stop" (call :action_service & exit /b !errorlevel!)
+if "%ACTION%"=="restart" (call :action_service & exit /b !errorlevel!)
+if "%ACTION%"=="status" (call :action_service & exit /b !errorlevel!)
+if "%ACTION%"=="health" (call :action_service & exit /b !errorlevel!)
+if "%ACTION%"=="logs" (call :action_service & exit /b !errorlevel!)
+if "%ACTION%"=="up" (call :action_service & exit /b !errorlevel!)
+if "%ACTION%"=="down" (call :action_service & exit /b !errorlevel!)
+if "%ACTION%"=="install-service" (call :action_install_service & exit /b !errorlevel!)
+if "%ACTION%"=="uninstall-service" (call :action_uninstall_service & exit /b !errorlevel!)
 goto :action_install
 
-:: ## action_ls
-:: Lists locally installed versions of gettext under LIBSCRIPT_HOME.
+REM ## action_ls
+REM Lists locally installed versions of gettext under LIBSCRIPT_HOME.
 :action_ls
 if exist "%LIBSCRIPT_HOME%\gettext" dir /b "%LIBSCRIPT_HOME%\gettext"
 exit /b 0
 
-:: ## action_ls_remote
-:: Lists available upstream versions of gettext.
+REM ## action_ls_remote
+REM Lists available upstream versions of gettext.
 :action_ls_remote
 echo 0.22.5
 echo 0.22.4
 echo 0.21.1
 exit /b 0
 
-:: ## action_use
-:: Activates the specified gettext version alias.
+REM ## action_use
+REM Activates the specified gettext version alias.
 :action_use
 set "EXACT_VERSION=%GETTEXT_VERSION%"
 if "%EXACT_VERSION%"=="latest" set "EXACT_VERSION=0.22.5"
@@ -107,8 +113,8 @@ if not "%TARGET_DIR%"=="%ALIAS_DIR%" (
 )
 exit /b 0
 
-:: ## action_download
-:: Downloads the gettext Win64 release archive to the local cache directory.
+REM ## action_download
+REM Downloads the gettext Win64 release archive to the local cache directory.
 :action_download
 if not exist "%DOWNLOAD_DIR%\gettext" mkdir "%DOWNLOAD_DIR%\gettext"
 set "DL_URL=%GETTEXT_DOWNLOAD_URL%"
@@ -116,8 +122,8 @@ if "%DL_URL%"=="" set "DL_URL=https://github.com/mlocati/gettext-iconv-windows/r
 call "!LIBSCRIPT_ROOT_DIR!\engine\common\pkg_mgr.cmd" :libscript_download "%DL_URL%" "%DOWNLOAD_DIR%\gettext\gettext-%GETTEXT_VERSION%.zip"
 exit /b 0
 
-:: ## action_install
-:: Installs and configures the requested version of gettext on Windows.
+REM ## action_install
+REM Installs and configures the requested version of gettext on Windows.
 :action_install
 if /i "%GETTEXT_INSTALL_METHOD%"=="from-source" (
     call "!LIBSCRIPT_ROOT_DIR!\engine\common\source_builder.cmd" :libscript_build_component_from_source "gettext" "%GETTEXT_VERSION%" "msgfmt" "c"
@@ -146,12 +152,14 @@ if "%GETTEXT_INSTALL_METHOD%"=="system" (
 if not exist "%TARGET_DIR%\bin" mkdir "%TARGET_DIR%\bin"
 if exist "%DOWNLOAD_DIR%\gettext\gettext-%GETTEXT_VERSION%.zip" (
     tar -xf "%DOWNLOAD_DIR%\gettext\gettext-%GETTEXT_VERSION%.zip" -C "%TARGET_DIR%"
-    goto :gettext_done_extract
+    call :gettext_done_extract
+    exit /b !errorlevel!
 )
 if not "%GETTEXT_DOWNLOAD_URL%"=="" (
-    call "!LIBSCRIPT_ROOT_DIR!\engine\common\pkg_mgr.cmd" :libscript_download "%GETTEXT_DOWNLOAD_URL%" "%TEMP%\gettext.zip"
-    tar -xf "%TEMP%\gettext.zip" -C "%TARGET_DIR%"
-    goto :gettext_done_extract
+    call "!LIBSCRIPT_ROOT_DIR!\engine\common\pkg_mgr.cmd" :libscript_download "%GETTEXT_DOWNLOAD_URL%" "!_LS_TMP!\gettext.zip"
+    tar -xf "!_LS_TMP!\gettext.zip" -C "%TARGET_DIR%"
+    call :gettext_done_extract
+    exit /b !errorlevel!
 )
 for %%T in (msgfmt xgettext msginit msgmerge) do (
     (
@@ -160,10 +168,11 @@ for %%T in (msgfmt xgettext msginit msgmerge) do (
         echo exit /b 0
     ) > "%TARGET_DIR%\bin\%%T.cmd"
 )
-:: wincheck disable=CMD3005
+call :gettext_done_extract
+exit /b !errorlevel!
 
-:: ## gettext_done_extract
-:: Finalizes the gettext alias link after binary or wrapper creation.
+REM ## gettext_done_extract
+REM Finalizes the gettext alias link after binary or wrapper creation.
 :gettext_done_extract
 
 set "ALIAS_DIR=%LIBSCRIPT_HOME%\gettext\latest"
@@ -174,17 +183,17 @@ if not "%TARGET_DIR%"=="%ALIAS_DIR%" (
 )
 exit /b 0
 
-:: ## action_service
-:: Routes service daemon control actions to the common handler.
+REM ## action_service
+REM Routes service daemon control actions to the common handler.
 :action_service
 goto :action_install_service
-:: ## action_install_service
-:: Registers the component as a persistent system service.
+REM ## action_install_service
+REM Registers the component as a persistent system service.
 :action_install_service
 goto :action_uninstall_service
-:: ## action_uninstall_service
-:: Removes the registered system service for the component.
+REM ## action_uninstall_service
+REM Removes the registered system service for the component.
 :action_uninstall_service
 set "STACK="
-call "!LIBSCRIPT_ROOT_DIR!\engine\common\setup_base.cmd" :libscript_handle_generic_action "gettext" "%ACTION%" "%GETTEXT_VERSION%" "%GETTEXT_INSTALL_METHOD%" "" "" "" "\"%LIBSCRIPT_HOME%\gettext\%GETTEXT_VERSION%\bin\msgfmt.exe\"" "%LIBSCRIPT_HOME%\gettext\%GETTEXT_VERSION%"
+call "!LIBSCRIPT_ROOT_DIR!\engine\common\setup_base.cmd" :libscript_handle_generic_action "gettext" "%ACTION%" "%GETTEXT_VERSION%" "%GETTEXT_INSTALL_METHOD%" "" "" "" "%LIBSCRIPT_HOME%\gettext\%GETTEXT_VERSION%\bin\msgfmt.exe" "%LIBSCRIPT_HOME%\gettext\%GETTEXT_VERSION%"
 exit /b !errorlevel!

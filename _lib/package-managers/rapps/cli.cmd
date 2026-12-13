@@ -1,16 +1,16 @@
 @echo off
-:: # cli.cmd
-::
-:: ## Overview
-:: Command-line interface router for ReactOS Applications Manager (rapps) on Windows and ReactOS.
-::
-:: ## Usage
-:: _lib\package-managers\rapps\cli.cmd <install|ls|ls-remote|use|uninstall|parse-ini|search|prefetch> [args]
+REM # cli.cmd
+REM
+REM ## Overview
+REM Command-line interface router for ReactOS Applications Manager (rapps) on Windows and ReactOS.
+REM
+REM ## Usage
+REM _lib\package-managers\rapps\cli.cmd <install|ls|ls-remote|use|uninstall|parse-ini|search|prefetch> [args]
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -27,8 +27,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -39,39 +39,41 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!LIBSCRIPT_OFFLINE!"=="" set "LIBSCRIPT_OFFLINE="
+if "!LIBSCRIPT_RAPPS_ARCH!"=="" set "LIBSCRIPT_RAPPS_ARCH="
+if "!LIBSCRIPT_RAPPS_CACHE_DIR!"=="" set "LIBSCRIPT_RAPPS_CACHE_DIR="
+if "!LIBSCRIPT_RAPPS_DB_DIR!"=="" set "LIBSCRIPT_RAPPS_DB_DIR="
 
 if /i "%~1"=="parse-ini" (
-    shift
-    call :parse_ini "%~1" "%~2"
+    call :parse_ini "%~2" "%~3"
     exit /b !errorlevel!
 )
 if /i "%~1"=="prefetch" (
-    shift
-    call :prefetch_pkg %*
+    call :prefetch_pkg "%~2" "%~3" "%~4" "%~5" "%~6" "%~7" "%~8" "%~9"
     exit /b !errorlevel!
 )
 if /i "%~1"=="search" (
-    shift
-    call :search_db "%~1"
+    call :search_db "%~2"
     exit /b !errorlevel!
 )
 
+REM wincheck disable=CMD2013
 set "PACKAGE_NAME=rapps"
 call "!LIBSCRIPT_ROOT_DIR!\engine\common\component_core.cmd" %*
 exit /b !errorlevel!
 
-:: ## parse_ini
-:: Parses a RAPPS .txt INI definition and prints normalized key=value metadata.
+REM ## parse_ini
+REM Parses a RAPPS .txt INI definition and prints normalized key=value metadata.
 :parse_ini
 set "_INI=%~1"
 set "_PARCH=%~2"
@@ -135,43 +137,46 @@ echo INSTALLER=!_R_INST!
 echo SILENT_ARGS=!_R_SILENT!
 exit /b 0
 
-:: ## trim_var
-:: Trims leading and trailing spaces from the named variable.
+REM ## trim_var
+REM Trims leading and trailing spaces from the named variable.
 :trim_var
 set "_TV_VAL=!%~1!"
-goto :trim_l
-:: ## trim_l
-:: Strips leading whitespace characters iteratively.
-:trim_l
-if "!_TV_VAL:~0,1!"==" " (
-    set "_TV_VAL=!_TV_VAL:~1!"
-    goto :trim_l
-)
-:: wincheck disable=CMD3005
-:: ## trim_r
-:: Strips trailing whitespace characters iteratively.
-:trim_r
-if "!_TV_VAL:~-1!"==" " (
-    set "_TV_VAL=!_TV_VAL:~0,-1!"
-    goto :trim_r
-)
+call :trim_l
+call :trim_r
 set "%~1=!_TV_VAL!"
 exit /b 0
 
-:: ## ensure_db
-:: Ensures the local rapps-db directory is initialized.
+REM ## trim_l
+REM Strips leading whitespace characters iteratively.
+:trim_l
+if not defined _TV_VAL exit /b 0
+if not "!_TV_VAL:~0,1!"==" " exit /b 0
+set "_TV_VAL=!_TV_VAL:~1!"
+goto :trim_l
+
+REM ## trim_r
+REM Strips trailing whitespace characters iteratively.
+:trim_r
+if not defined _TV_VAL exit /b 0
+if not "!_TV_VAL:~-1!"==" " exit /b 0
+set "_TV_VAL=!_TV_VAL:~0,-1!"
+goto :trim_r
+
+REM ## ensure_db
+REM Ensures the local rapps-db directory is initialized.
 :ensure_db
 if "%LIBSCRIPT_HOME%"=="" set "LIBSCRIPT_HOME=%USERPROFILE%\.libscript"
 set "_DB_DIR=%LIBSCRIPT_RAPPS_DB_DIR%"
 if "!_DB_DIR!"=="" set "_DB_DIR=%LIBSCRIPT_HOME%\rapps\0.4.16\db"
 if not exist "!_DB_DIR!" (
+    REM wincheck disable=CMD2013
     set "ACTION=install"
     call "!SCRIPT_DIR!\setup_generic.cmd" >nul
 )
 exit /b 0
 
-:: ## prefetch_pkg
-:: Prefetches a RAPPS package installer and writes offline metadata and silent flags.
+REM ## prefetch_pkg
+REM Prefetches a RAPPS package installer and writes offline metadata and silent flags.
 :prefetch_pkg
 set "_PF_ID="
 set "_PF_ARCH=%LIBSCRIPT_RAPPS_ARCH%"
@@ -179,11 +184,14 @@ if "!_PF_ARCH!"=="" set "_PF_ARCH=i686"
 set "_PF_DEST=%LIBSCRIPT_RAPPS_CACHE_DIR%"
 if "!_PF_DEST!"=="" set "_PF_DEST=!LIBSCRIPT_ROOT_DIR!\cache\rapps"
 set "_PF_INI="
-goto :pf_args
-:: ## pf_args
-:: Parses CLI flags for the prefetch subcommand.
+call :pf_args "%~1" "%~2" "%~3" "%~4" "%~5" "%~6" "%~7" "%~8" "%~9"
+call :pf_args_done
+exit /b !errorlevel!
+
+REM ## pf_args
+REM Parses CLI flags for the prefetch subcommand.
 :pf_args
-if "%~1"=="" goto :pf_args_done
+if "%~1"=="" exit /b 0
 set "_ARG=%~1"
 if "!_ARG:~0,7!"=="--arch=" (
     set "_PF_ARCH=!_ARG:~7!"
@@ -196,8 +204,8 @@ if "!_ARG:~0,7!"=="--arch=" (
 )
 shift
 goto :pf_args
-:: ## pf_args_done
-:: Validates parsed prefetch arguments and stages package metadata.
+REM ## pf_args_done
+REM Validates parsed prefetch arguments and stages package metadata.
 :pf_args_done
 if "!_PF_ID!"=="" (
     echo [ERROR] Package ID required for rapps prefetch. >&2
@@ -227,8 +235,8 @@ copy /y "!_PF_STAMP!" "!_PF_DEST!\!_PF_ID!.stamp" >nul 2>&1
 echo [OK] Prefetched RAPPS metadata for !_PF_ID! ^(!_PF_ARCH!^) -^> !_PF_DEST!
 exit /b 0
 
-:: ## search_db
-:: Searches local rapps-db entries matching an optional query substring.
+REM ## search_db
+REM Searches local rapps-db entries matching an optional query substring.
 :search_db
 set "_SQ=%~1"
 call :ensure_db

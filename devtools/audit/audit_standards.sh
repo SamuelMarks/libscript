@@ -867,7 +867,7 @@ audit_cmd_batch() {
       if (!has_echo_off) emit(f, "BATCH_ECHO_OFF", "Missing @echo off on line 1.")
       if (!has_delayed) emit(f, "BATCH_DELAYED_EXPANSION", "Missing setlocal EnableDelayedExpansion in first 25 lines (before :find_root).")
       if (!has_this_file) emit(f, "BATCH_THIS_FILE", "Missing set \"THIS_FILE=%~f0\" in first 25 lines.")
-      if (!has_stack_guard) emit(f, "BATCH_STACK_GUARD", "Missing quoted case-insensitive STACK guard (echo \"!STACK!\" | findstr /I /C:\":!THIS_FILE!:\") in first 25 lines.")
+      if (!has_stack_guard) emit(f, "BATCH_STACK_GUARD", "Missing quoted case-insensitive STACK guard (echo \"%STACK%\" | findstr /I /C:\":%THIS_FILE%:\") in first 25 lines.")
       if (has_dup_stack) emit(f, "BATCH_DUPLICATE_STACK", "Duplicate legacy searchVal=;%THIS_FILE%; STACK block found.")
       if (!has_cmd_root) emit(f, "CMD_ROOT_DIR_RESOLUTION", "Missing :find_root / LIBSCRIPT_ROOT_DIR resolution in batch script.")
       if (cmd_root_clobber_hits != "") emit(f, "CMD_ROOT_CLOBBER", "Batch script overwrites LIBSCRIPT_ROOT_DIR via SCRIPT_DIR\\..: " cmd_root_clobber_hits)
@@ -937,7 +937,7 @@ audit_cmd_batch() {
       if (FNR <= 25 && tolower($0) !~ /^[[:space:]]*(::|rem([[:space:]]|$))/) {
         if (tolower($0) ~ /^[[:space:]]*setlocal[[:space:]]+enabledelayedexpansion/) has_delayed = 1
         if (tolower($0) ~ /this_file=%~f0/) has_this_file = 1
-        if (tolower($0) ~ /echo "!stack!" \| findstr \/i \/c:":/) has_stack_guard = 1
+        if (tolower($0) ~ /echo "[%!]stack[%!]" \| findstr \/i \/c:":/) has_stack_guard = 1
       }
       if (FNR <= 30) {
         if ($0 ~ /## Overview/) has_overview = 1
@@ -983,18 +983,18 @@ audit_cmd_batch() {
           stale_mklink_hits = (stale_mklink_hits ? stale_mklink_hits "; " : "") FNR ":" $0
         }
       }
-      if (tolower($0) ~ /^[[:space:]]*(::|rem[[:space:]])/) {
+      if (tolower($0) ~ /^[[:space:]]*(::|rem([[:space:]]|$))/) {
         allow_fetch_next = ($0 ~ /libscript-allow-raw-(fetch|curl)/) ? 1 : 0
         allow_pkg_next = ($0 ~ /libscript-allow-raw-pkg/) ? 1 : 0
         allow_daemon_next = ($0 ~ /libscript-allow-raw-daemon/) ? 1 : 0
         allow_sync_next = ($0 ~ /libscript-allow-raw-sync/) ? 1 : 0
         allow_venv_next = ($0 ~ /libscript-allow-raw-venv/) ? 1 : 0
         allow_uuid_next = ($0 ~ /libscript-allow-raw-uuid/) ? 1 : 0
-        if ($0 ~ /^::[[:space:]]*Performs the .* operation and updates component state\.$/) {
+        if ($0 ~ /^(::|[Rr][Ee][Mm])[[:space:]]*Performs the .* operation and updates component state\.$/) {
           placeholder_doc_hits = (placeholder_doc_hits ? placeholder_doc_hits "; " : "") FNR ":" $0
         }
       }
-      if (tolower($0) !~ /^[[:space:]]*(::|rem[[:space:]]|echo[[:space:]])/ && !allow_fetch_next && $0 !~ /libscript-allow-raw-(fetch|curl)/) {
+      if (tolower($0) !~ /^[[:space:]]*(::|rem([[:space:]]|$)|echo[[:space:]])/ && !allow_fetch_next && $0 !~ /libscript-allow-raw-(fetch|curl)/) {
         if (tolower($0) ~ /(invoke-webrequest|invoke-restmethod|net\.webclient|\.downloadfile\(|\.downloadstring\(|[[:space:]"]iwr[[:space:]]|[[:space:]"]irm[[:space:]]|certutil[[:space:]]+-urlcache|curl(\.exe)?[[:space:]]+(--(silent|location|fail|output)|-[a-z0-9]*[sflo]))/ && tolower($0) !~ /(127\.0\.0\.1|localhost|--cacert)/) {
           raw_fetch_hits = (raw_fetch_hits ? raw_fetch_hits "; " : "") FNR ":" $0
         }
@@ -1010,32 +1010,32 @@ audit_cmd_batch() {
           for_f_space_delim_hits = (for_f_space_delim_hits ? for_f_space_delim_hits "; " : "") FNR ":" $0
         }
       }
-      if (tolower($0) !~ /^[[:space:]]*(::|rem[[:space:]])/ && !allow_pkg_next && $0 !~ /libscript-allow-raw-pkg/) {
+      if (tolower($0) !~ /^[[:space:]]*(::|rem([[:space:]]|$))/ && !allow_pkg_next && $0 !~ /libscript-allow-raw-pkg/) {
         if (tolower($0) ~ /(^|[[:space:]&(])(call[[:space:]]+)?(winget[[:space:]]+(install|uninstall|upgrade)|choco[[:space:]]+(install|uninstall|upgrade)|scoop[[:space:]]+(install|uninstall|update))([[:space:]]|$)/) {
           raw_pkg_hits = (raw_pkg_hits ? raw_pkg_hits "; " : "") FNR ":" $0
         }
       }
-      if (tolower($0) !~ /^[[:space:]]*(::|rem[[:space:]]|echo[[:space:]])/ && !allow_daemon_next && $0 !~ /libscript-allow-raw-daemon/) {
+      if (tolower($0) !~ /^[[:space:]]*(::|rem([[:space:]]|$)|echo[[:space:]])/ && !allow_daemon_next && $0 !~ /libscript-allow-raw-daemon/) {
         if (tolower($0) ~ /(^|[[:space:]&(|])(sc\.exe[[:space:]]+(start|stop|create|delete|config|query|description)|sc[[:space:]]+(start|stop|create|delete|config|query|description)|net[[:space:]]+(start|stop)[[:space:]]+|systemctl[[:space:]]+(start|stop|restart|reload|daemon-reload|enable|disable|status|is-active)|rc-service[[:space:]]+|service[[:space:]]+[a-z0-9_$"\x27-]+[[:space:]]+(start|stop|restart|reload|status))([[:space:]]|$)/) {
           raw_daemon_hits = (raw_daemon_hits ? raw_daemon_hits "; " : "") FNR ":" $0
         }
       }
-      if (tolower($0) !~ /^[[:space:]]*(::|rem[[:space:]]|echo[[:space:]])/ && !allow_sync_next && $0 !~ /libscript-allow-raw-sync/) {
+      if (tolower($0) !~ /^[[:space:]]*(::|rem([[:space:]]|$)|echo[[:space:]])/ && !allow_sync_next && $0 !~ /libscript-allow-raw-sync/) {
         if (tolower($0) ~ /(^|[[:space:]&(|])(rsync[[:space:]]+-[a-z0-9-]+.*:|scp[[:space:]]+(-[a-z0-9]+[[:space:]]+)*[^[:space:]|&]+)[[:space:]]+/ && tolower($0) !~ /(gcloud[[:space:]]+(compute|storage)|vagrant[[:space:]]+rsync|cli\.(sh|cmd)[[:space:]"]*scp|:log_error|--version)/) {
           raw_sync_hits = (raw_sync_hits ? raw_sync_hits "; " : "") FNR ":" $0
         }
       }
-      if (tolower($0) !~ /^[[:space:]]*(::|rem[[:space:]]|echo[[:space:]])/ && !allow_venv_next && $0 !~ /libscript-allow-raw-venv/) {
+      if (tolower($0) !~ /^[[:space:]]*(::|rem([[:space:]]|$)|echo[[:space:]])/ && !allow_venv_next && $0 !~ /libscript-allow-raw-venv/) {
         if (tolower($0) ~ /(^|[[:space:]&(|])([a-z0-9_$"%!\\\/.:-]*python[0-9.]*(\.exe)?["!]?[[:space:]]+-m[[:space:]]+venv|uv(\.exe)?[[:space:]]+venv|virtualenv[[:space:]]+)/) {
           raw_venv_hits = (raw_venv_hits ? raw_venv_hits "; " : "") FNR ":" $0
         }
       }
-      if (tolower($0) !~ /^[[:space:]]*(::|rem[[:space:]])/ && !allow_uuid_next && $0 !~ /libscript-allow-raw-uuid/) {
+      if (tolower($0) !~ /^[[:space:]]*(::|rem([[:space:]]|$))/ && !allow_uuid_next && $0 !~ /libscript-allow-raw-uuid/) {
         if (tolower($0) ~ /guid\]::newguid[[:space:]]*\(/) {
           raw_uuid_hits = (raw_uuid_hits ? raw_uuid_hits "; " : "") FNR ":" $0
         }
       }
-      if (tolower($0) !~ /^[[:space:]]*(::|rem[[:space:]])/) {
+      if (tolower($0) !~ /^[[:space:]]*(::|rem([[:space:]]|$))/) {
         allow_fetch_next = 0; allow_pkg_next = 0; allow_daemon_next = 0;
         allow_sync_next = 0; allow_venv_next = 0; allow_uuid_next = 0;
       }
@@ -1117,7 +1117,7 @@ audit_cmd_batch() {
           defined_labels[lbl_l] = 1
         }
       }
-      if (tolower($0) !~ /^[[:space:]]*(::|rem[[:space:]])/ && tolower($0) !~ /echo[[:space:]]/) {
+      if (tolower($0) !~ /^[[:space:]]*(::|rem([[:space:]]|$))/ && tolower($0) !~ /echo[[:space:]]/) {
         line_lc = tolower($0)
         if (match(line_lc, /(^|[[:space:](&])goto[[:space:]]+:?[a-z0-9_.-]+([[:space:])&]|$)/)) {
           g_tok = substr(line_lc, RSTART, RLENGTH)

@@ -1,16 +1,16 @@
 @echo off
-:: # unikernel_img.cmd
-:: ## Overview
-:: Kernel-dispatching unikernel packager on Windows supporting Unikraft, Nanos/Ops, OSv,
-:: Rumprun, MirageOS, declarative `--profile` / `--format` synthesis, and UEFI/GPT cloud disk wrappers.
-:: ## Usage
-:: unikernel_img.cmd [--profile <path|preset>] [--format <elf|qcow2|raw|iso|uefi-gpt|azure-vhd|direct-kernel>] [--output <path>] [--framework=<fw>] [--vmm=<vmm>] [--cloud-boot=uefi-gpt] [--dry-run] [--allow-stub-sdk] [app_dir] [output_elf]
+REM # unikernel_img.cmd
+REM ## Overview
+REM Kernel-dispatching unikernel packager on Windows supporting Unikraft, Nanos/Ops, OSv,
+REM Rumprun, MirageOS, declarative `--profile` / `--format` synthesis, and UEFI/GPT cloud disk wrappers.
+REM ## Usage
+REM unikernel_img.cmd [--profile <path|preset>] [--format <elf|qcow2|raw|iso|uefi-gpt|azure-vhd|direct-kernel>] [--output <path>] [--framework=<fw>] [--vmm=<vmm>] [--cloud-boot=uefi-gpt] [--dry-run] [--allow-stub-sdk] [app_dir] [output_elf]
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         if "%LIBSCRIPT_DEBUG%"=="1" echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -27,8 +27,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -39,16 +39,20 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!LIBSCRIPT_DEBUG!"=="" set "LIBSCRIPT_DEBUG="
+if "!LIBSCRIPT_UNIKERNEL_FRAMEWORK!"=="" set "LIBSCRIPT_UNIKERNEL_FRAMEWORK="
+if "!LIBSCRIPT_DRY_RUN!"=="" set "LIBSCRIPT_DRY_RUN="
+if "!LIBSCRIPT_ALLOW_STUB!"=="" set "LIBSCRIPT_ALLOW_STUB="
 
 set "FRAMEWORK=unikraft"
 if not "%LIBSCRIPT_UNIKERNEL_FRAMEWORK%"=="" set "FRAMEWORK=%LIBSCRIPT_UNIKERNEL_FRAMEWORK%"
@@ -66,53 +70,91 @@ set "ALLOW_STUB=0"
 if "%LIBSCRIPT_ALLOW_STUB%"=="1" set "ALLOW_STUB=1"
 set "POS_APP="
 set "POS_OUT="
-goto :parse_flags
+set "SHOW_HELP=0"
+call :parse_flags %*
+if "!SHOW_HELP!"=="1" (
+    call :show_help
+    exit /b 0
+)
+goto :flags_done
 
-:: ## parse_flags
-:: Parses CLI flags for unikernel_img.cmd.
+REM ## parse_flags
+REM Parses CLI flags for unikernel_img.cmd.
 :parse_flags
-if "%~1"=="" goto :flags_done
+if "%~1"=="" exit /b 0
 set "_a=%~1"
-if /i "!_a!"=="--help" goto :show_help
-if /i "!_a!"=="-h" goto :show_help
-if /i "!_a!"=="--profile" ( set "PROFILE=%~2" & shift & shift & goto :parse_flags )
-if /i "!_a!"=="-p" ( set "PROFILE=%~2" & shift & shift & goto :parse_flags )
-if /i "!_a:~0,10!"=="--profile=" ( set "PROFILE=!_a:~10!" & shift & goto :parse_flags )
-if /i "!_a!"=="--format" ( set "FORMAT=%~2" & shift & shift & goto :parse_flags )
-if /i "!_a!"=="-f" ( set "FORMAT=%~2" & shift & shift & goto :parse_flags )
-if /i "!_a:~0,9!"=="--format=" ( set "FORMAT=!_a:~9!" & shift & goto :parse_flags )
-if /i "!_a!"=="--output" ( set "OUT_OVERRIDE=%~2" & shift & shift & goto :parse_flags )
-if /i "!_a!"=="--out" ( set "OUT_OVERRIDE=%~2" & shift & shift & goto :parse_flags )
-if /i "!_a!"=="-o" ( set "OUT_OVERRIDE=%~2" & shift & shift & goto :parse_flags )
-if /i "!_a:~0,9!"=="--output=" ( set "OUT_OVERRIDE=!_a:~9!" & shift & goto :parse_flags )
-if /i "!_a:~0,6!"=="--out=" ( set "OUT_OVERRIDE=!_a:~6!" & shift & goto :parse_flags )
-if /i "!_a!"=="--framework" ( set "FRAMEWORK=%~2" & shift & shift & goto :parse_flags )
-if /i "!_a:~0,12!"=="--framework=" ( set "FRAMEWORK=!_a:~12!" & shift & goto :parse_flags )
-if /i "!_a!"=="--vmm" ( set "VMM=%~2" & set "VMM_EXPLICIT=1" & shift & shift & goto :parse_flags )
-if /i "!_a:~0,6!"=="--vmm=" ( set "VMM=!_a:~6!" & set "VMM_EXPLICIT=1" & shift & goto :parse_flags )
-if /i "!_a!"=="--tender" ( set "TENDER_VAL=%~2" & set "VMM_EXPLICIT=1" & shift & shift & goto :parse_flags )
-if /i "!_a:~0,9!"=="--tender=" ( set "TENDER_VAL=!_a:~9!" & set "VMM_EXPLICIT=1" & shift & goto :parse_flags )
-if /i "!_a!"=="--tap" ( set "TAP_DEV=%~2" & shift & shift & goto :parse_flags )
-if /i "!_a:~0,6!"=="--tap=" ( set "TAP_DEV=!_a:~6!" & shift & goto :parse_flags )
-if /i "!_a!"=="--cloud-boot" ( set "CLOUD_BOOT=%~2" & shift & shift & goto :parse_flags )
-if /i "!_a:~0,13!"=="--cloud-boot=" ( set "CLOUD_BOOT=!_a:~13!" & shift & goto :parse_flags )
-if /i "!_a!"=="--dry-run" ( set "DRY_RUN=1" & shift & goto :parse_flags )
-if /i "!_a!"=="--strict" ( set "ALLOW_STUB=0" & shift & goto :parse_flags )
-if /i "!_a!"=="--allow-stub" ( set "ALLOW_STUB=1" & shift & goto :parse_flags )
-if /i "!_a!"=="--allow-stub-sdk" ( set "ALLOW_STUB=1" & shift & goto :parse_flags )
-if /i "!_a!"=="--offline" ( set "LIBSCRIPT_OFFLINE=1" & shift & goto :parse_flags )
-if "!POS_APP!"=="" ( set "POS_APP=!_a!" ) else ( if "!POS_OUT!"=="" set "POS_OUT=!_a!" )
+set "_a2=%~2"
+set "_SHIFT=1"
+if /i "!_a!"=="--help" ( set "SHOW_HELP=1" & exit /b 0 )
+if /i "!_a!"=="-h" ( set "SHOW_HELP=1" & exit /b 0 )
+if /i "!_a!"=="--profile" (
+    set "PROFILE=!_a2!" & set "_SHIFT=2"
+) else if /i "!_a!"=="-p" (
+    set "PROFILE=!_a2!" & set "_SHIFT=2"
+) else if /i "!_a:~0,10!"=="--profile=" (
+    set "PROFILE=!_a:~10!"
+) else if /i "!_a!"=="--format" (
+    set "FORMAT=!_a2!" & set "_SHIFT=2"
+) else if /i "!_a!"=="-f" (
+    set "FORMAT=!_a2!" & set "_SHIFT=2"
+) else if /i "!_a:~0,9!"=="--format=" (
+    set "FORMAT=!_a:~9!"
+) else if /i "!_a!"=="--output" (
+    set "OUT_OVERRIDE=!_a2!" & set "_SHIFT=2"
+) else if /i "!_a!"=="--out" (
+    set "OUT_OVERRIDE=!_a2!" & set "_SHIFT=2"
+) else if /i "!_a!"=="-o" (
+    set "OUT_OVERRIDE=!_a2!" & set "_SHIFT=2"
+) else if /i "!_a:~0,9!"=="--output=" (
+    set "OUT_OVERRIDE=!_a:~9!"
+) else if /i "!_a:~0,6!"=="--out=" (
+    set "OUT_OVERRIDE=!_a:~6!"
+) else if /i "!_a!"=="--framework" (
+    set "FRAMEWORK=!_a2!" & set "_SHIFT=2"
+) else if /i "!_a:~0,12!"=="--framework=" (
+    set "FRAMEWORK=!_a:~12!"
+) else if /i "!_a!"=="--vmm" (
+    set "VMM=!_a2!" & set "VMM_EXPLICIT=1" & set "_SHIFT=2"
+) else if /i "!_a:~0,6!"=="--vmm=" (
+    set "VMM=!_a:~6!" & set "VMM_EXPLICIT=1"
+) else if /i "!_a!"=="--tender" (
+    set "TENDER_VAL=!_a2!" & set "VMM_EXPLICIT=1" & set "_SHIFT=2"
+) else if /i "!_a:~0,9!"=="--tender=" (
+    set "TENDER_VAL=!_a:~9!" & set "VMM_EXPLICIT=1"
+) else if /i "!_a!"=="--tap" (
+    set "TAP_DEV=!_a2!" & set "_SHIFT=2"
+) else if /i "!_a:~0,6!"=="--tap=" (
+    set "TAP_DEV=!_a:~6!"
+) else if /i "!_a!"=="--cloud-boot" (
+    set "CLOUD_BOOT=!_a2!" & set "_SHIFT=2"
+) else if /i "!_a:~0,13!"=="--cloud-boot=" (
+    set "CLOUD_BOOT=!_a:~13!"
+) else if /i "!_a!"=="--dry-run" (
+    set "DRY_RUN=1"
+) else if /i "!_a!"=="--strict" (
+    set "ALLOW_STUB=0"
+) else if /i "!_a!"=="--allow-stub" (
+    set "ALLOW_STUB=1"
+) else if /i "!_a!"=="--allow-stub-sdk" (
+    set "ALLOW_STUB=1"
+) else if /i "!_a!"=="--offline" (
+    REM wincheck disable=CMD2013
+    set "LIBSCRIPT_OFFLINE=1"
+) else (
+    if "!POS_APP!"=="" ( set "POS_APP=!_a!" ) else ( if "!POS_OUT!"=="" set "POS_OUT=!_a!" )
+)
 shift
+if "!_SHIFT!"=="2" shift
 goto :parse_flags
 
-:: ## show_help
-:: Displays usage instructions for unikernel_img.cmd.
+REM ## show_help
+REM Displays usage instructions for unikernel_img.cmd.
 :show_help
 echo Usage: %~nx0 [--profile ^<path^|preset^>] [--format ^<elf^|qcow2^|raw^|iso^|uefi-gpt^|azure-vhd^|direct-kernel^>] [--output ^<path^>] [--framework=unikraft^|nanos^|osv^|rumprun^|mirageos] [--vmm=^<vmm^>] [--cloud-boot=uefi-gpt^|none] [--dry-run] [--allow-stub-sdk] [app_dir] [output_elf]
 exit /b 0
 
-:: ## flags_done
-:: Validates inputs, checks idempotency stamp, and builds or wraps the unikernel artifact.
+REM ## flags_done
+REM Validates inputs, checks idempotency stamp, and builds or wraps the unikernel artifact.
 :flags_done
 set "PNAME=app"
 if not "!PROFILE!"=="" (
@@ -213,11 +255,11 @@ if errorlevel 1 (
     exit /b 0
 )
 
-call "!LIBSCRIPT_ROOT_DIR!\engine\common\vm_builder.cmd" "!LIBSCRIPT_ROOT_DIR!\synthesis\formats\unikernel_img.sh" --framework=!FRAMEWORK! --vmm=!VMM! --format=!FORMAT! --cloud-boot=!CLOUD_BOOT! "!APP_DIR!" "!OUT_ELF!"
+call "!LIBSCRIPT_ROOT_DIR!\engine\common\vm_builder.cmd" "!LIBSCRIPT_ROOT_DIR!\synthesis\formats\unikernel_img.sh" "--framework=!FRAMEWORK!" "--vmm=!VMM!" "--format=!FORMAT!" "--cloud-boot=!CLOUD_BOOT!" "!APP_DIR!" "!OUT_ELF!"
 exit /b !ERRORLEVEL!
 
-:: ## emit_vmm_descriptors
-:: Emits Firecracker microVM JSON and Solo5 hvt/spt tender + TAP probe descriptors on Windows.
+REM ## emit_vmm_descriptors
+REM Emits Firecracker microVM JSON and Solo5 hvt/spt tender + TAP probe descriptors on Windows.
 :emit_vmm_descriptors
 set "_ESC_OUT=!OUT_ELF:\=\\!"
 if /I "!VMM!"=="firecracker" (
@@ -229,12 +271,12 @@ if /I "!VMM!"=="firecracker" (
         echo }
     ) > "!OUT_ELF!.firecracker.json"
 )
-if /I "!VMM!"=="solo5-hvt" goto :emit_solo5_meta
-if /I "!VMM!"=="solo5-spt" goto :emit_solo5_meta
+if /I "!VMM!"=="solo5-hvt" ( call :emit_solo5_meta & exit /b !errorlevel! )
+if /I "!VMM!"=="solo5-spt" ( call :emit_solo5_meta & exit /b !errorlevel! )
 exit /b 0
 
-:: ## emit_solo5_meta
-:: Writes Solo5 manifest v1 and tender TAP health probe JSON metadata on Windows.
+REM ## emit_solo5_meta
+REM Writes Solo5 manifest v1 and tender TAP health probe JSON metadata on Windows.
 :emit_solo5_meta
 (
     echo {
@@ -255,8 +297,8 @@ exit /b 0
 ) > "!OUT_ELF!.tender.json"
 exit /b 0
 
-:: ## wrap_uefi_gpt
-:: Writes OVMF UEFI/GPT and optional 1 MiB-aligned Azure Hyper-V Gen2 VHD descriptors on Windows.
+REM ## wrap_uefi_gpt
+REM Writes OVMF UEFI/GPT and optional 1 MiB-aligned Azure Hyper-V Gen2 VHD descriptors on Windows.
 :wrap_uefi_gpt
 if not exist "!APP_DIR!\boot\efi\EFI\BOOT" mkdir "!APP_DIR!\boot\efi\EFI\BOOT"
 copy /Y "!OUT_ELF!" "!APP_DIR!\boot\efi\EFI\BOOT\BOOTX64.EFI" >nul

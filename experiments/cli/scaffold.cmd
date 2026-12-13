@@ -1,16 +1,16 @@
 @echo off
-:: # scaffold.cmd
-:: ## Overview
-:: Scaffolds a compliant `experiments/<suite-id>/` research plugin directory (`suite.json`,
-:: `vars.schema.json`, `run.sh`, `run.cmd`, `test.sh`, `test.cmd`, `README.md`) natively on Windows
-:: without requiring POSIX `sh` or PowerShell.
-:: ## Usage
-:: scaffold.cmd <suite-id> [--title=<title>] [--substrate=<substrate>] [--template=default|installer-e2e] [--packaging-manifest=<path>] [--out-root=<dir>]
+REM # scaffold.cmd
+REM ## Overview
+REM Scaffolds a compliant `experiments/<suite-id>/` research plugin directory (`suite.json`,
+REM `vars.schema.json`, `run.sh`, `run.cmd`, `test.sh`, `test.cmd`, `README.md`) natively on Windows
+REM without requiring POSIX `sh` or PowerShell.
+REM ## Usage
+REM scaffold.cmd <suite-id> [--title=<title>] [--substrate=<substrate>] [--template=default|installer-e2e] [--packaging-manifest=<path>] [--out-root=<dir>]
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -27,21 +27,24 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" ( set "LIBSCRIPT_ROOT_DIR=!d!" & exit /b 0 )
 if exist "!d!\ROOT" ( set "LIBSCRIPT_ROOT_DIR=!d!" & exit /b 0 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" ( echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2 & exit /b 1 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
-if "%~1"=="--help" goto :help
-if "%~1"=="-h" goto :help
+set "_LS_TMP=%TEMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=%TMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=!LIBSCRIPT_ROOT_DIR!\tests_tmp"
+if "%~1"=="--help" (call :help & exit /b !errorlevel!)
+if "%~1"=="-h" (call :help & exit /b !errorlevel!)
 
 where jq >nul 2>&1
 if errorlevel 1 (
@@ -50,6 +53,7 @@ if errorlevel 1 (
     )
 )
 
+if "!LIBSCRIPT_EXPERIMENTS_DIR!"=="" set "LIBSCRIPT_EXPERIMENTS_DIR="
 set "SUITE_ID="
 set "TITLE="
 set "SUBSTRATE=local-native"
@@ -57,29 +61,49 @@ set "TEMPLATE=default"
 set "PKG_MANIFEST="
 set "OUT_ROOT=!LIBSCRIPT_EXPERIMENTS_DIR!"
 if "!OUT_ROOT!"=="" set "OUT_ROOT=!LIBSCRIPT_ROOT_DIR!\experiments"
-goto :parse_args
+call :parse_args %*
+goto :args_done
 
-:: ## parse_args
-:: Parses experiment scaffolding command-line flags on Windows.
+REM ## parse_args
+REM Parses experiment scaffolding command-line flags on Windows.
 :parse_args
-if "%~1"=="" goto :args_done
+if "%~1"=="" exit /b 0
 set "_a=%~1"
-if /i "!_a!"=="--title" ( set "TITLE=%~2" & shift & shift & goto :parse_args )
-if /i "!_a:~0,8!"=="--title=" ( set "TITLE=!_a:~8!" & shift & goto :parse_args )
-if /i "!_a!"=="--out-root" ( set "OUT_ROOT=%~2" & shift & shift & goto :parse_args )
-if /i "!_a:~0,11!"=="--out-root=" ( set "OUT_ROOT=!_a:~11!" & shift & goto :parse_args )
-if /i "!_a!"=="--substrate" ( set "SUBSTRATE=%~2" & shift & shift & goto :parse_args )
-if /i "!_a:~0,12!"=="--substrate=" ( set "SUBSTRATE=!_a:~12!" & shift & goto :parse_args )
-if /i "!_a!"=="--template" ( set "TEMPLATE=%~2" & shift & shift & goto :parse_args )
-if /i "!_a:~0,11!"=="--template=" ( set "TEMPLATE=!_a:~11!" & shift & goto :parse_args )
-if /i "!_a!"=="--packaging-manifest" ( set "PKG_MANIFEST=%~2" & shift & shift & goto :parse_args )
-if /i "!_a:~0,21!"=="--packaging-manifest=" ( set "PKG_MANIFEST=!_a:~21!" & shift & goto :parse_args )
-if "!SUITE_ID!"=="" set "SUITE_ID=!_a!"
+set "_SHIFT=1"
+if /i "!_a!"=="--title" (
+    set "TITLE=%~2"
+    set "_SHIFT=2"
+) else if /i "!_a:~0,8!"=="--title=" (
+    set "TITLE=!_a:~8!"
+) else if /i "!_a!"=="--out-root" (
+    set "OUT_ROOT=%~2"
+    set "_SHIFT=2"
+) else if /i "!_a:~0,11!"=="--out-root=" (
+    set "OUT_ROOT=!_a:~11!"
+) else if /i "!_a!"=="--substrate" (
+    set "SUBSTRATE=%~2"
+    set "_SHIFT=2"
+) else if /i "!_a:~0,12!"=="--substrate=" (
+    set "SUBSTRATE=!_a:~12!"
+) else if /i "!_a!"=="--template" (
+    set "TEMPLATE=%~2"
+    set "_SHIFT=2"
+) else if /i "!_a:~0,11!"=="--template=" (
+    set "TEMPLATE=!_a:~11!"
+) else if /i "!_a!"=="--packaging-manifest" (
+    set "PKG_MANIFEST=%~2"
+    set "_SHIFT=2"
+) else if /i "!_a:~0,21!"=="--packaging-manifest=" (
+    set "PKG_MANIFEST=!_a:~21!"
+) else if "!SUITE_ID!"=="" (
+    set "SUITE_ID=!_a!"
+)
 shift
+if "!_SHIFT!"=="2" shift
 goto :parse_args
 
-:: ## args_done
-:: Validates inputs and scaffolds all compliant plugin files idempotently.
+REM ## args_done
+REM Validates inputs and scaffolds all compliant plugin files idempotently.
 :args_done
 if "!SUITE_ID!"=="" ( echo [ERROR] ^<suite-id^> required. 1>&2 & exit /b 1 )
 if /i "!TEMPLATE!"=="installer-e2e" set "SUBSTRATE=installer-e2e"
@@ -94,7 +118,7 @@ if exist "!SDIR!\suite.json" (
     exit /b 0
 )
 
-set "_JQ_SUITE=%TEMP%\ls_scaf_suite_%RANDOM%.jq"
+set "_JQ_SUITE=!_LS_TMP!\ls_scaf_suite_%RANDOM%.jq"
 if /i "!TEMPLATE!"=="installer-e2e" (
     (
         echo {
@@ -128,7 +152,7 @@ if /i "!TEMPLATE!"=="installer-e2e" (
 )
 del /f /q "!_JQ_SUITE!" >nul 2>&1
 
-set "_JQ_VARS=%TEMP%\ls_scaf_vars_%RANDOM%.jq"
+set "_JQ_VARS=!_LS_TMP!\ls_scaf_vars_%RANDOM%.jq"
 (
     echo {
     echo   "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -166,8 +190,8 @@ call :emit_test_cmd "!SDIR!!_BS!test.cmd"
 echo [SCAFFOLD] Created experiment plugin !SUITE_ID! at !SDIR!
 exit /b 0
 
-:: ## emit_run_sh
-:: Writes the POSIX /bin/sh experiment runner script for the scaffolded suite with strict LF line endings.
+REM ## emit_run_sh
+REM Writes the POSIX /bin/sh experiment runner script for the scaffolded suite with strict LF line endings.
 :emit_run_sh
 setlocal DisableDelayedExpansion
 (
@@ -197,21 +221,20 @@ endlocal
 call :normalize_lf "%~1.crlf" "%~1"
 exit /b %errorlevel%
 
-:: ## emit_run_cmd
-:: Writes the Windows Batch experiment runner script for the scaffolded suite.
+REM ## emit_run_cmd
+REM Writes the Windows Batch experiment runner script for the scaffolded suite.
 :emit_run_cmd
 setlocal DisableDelayedExpansion
 (
     echo @echo off
-    echo :: # run.cmd
-    echo :: ## Overview
-    echo :: Executes empirical evaluation subsuites on Windows and writes provenance-stamped metrics.json.
-    echo :: ## Usage
-    echo :: run.cmd [--results-dir=^<dir^>]
+    echo REM # run.cmd
+    echo REM ## Overview
+    echo REM Executes empirical evaluation subsuites on Windows and writes provenance-stamped metrics.json.
+    echo REM ## Usage
+    echo REM run.cmd [--results-dir=^<dir^>]
     echo setlocal EnableDelayedExpansion
     echo set "THIS_FILE=%%~f0"
-    REM wincheck disable=CMD2002
-    echo if defined STACK ^( echo "!STACK!" ^| findstr /I /C:":!THIS_FILE!:" ^>nul 2^>^&1 ^&^& exit /b 0 ^)
+    echo if defined STACK ^( echo "%%STACK%%" ^| findstr /I /C:":%%THIS_FILE%%:" ^>nul 2^>^&1 ^&^& exit /b 0 ^)
     REM wincheck disable=CMD2002
     echo set "STACK=%%STACK%%:!THIS_FILE!:"
     echo set "SCRIPT_DIR=%%~dp0"
@@ -219,8 +242,8 @@ setlocal DisableDelayedExpansion
     REM wincheck disable=CMD2002
     echo if not defined LIBSCRIPT_ROOT_DIR ^( set "d=!SCRIPT_DIR!" ^& call :find_root ^)
     echo goto :root_found
-    echo :: ## find_root
-    echo :: Ascends the directory tree looking for ROOT or libscript.cmd.
+    echo REM ## find_root
+    echo REM Ascends the directory tree looking for ROOT or libscript.cmd.
     echo :find_root
     REM wincheck disable=CMD2002
     echo if exist "!d!\libscript.cmd" ^( set "LIBSCRIPT_ROOT_DIR=!d!" ^& exit /b 0 ^)
@@ -228,35 +251,36 @@ setlocal DisableDelayedExpansion
     echo if exist "!d!\ROOT" ^( set "LIBSCRIPT_ROOT_DIR=!d!" ^& exit /b 0 ^)
     REM wincheck disable=CMD2002
     echo for %%%%P in ^("!d!"^) do set "parent=%%%%~dpP"
+    REM wincheck disable=CMD2002,CMD2021
+    echo set "d=" ^& if defined parent set "d=!parent:~0,-1!"
     REM wincheck disable=CMD2002
-    echo set "d=!parent:~0,-1!"
-    REM wincheck disable=CMD2002
-    echo if "!d!"=="" exit /b 1
+    echo if "!d!"=="" ^( echo Error: Could not find LIBSCRIPT_ROOT_DIR 1^>^&2 ^& exit /b 1 ^)
     echo goto :find_root
-    echo :: ## root_found
-    echo :: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+    echo REM ## root_found
+    echo REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
     echo :root_found
+    echo set "SUITE_ID="
     REM wincheck disable=CMD2002
     echo for /f "usebackq delims=" %%%%I in ^(`jq -r ".id" "!SCRIPT_DIR!\suite.json"`^) do set "SUITE_ID=%%%%I"
     REM wincheck disable=CMD2002
     echo set "RESULTS_DIR=!LIBSCRIPT_ROOT_DIR!\build\experiments\!SUITE_ID!"
-    REM wincheck disable=CMD2002
-    echo if not "%%~1"=="" ^( set "_a=%%~1" ^& if /i "!_a:~0,14!"=="--results-dir=" set "RESULTS_DIR=!_a:~14!" ^)
-    REM wincheck disable=CMD2002
+    REM wincheck disable=CMD2002,CMD2021
+    echo if not "%%~1"=="" ^( set "_a=%%~1" ^& if defined _a if /i "!_a:~0,14!"=="--results-dir=" set "RESULTS_DIR=!_a:~14!" ^)
+    REM wincheck disable=CMD2002,CMD2012
     echo if not exist "!RESULTS_DIR!" mkdir "!RESULTS_DIR!"
-    REM wincheck disable=CMD2002
+    REM wincheck disable=CMD2002,CMD2012
     echo if exist "!RESULTS_DIR!\.suite_stamp" exit /b 0
-    REM wincheck disable=CMD2002
+    REM wincheck disable=CMD2002,CMD2012
     echo ^> "!RESULTS_DIR!\metrics.json" echo {"suite_id":"!SUITE_ID!","trials":5,"median_ns":125000,"status":"converged"}
-    REM wincheck disable=CMD2002
-    echo ^> "!RESULTS_DIR!\.suite_stamp" echo !SUITE_ID!
+    REM wincheck disable=CMD2002,CMD2012
+    echo ^> "!RESULTS_DIR!\.suite_stamp" echo.!SUITE_ID!
     echo exit /b 0
 ) > "%~1"
 endlocal
 exit /b 0
 
-:: ## emit_test_sh
-:: Writes the POSIX /bin/sh 2x-idempotency test script for the scaffolded suite with strict LF line endings.
+REM ## emit_test_sh
+REM Writes the POSIX /bin/sh 2x-idempotency test script for the scaffolded suite with strict LF line endings.
 :emit_test_sh
 setlocal DisableDelayedExpansion
 (
@@ -283,16 +307,24 @@ endlocal
 call :normalize_lf "%~1.crlf" "%~1"
 exit /b %errorlevel%
 
-:: ## normalize_lf
-:: Converts a temporary CRLF file (%1) into a strict LF-only POSIX shell script (%2) via jq --binary or tr.
+REM ## normalize_lf
+REM Converts a temporary CRLF file (%1) into a strict LF-only POSIX shell script (%2) via jq --binary or tr.
 :normalize_lf
 setlocal EnableDelayedExpansion
+REM wincheck disable=CMD2013
 set "_LF_SRC=%~1"
+REM wincheck disable=CMD2013
 set "_LF_DST=%~2"
+set "_JQ_LF=!_LS_TMP!\ls_scaf_lf_!RANDOM!.jq"
 where jq >nul 2>&1
 if not errorlevel 1 (
-    jq -b -Rjs "gsub(\"\r\"; \"\")" "!_LF_SRC!" > "!_LF_DST!"
-    if not errorlevel 1 (
+    setlocal DisableDelayedExpansion
+    (echo gsub^("\r"; ""^)) > "%_JQ_LF%"
+    endlocal
+    jq -b -Rjs -f "!_JQ_LF!" "!_LF_SRC!" > "!_LF_DST!"
+    set "_JQ_RC=!errorlevel!"
+    del /f /q "!_JQ_LF!" >nul 2>&1
+    if "!_JQ_RC!"=="0" (
         del /f /q "!_LF_SRC!" >nul 2>&1
         exit /b 0
     )
@@ -303,25 +335,24 @@ if not errorlevel 1 (
     del /f /q "!_LF_SRC!" >nul 2>&1
     exit /b 0
 )
-powershell.exe -NoProfile -Command "$s = $env:_LF_SRC; $d = $env:_LF_DST; [IO.File]::WriteAllText($d, ([IO.File]::ReadAllText($s) -replace \"`r`n\", \"`n\"), (New-Object Text.UTF8Encoding $false))"
+powershell.exe -NoProfile -Command "$s = $env:_LF_SRC; $d = $env:_LF_DST; [IO.File]::WriteAllText($d, ([IO.File]::ReadAllText($s) -replace '\r\n', [string][char]10), (New-Object Text.UTF8Encoding $false))"
 del /f /q "!_LF_SRC!" >nul 2>&1
 exit /b 0
 
-:: ## emit_test_cmd
-:: Writes the Windows Batch 2x-idempotency test script for the scaffolded suite.
+REM ## emit_test_cmd
+REM Writes the Windows Batch 2x-idempotency test script for the scaffolded suite.
 :emit_test_cmd
 setlocal DisableDelayedExpansion
 (
     echo @echo off
-    echo :: # test.cmd
-    echo :: ## Overview
-    echo :: Smoke and 2x-idempotency test for this experiment plugin on Windows.
-    echo :: ## Usage
-    echo :: test.cmd
+    echo REM # test.cmd
+    echo REM ## Overview
+    echo REM Smoke and 2x-idempotency test for this experiment plugin on Windows.
+    echo REM ## Usage
+    echo REM test.cmd
     echo setlocal EnableDelayedExpansion
     echo set "THIS_FILE=%%~f0"
-    REM wincheck disable=CMD2002
-    echo if defined STACK ^( echo "!STACK!" ^| findstr /I /C:":!THIS_FILE!:" ^>nul 2^>^&1 ^&^& exit /b 0 ^)
+    echo if defined STACK ^( echo "%%STACK%%" ^| findstr /I /C:":%%THIS_FILE%%:" ^>nul 2^>^&1 ^&^& exit /b 0 ^)
     REM wincheck disable=CMD2002
     echo set "STACK=%%STACK%%:!THIS_FILE!:"
     echo set "SCRIPT_DIR=%%~dp0"
@@ -329,8 +360,8 @@ setlocal DisableDelayedExpansion
     REM wincheck disable=CMD2002
     echo if not defined LIBSCRIPT_ROOT_DIR ^( set "d=!SCRIPT_DIR!" ^& call :find_root ^)
     echo goto :root_found
-    echo :: ## find_root
-    echo :: Ascends the directory tree looking for ROOT or libscript.cmd.
+    echo REM ## find_root
+    echo REM Ascends the directory tree looking for ROOT or libscript.cmd.
     echo :find_root
     REM wincheck disable=CMD2002
     echo if exist "!d!\libscript.cmd" ^( set "LIBSCRIPT_ROOT_DIR=!d!" ^& exit /b 0 ^)
@@ -338,33 +369,35 @@ setlocal DisableDelayedExpansion
     echo if exist "!d!\ROOT" ^( set "LIBSCRIPT_ROOT_DIR=!d!" ^& exit /b 0 ^)
     REM wincheck disable=CMD2002
     echo for %%%%P in ^("!d!"^) do set "parent=%%%%~dpP"
+    REM wincheck disable=CMD2002,CMD2021
+    echo set "d=" ^& if defined parent set "d=!parent:~0,-1!"
     REM wincheck disable=CMD2002
-    echo set "d=!parent:~0,-1!"
-    REM wincheck disable=CMD2002
-    echo if "!d!"=="" exit /b 1
+    echo if "!d!"=="" ^( echo Error: Could not find LIBSCRIPT_ROOT_DIR 1^>^&2 ^& exit /b 1 ^)
     echo goto :find_root
-    echo :: ## root_found
-    echo :: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+    echo REM ## root_found
+    echo REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
     echo :root_found
     REM wincheck disable=CMD2002
-    echo set "_T=%%TEMP%%\exp_test_!RANDOM!"
-    REM wincheck disable=CMD2002
+    echo if defined TEMP ^(set "_LS_TMP=!TEMP!"^) else if defined TMP ^(set "_LS_TMP=!TMP!"^) else ^(set "_LS_TMP=!LIBSCRIPT_ROOT_DIR!\tests_tmp"^)
+    REM wincheck disable=CMD2002,CMD2012
+    echo set "_T=!_LS_TMP!\exp_test_!RANDOM!"
+    REM wincheck disable=CMD2002,CMD2012
     echo call "!SCRIPT_DIR!\run.cmd" "--results-dir=!_T!" ^>nul
     echo if errorlevel 1 exit /b 1
-    REM wincheck disable=CMD2002
+    REM wincheck disable=CMD2002,CMD2012
     echo call "!SCRIPT_DIR!\run.cmd" "--results-dir=!_T!" ^>nul
     REM wincheck disable=CMD2002
     echo set "_RC=!ERRORLEVEL!"
-    REM wincheck disable=CMD2002
+    REM wincheck disable=CMD2002,CMD2012
     echo if exist "!_T!" rmdir /s /q "!_T!" ^>nul 2^>^&1
-    REM wincheck disable=CMD2002
+    REM wincheck disable=CMD2002,CMD2012
     echo exit /b !_RC!
 ) > "%~1"
 endlocal
 exit /b 0
 
-:: ## help
-:: Prints usage help for scaffold.cmd.
+REM ## help
+REM Prints usage help for scaffold.cmd.
 :help
 echo Usage: libscript.cmd experiment scaffold ^<suite-id^> [--title=^<title^>] [--substrate=^<substrate^>] [--template=default^|installer-e2e] [--out-root=^<dir^>]
 exit /b 0

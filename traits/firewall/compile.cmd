@@ -1,15 +1,15 @@
 @echo off
-:: # compile.cmd
-:: ## Overview
-:: Compiles Windows Firewall rules via netsh advfirewall with Anti-Lockout Safeguards for SSH, WinRM, and RDP.
-:: ## Usage
-:: traits\firewall\compile.cmd [component...]
+REM # compile.cmd
+REM ## Overview
+REM Compiles Windows Firewall rules via netsh advfirewall with Anti-Lockout Safeguards for SSH, WinRM, and RDP.
+REM ## Usage
+REM traits\firewall\compile.cmd [component...]
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -26,8 +26,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -38,24 +38,24 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
 
-if "%~1"=="--help" goto :help
-if "%~1"=="-h" goto :help
+if "%~1"=="--help" (call :help & exit /b !errorlevel!)
+if "%~1"=="-h" (call :help & exit /b !errorlevel!)
 
 echo [INFO] Applying Anti-Lockout rules for SSH (22), WinRM (5985, 5986), RDP (3389), REST API (8080)...
 netsh advfirewall firewall show rule name="LibScript-Anti-Lockout" >nul 2>&1
 if errorlevel 1 (
-    netsh advfirewall firewall add rule name="LibScript-Anti-Lockout" dir=in action=allow protocol=TCP localport=22,5985,5986,3389,8080 >nul 2>&1
+    netsh advfirewall firewall add rule name="LibScript-Anti-Lockout" "dir=in" "action=allow" "protocol=TCP" "localport=22,5985,5986,3389,8080" >nul 2>&1
 )
 
 set "_FW_COMPS=%*"
@@ -72,8 +72,8 @@ for %%C in (!_FW_COMPS!) do (
 )
 exit /b 0
 
-:: ## apply_component_firewall
-:: Queries announce hook metadata for a component and idempotently registers Windows Firewall rules.
+REM ## apply_component_firewall
+REM Queries announce hook metadata for a component and idempotently registers Windows Firewall rules.
 :apply_component_firewall
 set "_COMP=%~1"
 if "!_COMP!"=="" exit /b 0
@@ -90,21 +90,22 @@ if errorlevel 1 exit /b 0
 set "_PORT="
 set "_VIS="
 for /f "delims=" %%P in ('echo !_ANN_JSON!^| jq -r ".port // empty" 2^>nul') do set "_PORT=%%P"
-for /f "delims=" %%V in ('echo !_ANN_JSON!^| jq -r ".visibility // \"private\"" 2^>nul') do set "_VIS=%%V"
+for /f "delims=" %%V in ('echo !_ANN_JSON!^| jq -r ".visibility // empty" 2^>nul') do set "_VIS=%%V"
+if "!_VIS!"=="" set "_VIS=private"
 if "!_PORT!"=="" exit /b 0
 if "!_PORT!"=="null" exit /b 0
 set "_RULE=LibScript-!_COMP!-!_PORT!"
 netsh advfirewall firewall show rule name="!_RULE!" >nul 2>&1
 if not errorlevel 1 exit /b 0
 if /I "!_VIS!"=="public" (
-    netsh advfirewall firewall add rule name="!_RULE!" dir=in action=allow protocol=TCP localport=!_PORT! >nul 2>&1
+    netsh advfirewall firewall add rule name="!_RULE!" "dir=in" "action=allow" "protocol=TCP" "localport=!_PORT!" >nul 2>&1
 ) else (
-    netsh advfirewall firewall add rule name="!_RULE!" dir=in action=allow protocol=TCP localport=!_PORT! remoteip=LocalSubnet,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16 >nul 2>&1
+    netsh advfirewall firewall add rule name="!_RULE!" "dir=in" "action=allow" "protocol=TCP" "localport=!_PORT!" "remoteip=LocalSubnet,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16" >nul 2>&1
 )
 exit /b 0
 
-:: ## help
-:: Prints usage help for compile.cmd.
+REM ## help
+REM Prints usage help for compile.cmd.
 :help
 echo Usage: compile.cmd [component...]
 exit /b 0

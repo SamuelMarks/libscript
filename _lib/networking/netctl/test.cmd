@@ -1,14 +1,14 @@
 @echo off
-:: # test.cmd
-:: ## Overview
-:: Runs the test suite and validation scripts for the 'netctl' stack on Windows, verifying SPA fallback, WebSocket Upgrade headers, WASM MIME types, and domain configuration.
-:: ## Usage
-:: Execute this script to test netctl functionality.
+REM # test.cmd
+REM ## Overview
+REM Runs the test suite and validation scripts for the 'netctl' stack on Windows, verifying SPA fallback, WebSocket Upgrade headers, WASM MIME types, and domain configuration.
+REM ## Usage
+REM Execute this script to test netctl functionality.
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -25,8 +25,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -37,25 +37,28 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+set "_LS_TMP=%TEMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=%TMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=!LIBSCRIPT_ROOT_DIR!\tests_tmp"
 
-if /I "%~1"=="--help" goto :show_help
-if /I "%~1"=="-h" goto :show_help
-if /I "%~1"=="/?" goto :show_help
-if /I "%~1"=="-?" goto :show_help
+if /I "%~1"=="--help" (call :show_help & exit /b !errorlevel!)
+if /I "%~1"=="-h" (call :show_help & exit /b !errorlevel!)
+if /I "%~1"=="/?" (call :show_help & exit /b !errorlevel!)
+if /I "%~1"=="-?" (call :show_help & exit /b !errorlevel!)
 goto :main
 
-:: ## show_help
-:: Displays command-line usage instructions and available options.
+REM ## show_help
+REM Displays command-line usage instructions and available options.
 :show_help
 echo Usage: %~nx0
 echo Runs the test suite and validation scripts for the 'netctl' stack.
@@ -64,10 +67,10 @@ echo Options:
 echo   --help, -h, /?, -?  Show this help message.
 exit /b 0
 
-:: ## main
-:: Executes the primary orchestration workflow for this script.
+REM ## main
+REM Executes the primary orchestration workflow for this script.
 :main
-set "TMP_NGINX=%TEMP%\netctl_test_%RANDOM%.conf"
+set "TMP_NGINX=!_LS_TMP!\netctl_test_%RANDOM%.conf"
 call "!SCRIPT_DIR!\cli.cmd" --domain example.local --listen 8080 --spa / "/var/www/app" --ws /ws "ws://127.0.0.1:8000/ws" --proxy /api "http://127.0.0.1:8000" --emit nginx > "!TMP_NGINX!"
 findstr /C:"server_name example.local;" "!TMP_NGINX!" >nul 2>&1
 if errorlevel 1 (
@@ -125,7 +128,7 @@ if errorlevel 1 (
 )
 del "!TMP_NGINX!" >nul 2>&1
 
-set "TMP_CSTORE=%TEMP%\netctl_cstore_%RANDOM%"
+set "TMP_CSTORE=!_LS_TMP!\netctl_cstore_%RANDOM%"
 if not exist "!TMP_CSTORE!\live\secure.example.org" if not exist "!TMP_CSTORE!\live\secure.example.org" mkdir "!TMP_CSTORE!\live\secure.example.org" >nul 2>&1
 echo cert > "!TMP_CSTORE!\live\secure.example.org\fullchain.pem"
 echo key > "!TMP_CSTORE!\live\secure.example.org\privkey.pem"

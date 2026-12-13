@@ -28,7 +28,7 @@
       "description": "Specific version or alias of win-cmd-rs to install.",
       "type": "string",
       "default": "latest",
-      "version_aliases": ["latest", "stable", "lts", "0.0.1"]
+      "version_aliases": ["latest", "stable", "lts", "0.0.2", "0.0.1"]
     },
     "WIN_CMD_RS_DOWNLOAD_URL": {
       "type": "string",

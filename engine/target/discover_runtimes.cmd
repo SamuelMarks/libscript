@@ -1,17 +1,17 @@
 @echo off
-:: # discover_runtimes.cmd
-::
-:: ## Overview
-:: Scans the host system to discover installed toolchains and runtimes (e.g., Python).
-:: Checks standard system locations, PATH, and previous libscript installation paths.
-::
-:: ## Usage
-::   call discover_runtimes.cmd [--json | --eval]
+REM # discover_runtimes.cmd
+REM
+REM ## Overview
+REM Scans the host system to discover installed toolchains and runtimes (e.g., Python).
+REM Checks standard system locations, PATH, and previous libscript installation paths.
+REM
+REM ## Usage
+REM   call discover_runtimes.cmd [--json | --eval]
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -27,8 +27,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -39,15 +39,15 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
 
 set "MODE=%~1"
@@ -55,8 +55,8 @@ if "%MODE%"=="" set "MODE=--eval"
 
 set "PY_PATH="
 
-:: ## discover_python
-:: Probes for Python in standard PATH, Registry, and legacy libscript bundles.
+REM ## discover_python
+REM Probes for Python in standard PATH, Registry, and legacy libscript bundles.
 call :discover_python
 
 if "%MODE%"=="--json" (
@@ -83,14 +83,14 @@ if "%MODE%"=="--eval" (
 echo Usage: %0 [--json ^| --eval] >&2
 exit /b 1
 
-:: ## discover_python
-:: Searches standard system paths for installed Python runtimes and reports their versions.
+REM ## discover_python
+REM Searches standard system paths for installed Python runtimes and reports their versions.
 :discover_python
-:: Try PATH
+REM Try PATH
 for %%P in (python.exe) do set "PY_PATH=%%~$PATH:P"
 if defined PY_PATH exit /b 0
 
-:: Try libscript bundled paths
+REM Try libscript bundled paths
 set "COMMON_PATHS=C:\libscript\python\python.exe C:\Program Files\libscript\python\python.exe"
 for %%P in (%COMMON_PATHS%) do (
     if exist "%%P" (

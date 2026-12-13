@@ -1,16 +1,15 @@
 @echo off
-:: # provision_logical_db.cmd
-:: ## Overview
-:: Provisions a logical database (e.g., WordPress db) side-by-side or remotely.
-:: ## Usage
-:: call provision_logical_db.cmd --host <host> --port <port> --db-name <name> [--db-url <url>]
+REM # provision_logical_db.cmd
+REM ## Overview
+REM Provisions a logical database (e.g., WordPress db) side-by-side or remotely.
+REM ## Usage
+REM call provision_logical_db.cmd --host <host> --port <port> --db-name <name> [--db-url <url>]
 
 setlocal EnableDelayedExpansion
-set "THIS_DIR=%~dp0"
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -27,8 +26,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -39,69 +38,64 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
 
 set "DB_HOST=127.0.0.1"
 set "DB_PORT=3306"
 set "DB_NAME="
 set "DB_URL="
+call :ParseArgs %*
+if errorlevel 1 exit /b !ERRORLEVEL!
+call :ValidateArgs
+if errorlevel 1 exit /b !ERRORLEVEL!
+goto :ProvisionDB
+
+REM ## ParseArgs
+REM Parses command-line arguments and populates configuration variables.
+:ParseArgs
+if "%~1"=="" exit /b 0
+set "_arg=%~1"
+set "_val=%~2"
+if "!_arg!"=="--host" (
+    set "DB_HOST=!_val!"
+) else if "!_arg!"=="--port" (
+    set "DB_PORT=!_val!"
+) else if "!_arg!"=="--db-name" (
+    set "DB_NAME=!_val!"
+) else if "!_arg!"=="--db-url" (
+    set "DB_URL=!_val!"
+) else (
+    echo [ERROR] Unknown argument: !_arg! >&2
+    exit /b 1
+)
+shift
+shift
 goto :ParseArgs
 
-:: ## ParseArgs
-:: Parses command-line arguments and populates configuration variables.
-:ParseArgs
-if "%~1"=="" goto ValidateArgs
-if "%~1"=="--host" (
-    set "DB_HOST=%~2"
-    shift
-    shift
-    goto ParseArgs
-)
-if "%~1"=="--port" (
-    set "DB_PORT=%~2"
-    shift
-    shift
-    goto ParseArgs
-)
-if "%~1"=="--db-name" (
-    set "DB_NAME=%~2"
-    shift
-    shift
-    goto ParseArgs
-)
-if "%~1"=="--db-url" (
-    set "DB_URL=%~2"
-    shift
-    shift
-    goto ParseArgs
-)
-echo [ERROR] Unknown argument: %~1 >&2
-exit /b 1
-
-:: ## ValidateArgs
-:: Validates required command-line arguments and configuration parameters.
+REM ## ValidateArgs
+REM Validates required command-line arguments and configuration parameters.
 :ValidateArgs
-:: Validates the parsed arguments
+REM Validates the parsed arguments
 if "!DB_NAME!"=="" (
     echo [ERROR] --db-name is required >&2
     exit /b 1
 )
-goto ProvisionDB
+exit /b 0
 
-:: ## ProvisionDB
-:: Provisions a logical database, user credentials, and schema grants on the target database engine.
+REM ## ProvisionDB
+REM Provisions a logical database, user credentials, and schema grants on the target database engine.
 :ProvisionDB
-:: Provisions the database
-:: Connects to the host (local or remote) and conditionally executes CREATE DATABASE.
+REM Provisions the database
+REM Connects to the host (local or remote) and conditionally executes CREATE DATABASE.
 echo [INFO] Attempting to provision database: !DB_NAME! on !DB_HOST!:!DB_PORT!
 
 if not "!DB_URL!"=="" (

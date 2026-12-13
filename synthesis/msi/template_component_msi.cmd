@@ -1,14 +1,14 @@
 @echo off
-:: # template_component_msi.cmd
-:: ## Overview
-:: Generates a pure WiX XML (.wxs) manifest for a standalone LibScript component MSI. Utilizes deterministic GUIDs and reference-counted services from synthesis\msi\guid_registry.json. Supports 100% pure Windows Installer with zero external .exe dependencies.
-:: ## Usage
-:: call synthesis\msi\template_component_msi.cmd --component <name> --version <version> --out <file.wxs> [--source-dir <dir>] [--help]
+REM # template_component_msi.cmd
+REM ## Overview
+REM Generates a pure WiX XML (.wxs) manifest for a standalone LibScript component MSI. Utilizes deterministic GUIDs and reference-counted services from synthesis\msi\guid_registry.json. Supports 100% pure Windows Installer with zero external .exe dependencies.
+REM ## Usage
+REM call synthesis\msi\template_component_msi.cmd --component <name> --version <version> --out <file.wxs> [--source-dir <dir>] [--help]
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -25,8 +25,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -37,80 +37,73 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!LIBSCRIPT_TARGET_ARCH!"=="" set "LIBSCRIPT_TARGET_ARCH="
+if "!LIBSCRIPT_HOME!"=="" set "LIBSCRIPT_HOME="
 
 set "COMPONENT="
 set "VERSION=1.0.0"
 set "VARIANT=offline"
 set "OUT_FILE="
-set "SOURCE_DIR="
 if defined LIBSCRIPT_TARGET_ARCH (
     set "TARGET_ARCH=%LIBSCRIPT_TARGET_ARCH%"
 ) else (
     if not defined TARGET_ARCH set "TARGET_ARCH=x64"
 )
-:: wincheck disable=CMD3005
+set "_SHOW_HELP=0"
+call :parse_args %*
+if "!_SHOW_HELP!"=="1" (
+    call :show_help
+    exit /b 0
+)
+goto :parse_done
 
-:: ## parse_loop
-:: Iterates over command line arguments and populates options.
-:parse_loop
-if "%~1"=="" goto parse_done
-if /i "%~1"=="--component" (
+REM ## parse_args
+REM Iterates over command line arguments and populates options.
+:parse_args
+if "%~1"=="" exit /b 0
+set "_A=%~1"
+set "_SHIFT=1"
+if /i "!_A!"=="--component" (
     set "COMPONENT=%~2"
-    shift
-    shift
-    goto parse_loop
-)
-if /i "%~1"=="--version" (
+    set "_SHIFT=2"
+) else if /i "!_A!"=="--version" (
     set "VERSION=%~2"
-    shift
-    shift
-    goto parse_loop
-)
-if /i "%~1"=="--variant" (
+    set "_SHIFT=2"
+) else if /i "!_A!"=="--variant" (
     set "VARIANT=%~2"
-    shift
-    shift
-    goto parse_loop
-)
-if /i "%~1"=="--online" (
+    set "_SHIFT=2"
+) else if /i "!_A!"=="--online" (
     set "VARIANT=online"
-    shift
-    goto parse_loop
-)
-if /i "%~1"=="--offline" (
+) else if /i "!_A!"=="--offline" (
     set "VARIANT=offline"
-    shift
-    goto parse_loop
-)
-if /i "%~1"=="--out" (
+) else if /i "!_A!"=="--out" (
     set "OUT_FILE=%~2"
-    shift
-    shift
-    goto parse_loop
+    set "_SHIFT=2"
+) else if /i "!_A!"=="--source-dir" (
+    set "_SHIFT=2"
+) else if /i "!_A!"=="--help" (
+    set "_SHOW_HELP=1"
+    exit /b 0
+) else if /i "!_A!"=="-h" (
+    set "_SHOW_HELP=1"
+    exit /b 0
 )
-if /i "%~1"=="--source-dir" (
-    set "SOURCE_DIR=%~2"
-    shift
-    shift
-    goto parse_loop
-)
-if /i "%~1"=="--help" goto show_help
-if /i "%~1"=="-h" goto show_help
 shift
-goto parse_loop
+if "!_SHIFT!"=="2" shift
+goto :parse_args
 
-:: ## show_help
-:: Displays usage documentation and supported parameters.
+REM ## show_help
+REM Displays usage documentation and supported parameters.
 :show_help
 echo Standalone Component WiX Generator
 echo.
@@ -128,8 +121,8 @@ echo   --source-dir ^<dir^>   Payload directory containing files to bundle
 echo   --help, -h           Show this help text
 exit /b 0
 
-:: ## parse_done
-:: Validates parameters, queries guid_registry.json, and generates WiX XML manifest.
+REM ## parse_done
+REM Validates parameters, queries guid_registry.json, and generates WiX XML manifest.
 :parse_done
 if "%COMPONENT%"=="" (
     echo [ERROR] --component is required. >&2
@@ -161,10 +154,10 @@ set "SHARED_ATTR="
 
 for /f "usebackq delims=" %%A in (`""!JQ_BIN!" -r --arg c "%COMPONENT%" ".components[$c].upgrade_code // empty" "%REGISTRY_JSON%"" 2^>nul`) do set "UPGRADE_CODE=%%A"
 for /f "usebackq delims=" %%A in (`""!JQ_BIN!" -r --arg c "%COMPONENT%" ".components[$c].component_guid // empty" "%REGISTRY_JSON%"" 2^>nul`) do set "COMPONENT_GUID=%%A"
-for /f "usebackq delims=" %%A in (`""!JQ_BIN!" -r --arg c "%COMPONENT%" "(.components[$c].title // $c) | gsub(\"&amp;\"; \"&\") | gsub(\"&\"; \"&amp;\")" "%REGISTRY_JSON%"" 2^>nul`) do set "TITLE=%%A"
+for /f "usebackq delims=" %%A in (`""!JQ_BIN!" -r --arg c "%COMPONENT%" --arg amp "&" --arg e_amp "&amp;" "(.components[$c].title // $c) | gsub($e_amp; $amp) | gsub($amp; $e_amp)" "%REGISTRY_JSON%"" 2^>nul`) do set "TITLE=%%A"
 for /f "usebackq delims=" %%A in (`""!JQ_BIN!" -r --arg c "%COMPONENT%" ".components[$c].service_name // empty" "%REGISTRY_JSON%"" 2^>nul`) do set "SERVICE_NAME=%%A"
-for /f "usebackq delims=" %%A in (`""!JQ_BIN!" -r --arg c "%COMPONENT%" "(.components[$c].default_port // \"\") | tostring" "%REGISTRY_JSON%"" 2^>nul`) do set "DEFAULT_PORT=%%A"
-for /f "usebackq delims=" %%A in (`""!JQ_BIN!" -r --arg c "%COMPONENT%" "if (.components[$c].shared_dll_ref_count // true) != false then \"yes\" else \"no\" end" "%REGISTRY_JSON%"" 2^>nul`) do (
+for /f "usebackq delims=" %%A in (`""!JQ_BIN!" -r --arg c "%COMPONENT%" --arg empty "" "(.components[$c].default_port // $empty) | tostring" "%REGISTRY_JSON%"" 2^>nul`) do set "DEFAULT_PORT=%%A"
+for /f "usebackq delims=" %%A in (`""!JQ_BIN!" -r --arg c "%COMPONENT%" --arg y "yes" --arg n "no" "if ((.components[$c].shared_dll_ref_count // true) == false | not) then $y else $n end" "%REGISTRY_JSON%"" 2^>nul`) do (
     if "%%A"=="yes" set "SHARED_ATTR=SharedDllRefCount="yes""
 )
 
@@ -173,7 +166,8 @@ if "%UPGRADE_CODE%"=="" (
     exit /b 1
 )
 
-:: Generate deterministic ProductCode
+REM Generate deterministic ProductCode
+set "PRODUCT_CODE="
 for /f "usebackq delims=" %%A in (`call "!LIBSCRIPT_ROOT_DIR!\engine\common\uuid_gen.cmd" 6ba7b810-9dad-11d1-80b4-00c04fd430c8 "libscript.%COMPONENT%.%VARIANT%.%VERSION%"`) do set "PRODUCT_CODE=%%A"
 
 set "DISPLAY_TITLE=LibScript %TITLE%"
@@ -224,8 +218,8 @@ for /f "tokens=1,2,3,4 delims=." %%a in ("%VERSION%") do (
     )
 )
 
-if not "%PRODUCT_CODE:~0,1%"=="{" if not "%PRODUCT_CODE%"=="*" set "PRODUCT_CODE={%PRODUCT_CODE%}"
-if not "%UPGRADE_CODE:~0,1%"=="{" set "UPGRADE_CODE={%UPGRADE_CODE%}"
+if defined PRODUCT_CODE if not "!PRODUCT_CODE:~0,1!"=="{" if not "!PRODUCT_CODE!"=="*" set "PRODUCT_CODE={!PRODUCT_CODE!}"
+if defined UPGRADE_CODE if not "!UPGRADE_CODE:~0,1!"=="{" set "UPGRADE_CODE={!UPGRADE_CODE!}"
 
 (
     echo ^<?xml version="1.0" encoding="UTF-8"?^>
@@ -320,7 +314,7 @@ if /i "%VARIANT%"=="online" if not "%DOWNLOAD_URL%"=="" (
         echo     ^<CustomAction Id="CA_Download_%COMPONENT%"
         echo                   Directory="INSTALLFOLDER"
         REM libscript-allow-raw-fetch
-        echo                   ExeCommand="cmd.exe /c &quot;if not exist &quot;[INSTALLFOLDER]bin\*.exe&quot; ^(curl.exe -fsSL &quot;%DOWNLOAD_URL%&quot; -o &quot;%%TEMP%%\%COMPONENT%_dl.zip&quot; &amp;&amp; tar.exe -xf &quot;%%TEMP%%\%COMPONENT%_dl.zip&quot; -C &quot;[INSTALLFOLDER]&quot; &amp;&amp; del /f /q &quot;%%TEMP%%\%COMPONENT%_dl.zip&quot;^)&quot;"
+        echo                   ExeCommand="cmd.exe /c &quot;if not exist &quot;[INSTALLFOLDER]bin\*.exe&quot; (curl.exe -fsSL &quot;%DOWNLOAD_URL%&quot; -o &quot;%%TEMP%%\%COMPONENT%_dl.zip&quot; &amp;&amp; tar.exe -xf &quot;%%TEMP%%\%COMPONENT%_dl.zip&quot; -C &quot;[INSTALLFOLDER]&quot; &amp;&amp; del /f /q &quot;%%TEMP%%\%COMPONENT%_dl.zip&quot;)&quot;"
         echo                   Execute="deferred"
         echo                   Return="ignore"
         echo                   Impersonate="no" /^>
@@ -398,8 +392,8 @@ if not "%SERVICE_NAME%"=="" (
 echo [INFO] Generated standalone WiX manifest: %OUT_FILE%
 exit /b 0
 
-:: ## resolve_jq_bin
-:: Locates or bootstraps jq.exe via LibScript component isolation.
+REM ## resolve_jq_bin
+REM Locates or bootstraps jq.exe via LibScript component isolation.
 :resolve_jq_bin
 set "JQ_BIN="
 for %%J in (jq.exe jq) do if "!JQ_BIN!"=="" for /f "delims=" %%P in ('where %%J 2^>nul') do if "!JQ_BIN!"=="" set "JQ_BIN=%%P"

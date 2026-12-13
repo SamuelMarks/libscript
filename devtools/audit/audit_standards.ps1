@@ -375,7 +375,7 @@ function Audit-File {
         if ($top25 -notmatch 'THIS_FILE=%~f0') {
             Log-Violation -File $FilePath -Rule "BATCH_THIS_FILE" -Details "Missing 'set `"THIS_FILE=%~f0`"' in first 25 lines."
         }
-        if ($top25 -notmatch 'echo "!STACK!" \| findstr /I /C:":') {
+        if ($top25 -notmatch 'echo "[%!]STACK[%!]" \| findstr /I /C:":') {
             Log-Violation -File $FilePath -Rule "BATCH_STACK_GUARD" -Details "Missing quoted case-insensitive STACK guard in first 25 lines."
         }
     }
@@ -531,7 +531,7 @@ function Audit-File {
         if ($headerText -notmatch '## Usage') {
             Log-Violation -File $FilePath -Rule "DOC_USAGE" -Details "Missing doc block '## Usage' in first 30 lines."
         }
-        if ($allContent -match '(?m)^(#|::)\s*Performs the .* operation and updates component state\.') {
+        if ($allContent -match '(?mi)^(#|::|rem)\s*Performs the .* operation and updates component state\.') {
             Log-Violation -File $FilePath -Rule "DOC_PLACEHOLDER" -Details "Auto-generated placeholder docstring found."
         }
     }

@@ -1,14 +1,14 @@
 @echo off
-:: # setup_generic.cmd
-:: ## Overview
-:: Windows and MS-DOS setup for win-cmd-rs implementing the Version Manager Contract.
-::
-:: ## Usage
-:: Managed by libscript. Provides download, install, ls, ls-remote, use, and uninstall capabilities.
+REM # setup_generic.cmd
+REM ## Overview
+REM Windows and MS-DOS setup for win-cmd-rs implementing the Version Manager Contract.
+REM
+REM ## Usage
+REM Managed by libscript. Provides download, install, ls, ls-remote, use, and uninstall capabilities.
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -25,8 +25,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -37,16 +37,35 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!ARCH!"=="" set "ARCH="
+if "!DOWNLOAD_DIR!"=="" set "DOWNLOAD_DIR="
+if "!FORCE_REINSTALL!"=="" set "FORCE_REINSTALL="
+if "!IS_MSDOS!"=="" set "IS_MSDOS="
+if "!LIBSCRIPT_CACHE_DIR!"=="" set "LIBSCRIPT_CACHE_DIR="
+if "!LIBSCRIPT_DEFAULT_INSTALL_METHOD!"=="" set "LIBSCRIPT_DEFAULT_INSTALL_METHOD="
+if "!LIBSCRIPT_FORCE_OFFLINE!"=="" set "LIBSCRIPT_FORCE_OFFLINE="
+if "!LIBSCRIPT_GLOBAL_INSTALL_METHOD!"=="" set "LIBSCRIPT_GLOBAL_INSTALL_METHOD="
+if "!LIBSCRIPT_OFFLINE!"=="" set "LIBSCRIPT_OFFLINE="
+if "!LIBSCRIPT_TARGET_ARCH!"=="" set "LIBSCRIPT_TARGET_ARCH="
+if "!LIBSCRIPT_TARGET_OS!"=="" set "LIBSCRIPT_TARGET_OS="
+if "!LIBSCRIPT_VERSION_DIR!"=="" set "LIBSCRIPT_VERSION_DIR="
+if "!WIN_CMD_RS_CHECKSUM!"=="" set "WIN_CMD_RS_CHECKSUM="
+if "!WIN_CMD_RS_DOWNLOAD_URL!"=="" set "WIN_CMD_RS_DOWNLOAD_URL="
+if "!WIN_CMD_RS_RELEASES_URL!"=="" set "WIN_CMD_RS_RELEASES_URL="
+if "!WIN_CMD_RS_REPO_DIR!"=="" set "WIN_CMD_RS_REPO_DIR="
+set "_LS_TMP=%TEMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=%TMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=!LIBSCRIPT_ROOT_DIR!\tests_tmp"
 
 call "%LIBSCRIPT_ROOT_DIR%\engine\common\os_info.cmd"
 if "%LIBSCRIPT_HOME%"=="" set "LIBSCRIPT_HOME=%USERPROFILE%\.libscript"
@@ -62,15 +81,15 @@ if "%WIN_CMD_RS_INSTALL_METHOD%"=="" (
 if "%ACTION%"=="" set "ACTION=install"
 if "%WIN_CMD_RS_VERSION%"=="" set "WIN_CMD_RS_VERSION=latest"
 
-if /i "%ACTION%"=="ls" goto :action_ls
-if /i "%ACTION%"=="ls-remote" goto :action_ls_remote
-if /i "%ACTION%"=="use" goto :action_use
-if /i "%ACTION%"=="download" goto :action_download
-if /i "%ACTION%"=="install" goto :action_install
+if /i "%ACTION%"=="ls" (call :action_ls & exit /b !errorlevel!)
+if /i "%ACTION%"=="ls-remote" (call :action_ls_remote & exit /b !errorlevel!)
+if /i "%ACTION%"=="use" (call :action_use & exit /b !errorlevel!)
+if /i "%ACTION%"=="download" (call :action_download & exit /b !errorlevel!)
+if /i "%ACTION%"=="install" (call :action_install & exit /b !errorlevel!)
 goto :action_other
 
-:: ## action_ls
-:: Lists locally installed versions of win-cmd-rs.
+REM ## action_ls
+REM Lists locally installed versions of win-cmd-rs.
 :action_ls
 if /i "%WIN_CMD_RS_INSTALL_METHOD%"=="libscript_native" (
     if exist "%LIBSCRIPT_HOME%\win-cmd-rs" dir /b "%LIBSCRIPT_HOME%\win-cmd-rs"
@@ -83,8 +102,8 @@ if /i "%WIN_CMD_RS_INSTALL_METHOD%"=="from-source" (
 where wincheck >nul 2>&1 && wincheck --version
 exit /b 0
 
-:: ## action_ls_remote
-:: Queries available remote versions of win-cmd-rs from GitHub Releases.
+REM ## action_ls_remote
+REM Queries available remote versions of win-cmd-rs from GitHub Releases.
 :action_ls_remote
 set "RELEASES_URL=%WIN_CMD_RS_RELEASES_URL%"
 if "!RELEASES_URL!"=="" set "RELEASES_URL=https://api.github.com/repos/SamuelMarks/win-cmd-rs/releases"
@@ -96,8 +115,8 @@ if not "%LIBSCRIPT_OFFLINE%"=="1" (
 )
 exit /b 0
 
-:: ## action_use
-:: Activates a specific installed version of win-cmd-rs and updates alias junctions.
+REM ## action_use
+REM Activates a specific installed version of win-cmd-rs and updates alias junctions.
 :action_use
 call :resolve_version
 call "%LIBSCRIPT_ROOT_DIR%\engine\common\versioning.cmd" :libscript_get_version_dir "win-cmd-rs" "!EXACT_VERSION!" >nul
@@ -113,8 +132,8 @@ if not exist "!TARGET_DIR!\bin\wincheck.exe" (
 call :update_aliases
 exit /b 0
 
-:: ## action_download
-:: Downloads the win-cmd-rs release archive into the local cache directory idempotently.
+REM ## action_download
+REM Downloads the win-cmd-rs release archive into the local cache directory idempotently.
 :action_download
 call :resolve_version
 call :resolve_url
@@ -136,32 +155,37 @@ if exist "!DL_DIR!\!ARCHIVE_NAME!" (
     )
 )
 echo [download] Pre-downloading win-cmd-rs !EXACT_VERSION! from !URL! to !DL_DIR!\!ARCHIVE_NAME!...
+REM wincheck disable=CMD2013
 set "PACKAGE_NAME=win-cmd-rs"
 call "%LIBSCRIPT_ROOT_DIR%\engine\common\pkg_mgr.cmd" :libscript_download "!URL!" "!DL_DIR!\!ARCHIVE_NAME!" "%WIN_CMD_RS_CHECKSUM%"
 exit /b !errorlevel!
 
-:: ## action_install
-:: Installs win-cmd-rs via libscript_native release archives, system package manager, or Cargo source build.
+REM ## action_install
+REM Installs win-cmd-rs via libscript_native release archives, system package manager, or Cargo source build.
 :action_install
-if /i "%WIN_CMD_RS_INSTALL_METHOD%"=="from-source" goto :install_from_source
-if /i "%WIN_CMD_RS_INSTALL_METHOD%"=="source" goto :install_from_source
-if /i "%WIN_CMD_RS_INSTALL_METHOD%"=="cargo" goto :install_from_source
+if /i "%WIN_CMD_RS_INSTALL_METHOD%"=="from-source" (call :install_from_source & exit /b !errorlevel!)
+if /i "%WIN_CMD_RS_INSTALL_METHOD%"=="source" (call :install_from_source & exit /b !errorlevel!)
+if /i "%WIN_CMD_RS_INSTALL_METHOD%"=="cargo" (call :install_from_source & exit /b !errorlevel!)
 if /i "%WIN_CMD_RS_INSTALL_METHOD%"=="system" (
+    REM wincheck disable=CMD2013
     set "LIBSCRIPT_FORCE_SYSTEM_PKG_MGR=1"
     call "%LIBSCRIPT_ROOT_DIR%\engine\common\pkg_mgr.cmd" :libscript_depends win-cmd-rs
     exit /b !errorlevel!
 )
 if /i "%WIN_CMD_RS_INSTALL_METHOD%"=="winget" (
+    REM wincheck disable=CMD2013
     set "LIBSCRIPT_PKG_MGR=winget"
     call "%LIBSCRIPT_ROOT_DIR%\engine\common\pkg_mgr.cmd" :libscript_depends win-cmd-rs
     exit /b !errorlevel!
 )
 if /i "%WIN_CMD_RS_INSTALL_METHOD%"=="choco" (
+    REM wincheck disable=CMD2013
     set "LIBSCRIPT_PKG_MGR=choco"
     call "%LIBSCRIPT_ROOT_DIR%\engine\common\pkg_mgr.cmd" :libscript_depends win-cmd-rs
     exit /b !errorlevel!
 )
 if /i "%WIN_CMD_RS_INSTALL_METHOD%"=="scoop" (
+    REM wincheck disable=CMD2013
     set "LIBSCRIPT_PKG_MGR=scoop"
     call "%LIBSCRIPT_ROOT_DIR%\engine\common\pkg_mgr.cmd" :libscript_depends win-cmd-rs
     exit /b !errorlevel!
@@ -182,7 +206,10 @@ if exist "!TARGET_DIR!\bin\wincheck.exe" (
 
 if not exist "!TARGET_DIR!\bin" mkdir "!TARGET_DIR!\bin"
 call :resolve_url
-if errorlevel 1 goto :install_from_source
+if errorlevel 1 (
+    call :install_from_source
+    exit /b !errorlevel!
+)
 
 set "DL_DIR=%DOWNLOAD_DIR%"
 if "!DL_DIR!"=="" (
@@ -198,23 +225,34 @@ if exist "!CACHED_DL!" (
     echo [install] Using cached archive !CACHED_DL!...
     set "TMP_FILE=!CACHED_DL!"
 ) else (
-    set "TMP_FILE=%TEMP%\win-cmd-rs-!RANDOM!-!ARCHIVE_NAME!"
+    set "TMP_FILE=!_LS_TMP!\win-cmd-rs-!RANDOM!-!ARCHIVE_NAME!"
+    REM wincheck disable=CMD2013
     set "PACKAGE_NAME=win-cmd-rs"
     call "%LIBSCRIPT_ROOT_DIR%\engine\common\pkg_mgr.cmd" :libscript_download "!URL!" "!TMP_FILE!" "%WIN_CMD_RS_CHECKSUM%"
     if errorlevel 1 (
         if exist "!TMP_FILE!" del /f /q "!TMP_FILE!" >nul 2>&1
         if "%WIN_CMD_RS_DOWNLOAD_URL%"=="" (
-            if exist "%LIBSCRIPT_ROOT_DIR%\..\win-cmd-rs\Cargo.toml" goto :install_from_source
-            if not "%WIN_CMD_RS_REPO_DIR%"=="" goto :install_from_source
+            if exist "%LIBSCRIPT_ROOT_DIR%\..\win-cmd-rs\Cargo.toml" (
+                call :install_from_source
+                exit /b !errorlevel!
+            )
+            if not "%WIN_CMD_RS_REPO_DIR%"=="" (
+                call :install_from_source
+                exit /b !errorlevel!
+            )
         )
         exit /b 1
     )
 )
 
-set "STAGE_DIR=%TEMP%\win-cmd-rs-stage-!RANDOM!"
+set "STAGE_DIR=!_LS_TMP!\win-cmd-rs-stage-!RANDOM!"
 if not exist "!STAGE_DIR!" mkdir "!STAGE_DIR!"
 
-if /i "!URL:~-4!"==".zip" (
+set "_WCR_IS_ZIP=0"
+if defined URL (
+    if /i "!URL:~-4!"==".zip" set "_WCR_IS_ZIP=1"
+)
+if "!_WCR_IS_ZIP!"=="1" (
     call :extract_wcr_zip "!TMP_FILE!" "!STAGE_DIR!"
     if errorlevel 1 (
         rmdir /s /q "!STAGE_DIR!" >nul 2>&1
@@ -234,8 +272,8 @@ if not "!_STAGE_RC!"=="0" exit /b 1
 call :update_aliases
 exit /b 0
 
-:: ## stage_extracted_binaries
-:: Locates extracted wincheck.exe, wincmd.exe, optional CWSDPMI.EXE, and docs inside STAGE_DIR and copies them to TARGET_DIR.
+REM ## stage_extracted_binaries
+REM Locates extracted wincheck.exe, wincmd.exe, optional CWSDPMI.EXE, and docs inside STAGE_DIR and copies them to TARGET_DIR.
 :stage_extracted_binaries
 set "_SEB_STAGE=%~1"
 set "_SEB_TGT=%~2"
@@ -277,8 +315,8 @@ if not exist "!_SEB_TGT!\bin\wincmd.exe" (
 )
 exit /b 0
 
-:: ## install_from_source
-:: Compiles wincmd.exe and wincheck.exe from a local checkout or upstream source archive using Cargo.
+REM ## install_from_source
+REM Compiles wincmd.exe and wincheck.exe from a local checkout or upstream source archive using Cargo.
 :install_from_source
 call :resolve_version
 call "%LIBSCRIPT_ROOT_DIR%\engine\common\versioning.cmd" :libscript_get_version_dir "win-cmd-rs" "!EXACT_VERSION!" >nul
@@ -308,8 +346,9 @@ if "!_SRC_DIR!"=="" (
 )
 set "_CLEAN_SRC=0"
 if "!_SRC_DIR!"=="" (
-    set "_SRC_TMP=%TEMP%\win-cmd-rs-src-!RANDOM!"
+    set "_SRC_TMP=!_LS_TMP!\win-cmd-rs-src-!RANDOM!"
     if not exist "!_SRC_TMP!" mkdir "!_SRC_TMP!"
+    REM wincheck disable=CMD2013
     set "PACKAGE_NAME=win-cmd-rs"
     call "%LIBSCRIPT_ROOT_DIR%\engine\common\pkg_mgr.cmd" :libscript_download "https://github.com/SamuelMarks/win-cmd-rs/archive/refs/tags/v!EXACT_VERSION!.zip" "!_SRC_TMP!\src.zip" "%WIN_CMD_RS_CHECKSUM%"
     if not errorlevel 1 (
@@ -327,7 +366,7 @@ if "!_SRC_DIR!"=="" (
     set "_CLEAN_SRC=1"
 )
 if not exist "!TARGET_DIR!\bin" mkdir "!TARGET_DIR!\bin"
-set "CARGO_TARGET_DIR=%TEMP%\wcr-build-!RANDOM!"
+set "CARGO_TARGET_DIR=!_LS_TMP!\wcr-build-!RANDOM!"
 cargo build --release --bins --manifest-path "!_SRC_DIR!\Cargo.toml"
 set "_CB_RC=!errorlevel!"
 if "!_CB_RC!"=="0" (
@@ -340,8 +379,8 @@ if not "!_CB_RC!"=="0" exit /b !_CB_RC!
 call :update_aliases
 exit /b 0
 
-:: ## clone_wcr_source
-:: Clones the tagged win-cmd-rs repository shallowly via git when archive download is unavailable.
+REM ## clone_wcr_source
+REM Clones the tagged win-cmd-rs repository shallowly via git when archive download is unavailable.
 :clone_wcr_source
 if "%LIBSCRIPT_OFFLINE%"=="1" exit /b 1
 if "%LIBSCRIPT_FORCE_OFFLINE%"=="1" exit /b 1
@@ -352,19 +391,19 @@ echo [INFO] Source archive download unavailable; cloning tag v!EXACT_VERSION! vi
 git clone --depth 1 --branch "v!EXACT_VERSION!" "https://github.com/SamuelMarks/win-cmd-rs.git" "%~1"
 exit /b !errorlevel!
 
-:: ## resolve_version
-:: Resolves latest, stable, or lts version aliases into EXACT_VERSION and strips any leading 'v'.
+REM ## resolve_version
+REM Resolves latest, stable, or lts version aliases into EXACT_VERSION and strips any leading 'v'.
 :resolve_version
 set "_RAW_VER=%WIN_CMD_RS_VERSION%"
-if /i "!_RAW_VER!"=="latest" goto :resolve_remote_tag
-if /i "!_RAW_VER!"=="stable" goto :resolve_remote_tag
-if /i "!_RAW_VER!"=="lts" goto :resolve_remote_tag
+if /i "!_RAW_VER!"=="latest" (call :resolve_remote_tag & exit /b !errorlevel!)
+if /i "!_RAW_VER!"=="stable" (call :resolve_remote_tag & exit /b !errorlevel!)
+if /i "!_RAW_VER!"=="lts" (call :resolve_remote_tag & exit /b !errorlevel!)
 if /i "!_RAW_VER:~0,1!"=="v" set "_RAW_VER=!_RAW_VER:~1!"
 set "EXACT_VERSION=!_RAW_VER!"
 exit /b 0
 
-:: ## resolve_remote_tag
-:: Queries GitHub Releases API for the latest tag with offline cache inspection and 0.0.1 fallback.
+REM ## resolve_remote_tag
+REM Queries GitHub Releases API for the latest tag with offline cache inspection and 0.0.2 fallback.
 :resolve_remote_tag
 set "EXACT_VERSION="
 set "_REL_API=%WIN_CMD_RS_RELEASES_URL%"
@@ -386,24 +425,27 @@ if "!EXACT_VERSION!"=="" (
         )
     )
 )
-if "!EXACT_VERSION!"=="" set "EXACT_VERSION=0.0.1"
-if /i "!EXACT_VERSION:~0,1!"=="v" set "EXACT_VERSION=!EXACT_VERSION:~1!"
+if "!EXACT_VERSION!"=="" set "EXACT_VERSION=0.0.2"
+if defined EXACT_VERSION (
+    if /i "!EXACT_VERSION:~0,1!"=="v" set "EXACT_VERSION=!EXACT_VERSION:~1!"
+)
 exit /b 0
 
-:: ## resolve_url
-:: Resolves the Windows or MS-DOS release archive URL and substitutes template variables.
+REM ## resolve_url
+REM Resolves the Windows or MS-DOS release archive URL and substitutes template variables.
 :resolve_url
 set "_WCR_ARCH=%LIBSCRIPT_TARGET_ARCH%"
 if "!_WCR_ARCH!"=="" set "_WCR_ARCH=%ARCH%"
 if "!_WCR_ARCH!"=="" set "_WCR_ARCH=%PROCESSOR_ARCHITECTURE%"
 set "_WCR_TARGET=x86_64-pc-windows-msvc"
-if /i "%IS_MSDOS%"=="1" (
-    set "_WCR_TARGET=i586-pc-msdosdjgpp"
-) else if /i "%LIBSCRIPT_TARGET_OS%"=="msdos" (
-    set "_WCR_TARGET=i586-pc-msdosdjgpp"
-) else if /i "%LIBSCRIPT_TARGET_OS:~0,7%"=="freedos" (
-    set "_WCR_TARGET=i586-pc-msdosdjgpp"
-) else if /i "%LIBSCRIPT_TARGET_OS:~0,5%"=="msdos" (
+set "_WCR_IS_DOS=0"
+if /i "%IS_MSDOS%"=="1" set "_WCR_IS_DOS=1"
+if defined LIBSCRIPT_TARGET_OS (
+    if /i "!LIBSCRIPT_TARGET_OS!"=="msdos" set "_WCR_IS_DOS=1"
+    if /i "!LIBSCRIPT_TARGET_OS:~0,7!"=="freedos" set "_WCR_IS_DOS=1"
+    if /i "!LIBSCRIPT_TARGET_OS:~0,5!"=="msdos" set "_WCR_IS_DOS=1"
+)
+if "!_WCR_IS_DOS!"=="1" (
     set "_WCR_TARGET=i586-pc-msdosdjgpp"
 ) else if /i "!_WCR_ARCH!"=="ARM64" (
     set "_WCR_TARGET=aarch64-pc-windows-msvc"
@@ -428,8 +470,8 @@ if "!URL!"=="" (
 )
 exit /b 0
 
-:: ## update_aliases
-:: Updates version alias and default directory junctions and synchronizes active bin shims.
+REM ## update_aliases
+REM Updates version alias and default directory junctions and synchronizes active bin shims.
 :update_aliases
 set "_ALIAS_NAME=%WIN_CMD_RS_VERSION%"
 if /i "!_ALIAS_NAME:~0,1!"=="v" set "_ALIAS_NAME=!_ALIAS_NAME:~1!"
@@ -437,14 +479,14 @@ call "%LIBSCRIPT_ROOT_DIR%\engine\common\versioning.cmd" :libscript_symlink_alia
 call "%LIBSCRIPT_ROOT_DIR%\engine\common\versioning.cmd" :libscript_symlink_alias "win-cmd-rs" "default" "!EXACT_VERSION!"
 exit /b 0
 
-:: ## action_other
-:: Delegates generic lifecycle actions such as uninstall to setup_base.cmd.
+REM ## action_other
+REM Delegates generic lifecycle actions such as uninstall to setup_base.cmd.
 :action_other
-call "%LIBSCRIPT_ROOT_DIR%\engine\common\setup_base.cmd" :libscript_handle_generic_action "win-cmd-rs" "%ACTION%" "%WIN_CMD_RS_VERSION%" "%WIN_CMD_RS_INSTALL_METHOD%" "" "" "" "\"%LIBSCRIPT_HOME%\win-cmd-rs\%WIN_CMD_RS_VERSION%\bin\wincheck.exe\"" "%LIBSCRIPT_HOME%\win-cmd-rs\%WIN_CMD_RS_VERSION%"
+call "%LIBSCRIPT_ROOT_DIR%\engine\common\setup_base.cmd" :libscript_handle_generic_action "win-cmd-rs" "%ACTION%" "%WIN_CMD_RS_VERSION%" "%WIN_CMD_RS_INSTALL_METHOD%" "" "" "" "%LIBSCRIPT_HOME%\win-cmd-rs\%WIN_CMD_RS_VERSION%\bin\wincheck.exe" "%LIBSCRIPT_HOME%\win-cmd-rs\%WIN_CMD_RS_VERSION%"
 exit /b !errorlevel!
 
-:: ## extract_wcr_zip
-:: Extracts a zip archive using native zero-PowerShell extractors (7za, 7z, bsdunzip, unzip, tar) before PowerShell fallback.
+REM ## extract_wcr_zip
+REM Extracts a zip archive using native zero-PowerShell extractors (7za, 7z, bsdunzip, unzip, tar) before PowerShell fallback.
 :extract_wcr_zip
 set "_WCR_ZIP=%~1"
 set "_WCR_DST=%~2"

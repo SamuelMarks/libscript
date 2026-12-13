@@ -1,15 +1,15 @@
 @echo off
-:: # test.cmd
-:: ## Overview
-:: Test suite for the msi-rs component on Windows. Validates that msi-rs CLI and WiX/msitools replacement binaries are installed and operational.
-:: ## Usage
-:: Execute this script to perform a component-specific test on Windows: test.cmd
+REM # test.cmd
+REM ## Overview
+REM Test suite for the msi-rs component on Windows. Validates that msi-rs CLI and WiX/msitools replacement binaries are installed and operational.
+REM ## Usage
+REM Execute this script to perform a component-specific test on Windows: test.cmd
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -26,8 +26,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -38,16 +38,19 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+set "_LS_TMP=%TEMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=%TMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=!LIBSCRIPT_ROOT_DIR!\tests_tmp"
 
 if exist "!SCRIPT_DIR!\env.cmd" (
     call "!SCRIPT_DIR!\env.cmd"
@@ -72,12 +75,12 @@ for %%T in (candle light smoke dark msiexec msi-gui msiinfo) do (
     )
 )
 
-:: ## test_roundtrip_msi
-:: Verifies full round-trip WiX XML compilation, linking, and inspection via msi-rs toolchain.
+REM ## test_roundtrip_msi
+REM Verifies full round-trip WiX XML compilation, linking, and inspection via msi-rs toolchain.
 where candle.exe >nul 2>&1
 if not errorlevel 1 where light.exe >nul 2>&1
 if not errorlevel 1 (
-    set "TMP_TEST=%TEMP%\msi_rs_roundtrip_!RANDOM!"
+    set "TMP_TEST=!_LS_TMP!\msi_rs_roundtrip_!RANDOM!"
     if not exist "!TMP_TEST!" mkdir "!TMP_TEST!" >nul 2>&1
     echo hello 1 > "!TMP_TEST!\test1.txt"
     echo hello 2 > "!TMP_TEST!\test2.txt"

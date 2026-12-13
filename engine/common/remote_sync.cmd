@@ -1,14 +1,14 @@
 @echo off
-:: # remote_sync.cmd
-:: ## Overview
-:: Unified gitignore-aware, build-cache-preserving remote synchronization and VM public IP TTL caching utilities for LibScript on Windows.
-:: ## Usage
-:: call "%LIBSCRIPT_ROOT_DIR%\engine\common\remote_sync.cmd" :libscript_sync_app_to_remote <src_dir> <user@host> <remote_dest>
+REM # remote_sync.cmd
+REM ## Overview
+REM Unified gitignore-aware, build-cache-preserving remote synchronization and VM public IP TTL caching utilities for LibScript on Windows.
+REM ## Usage
+REM call "%LIBSCRIPT_ROOT_DIR%\engine\common\remote_sync.cmd" :libscript_sync_app_to_remote <src_dir> <user@host> <remote_dest>
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         if "%LIBSCRIPT_DEBUG%"=="1" echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -25,8 +25,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -37,53 +37,58 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!FORCE_REBUILD!"=="" set "FORCE_REBUILD="
+if "!FORCE_REINSTALL!"=="" set "FORCE_REINSTALL="
+if "!FORCE_UPLOAD!"=="" set "FORCE_UPLOAD="
+if "!LIBSCRIPT_DEBUG!"=="" set "LIBSCRIPT_DEBUG="
+if "!LIBSCRIPT_DISABLE_SSH_MUX!"=="" set "LIBSCRIPT_DISABLE_SSH_MUX="
+if "!LIBSCRIPT_SHORT_TMPDIR!"=="" set "LIBSCRIPT_SHORT_TMPDIR="
+if "!LIBSCRIPT_SSH_MUX_DIR!"=="" set "LIBSCRIPT_SSH_MUX_DIR="
+if "!TMPDIR!"=="" set "TMPDIR="
+set "_LS_TMP=%TEMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=%TMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=!LIBSCRIPT_ROOT_DIR!\tests_tmp"
 
 set "SSH_BASE_OPTS=-o StrictHostKeyChecking=no -o ServerAliveInterval=30 -o ServerAliveCountMax=6 -o ConnectTimeout=30"
 
 if "%~1"=="" exit /b 0
 set "_rs_sub=%~1"
-if "!_rs_sub:~0,1!"==":" (
-    shift
-    goto !_rs_sub!
-)
-if /i "!_rs_sub!"=="sync-app" (
-    shift
-    goto :libscript_sync_app_to_remote
-)
-if /i "!_rs_sub!"=="sync-runtime" (
-    shift
-    goto :libscript_sync_runtime_to_remote
-)
-if /i "!_rs_sub!"=="scp-to" (
-    shift
-    goto :libscript_scp_to_remote
-)
-if /i "!_rs_sub!"=="scp-from" (
-    shift
-    goto :libscript_scp_from_remote
-)
-if /i "!_rs_sub!"=="ssh-opts" (
-    shift
-    goto :libscript_ssh_mux_opts
-)
-if /i "!_rs_sub!"=="compute-hash" (
-    shift
-    goto :libscript_compute_tree_hash
-)
-exit /b 0
+set "_rs_target="
+if "!_rs_sub:~0,1!"==":" set "_rs_target=!_rs_sub!"
+if /i "!_rs_sub!"=="sync-app" set "_rs_target=:libscript_sync_app_to_remote"
+if /i "!_rs_sub!"=="sync-runtime" set "_rs_target=:libscript_sync_runtime_to_remote"
+if /i "!_rs_sub!"=="scp-to" set "_rs_target=:libscript_scp_to_remote"
+if /i "!_rs_sub!"=="scp-from" set "_rs_target=:libscript_scp_from_remote"
+if /i "!_rs_sub!"=="ssh-opts" set "_rs_target=:libscript_ssh_mux_opts"
+if /i "!_rs_sub!"=="compute-hash" set "_rs_target=:libscript_compute_tree_hash"
+if "!_rs_target!"=="" exit /b 0
+shift
+goto !_rs_target!
 
-:: ## libscript_ssh_mux_opts
-:: Prints OpenSSH connection and ControlMaster multiplexing options with a short ControlPath.
+REM ## _rs_tar_app_pipe
+REM Streams excluded application tar archive from (%~1) over SSH (%~2) to (%~3):(%~4).
+:_rs_tar_app_pipe
+tar -czf - --exclude=".git" --exclude="build" --exclude="coverage" --exclude=".coverage" --exclude=".nyc_output" --exclude="composeApp/build" --exclude="cmake-build-debug" --exclude="cmake-build-release" --exclude="cmake-build-relwithdebinfo" --exclude="cmake-build-minsizerel" --exclude="cmake-build-*" --exclude="CMakeFiles" --exclude="CMakeCache.txt" --exclude="node_modules" --exclude="target" --exclude=".venv" --exclude="venv" --exclude="dist" --exclude="out" --exclude="webroot" --exclude=".angular" --exclude=".vite" --exclude=".next" --exclude=".nuxt" --exclude=".turbo" --exclude=".parcel-cache" --exclude=".gradle" --exclude=".kotlin" --exclude=".cache" --exclude="__pycache__" --exclude="*.pyc" --exclude="*.pyo" --exclude=".pytest_cache" --exclude=".mypy_cache" --exclude=".ruff_cache" --exclude=".tox" --exclude=".nox" --exclude=".terraform" --exclude=".DS_Store" --exclude="logs" --exclude="*.log" --exclude="*.duckdb" --exclude="*.duckdb.wal" --exclude=".env.libscript" -C "%~1" . | ssh %~2 "%~3" "tar -xzf - -C %~4"
+exit /b !errorlevel!
+
+REM ## _rs_tar_runtime_pipe
+REM Streams excluded LibScript runtime tar archive from (%~1) over SSH (%~2) to (%~3):(%~4).
+:_rs_tar_runtime_pipe
+tar -czf - --exclude=".git" --exclude="cache" --exclude="build" --exclude="cmake-build-debug" --exclude="cmake-build-release" --exclude="cmake-build-*" --exclude="./target" --exclude="target/debug" --exclude="target/release" --exclude="node_modules" --exclude=".venv" --exclude="venv" --exclude="logs" --exclude="tmp" --exclude="tests_tmp" --exclude=".vagrant" --exclude="*.iso" --exclude="*.img" --exclude="*.qcow2" --exclude="*.vhdx" --exclude="*.vmdk" --exclude="*.msi" --exclude="*.pkg" --exclude="*.dmg" --exclude=".DS_Store" -C "%~1" . | ssh %~2 "%~3" "tar -xzf - -C %~4"
+exit /b !errorlevel!
+
+REM ## libscript_ssh_mux_opts
+REM Prints OpenSSH connection and ControlMaster multiplexing options with a short ControlPath.
 :libscript_ssh_mux_opts
 if "%LIBSCRIPT_DISABLE_SSH_MUX%"=="1" (
     echo.!SSH_BASE_OPTS!
@@ -106,10 +111,10 @@ if not "%LIBSCRIPT_SSH_MUX_DIR%"=="" (
 echo !SSH_BASE_OPTS! -o ControlMaster=auto -o ControlPersist=60s -o ControlPath=!_smo_dir!/%%C
 exit /b 0
 
-:: ## libscript_sync_app_to_remote
-:: Synchronizes a local application directory to a remote host destination using rsync (with tar-over-ssh fallback).
-:: Removes remote files and directories that no longer exist locally (--delete), respects .gitignore (--filter=':- .gitignore'),
-:: and protects remote build/cache directories (./build, ./cmake-build-debug, ./cmake-build-release, ./cmake-build-*, ./node_modules, ./target, ./.venv, etc.) from deletion.
+REM ## libscript_sync_app_to_remote
+REM Synchronizes a local application directory to a remote host destination using rsync (with tar-over-ssh fallback).
+REM Removes remote files and directories that no longer exist locally (--delete), respects .gitignore (--filter=':- .gitignore'),
+REM and protects remote build/cache directories (./build, ./cmake-build-debug, ./cmake-build-release, ./cmake-build-*, ./node_modules, ./target, ./.venv, etc.) from deletion.
 :libscript_sync_app_to_remote
 set "_sar_src=%~1"
 set "_sar_target=%~2"
@@ -158,7 +163,7 @@ ssh !SSH_BASE_OPTS! "!_sar_target!" "mkdir -p !_sar_dest!"
 
 where rsync >nul 2>&1
 if not errorlevel 1 (
-    set "_sar_excl_file=%TEMP%\libscript_sar_excl_!RANDOM!.txt"
+    set "_sar_excl_file=!_LS_TMP!\libscript_sar_excl_!RANDOM!.txt"
     git -C "!_sar_src!" rev-parse --is-inside-work-tree >nul 2>&1
     if not errorlevel 1 (
         git -C "!_sar_src!" ls-files --others -i --exclude-standard --directory > "!_sar_excl_file!" 2>nul
@@ -173,11 +178,11 @@ if not errorlevel 1 (
     )
 )
 
-ssh !SSH_BASE_OPTS! "!_sar_target!" "find !_sar_dest! -mindepth 1 \( -name build -o -name cmake-build-debug -o -name cmake-build-release -o -name cmake-build-relwithdebinfo -o -name cmake-build-minsizerel -o -name 'cmake-build-*' -o -name CMakeFiles -o -name node_modules -o -name target -o -name .venv -o -name venv -o -name dist -o -name out -o -name webroot -o -name .angular -o -name .vite -o -name .next -o -name .nuxt -o -name .turbo -o -name .parcel-cache -o -name .gradle -o -name .kotlin -o -name .cache -o -name __pycache__ -o -name .pytest_cache -o -name .mypy_cache -o -name .ruff_cache -o -name .tox -o -name .nox -o -name .terraform -o -name data -o -name logs \) -prune -o -type f ! -name '.env*' ! -name 'CMakeCache.txt' ! -name '.libscript_*' ! -name '*.duckdb*' -exec rm -f {} + 2>/dev/null || true; find !_sar_dest! -mindepth 1 -depth \( -name build -o -name cmake-build-debug -o -name cmake-build-release -o -name cmake-build-relwithdebinfo -o -name cmake-build-minsizerel -o -name 'cmake-build-*' -o -name CMakeFiles -o -name node_modules -o -name target -o -name .venv -o -name venv -o -name dist -o -name out -o -name webroot -o -name .angular -o -name .vite -o -name .next -o -name .nuxt -o -name .turbo -o -name .parcel-cache -o -name .gradle -o -name .kotlin -o -name .cache -o -name __pycache__ -o -name .pytest_cache -o -name .mypy_cache -o -name .ruff_cache -o -name .tox -o -name .nox -o -name .terraform -o -name data -o -name logs \) -prune -o -type d -empty -exec rmdir {} + 2>/dev/null || true"
+ssh !SSH_BASE_OPTS! "!_sar_target!" "find !_sar_dest! -mindepth 1 \( -name build -o -name cmake-build-debug -o -name cmake-build-release -o -name cmake-build-relwithdebinfo -o -name cmake-build-minsizerel -o -name 'cmake-build-*' -o -name CMakeFiles -o -name node_modules -o -name target -o -name .venv -o -name venv -o -name dist -o -name out -o -name webroot -o -name .angular -o -name .vite -o -name .next -o -name .nuxt -o -name .turbo -o -name .parcel-cache -o -name .gradle -o -name .kotlin -o -name .cache -o -name __pycache__ -o -name .pytest_cache -o -name .mypy_cache -o -name .ruff_cache -o -name .tox -o -name .nox -o -name .terraform -o -name data -o -name logs \) -prune -o -type f ^! -name '.env*' ^! -name 'CMakeCache.txt' ^! -name '.libscript_*' ^! -name '*.duckdb*' -exec rm -f {} + 2>/dev/null || true; find !_sar_dest! -mindepth 1 -depth \( -name build -o -name cmake-build-debug -o -name cmake-build-release -o -name cmake-build-relwithdebinfo -o -name cmake-build-minsizerel -o -name 'cmake-build-*' -o -name CMakeFiles -o -name node_modules -o -name target -o -name .venv -o -name venv -o -name dist -o -name out -o -name webroot -o -name .angular -o -name .vite -o -name .next -o -name .nuxt -o -name .turbo -o -name .parcel-cache -o -name .gradle -o -name .kotlin -o -name .cache -o -name __pycache__ -o -name .pytest_cache -o -name .mypy_cache -o -name .ruff_cache -o -name .tox -o -name .nox -o -name .terraform -o -name data -o -name logs \) -prune -o -type d -empty -exec rmdir {} + 2>/dev/null || true"
 
 where tar >nul 2>&1
 if not errorlevel 1 (
-    tar -czf - --exclude=".git" --exclude="build" --exclude="coverage" --exclude=".coverage" --exclude=".nyc_output" --exclude="composeApp/build" --exclude="cmake-build-debug" --exclude="cmake-build-release" --exclude="cmake-build-relwithdebinfo" --exclude="cmake-build-minsizerel" --exclude="cmake-build-*" --exclude="CMakeFiles" --exclude="CMakeCache.txt" --exclude="node_modules" --exclude="target" --exclude=".venv" --exclude="venv" --exclude="dist" --exclude="out" --exclude="webroot" --exclude=".angular" --exclude=".vite" --exclude=".next" --exclude=".nuxt" --exclude=".turbo" --exclude=".parcel-cache" --exclude=".gradle" --exclude=".kotlin" --exclude=".cache" --exclude="__pycache__" --exclude="*.pyc" --exclude="*.pyo" --exclude=".pytest_cache" --exclude=".mypy_cache" --exclude=".ruff_cache" --exclude=".tox" --exclude=".nox" --exclude=".terraform" --exclude=".DS_Store" --exclude="logs" --exclude="*.log" --exclude="*.duckdb" --exclude="*.duckdb.wal" --exclude=".env.libscript" -C "!_sar_src!" . | ssh !SSH_BASE_OPTS! "!_sar_target!" "tar -xzf - -C !_sar_dest!"
+    call :_rs_tar_app_pipe "!_sar_src!" "!SSH_BASE_OPTS!" "!_sar_target!" "!_sar_dest!"
     if not errorlevel 1 (
         > "!_sar_hash_file!" echo.!_sar_cur_hash!
         exit /b 0
@@ -192,8 +197,8 @@ if not errorlevel 1 (
 )
 exit /b 1
 
-:: ## libscript_sync_runtime_to_remote
-:: Synchronizes LIBSCRIPT_ROOT_DIR to ~/libscript on a remote node, honoring .gitignore, removing stale remote directories, and preserving remote cache/build directories.
+REM ## libscript_sync_runtime_to_remote
+REM Synchronizes LIBSCRIPT_ROOT_DIR to ~/libscript on a remote node, honoring .gitignore, removing stale remote directories, and preserving remote cache/build directories.
 :libscript_sync_runtime_to_remote
 set "_srr_target=%~1"
 set "_srr_dest=%~2"
@@ -235,7 +240,7 @@ ssh !SSH_BASE_OPTS! "!_srr_target!" "mkdir -p !_srr_dest!"
 
 where rsync >nul 2>&1
 if not errorlevel 1 (
-    set "_srr_excl_file=%TEMP%\libscript_srr_excl_!RANDOM!.txt"
+    set "_srr_excl_file=!_LS_TMP!\libscript_srr_excl_!RANDOM!.txt"
     git -C "!_srr_src!" rev-parse --is-inside-work-tree >nul 2>&1
     if not errorlevel 1 (
         git -C "!_srr_src!" ls-files --others -i --exclude-standard --directory > "!_srr_excl_file!" 2>nul
@@ -252,8 +257,8 @@ if not errorlevel 1 (
 
 where tar >nul 2>&1
 if not errorlevel 1 (
-    ssh !SSH_BASE_OPTS! "!_srr_target!" "find !_srr_dest! -mindepth 1 \( -name cache -o -name build -o -name cmake-build-debug -o -name cmake-build-release -o -name 'cmake-build-*' -o \( -name target ! -path '*/engine/target' \) -o -name node_modules -o -name .venv -o -name venv -o -name logs -o -name tmp -o -name tests_tmp \) -prune -o -type f -exec rm -f {} + 2>/dev/null || true; find !_srr_dest! -mindepth 1 -depth \( -name cache -o -name build -o -name cmake-build-debug -o -name cmake-build-release -o -name 'cmake-build-*' -o \( -name target ! -path '*/engine/target' \) -o -name node_modules -o -name .venv -o -name venv -o -name logs -o -name tmp -o -name tests_tmp \) -prune -o -type d -empty -exec rmdir {} + 2>/dev/null || true"
-    tar -czf - --exclude=".git" --exclude="cache" --exclude="build" --exclude="cmake-build-debug" --exclude="cmake-build-release" --exclude="cmake-build-*" --exclude="./target" --exclude="target/debug" --exclude="target/release" --exclude="node_modules" --exclude=".venv" --exclude="venv" --exclude="logs" --exclude="tmp" --exclude="tests_tmp" --exclude=".vagrant" --exclude="*.iso" --exclude="*.img" --exclude="*.qcow2" --exclude="*.vhdx" --exclude="*.vmdk" --exclude="*.msi" --exclude="*.pkg" --exclude="*.dmg" --exclude=".DS_Store" -C "!_srr_src!" . | ssh !SSH_BASE_OPTS! "!_srr_target!" "tar -xzf - -C !_srr_dest!"
+    ssh !SSH_BASE_OPTS! "!_srr_target!" "find !_srr_dest! -mindepth 1 \( -name cache -o -name build -o -name cmake-build-debug -o -name cmake-build-release -o -name 'cmake-build-*' -o \( -name target ^! -path '*/engine/target' \) -o -name node_modules -o -name .venv -o -name venv -o -name logs -o -name tmp -o -name tests_tmp \) -prune -o -type f -exec rm -f {} + 2>/dev/null || true; find !_srr_dest! -mindepth 1 -depth \( -name cache -o -name build -o -name cmake-build-debug -o -name cmake-build-release -o -name 'cmake-build-*' -o \( -name target ^! -path '*/engine/target' \) -o -name node_modules -o -name .venv -o -name venv -o -name logs -o -name tmp -o -name tests_tmp \) -prune -o -type d -empty -exec rmdir {} + 2>/dev/null || true"
+    call :_rs_tar_runtime_pipe "!_srr_src!" "!SSH_BASE_OPTS!" "!_srr_target!" "!_srr_dest!"
     if not errorlevel 1 (
         > "!_srr_hash_file!" echo.!_srr_cur_hash!
         exit /b 0
@@ -268,8 +273,8 @@ if not errorlevel 1 (
 )
 exit /b 1
 
-:: ## libscript_compute_tree_hash
-:: Computes a deterministic digest for a local directory on Windows.
+REM ## libscript_compute_tree_hash
+REM Computes a deterministic digest for a local directory on Windows.
 :libscript_compute_tree_hash
 set "_cth_dir=%~1"
 if "!_cth_dir!"=="" set "_cth_dir=."
@@ -283,7 +288,7 @@ if exist "!_cth_dir!\libscript.json" (
         if "!_cth_m!"=="nom" set "_cth_m=%%H"
     )
 )
-set "_cth_lock_tmp=%TEMP%\libscript_cth_locks_!RANDOM!.txt"
+set "_cth_lock_tmp=!_LS_TMP!\libscript_cth_locks_!RANDOM!.txt"
 if exist "!_cth_lock_tmp!" del /f /q "!_cth_lock_tmp!" >nul 2>&1
 for %%L in ("!_cth_dir!\package.json" "!_cth_dir!\package-lock.json" "!_cth_dir!\pnpm-lock.yaml" "!_cth_dir!\yarn.lock" "!_cth_dir!\requirements.txt" "!_cth_dir!\requirements-prod.txt" "!_cth_dir!\pyproject.toml" "!_cth_dir!\uv.lock" "!_cth_dir!\angular.json" "!_cth_dir!\vite.config.*") do (
     if exist "%%~fL" type "%%~fL" >> "!_cth_lock_tmp!" 2>nul
@@ -303,8 +308,8 @@ if exist "!_cth_lock_tmp!" (
 echo.!_cth_git!-!_cth_dirty!-!_cth_m!-!_cth_locks!
 exit /b 0
 
-:: ## libscript_scp_to_remote
-:: Uploads a local file or directory to a remote host destination on Windows.
+REM ## libscript_scp_to_remote
+REM Uploads a local file or directory to a remote host destination on Windows.
 :libscript_scp_to_remote
 set "_str_src=%~1"
 set "_str_target=%~2"
@@ -314,13 +319,14 @@ if "!_str_src!"=="" (
     exit /b 1
 )
 if exist "!_str_src!\*" (
-    goto :libscript_sync_app_to_remote
+    call :libscript_sync_app_to_remote "%~1" "%~2" "%~3"
+    exit /b !errorlevel!
 )
 scp !SSH_BASE_OPTS! -r "!_str_src!" "!_str_target!:!_str_dest!"
 exit /b !errorlevel!
 
-:: ## libscript_scp_from_remote
-:: Downloads a remote file or directory from a remote host to a local destination on Windows.
+REM ## libscript_scp_from_remote
+REM Downloads a remote file or directory from a remote host to a local destination on Windows.
 :libscript_scp_from_remote
 set "_sfr_target=%~1"
 set "_sfr_src=%~2"

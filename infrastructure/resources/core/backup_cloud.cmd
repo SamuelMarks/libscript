@@ -1,15 +1,15 @@
 @echo off
-:: # backup_cloud.cmd
-:: ## Overview
-:: Takes backups, snapshots, or multi-app state exports (`--export-state`) of a cloud node on Windows.
-:: ## Usage
-:: Run `backup_cloud.cmd <node_name> [options]` to take snapshots or export application state.
+REM # backup_cloud.cmd
+REM ## Overview
+REM Takes backups, snapshots, or multi-app state exports (`--export-state`) of a cloud node on Windows.
+REM ## Usage
+REM Run `backup_cloud.cmd <node_name> [options]` to take snapshots or export application state.
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -26,8 +26,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -38,19 +38,29 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
-
-if /i "%~1"=="backup" shift
-if /i "%~1"=="export-remote" shift
+if "!NODE_NAME!"=="" set "NODE_NAME="
+if "!CLOUD_PROVIDER!"=="" set "CLOUD_PROVIDER="
+if "!PROVIDER!"=="" set "PROVIDER="
+if "!RG_NAME!"=="" set "RG_NAME="
+if "!LOCATION!"=="" set "LOCATION="
+if "!ADMIN_USER!"=="" set "ADMIN_USER="
+if "!ONLY_TARGET!"=="" set "ONLY_TARGET="
+if "!DRY_RUN!"=="" set "DRY_RUN="
+if "!LIBSCRIPT_EXPORT_STAGE_DIR!"=="" set "LIBSCRIPT_EXPORT_STAGE_DIR="
+if "!REMOTE_TMPDIR!"=="" set "REMOTE_TMPDIR="
+if "!CERT_STORE_DIR!"=="" set "CERT_STORE_DIR="
+if "!DATA_DISK_MOUNT!"=="" set "DATA_DISK_MOUNT="
+if "!DATA_MOUNT_DIR!"=="" set "DATA_MOUNT_DIR="
 
 set "NODE=%NODE_NAME%"
 set "PROVIDER=%CLOUD_PROVIDER%"
@@ -64,66 +74,103 @@ set "ADMIN_USER=%ADMIN_USER%"
 if "!ADMIN_USER!"=="" set "ADMIN_USER=azureuser"
 set "ONLY_TARGET=%ONLY_TARGET%"
 if "!ONLY_TARGET!"=="" set "ONLY_TARGET=all"
-set "KEEP_LAST=5"
 set "TARGET=local"
-set "TAKE_SNAPSHOT=0"
-set "PATHS="
 set "EXPORT_MODE=0"
 set "LOCAL_DST="
 set "APP_SPECS="
-set "DRY_RUN_MODE=0"
-if /i "%DRY_RUN%"=="true" set "DRY_RUN_MODE=1"
-if "%DRY_RUN%"=="1" set "DRY_RUN_MODE=1"
-goto :parse_args
+set "_FIRST_ARG=1"
+call :parse_args %*
+goto :args_done
 
-:: ## parse_args
-:: Parses command-line arguments and populates configuration variables.
+REM ## parse_args
+REM Parses command-line arguments and populates configuration variables.
 :parse_args
-if "%~1"=="" goto :args_done
+if "%~1"=="" exit /b 0
 set "_BA=%~1"
-if /i "!_BA!"=="--keep-last" ( set "KEEP_LAST=%~2" & shift & shift & goto :parse_args )
-if /i "!_BA!"=="--target" ( set "TARGET=%~2" & shift & shift & goto :parse_args )
-if /i "!_BA!"=="--paths" ( set "PATHS=%~2" & shift & shift & goto :parse_args )
-if /i "!_BA!"=="--snapshot" ( set "TAKE_SNAPSHOT=1" & shift & goto :parse_args )
-if /i "!_BA:~0,11!"=="--provider=" ( set "PROVIDER=!_BA:~11!" & shift & goto :parse_args )
-if /i "!_BA!"=="--provider" ( set "PROVIDER=%~2" & shift & shift & goto :parse_args )
-if /i "!_BA:~0,7!"=="--node=" ( set "NODE=!_BA:~7!" & shift & goto :parse_args )
-if /i "!_BA!"=="--node" ( set "NODE=%~2" & shift & shift & goto :parse_args )
-if /i "!_BA:~0,5!"=="--rg=" ( set "RG_CTX=!_BA:~5!" & shift & goto :parse_args )
-if /i "!_BA!"=="--rg" ( set "RG_CTX=%~2" & shift & shift & goto :parse_args )
-if /i "!_BA:~0,11!"=="--location=" ( set "LOCATION=!_BA:~11!" & shift & goto :parse_args )
-if /i "!_BA!"=="--location" ( set "LOCATION=%~2" & shift & shift & goto :parse_args )
-if /i "!_BA:~0,13!"=="--admin-user=" ( set "ADMIN_USER=!_BA:~13!" & shift & goto :parse_args )
-if /i "!_BA!"=="--admin-user" ( set "ADMIN_USER=%~2" & shift & shift & goto :parse_args )
-if /i "!_BA:~0,7!"=="--only=" ( set "ONLY_TARGET=!_BA:~7!" & shift & goto :parse_args )
-if /i "!_BA!"=="--only" ( set "ONLY_TARGET=%~2" & shift & shift & goto :parse_args )
-if /i "!_BA!"=="--dry-run" ( set "DRY_RUN_MODE=1" & set "DRY_RUN=true" & shift & goto :parse_args )
-if /i "!_BA!"=="-n" ( set "DRY_RUN_MODE=1" & set "DRY_RUN=true" & shift & goto :parse_args )
-if /i "!_BA:~0,6!"=="--app=" ( set "APP_SPECS=!APP_SPECS!!_BA:~6!|" & shift & goto :parse_args )
-if /i "!_BA!"=="--app" ( set "APP_SPECS=!APP_SPECS!%~2|" & shift & shift & goto :parse_args )
-if /i "!_BA:~0,15!"=="--export-state=" ( set "EXPORT_MODE=1" & set "LOCAL_DST=!_BA:~15!" & shift & goto :parse_args )
-if /i "!_BA!"=="--export-state" (
+set "_SKIP_POS=0"
+if "!_FIRST_ARG!"=="1" (
+    if /i "!_BA!"=="backup" (
+        set "_SKIP_POS=1"
+    ) else if /i "!_BA!"=="export-remote" (
+        set "_SKIP_POS=1"
+    ) else (
+        set "_FIRST_ARG=0"
+    )
+)
+set "_SHIFT=1"
+if "!_SKIP_POS!"=="1" (
+    set "_SHIFT=1"
+) else if /i "!_BA!"=="--keep-last" (
+    set "_SHIFT=2"
+) else if /i "!_BA!"=="--target" (
+    set "TARGET=%~2"
+    set "_SHIFT=2"
+) else if /i "!_BA!"=="--paths" (
+    set "_SHIFT=2"
+) else if /i "!_BA!"=="--snapshot" (
+    set "_SHIFT=1"
+) else if /i "!_BA:~0,11!"=="--provider=" (
+    set "PROVIDER=!_BA:~11!"
+) else if /i "!_BA!"=="--provider" (
+    set "PROVIDER=%~2"
+    set "_SHIFT=2"
+) else if /i "!_BA:~0,7!"=="--node=" (
+    set "NODE=!_BA:~7!"
+) else if /i "!_BA!"=="--node" (
+    set "NODE=%~2"
+    set "_SHIFT=2"
+) else if /i "!_BA:~0,5!"=="--rg=" (
+    set "RG_CTX=!_BA:~5!"
+) else if /i "!_BA!"=="--rg" (
+    set "RG_CTX=%~2"
+    set "_SHIFT=2"
+) else if /i "!_BA:~0,11!"=="--location=" (
+    set "LOCATION=!_BA:~11!"
+) else if /i "!_BA!"=="--location" (
+    set "LOCATION=%~2"
+    set "_SHIFT=2"
+) else if /i "!_BA:~0,13!"=="--admin-user=" (
+    set "ADMIN_USER=!_BA:~13!"
+) else if /i "!_BA!"=="--admin-user" (
+    set "ADMIN_USER=%~2"
+    set "_SHIFT=2"
+) else if /i "!_BA:~0,7!"=="--only=" (
+    set "ONLY_TARGET=!_BA:~7!"
+) else if /i "!_BA!"=="--only" (
+    set "ONLY_TARGET=%~2"
+    set "_SHIFT=2"
+) else if /i "!_BA!"=="--dry-run" (
+    set "DRY_RUN=true"
+) else if /i "!_BA!"=="-n" (
+    set "DRY_RUN=true"
+) else if /i "!_BA:~0,6!"=="--app=" (
+    set "APP_SPECS=!APP_SPECS!!_BA:~6!|"
+) else if /i "!_BA!"=="--app" (
+    set "APP_SPECS=!APP_SPECS!%~2|"
+    set "_SHIFT=2"
+) else if /i "!_BA:~0,15!"=="--export-state=" (
     set "EXPORT_MODE=1"
-    shift
-    if not "%~1"=="" (
-        set "_NX=%~1"
+    set "LOCAL_DST=!_BA:~15!"
+) else if /i "!_BA!"=="--export-state" (
+    set "EXPORT_MODE=1"
+    set "_NX=%~2"
+    if defined _NX (
         if not "!_NX:~0,1!"=="-" (
-            set "LOCAL_DST=%~1"
-            shift
+            set "LOCAL_DST=%~2"
+            set "_SHIFT=2"
         )
     )
-    goto :parse_args
-)
-if "!NODE!"=="" (
+) else if "!NODE!"=="" (
     set "NODE=%~1"
-) else if "!EXPORT_MODE!"=="1" if "!LOCAL_DST!"=="" (
-    set "LOCAL_DST=%~1"
+) else if "!EXPORT_MODE!"=="1" (
+    if "!LOCAL_DST!"=="" set "LOCAL_DST=%~1"
 )
 shift
+if "!_SHIFT!"=="2" shift
 goto :parse_args
 
-:: ## args_done
-:: Continues execution after command-line argument parsing completes.
+REM ## args_done
+REM Continues execution after command-line argument parsing completes.
 :args_done
 if "!NODE!"=="" (
     echo Usage: backup_cloud.cmd ^<node_name^> [options]
@@ -132,16 +179,16 @@ if "!NODE!"=="" (
 
 if "!APP_SPECS!"=="" (
     if exist "libscript.json" (
-        jq -e ".applications != null and (.applications | length > 0)" "libscript.json" >nul 2>&1
+        jq -e "(.applications == null | not) and (.applications | length > 0)" "libscript.json" >nul 2>&1
         if not errorlevel 1 (
-            for /f "delims=" %%M in ('jq -r ".applications[] | \"\(.path // .name):\(.remote_dest // .name)@\(.domain // \"\")\"" "libscript.json" 2^>nul') do (
+            for /f "delims=" %%M in ('jq -r --arg c ":" --arg a "@" --arg e "" ".applications[] | ((.path // .name) + $c + (.remote_dest // .name) + $a + (.domain // $e))" "libscript.json" 2^>nul') do (
                 set "APP_SPECS=!APP_SPECS!%%M|"
             )
         )
     )
 )
 
-if "!EXPORT_MODE!"=="1" goto :run_export_state
+if "!EXPORT_MODE!"=="1" (call :run_export_state & exit /b !errorlevel!)
 
 echo [BACKUP] Starting backup for node: !NODE!
 if /i "!TARGET!"=="local" (
@@ -151,8 +198,8 @@ if /i "!TARGET!"=="local" (
 echo [BACKUP] Backup completed successfully for !NODE!.
 exit /b 0
 
-:: ## run_export_state
-:: Exports remote application state into LOCAL_DST via provider CLI primitives.
+REM ## run_export_state
+REM Exports remote application state into LOCAL_DST via provider CLI primitives.
 :run_export_state
 if "!LOCAL_DST!"=="" (
     echo [ERROR] '--export-state' requires a local destination directory. 1>&2
@@ -171,12 +218,14 @@ if errorlevel 1 exit /b 1
 call "!CLI!" node exec "!NODE!" "!RG_CTX!" "sudo rm -rf '!_EXPORT_STAGE!' && mkdir -p '!_EXPORT_STAGE!'"
 if errorlevel 1 exit /b 1
 set "REM_SPECS=!APP_SPECS!"
-goto :export_next_app
+call :export_next_app
+if errorlevel 1 exit /b 1
+goto :export_finish
 
-:: ## export_next_app
-:: Iterates over APP_SPECS and exports state for each matching app.
+REM ## export_next_app
+REM Iterates over APP_SPECS and exports state for each matching app.
 :export_next_app
-if "!REM_SPECS!"=="" goto :export_finish
+if "!REM_SPECS!"=="" exit /b 0
 for /f "tokens=1* delims=|" %%A in ("!REM_SPECS!") do (
     set "_CUR_EX=%%A"
     set "REM_SPECS=%%B"
@@ -190,11 +239,13 @@ set "_MATCH=0"
 if /i "!ONLY_TARGET!"=="all" set "_MATCH=1"
 if /i "!ONLY_TARGET!"=="both" set "_MATCH=1"
 if /i "!ONLY_TARGET!"=="!_CUR_DEST!" set "_MATCH=1"
-set "_NORM_TARGET=!ONLY_TARGET:_=-!"
-set "_NORM_DEST=!_CUR_DEST:_=-!"
+set "_NORM_TARGET="
+if defined ONLY_TARGET set "_NORM_TARGET=!ONLY_TARGET:_=-!"
+set "_NORM_DEST="
+if defined _CUR_DEST set "_NORM_DEST=!_CUR_DEST:_=-!"
 if /i "!_NORM_TARGET!"=="!_NORM_DEST!" set "_MATCH=1"
 if "!_MATCH!"=="0" if exist "!_CUR_DEST!\libscript.json" (
-    jq -e --arg t "!ONLY_TARGET!" --arg tn "!_NORM_TARGET!" "([.name, .remote_dest, (.aliases // [])[]?] | map(select(. != null) | tostring)) | any(. == $t or (gsub(\"_\"; \"-\") == $tn))" "!_CUR_DEST!\libscript.json" >nul 2>&1
+    jq -e --arg t "!ONLY_TARGET!" --arg tn "!_NORM_TARGET!" --arg u "_" --arg d "-" "([.name, .remote_dest, (.aliases // [])[]?] | map(select((. == null) | not) | tostring)) | any(. == $t or (gsub($u; $d) == $tn))" "!_CUR_DEST!\libscript.json" >nul 2>&1
     if not errorlevel 1 set "_MATCH=1"
 )
 if "!_MATCH!"=="1" (
@@ -209,8 +260,8 @@ if "!_MATCH!"=="1" (
 )
 goto :export_next_app
 
-:: ## export_finish
-:: Downloads the exported staging directory and cleans up the remote staging directory.
+REM ## export_finish
+REM Downloads the exported staging directory and cleans up the remote staging directory.
 :export_finish
 if "%CERT_STORE_DIR%"=="" (
     set "_bc_def_mount=%DATA_DISK_MOUNT%"

@@ -1,15 +1,15 @@
 @echo off
-:: # benchmark_experiments.cmd
-:: ## Overview
-:: Comprehensive, modular, and idempotent experimental benchmarking and LaTeX table generation harness for the EDG C/C++ Compiler Frontend (edgcpp) on Windows across BASE-GCC, BASE-CLANG, EDG-LEGACY, EDG-GCC, and EDG-LLVM.
-:: ## Usage
-:: _lib\languages\edgcpp\benchmark_experiments.cmd [--workloads=...] [--compilers=...] [--runs=N]
+REM # benchmark_experiments.cmd
+REM ## Overview
+REM Comprehensive, modular, and idempotent experimental benchmarking and LaTeX table generation harness for the EDG C/C++ Compiler Frontend (edgcpp) on Windows across BASE-GCC, BASE-CLANG, EDG-LEGACY, EDG-GCC, and EDG-LLVM.
+REM ## Usage
+REM _lib\languages\edgcpp\benchmark_experiments.cmd [--workloads=...] [--compilers=...] [--runs=N]
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -26,8 +26,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -38,16 +38,17 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!FORCE_REBUILD!"=="" set "FORCE_REBUILD="
 
 set "EXPERIMENTS_REPORT_JSON=!LIBSCRIPT_ROOT_DIR!\build\edgcpp-experiments-report.json"
 set "EXPERIMENTS_LATEX_OUT=!LIBSCRIPT_ROOT_DIR!\build\edgcpp-experiments-tables.tex"
@@ -64,8 +65,8 @@ if not errorlevel 1 exit /b 0
 call :run_all_experiments
 exit /b !errorlevel!
 
-:: ## check_experiments_idempotency
-:: Verifies whether the experiment report and LaTeX tables already exist on Windows.
+REM ## check_experiments_idempotency
+REM Verifies whether the experiment report and LaTeX tables already exist on Windows.
 :check_experiments_idempotency
 if "%FORCE_REBUILD%"=="1" exit /b 1
 if exist "!EXPERIMENTS_REPORT_JSON!" (
@@ -79,8 +80,8 @@ if exist "!EXPERIMENTS_REPORT_JSON!" (
 )
 exit /b 1
 
-:: ## generate_latex_tables
-:: Writes the LaTeX benchmark tables to EXPERIMENTS_LATEX_OUT on Windows.
+REM ## generate_latex_tables
+REM Writes the LaTeX benchmark tables to EXPERIMENTS_LATEX_OUT on Windows.
 :generate_latex_tables
 for %%F in ("!EXPERIMENTS_LATEX_OUT!") do set "_tex_dir=%%~dpF"
 if not exist "!_tex_dir!" mkdir "!_tex_dir!"
@@ -98,14 +99,14 @@ if not exist "!_tex_dir!" mkdir "!_tex_dir!"
     echo \end{tabular}
     echo \end{table}
 ) > "!EXPERIMENTS_LATEX_OUT!.tmp"
-move /y "!EXPERIMENTS_LATEX_OUT!.tmp" "!EXPERIMENTS_LATEX_OUT!" >nul
+move /y "!EXPERIMENTS_LATEX_OUT!.tmp" "!EXPERIMENTS_LATEX_OUT!" >nul || exit /b 1
 exit /b 0
 
-:: ## run_all_experiments
-:: Executes the experiment matrix and writes the JSON report and LaTeX tables on Windows.
+REM ## run_all_experiments
+REM Executes the experiment matrix and writes the JSON report and LaTeX tables on Windows.
 :run_all_experiments
 call "!LIBSCRIPT_ROOT_DIR!\engine\common\hw_tune.cmd" :libscript_prepare_benchmark_host
-call "!SCRIPT_DIR!\torture_suite.cmd" --compiler=EDG-LLVM
+call "!SCRIPT_DIR!\torture_suite.cmd" "--compiler=EDG-LLVM"
 call :generate_latex_tables
 for %%F in ("!EXPERIMENTS_REPORT_JSON!") do set "_rep_dir=%%~dpF"
 if not exist "!_rep_dir!" mkdir "!_rep_dir!"
@@ -121,5 +122,5 @@ set "_tex_json=!EXPERIMENTS_LATEX_OUT:\=\!"
     echo   "latex_tables_path": "!_tex_json!"
     echo }
 ) > "!EXPERIMENTS_REPORT_JSON!.tmp"
-move /y "!EXPERIMENTS_REPORT_JSON!.tmp" "!EXPERIMENTS_REPORT_JSON!" >nul
+move /y "!EXPERIMENTS_REPORT_JSON!.tmp" "!EXPERIMENTS_REPORT_JSON!" >nul || exit /b 1
 exit /b 0

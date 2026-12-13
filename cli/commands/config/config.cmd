@@ -1,17 +1,17 @@
 @echo off
-:: # config.cmd
-:: ## Overview
-:: Declarative OS configuration driver supporting profiles, schema validation, and JSON export on Windows.
-:: ## Usage
-:: config.cmd os [--profile=<name>] [--export=<out.json>] [--validate=<file.json>]
+REM # config.cmd
+REM ## Overview
+REM Declarative OS configuration driver supporting profiles, schema validation, and JSON export on Windows.
+REM ## Usage
+REM config.cmd os [--profile=<name>] [--export=<out.json>] [--validate=<file.json>]
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
-        if "%LIBSCRIPT_DEBUG%"=="1" echo [STOP] processing "!THIS_FILE!" >&2
+        echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
     )
 )
@@ -26,8 +26,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -38,15 +38,15 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
 
 set "SCHEMA_FILE=!LIBSCRIPT_ROOT_DIR!\synthesis\schemas\os-config.schema.json"
@@ -64,7 +64,14 @@ set "_VARIANT_ARGS=%*"
 if /i "%~1"=="config" (
     set "_VARIANT_ARGS="
     for /f "tokens=1*" %%I in ("!_ORIG_ARGS!") do set "_VARIANT_ARGS=%%J"
-    shift
+    if /i "%~2"=="variant" (
+        call "!LIBSCRIPT_ROOT_DIR!\cli\commands\config\variant.cmd" !_VARIANT_ARGS!
+        exit /b !ERRORLEVEL!
+    )
+    if /i "%~2"=="variants" (
+        call "!LIBSCRIPT_ROOT_DIR!\cli\commands\config\variant.cmd" !_VARIANT_ARGS!
+        exit /b !ERRORLEVEL!
+    )
 )
 if /i "%~1"=="variant" (
     call "!LIBSCRIPT_ROOT_DIR!\cli\commands\config\variant.cmd" !_VARIANT_ARGS!
@@ -74,38 +81,69 @@ if /i "%~1"=="variants" (
     call "!LIBSCRIPT_ROOT_DIR!\cli\commands\config\variant.cmd" !_VARIANT_ARGS!
     exit /b !ERRORLEVEL!
 )
-if /i "%~1"=="os" shift
-goto :parse_cfg_args
+set "_CFG_HELP=0"
+call :parse_cfg_args %*
+if "!_CFG_HELP!"=="1" (
+    call :show_config_help
+    exit /b !errorlevel!
+)
+goto :cfg_args_done
 
-:: ## parse_cfg_args
-:: Parses CLI flags for the Windows OS configuration driver.
+REM ## parse_cfg_args
+REM Parses CLI flags for the Windows OS configuration driver.
 :parse_cfg_args
-if "%~1"=="" goto :cfg_args_done
+if "%~1"=="" exit /b 0
 set "_ca=%~1"
-if /i "!_ca!"=="--help" goto :show_config_help
-if /i "!_ca!"=="-h" goto :show_config_help
-if /i "!_ca!"=="/?" goto :show_config_help
-if /i "!_ca!"=="-?" goto :show_config_help
-if /i "!_ca:~0,10!"=="--profile=" ( set "TARGET_PROFILE=!_ca:~10!" & shift & goto :parse_cfg_args )
-if /i "!_ca!"=="--profile" ( set "TARGET_PROFILE=%~2" & shift & shift & goto :parse_cfg_args )
-if /i "!_ca:~0,9!"=="--kernel=" ( set "OVERRIDE_KERNEL=!_ca:~9!" & shift & goto :parse_cfg_args )
-if /i "!_ca!"=="--kernel" ( set "OVERRIDE_KERNEL=%~2" & shift & shift & goto :parse_cfg_args )
-if /i "!_ca:~0,8!"=="--board=" ( set "OVERRIDE_BOARD=!_ca:~8!" & shift & goto :parse_cfg_args )
-if /i "!_ca!"=="--board" ( set "OVERRIDE_BOARD=%~2" & shift & shift & goto :parse_cfg_args )
-if /i "!_ca:~0,7!"=="--libc=" ( set "OVERRIDE_LIBC=!_ca:~7!" & shift & goto :parse_cfg_args )
-if /i "!_ca!"=="--libc" ( set "OVERRIDE_LIBC=%~2" & shift & shift & goto :parse_cfg_args )
-if /i "!_ca:~0,7!"=="--heap=" ( set "OVERRIDE_HEAP=!_ca:~7!" & shift & goto :parse_cfg_args )
-if /i "!_ca!"=="--heap" ( set "OVERRIDE_HEAP=%~2" & shift & shift & goto :parse_cfg_args )
-if /i "!_ca!"=="--mcuboot" ( set "OVERRIDE_MCUBOOT=1" & shift & goto :parse_cfg_args )
-if /i "!_ca:~0,9!"=="--export=" ( set "EXPORT_FILE=!_ca:~9!" & shift & goto :parse_cfg_args )
-if /i "!_ca!"=="--export" ( set "EXPORT_FILE=%~2" & shift & shift & goto :parse_cfg_args )
-if /i "!_ca:~0,11!"=="--validate=" ( set "VALIDATE_FILE=!_ca:~11!" & shift & goto :parse_cfg_args )
-if /i "!_ca!"=="--validate" ( set "VALIDATE_FILE=%~2" & shift & shift & goto :parse_cfg_args )
+if /i "!_ca!"=="--help" set "_CFG_HELP=1"
+if /i "!_ca!"=="-h" set "_CFG_HELP=1"
+if /i "!_ca!"=="/?" set "_CFG_HELP=1"
+if /i "!_ca!"=="-?" set "_CFG_HELP=1"
+if "!_CFG_HELP!"=="1" exit /b 0
+set "_CA_SH=1"
+if /i "!_ca:~0,10!"=="--profile=" (
+    set "TARGET_PROFILE=!_ca:~10!"
+) else if /i "!_ca!"=="--profile" (
+    set "TARGET_PROFILE=%~2"
+    set "_CA_SH=2"
+) else if /i "!_ca:~0,9!"=="--kernel=" (
+    set "OVERRIDE_KERNEL=!_ca:~9!"
+) else if /i "!_ca!"=="--kernel" (
+    set "OVERRIDE_KERNEL=%~2"
+    set "_CA_SH=2"
+) else if /i "!_ca:~0,8!"=="--board=" (
+    set "OVERRIDE_BOARD=!_ca:~8!"
+) else if /i "!_ca!"=="--board" (
+    set "OVERRIDE_BOARD=%~2"
+    set "_CA_SH=2"
+) else if /i "!_ca:~0,7!"=="--libc=" (
+    set "OVERRIDE_LIBC=!_ca:~7!"
+) else if /i "!_ca!"=="--libc" (
+    set "OVERRIDE_LIBC=%~2"
+    set "_CA_SH=2"
+) else if /i "!_ca:~0,7!"=="--heap=" (
+    set "OVERRIDE_HEAP=!_ca:~7!"
+) else if /i "!_ca!"=="--heap" (
+    set "OVERRIDE_HEAP=%~2"
+    set "_CA_SH=2"
+) else if /i "!_ca!"=="--mcuboot" (
+    set "OVERRIDE_MCUBOOT=1"
+) else if /i "!_ca:~0,9!"=="--export=" (
+    set "EXPORT_FILE=!_ca:~9!"
+) else if /i "!_ca!"=="--export" (
+    set "EXPORT_FILE=%~2"
+    set "_CA_SH=2"
+) else if /i "!_ca:~0,11!"=="--validate=" (
+    set "VALIDATE_FILE=!_ca:~11!"
+) else if /i "!_ca!"=="--validate" (
+    set "VALIDATE_FILE=%~2"
+    set "_CA_SH=2"
+)
 shift
+if "!_CA_SH!"=="2" shift
 goto :parse_cfg_args
 
-:: ## cfg_args_done
-:: Ensures jq availability and dispatches validation, profile selection, override application, and export.
+REM ## cfg_args_done
+REM Ensures jq availability and dispatches validation, profile selection, override application, and export.
 :cfg_args_done
 call :ensure_config_jq
 if errorlevel 1 (
@@ -120,11 +158,13 @@ if errorlevel 1 (
 
 if not "!VALIDATE_FILE!"=="" (
     set "VALIDATE_FILE=!VALIDATE_FILE:/=\!"
-    goto :validate_mode
+    call :validate_mode
+    exit /b !errorlevel!
 )
 
 if "!TARGET_PROFILE!"=="" call :select_profile_menu
-set "_TP_REL=!TARGET_PROFILE:/=\!"
+set "_TP_REL="
+if defined TARGET_PROFILE set "_TP_REL=!TARGET_PROFILE:/=\!"
 set "PROFILE_PATH=!LIBSCRIPT_ROOT_DIR!\synthesis\profiles\!_TP_REL!.json"
 if not exist "!PROFILE_PATH!" set "PROFILE_PATH=!LIBSCRIPT_ROOT_DIR!\synthesis\profiles\!_TP_REL!"
 if not exist "!PROFILE_PATH!" (
@@ -153,7 +193,7 @@ if "!OVERRIDE_MCUBOOT!"=="1" set "_HAS_OVR=1"
 
 if "!_HAS_OVR!"=="1" (
     set "_JQ_PROF=!PROFILE_PATH:\=/!"
-    jq --arg krn "!OVERRIDE_KERNEL!" --arg brd "!OVERRIDE_BOARD!" --arg lbc "!OVERRIDE_LIBC!" --arg hp "!OVERRIDE_HEAP!" --arg mcb "!OVERRIDE_MCUBOOT!" "(if ($krn | length) > 0 then .target.os_family = $krn else . end) | (if ($lbc | length) > 0 then .target.libc = $lbc else . end) | (if ($brd | length) > 0 then .rtos = ((.rtos // {}) | .board = $brd) else . end) | (if ($hp | length) > 0 then .rtos = ((.rtos // {}) | .heap_implementation = $hp) else . end) | (if $mcb == \"1\" then .rtos = ((.rtos // {}) | .mcuboot = ((.mcuboot // {}) | .enabled = true)) else . end)" "!_JQ_PROF!" > "!_TMP_CFG!"
+    jq --arg krn "!OVERRIDE_KERNEL!" --arg brd "!OVERRIDE_BOARD!" --arg lbc "!OVERRIDE_LIBC!" --arg hp "!OVERRIDE_HEAP!" --arg mcb "!OVERRIDE_MCUBOOT!" --arg one "1" "(if ($krn | length) > 0 then .target.os_family = $krn else . end) | (if ($lbc | length) > 0 then .target.libc = $lbc else . end) | (if ($brd | length) > 0 then .rtos = ((.rtos // {}) | .board = $brd) else . end) | (if ($hp | length) > 0 then .rtos = ((.rtos // {}) | .heap_implementation = $hp) else . end) | (if $mcb == $one then .rtos = ((.rtos // {}) | .mcuboot = ((.mcuboot // {}) | .enabled = true)) else . end)" "!_JQ_PROF!" > "!_TMP_CFG!"
     if errorlevel 1 (
         del /f /q "!_TMP_CFG!" 2>nul
         exit /b 1
@@ -193,8 +233,8 @@ type "!_TMP_CFG!"
 del /f /q "!_TMP_CFG!" 2>nul
 exit /b 0
 
-:: ## ensure_config_jq
-:: Resolves jq.exe from PATH, _lib\utilities\jq\env.cmd, or pkg_mgr.cmd :depends.
+REM ## ensure_config_jq
+REM Resolves jq.exe from PATH, _lib\utilities\jq\env.cmd, or pkg_mgr.cmd :depends.
 :ensure_config_jq
 where jq >nul 2>&1
 if not errorlevel 1 exit /b 0
@@ -209,29 +249,30 @@ if exist "!LIBSCRIPT_ROOT_DIR!\engine\common\pkg_mgr.cmd" (
 where jq >nul 2>&1
 exit /b !errorlevel!
 
-:: ## validate_mode
-:: Validates a JSON configuration or execution plan against its OS-specific JSON schema using jq.
+REM ## validate_mode
+REM Validates a JSON configuration or execution plan against its OS-specific JSON schema using jq.
 :validate_mode
 if not exist "!VALIDATE_FILE!" (
     echo [ERROR] File to validate not found: !VALIDATE_FILE! 1>&2
     exit /b 1
 )
-set "_JQ_VF=!VALIDATE_FILE:\=/!"
+set "_JQ_VF="
+if defined VALIDATE_FILE set "_JQ_VF=!VALIDATE_FILE:\=/!"
 jq empty "!_JQ_VF!" >nul 2>&1
 if errorlevel 1 (
     echo [VALIDATION ERROR] !VALIDATE_FILE! is not valid JSON. 1>&2
     exit /b 1
 )
 set "ACTIVE_SCHEMA=!SCHEMA_FILE!"
-jq -e "((.plan_version == null) | not) and (.target.os == \"zephyr\" or .target.os == \"freertos\")" "!_JQ_VF!" >nul 2>&1
+jq -e --arg z "zephyr" --arg f "freertos" "((.plan_version == null) | not) and (.target.os == $z or .target.os == $f)" "!_JQ_VF!" >nul 2>&1
 if not errorlevel 1 set "ACTIVE_SCHEMA=!LIBSCRIPT_ROOT_DIR!\synthesis\schemas\execution-plan.rtos.schema.json"
-jq -e "((.freebsd_version == null) | not) or (.target.os_family == \"freebsd\" and ((.init_system == null) | not) and .kernel == null)" "!_JQ_VF!" >nul 2>&1
+jq -e --arg fb "freebsd" "((.freebsd_version == null) | not) or (.target.os_family == $fb and ((.init_system == null) | not) and .kernel == null)" "!_JQ_VF!" >nul 2>&1
 if not errorlevel 1 set "ACTIVE_SCHEMA=!LIBSCRIPT_ROOT_DIR!\synthesis\schemas\execution-plan.freebsd.schema.json"
-jq -e "((.illumos_version == null) | not) or ((.target.os_family == \"illumos\" or .target.os_family == \"sunos\") and .kernel == null)" "!_JQ_VF!" >nul 2>&1
+jq -e --arg il "illumos" --arg so "sunos" "((.illumos_version == null) | not) or ((.target.os_family == $il or .target.os_family == $so) and .kernel == null)" "!_JQ_VF!" >nul 2>&1
 if not errorlevel 1 set "ACTIVE_SCHEMA=!LIBSCRIPT_ROOT_DIR!\synthesis\schemas\execution-plan.illumos.schema.json"
-jq -e "((.reactos_version == null) | not) or (.target.os_family == \"reactos\" and .kernel == null)" "!_JQ_VF!" >nul 2>&1
+jq -e --arg ro "reactos" "((.reactos_version == null) | not) or (.target.os_family == $ro and .kernel == null)" "!_JQ_VF!" >nul 2>&1
 if not errorlevel 1 set "ACTIVE_SCHEMA=!LIBSCRIPT_ROOT_DIR!\synthesis\schemas\execution-plan.reactos.schema.json"
-jq -e "has(\"dos_flavor\") or .target.os_family == \"freedos\" or .target.os_family == \"msdos\"" "!_JQ_VF!" >nul 2>&1
+jq -e --arg df "dos_flavor" --arg fd "freedos" --arg md "msdos" "has($df) or .target.os_family == $fd or .target.os_family == $md" "!_JQ_VF!" >nul 2>&1
 if not errorlevel 1 set "ACTIVE_SCHEMA=!LIBSCRIPT_ROOT_DIR!\synthesis\schemas\execution-plan.dos.schema.json"
 
 set "_JQ_AS=!ACTIVE_SCHEMA:\=/!"
@@ -250,8 +291,8 @@ if not "!_MISSING_FIELDS!"=="" (
 echo [INFO] Schema validation successful: !VALIDATE_FILE! conforms to schema
 exit /b 0
 
-:: ## select_profile_menu
-:: Displays an interactive Windows console TUI menu matching the 17 OS profiles in config.sh.
+REM ## select_profile_menu
+REM Displays an interactive Windows console TUI menu matching the 17 OS profiles in config.sh.
 :select_profile_menu
 echo.
 echo +------------------------------------------------------------+
@@ -297,8 +338,8 @@ if "!_CFG_SEL!"=="16" set "TARGET_PROFILE=reactos-desktop-classic-i686"
 if "!_CFG_SEL!"=="17" set "TARGET_PROFILE=reactos-nightly-x86_64"
 exit /b 0
 
-:: ## show_config_help
-:: Displays CLI usage instructions for config.cmd.
+REM ## show_config_help
+REM Displays CLI usage instructions for config.cmd.
 :show_config_help
 echo Usage: libscript config os [--profile=^<name^>] [--kernel=^<rtos-zephyr^|rtos-freertos^|...^>] [--board=^<board^>] [--libc=^<picolibc^|newlib^>] [--heap=^<heap_4^|static_only^>] [--mcuboot] [--export=^<out.json^>] [--validate=^<file.json^>]
 exit /b 0

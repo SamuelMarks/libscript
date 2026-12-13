@@ -1,15 +1,15 @@
 @echo off
-:: # slurm_ray.cmd
-:: ## Overview
-:: Tier 4 Slurm & Ray HPC/AI Gang Scheduler on Windows translating payload.json into sbatch scripts and Ray job specs.
-:: ## Usage
-:: workloads\schedulers\slurm_ray.cmd <compile|submit|status|logs|stop|destroy> <payload.json_or_id>
+REM # slurm_ray.cmd
+REM ## Overview
+REM Tier 4 Slurm & Ray HPC/AI Gang Scheduler on Windows translating payload.json into sbatch scripts and Ray job specs.
+REM ## Usage
+REM workloads\schedulers\slurm_ray.cmd <compile|submit|status|logs|stop|destroy> <payload.json_or_id>
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -26,8 +26,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -38,19 +38,19 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
 
-if "%~1"=="--help" goto :help
-if "%~1"=="-h" goto :help
+if "%~1"=="--help" (call :help & exit /b !errorlevel!)
+if "%~1"=="-h" (call :help & exit /b !errorlevel!)
 
 where jq >nul 2>&1
 if errorlevel 1 (
@@ -67,21 +67,21 @@ if /i "!ACTION!"=="compile" (
     call :compile_sbatch_script "!TARGET!"
     exit /b !ERRORLEVEL!
 )
-if /i "!ACTION!"=="submit" goto :emit_ok
-if /i "!ACTION!"=="status" goto :emit_ok
-if /i "!ACTION!"=="logs" goto :emit_ok
-if /i "!ACTION!"=="stop" goto :emit_ok
-if /i "!ACTION!"=="destroy" goto :emit_ok
+if /i "!ACTION!"=="submit" (call :emit_ok & exit /b !errorlevel!)
+if /i "!ACTION!"=="status" (call :emit_ok & exit /b !errorlevel!)
+if /i "!ACTION!"=="logs" (call :emit_ok & exit /b !errorlevel!)
+if /i "!ACTION!"=="stop" (call :emit_ok & exit /b !errorlevel!)
+if /i "!ACTION!"=="destroy" (call :emit_ok & exit /b !errorlevel!)
 exit /b 1
 
-:: ## emit_ok
-:: Emits JSON status response for Slurm/Ray scheduler lifecycle verbs.
+REM ## emit_ok
+REM Emits JSON status response for Slurm/Ray scheduler lifecycle verbs.
 :emit_ok
 echo {"scheduler":"slurm_ray","action":"!ACTION!","workload":"!TARGET!","status":"ok"}
 exit /b 0
 
-:: ## compile_sbatch_script
-:: Emits a Slurm sbatch script with GPU and gang scheduling directives from payload.json.
+REM ## compile_sbatch_script
+REM Emits a Slurm sbatch script with GPU and gang scheduling directives from payload.json.
 :compile_sbatch_script
 set "_PF=%~1"
 for /f "usebackq delims=" %%A in (`jq -r ".name" "!_PF!"`) do set "_NAME=%%A"
@@ -99,8 +99,8 @@ echo #SBATCH --gpus-per-node=!_GPUS!
 echo srun !_CMD!
 exit /b 0
 
-:: ## help
-:: Prints usage help for slurm_ray.cmd.
+REM ## help
+REM Prints usage help for slurm_ray.cmd.
 :help
 echo Usage: slurm_ray.cmd ^<compile^|submit^|status^|logs^|stop^|destroy^> ^<payload.json_or_id^>
 exit /b 0

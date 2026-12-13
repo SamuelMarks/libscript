@@ -1,19 +1,19 @@
 @echo off
-:: # test_shellcheck_vm_and_hooks.cmd
-::
-:: ## Overview
-:: End-to-end Windows Batch behavioral test suite for the ShellCheck native version manager
-:: (`_lib\toolchains\shellcheck`) and automatic pre-commit hook bootstrapping when `shellcheck`
-:: is nonexistent on `PATH`.
-::
-:: ## Usage
-:: tests\test_shellcheck_vm_and_hooks.cmd
+REM # test_shellcheck_vm_and_hooks.cmd
+REM
+REM ## Overview
+REM End-to-end Windows Batch behavioral test suite for the ShellCheck native version manager
+REM (`_lib\toolchains\shellcheck`) and automatic pre-commit hook bootstrapping when `shellcheck`
+REM is nonexistent on `PATH`.
+REM
+REM ## Usage
+REM tests\test_shellcheck_vm_and_hooks.cmd
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -30,8 +30,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -42,16 +42,19 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+set "_LS_TMP=%TEMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=%TMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=!LIBSCRIPT_ROOT_DIR!\tests_tmp"
 cd /d "%LIBSCRIPT_ROOT_DIR%"
 
 set "FAILURES=0"
@@ -77,12 +80,14 @@ if "!_MISSING_CMD!"=="0" (
 )
 
 echo === 2. Testing Isolation, Idempotency ^& Lifecycle Verbs ===
-set "TEST_WS=%TEMP%\libscript_sc_vm_test_%RANDOM%"
+set "TEST_WS=!_LS_TMP!\libscript_sc_vm_test_%RANDOM%"
 if not exist "!TEST_WS!" mkdir "!TEST_WS!"
 set "FAKE_LS_HOME=!TEST_WS!\ls_home"
 if not exist "!FAKE_LS_HOME!" mkdir "!FAKE_LS_HOME!"
 
+REM wincheck disable=CMD2013
 set "LIBSCRIPT_HOME=!FAKE_LS_HOME!"
+REM wincheck disable=CMD2013
 set "LIBSCRIPT_NEVER_REFRESH_CHECKSUM_DB=1"
 set "STACK="
 call "%LIBSCRIPT_ROOT_DIR%\libscript.cmd" install shellcheck 0.11.0
@@ -186,10 +191,12 @@ if not errorlevel 1 (
     git config user.email "test@example.com"
     git config user.name "LibScript Test"
     git add .cspell.json typo_note.txt
+    REM wincheck disable=CMD2013
     set "LIBSCRIPT_OFFLINE=1"
     set "STACK="
     call "%LIBSCRIPT_ROOT_DIR%\.githooks\pre-commit.cmd" >nul 2>&1
     set "_SP_RC=!ERRORLEVEL!"
+    REM wincheck disable=CMD2013
     set "LIBSCRIPT_OFFLINE="
     popd
     if not "!_SP_RC!"=="0" (
@@ -209,15 +216,15 @@ if not "!FAILURES!"=="0" (
 echo === All !CHECKS! ShellCheck Windows Checks Passed^^! ===
 exit /b 0
 
-:: ## pass_check
-:: Records a passing assertion in the Windows test suite.
+REM ## pass_check
+REM Records a passing assertion in the Windows test suite.
 :pass_check
 set /a CHECKS+=1
 echo [PASS] %~1
 exit /b 0
 
-:: ## fail_check
-:: Records a failing assertion in the Windows test suite.
+REM ## fail_check
+REM Records a failing assertion in the Windows test suite.
 :fail_check
 set /a CHECKS+=1
 set /a FAILURES+=1

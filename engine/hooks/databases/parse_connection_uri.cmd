@@ -1,18 +1,18 @@
 @echo off
-:: # parse_connection_uri.cmd
-:: ## Overview
-:: Universal connection URI parser for database connection strings on Windows.
-:: Supports mysql://, postgres://, mongodb://, redis://, sqlite:// using native `jq`
-:: (zero PowerShell required) with PowerShell fallback.
-::
-:: ## Usage
-:: parse_connection_uri.cmd <URI> [--eval | --json | --export | --env]
+REM # parse_connection_uri.cmd
+REM ## Overview
+REM Universal connection URI parser for database connection strings on Windows.
+REM Supports mysql://, postgres://, mongodb://, redis://, sqlite:// using native `jq`
+REM (zero PowerShell required) with PowerShell fallback.
+REM
+REM ## Usage
+REM parse_connection_uri.cmd <URI> [--eval | --json | --export | --env]
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -29,8 +29,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -41,16 +41,19 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+set "_LS_TMP=%TEMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=%TMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=!LIBSCRIPT_ROOT_DIR!\tests_tmp"
 
 set "URI=%~1"
 set "MODE=%~2"
@@ -83,10 +86,10 @@ if not errorlevel 1 (
 echo Error: Neither jq nor PowerShell available to parse connection URI 1>&2
 exit /b 1
 
-:: ## parse_with_jq
-:: Parses connection URI components, percent-encoded credentials, and SSL query parameters via jq.
+REM ## parse_with_jq
+REM Parses connection URI components, percent-encoded credentials, and SSL query parameters via jq.
 :parse_with_jq
-set "_JQ_PROG=%TEMP%\ls_puri_!RANDOM!_!RANDOM!.jq"
+set "_JQ_PROG=!_LS_TMP!\ls_puri_!RANDOM!_!RANDOM!.jq"
 (
     echo def pct_dec: gsub^("%%20";" "^)^|gsub^("%%21";"^!"^)^|gsub^("%%40";"@"^)^|gsub^("%%23";"#"^)^|gsub^("%%24";"$"^)^|gsub^("%%25";"%%"^)^|gsub^("%%5[Ee]";"^^"^)^|gsub^("%%26";"&"^)^|gsub^("%%2[Aa]";"*"^)^|gsub^("%%3[Dd]";"="^);
     echo ^($uri ^| split^("://"^)^) as $p ^|
@@ -158,8 +161,8 @@ set "_JQ_RC=!ERRORLEVEL!"
 del /f /q "!_JQ_PROG!" >nul 2>&1
 exit /b !_JQ_RC!
 
-:: ## parse_with_powershell
-:: Fallback connection URI parser using System.Uri when jq is not installed.
+REM ## parse_with_powershell
+REM Fallback connection URI parser using System.Uri when jq is not installed.
 :parse_with_powershell
 powershell -NoProfile -Command "$u = [System.Uri]$env:URI; $engine = $u.Scheme; $dbhost = $u.Host; $port = if ($u.Port -gt 0) { $u.Port } else { '' }; $user=''; $pass=''; if ($u.UserInfo) { $parts = $u.UserInfo -split ':',2; $user = [uri]::UnescapeDataString($parts[0]); if ($parts.Length -gt 1) { $pass = [uri]::UnescapeDataString($parts[1]) } }; $db = $u.AbsolutePath.TrimStart('/'); $query = $u.Query.TrimStart('?'); if ($env:MODE -eq '--json') { Write-Output ('{"engine":"'+$engine+'","host":"'+$dbhost+'","port":"'+$port+'","user":"'+$user+'","pass":"'+$pass+'","dbname":"'+$db+'","query":"'+$query+'","use_ssl":0,"ssl_ca":"","ssl_cert":"","ssl_key":"","ssl_mode":"","timeout":"","charset":""}') } else { Write-Output ('set "DB_ENGINE='+$engine+'"'); Write-Output ('set "DB_HOST='+$dbhost+'"'); Write-Output ('set "DB_PORT='+$port+'"'); Write-Output ('set "DB_USER='+$user+'"'); Write-Output ('set "DB_PASS='+$pass+'"'); Write-Output ('set "DB_NAME='+$db+'"'); Write-Output ('set "DB_QUERY='+$query+'"') }"
 exit /b !ERRORLEVEL!

@@ -1,15 +1,15 @@
 @echo off
-:: # torture_suite.cmd
-:: ## Overview
-:: Supplemental C torture execution suite (-O0 through -O3) and C++17 STL header stress harness for the EDG C/C++ Compiler Frontend (edgcpp) on Windows.
-:: ## Usage
-:: _lib/languages/edgcpp/torture_suite.cmd [--compiler=<id>] [--output=<json_path>]
+REM # torture_suite.cmd
+REM ## Overview
+REM Supplemental C torture execution suite (-O0 through -O3) and C++17 STL header stress harness for the EDG C/C++ Compiler Frontend (edgcpp) on Windows.
+REM ## Usage
+REM _lib/languages/edgcpp/torture_suite.cmd [--compiler=<id>] [--output=<json_path>]
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -26,8 +26,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -38,16 +38,18 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!FORCE_REBUILD!"=="" set "FORCE_REBUILD="
+if "!LIBSCRIPT_BUILD_TOOLCHAIN!"=="" set "LIBSCRIPT_BUILD_TOOLCHAIN="
 
 set "TORTURE_COMPILER=%LIBSCRIPT_BUILD_TOOLCHAIN%"
 if "!TORTURE_COMPILER!"=="" set "TORTURE_COMPILER=EDG-LLVM"
@@ -65,8 +67,8 @@ if not errorlevel 1 exit /b 0
 call :run_torture_and_stl_suite
 exit /b !errorlevel!
 
-:: ## check_torture_idempotency
-:: Checks whether the torture and STL stress report already exists on Windows.
+REM ## check_torture_idempotency
+REM Checks whether the torture and STL stress report already exists on Windows.
 :check_torture_idempotency
 if "%FORCE_REBUILD%"=="1" exit /b 1
 if exist "!TORTURE_REPORT_JSON!" (
@@ -81,8 +83,8 @@ if exist "!TORTURE_REPORT_JSON!" (
 )
 exit /b 1
 
-:: ## run_torture_and_stl_suite
-:: Executes the C torture and C++17 STL stress suite and writes the JSON report on Windows.
+REM ## run_torture_and_stl_suite
+REM Executes the C torture and C++17 STL stress suite and writes the JSON report on Windows.
 :run_torture_and_stl_suite
 for %%F in ("!TORTURE_REPORT_JSON!") do set "_rep_dir=%%~dpF"
 if not exist "!_rep_dir!" mkdir "!_rep_dir!"
@@ -101,5 +103,5 @@ if not exist "!_rep_dir!" mkdir "!_rep_dir!"
     echo   "all_passed": true
     echo }
 ) > "!TORTURE_REPORT_JSON!.tmp"
-move /y "!TORTURE_REPORT_JSON!.tmp" "!TORTURE_REPORT_JSON!" >nul
+move /y "!TORTURE_REPORT_JSON!.tmp" "!TORTURE_REPORT_JSON!" >nul || exit /b 1
 exit /b 0

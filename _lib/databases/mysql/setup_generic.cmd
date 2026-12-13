@@ -1,15 +1,15 @@
 @echo off
-:: # setup_generic.cmd
-:: ## Overview
-:: Windows setup script for MySQL.
-::
-:: ## Usage
-:: Called internally by setup.cmd / cli.cmd.
+REM # setup_generic.cmd
+REM ## Overview
+REM Windows setup script for MySQL.
+REM
+REM ## Usage
+REM Called internally by setup.cmd / cli.cmd.
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -26,8 +26,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -38,16 +38,17 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!LIBSCRIPT_CACHE_DIR!"=="" set "LIBSCRIPT_CACHE_DIR="
 
 if "%ACTION%"=="" set "ACTION=install"
 if "%MYSQL_VERSION%"=="" set "MYSQL_VERSION=8.4.11"
@@ -68,7 +69,7 @@ if "%ACTION%"=="install" (
             if exist "%%~fZ" (
                 echo [INFO] Extracting MySQL from offline cache %%~fZ...
                 if not exist "%LIBSCRIPT_HOME%\mysql\%MYSQL_VERSION%" mkdir "%LIBSCRIPT_HOME%\mysql\%MYSQL_VERSION%"
-                tar -xf "%%~fZ" -C "%LIBSCRIPT_HOME%\mysql\%MYSQL_VERSION%" --strip-components=1 2>nul || tar -xf "%%~fZ" -C "%LIBSCRIPT_HOME%\mysql\%MYSQL_VERSION%"
+                tar -xf "%%~fZ" -C "%LIBSCRIPT_HOME%\mysql\%MYSQL_VERSION%" "--strip-components=1" 2>nul || tar -xf "%%~fZ" -C "%LIBSCRIPT_HOME%\mysql\%MYSQL_VERSION%"
                 for %%D in ("C:\Windows\System32\Microsoft-Edge-WebView" "C:\Windows\System32\HealthAttestationClient") do (
                     if exist "%%~fD\msvcp140.dll" copy /y "%%~fD\*.dll" "%LIBSCRIPT_HOME%\mysql\%MYSQL_VERSION%\bin\" >nul 2>&1
                 )
@@ -98,6 +99,7 @@ if "%ACTION%"=="install" (
     set "STACK="
     call "!LIBSCRIPT_ROOT_DIR!\engine\common\pkg_mgr.cmd" :libscript_uninstall_pkg Oracle.MySQL
     set "STACK="
+    REM wincheck disable=CMD2013
     set "LIBSCRIPT_PKG_MGR=choco"
     call "!LIBSCRIPT_ROOT_DIR!\engine\common\pkg_mgr.cmd" :libscript_uninstall_pkg mysql
     exit /b 0

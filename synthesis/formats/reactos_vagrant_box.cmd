@@ -1,16 +1,16 @@
 @echo off
-:: # reactos_vagrant_box.cmd
-::
-:: ## Overview
-:: Packages a ReactOS disk image into a redistributable Vagrant .box archive on Windows.
-::
-:: ## Usage
-:: synthesis\formats\reactos_vagrant_box.cmd [disk_image] [output_box] [provider]
+REM # reactos_vagrant_box.cmd
+REM
+REM ## Overview
+REM Packages a ReactOS disk image into a redistributable Vagrant .box archive on Windows.
+REM
+REM ## Usage
+REM synthesis\formats\reactos_vagrant_box.cmd [disk_image] [output_box] [provider]
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -27,8 +27,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -39,16 +39,19 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+set "_LS_TMP=%TEMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=%TMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=!LIBSCRIPT_ROOT_DIR!\tests_tmp"
 
 set "DISK_IMG=%~1"
 if "!DISK_IMG!"=="" set "DISK_IMG=!LIBSCRIPT_ROOT_DIR!\build\images\qemu\reactos.qcow2"
@@ -64,7 +67,7 @@ if exist "!STAMP_FILE!" if exist "!OUT_BOX!" (
 )
 for %%D in ("!OUT_BOX!") do if not exist "%%~dpD" mkdir "%%~dpD"
 
-set "TMP_BOX=%TEMP%\libscript_reactos_box_%RANDOM%"
+set "TMP_BOX=!_LS_TMP!\libscript_reactos_box_%RANDOM%"
 if not exist "!TMP_BOX!" mkdir "!TMP_BOX!"
 (
     echo {

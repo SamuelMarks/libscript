@@ -1,17 +1,17 @@
 @echo off
-:: # gen_freertos_config.cmd
-::
-:: ## Overview
-:: Deterministic FreeRTOSConfig.h synthesizer on Windows from declarative parameters.
-::
-:: ## Usage
-:: gen_freertos_config.cmd <out_dir> [os_config_json]
+REM # gen_freertos_config.cmd
+REM
+REM ## Overview
+REM Deterministic FreeRTOSConfig.h synthesizer on Windows from declarative parameters.
+REM
+REM ## Usage
+REM gen_freertos_config.cmd <out_dir> [os_config_json]
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -28,8 +28,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -40,16 +40,23 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!FREERTOS_HEAP_IMPL!"=="" set "FREERTOS_HEAP_IMPL="
+if "!FREERTOS_MAX_PRIORITIES!"=="" set "FREERTOS_MAX_PRIORITIES="
+if "!FREERTOS_MINIMAL_STACK_WORDS!"=="" set "FREERTOS_MINIMAL_STACK_WORDS="
+if "!FREERTOS_PORT!"=="" set "FREERTOS_PORT="
+if "!FREERTOS_TICK_RATE_HZ!"=="" set "FREERTOS_TICK_RATE_HZ="
+if "!FREERTOS_TOTAL_HEAP_BYTES!"=="" set "FREERTOS_TOTAL_HEAP_BYTES="
+if "!LIBSCRIPT_RTOS_BOARD!"=="" set "LIBSCRIPT_RTOS_BOARD="
 
 set "OUT_DIR=%~1"
 if "!OUT_DIR!"=="" (

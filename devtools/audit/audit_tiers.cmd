@@ -1,18 +1,18 @@
 @echo off
-:: # audit_tiers.cmd
-:: ## Overview
-:: Pure Zero-PowerShell Windows Batch architectural tier auditor enforcing T0-T5 + Orthogonal Planes
-:: boundaries (TIER_UPWARD_IMPORT, LIB_ATOMIC_PURITY, NO_FRACTIONAL_TIERS, NO_LEGACY_ALIASES).
-:: ## Usage
-:: devtools\audit\audit_tiers.cmd [--all|--staged] [--root <repo_dir>]
+REM # audit_tiers.cmd
+REM ## Overview
+REM Pure Zero-PowerShell Windows Batch architectural tier auditor enforcing T0-T5 + Orthogonal Planes
+REM boundaries (TIER_UPWARD_IMPORT, LIB_ATOMIC_PURITY, NO_FRACTIONAL_TIERS, NO_LEGACY_ALIASES).
+REM ## Usage
+REM devtools\audit\audit_tiers.cmd [--all|--staged] [--root <repo_dir>]
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
-        if "%LIBSCRIPT_DEBUG%"=="1" echo [STOP] processing "!THIS_FILE!" >&2
+        echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
     )
 )
@@ -27,8 +27,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -39,43 +39,50 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
 
 set "TARGET_ROOT=!LIBSCRIPT_ROOT_DIR!"
-goto :parse_args
+set "_AT_HELP=0"
+call :parse_args %*
+if "!_AT_HELP!"=="1" (
+    call :show_help
+    exit /b !errorlevel!
+)
+goto :args_done
 
-:: ## parse_args
-:: Parses CLI options for audit_tiers.cmd.
+REM ## parse_args
+REM Parses CLI options for audit_tiers.cmd.
 :parse_args
-if "%~1"=="" goto :args_done
-if /i "%~1"=="--help" goto :show_help
-if /i "%~1"=="-h" goto :show_help
+if "%~1"=="" exit /b 0
+if /i "%~1"=="--help" set "_AT_HELP=1"
+if /i "%~1"=="-h" set "_AT_HELP=1"
+if "!_AT_HELP!"=="1" exit /b 0
+set "_AT_SH=1"
 if /i "%~1"=="--root" (
     set "TARGET_ROOT=%~2"
-    shift
-    shift
-    goto :parse_args
+    set "_AT_SH=2"
 )
 shift
+if "!_AT_SH!"=="2" shift
 goto :parse_args
 
-:: ## show_help
-:: Displays usage instructions for audit_tiers.cmd.
+REM ## show_help
+REM Displays usage instructions for audit_tiers.cmd.
 :show_help
 echo Usage: devtools\audit\audit_tiers.cmd [--all^|--staged] [--root ^<repo_dir^>]
 exit /b 0
 
-:: ## args_done
-:: Runs all four architectural tier verification passes.
+REM ## args_done
+REM Runs all four architectural tier verification passes.
 :args_done
 for %%R in ("!TARGET_ROOT!") do set "TARGET_ROOT=%%~fR"
 set "ERRORS=0"
@@ -92,8 +99,8 @@ if not "!ERRORS!"=="0" (
 echo [PASS] All T0-T5 tiers and orthogonal planes satisfy strict architectural boundaries.
 exit /b 0
 
-:: ## check_no_legacy_aliases
-:: Verifies deleted legacy directories and normalize_component_alias shims do not exist.
+REM ## check_no_legacy_aliases
+REM Verifies deleted legacy directories and normalize_component_alias shims do not exist.
 :check_no_legacy_aliases
 for %%L in (_lib\_common _lib\orchestration _lib\web-apps _lib\cloud-providers _lib\cloud _lib\ai-serving _lib\ml-training _lib\storage _lib\freebsd _lib\illumos _lib\reactos topologies payloads profiles packaging marketplace cli\commands\package_as cli\commands\packaging cli\commands\cloud cli\commands\marketplace cli\commands\ml cli\commands\services cli\commands\experiment) do (
     if exist "!TARGET_ROOT!\%%L" (
@@ -121,8 +128,8 @@ for %%S in (engine _lib synthesis infrastructure workloads traits cli experiment
 )
 exit /b 0
 
-:: ## check_lib_atomic_purity
-:: Verifies _lib\ contains exclusively atomic T1/T2 component directories with zero loose scripts or *-suite folders.
+REM ## check_lib_atomic_purity
+REM Verifies _lib\ contains exclusively atomic T1/T2 component directories with zero loose scripts or *-suite folders.
 :check_lib_atomic_purity
 if not exist "!TARGET_ROOT!\_lib\" exit /b 0
 set "_AT_BASE=%TEMP%"
@@ -167,8 +174,8 @@ for /d %%C in ("!TARGET_ROOT!\_lib\*") do (
 del /f /q "!_AT_TMP1!" "!_AT_TMP2!" >nul 2>&1
 exit /b 0
 
-:: ## check_component_lateral_refs
-:: Audits a single _lib\<category>\<component> directory for lateral cross-component or stale _common references without cmd.exe pipes.
+REM ## check_component_lateral_refs
+REM Audits a single _lib\<category>\<component> directory for lateral cross-component or stale _common references without cmd.exe pipes.
 :check_component_lateral_refs
 set "_CLR_DIR=%~1"
 set "_CLR_CAT=%~2"
@@ -205,8 +212,8 @@ if not errorlevel 1 (
 )
 exit /b 0
 
-:: ## check_upward_imports
-:: Enforces downward-only tier imports across _lib, traits, infrastructure, and workloads.
+REM ## check_upward_imports
+REM Enforces downward-only tier imports across _lib, traits, infrastructure, and workloads.
 :check_upward_imports
 if exist "!TARGET_ROOT!\_lib\" (
     findstr /S /R /C:"synthesis[/\\]" /C:"infrastructure[/\\]" /C:"workloads[/\\]" /C:"traits[/\\]" /C:"experiments[/\\]" "!TARGET_ROOT!\_lib\*.sh" "!TARGET_ROOT!\_lib\*.cmd" "!TARGET_ROOT!\_lib\*.ps1" "!TARGET_ROOT!\_lib\*.json" >nul 2>&1
@@ -238,8 +245,8 @@ if exist "!TARGET_ROOT!\traits\" (
 )
 exit /b 0
 
-:: ## check_no_fractional_tiers
-:: Rejects stale fractional tier labels (Tier 1.5, Tier 3.5).
+REM ## check_no_fractional_tiers
+REM Rejects stale fractional tier labels (Tier 1.5, Tier 3.5).
 :check_no_fractional_tiers
 for %%M in (ARCHITECTURE.md README.md libscript.sh libscript.cmd) do (
     if exist "!TARGET_ROOT!\%%M" (

@@ -1,17 +1,17 @@
 @echo off
-:: # deploy.cmd
-:: ## Overview
-:: Git-driven deployment workflow engine (`libscript deploy`) on Windows. Supports cloning or updating a Git repository, deploying applications locally via `libscript.json` or remotely via SSH (`--host`) or cloud providers (`--provider`), and installing Git `post-receive` hooks (`--install-hook`).
-:: ## Usage
-:: libscript.cmd deploy [<git_repo_or_path>] [--branch <ref>] [--host <user@host>] [--provider <cloud>] [--domain <domain>] [--install-hook <bare_repo_dir>]
+REM # deploy.cmd
+REM ## Overview
+REM Git-driven deployment workflow engine (`libscript deploy`) on Windows. Supports cloning or updating a Git repository, deploying applications locally via `libscript.json` or remotely via SSH (`--host`) or cloud providers (`--provider`), and installing Git `post-receive` hooks (`--install-hook`).
+REM ## Usage
+REM libscript.cmd deploy [<git_repo_or_path>] [--branch <ref>] [--host <user@host>] [--provider <cloud>] [--domain <domain>] [--install-hook <bare_repo_dir>]
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
-        if "%LIBSCRIPT_DEBUG%"=="1" echo [STOP] processing "!THIS_FILE!" >&2
+        echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
     )
 )
@@ -26,8 +26,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -38,18 +38,18 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
-
-if /i "%~1"=="deploy" shift
+if "!LIBSCRIPT_HOME!"=="" set "LIBSCRIPT_HOME="
+if "!DRY_RUN!"=="" set "DRY_RUN="
 
 set "REPO_SOURCE=."
 set "GIT_REF="
@@ -58,170 +58,138 @@ set "TARGET_DOMAIN=localhost"
 set "CLOUD_PROVIDER="
 set "HOOK_DIR="
 set "DRY_RUN_MODE=0"
-if /i "%DRY_RUN%"=="true" set "DRY_RUN_MODE=1"
-if "%DRY_RUN%"=="1" set "DRY_RUN_MODE=1"
+if /i "!DRY_RUN!"=="true" set "DRY_RUN_MODE=1"
+if "!DRY_RUN!"=="1" set "DRY_RUN_MODE=1"
+set "_WANT_HELP=0"
+call :parse_args_entry %*
+if "!_WANT_HELP!"=="1" (
+    call :show_deploy_help
+    exit /b 0
+)
+goto :args_done
+
+REM ## parse_args_entry
+REM Strips optional leading deploy subcommand token and enters flag parsing loop.
+:parse_args_entry
+if /i "%~1"=="deploy" shift
 goto :parse_args
 
-:: ## parse_args
-:: Parses CLI flags for git-driven deployments.
+REM ## parse_args
+REM Parses CLI flags for git-driven deployments.
 :parse_args
-if "%~1"=="" goto :args_done
+if "%~1"=="" exit /b 0
 set "_A=%~1"
-if /i "!_A!"=="--help" goto :show_deploy_help
-if /i "!_A!"=="-h" goto :show_deploy_help
-if /i "!_A!"=="/?" goto :show_deploy_help
-if /i "!_A!"=="--dry-run" (
+set "_SHIFT=1"
+if /i "!_A!"=="--help" (
+    set "_WANT_HELP=1"
+    exit /b 0
+) else if /i "!_A!"=="-h" (
+    set "_WANT_HELP=1"
+    exit /b 0
+) else if /i "!_A!"=="/?" (
+    set "_WANT_HELP=1"
+    exit /b 0
+) else if /i "!_A!"=="--dry-run" (
     set "DRY_RUN_MODE=1"
+    REM wincheck disable=CMD2013
     set "DRY_RUN=true"
-    shift
-    goto :parse_args
-)
-if /i "!_A:~0,7!"=="--repo=" (
-    set "REPO_SOURCE=!_A:~7!"
-    shift
-    goto :parse_args
-)
-if /i "!_A!"=="--repo" (
+) else if /i "!_A!"=="--repo" (
     set "REPO_SOURCE=%~2"
-    shift
-    shift
-    goto :parse_args
-)
-if /i "!_A:~0,9!"=="--branch=" (
-    set "GIT_REF=!_A:~9!"
-    shift
-    goto :parse_args
-)
-if /i "!_A!"=="--branch" (
+    set "_SHIFT=2"
+) else if /i "!_A!"=="--branch" (
     set "GIT_REF=%~2"
-    shift
-    shift
-    goto :parse_args
-)
-if /i "!_A:~0,6!"=="--ref=" (
-    set "GIT_REF=!_A:~6!"
-    shift
-    goto :parse_args
-)
-if /i "!_A!"=="--ref" (
+    set "_SHIFT=2"
+) else if /i "!_A!"=="--ref" (
     set "GIT_REF=%~2"
-    shift
-    shift
-    goto :parse_args
-)
-if /i "!_A:~0,7!"=="--host=" (
-    set "TARGET_HOST=!_A:~7!"
-    shift
-    goto :parse_args
-)
-if /i "!_A!"=="--host" (
+    set "_SHIFT=2"
+) else if /i "!_A!"=="--host" (
     set "TARGET_HOST=%~2"
-    shift
-    shift
-    goto :parse_args
-)
-if /i "!_A:~0,9!"=="--domain=" (
-    set "TARGET_DOMAIN=!_A:~9!"
-    shift
-    goto :parse_args
-)
-if /i "!_A!"=="--domain" (
+    set "_SHIFT=2"
+) else if /i "!_A!"=="--domain" (
     set "TARGET_DOMAIN=%~2"
-    shift
-    shift
-    goto :parse_args
-)
-if /i "!_A:~0,11!"=="--provider=" (
-    set "CLOUD_PROVIDER=!_A:~11!"
-    shift
-    goto :parse_args
-)
-if /i "!_A!"=="--provider" (
+    set "_SHIFT=2"
+) else if /i "!_A!"=="--provider" (
     set "CLOUD_PROVIDER=%~2"
-    shift
-    shift
-    goto :parse_args
-)
-if /i "!_A:~0,15!"=="--install-hook=" (
-    set "HOOK_DIR=!_A:~15!"
-    shift
-    goto :parse_args
-)
-if /i "!_A!"=="--install-hook" (
+    set "_SHIFT=2"
+) else if /i "!_A!"=="--install-hook" (
     set "HOOK_DIR=%~2"
-    shift
-    shift
-    goto :parse_args
-)
-if /i "!_A:~0,10!"=="--variant=" (
-    set "LIBSCRIPT_CLI_VARIANT=!_A:~10!"
-    set "LIBSCRIPT_VARIANT=!_A:~10!"
-    shift
-    goto :parse_args
-)
-if /i "!_A!"=="--variant" (
+    set "_SHIFT=2"
+) else if /i "!_A!"=="--variant" (
+    REM wincheck disable=CMD2013
     set "LIBSCRIPT_CLI_VARIANT=%~2"
+    REM wincheck disable=CMD2013
     set "LIBSCRIPT_VARIANT=%~2"
-    shift
-    shift
-    goto :parse_args
-)
-if /i "!_A!"=="--prefer-distro" (
+    set "_SHIFT=2"
+) else if /i "!_A!"=="--prefer-distro" (
+    REM wincheck disable=CMD2013
     set "LIBSCRIPT_CLI_VARIANT=distro"
+    REM wincheck disable=CMD2013
     set "LIBSCRIPT_VARIANT=distro"
-    shift
-    goto :parse_args
-)
-if /i "!_A!"=="--choose-official" (
+) else if /i "!_A!"=="--choose-official" (
+    REM wincheck disable=CMD2013
     set "LIBSCRIPT_CLI_VARIANT=distro"
+    REM wincheck disable=CMD2013
     set "LIBSCRIPT_VARIANT=distro"
-    shift
-    goto :parse_args
-)
-if /i "!_A!"=="--prefer-libscript" (
+) else if /i "!_A!"=="--prefer-libscript" (
+    REM wincheck disable=CMD2013
     set "LIBSCRIPT_CLI_VARIANT=libscript"
+    REM wincheck disable=CMD2013
     set "LIBSCRIPT_VARIANT=libscript"
-    shift
-    goto :parse_args
-)
-if /i "!_A:~0,20!"=="--distro-components=" (
-    set "LIBSCRIPT_DISTRO_COMPONENTS=!_A:~20!"
-    shift
-    goto :parse_args
-)
-if /i "!_A:~0,23!"=="--libscript-components=" (
-    set "LIBSCRIPT_LIBSCRIPT_COMPONENTS=!_A:~23!"
-    shift
-    goto :parse_args
-)
-if /i "!_A:~0,17!"=="--version-policy=" (
-    set "LIBSCRIPT_CLI_VERSION_POLICY=!_A:~17!"
-    set "LIBSCRIPT_VERSION_POLICY=!_A:~17!"
-    shift
-    goto :parse_args
-)
-if /i "!_A!"=="--strict-variant" (
+) else if /i "!_A!"=="--strict-variant" (
+    REM wincheck disable=CMD2013
     set "LIBSCRIPT_STRICT_VARIANT=1"
+    REM wincheck disable=CMD2013
     set "LIBSCRIPT_CLI_VARIANT_FALLBACK=error"
+    REM wincheck disable=CMD2013
     set "LIBSCRIPT_VARIANT_FALLBACK=error"
-    shift
-    goto :parse_args
-)
-if /i "!_A!"=="--no-variant-fallback" (
+) else if /i "!_A!"=="--no-variant-fallback" (
+    REM wincheck disable=CMD2013
     set "LIBSCRIPT_STRICT_VARIANT=1"
+    REM wincheck disable=CMD2013
     set "LIBSCRIPT_CLI_VARIANT_FALLBACK=error"
+    REM wincheck disable=CMD2013
     set "LIBSCRIPT_VARIANT_FALLBACK=error"
-    shift
-    goto :parse_args
-)
-if "!REPO_SOURCE!"=="." (
-    set "REPO_SOURCE=%~1"
+) else if defined _A (
+    if /i "!_A:~0,7!"=="--repo=" (
+        set "REPO_SOURCE=!_A:~7!"
+    ) else if /i "!_A:~0,9!"=="--branch=" (
+        set "GIT_REF=!_A:~9!"
+    ) else if /i "!_A:~0,6!"=="--ref=" (
+        set "GIT_REF=!_A:~6!"
+    ) else if /i "!_A:~0,7!"=="--host=" (
+        set "TARGET_HOST=!_A:~7!"
+    ) else if /i "!_A:~0,9!"=="--domain=" (
+        set "TARGET_DOMAIN=!_A:~9!"
+    ) else if /i "!_A:~0,11!"=="--provider=" (
+        set "CLOUD_PROVIDER=!_A:~11!"
+    ) else if /i "!_A:~0,15!"=="--install-hook=" (
+        set "HOOK_DIR=!_A:~15!"
+    ) else if /i "!_A:~0,10!"=="--variant=" (
+        REM wincheck disable=CMD2013
+        set "LIBSCRIPT_CLI_VARIANT=!_A:~10!"
+        REM wincheck disable=CMD2013
+        set "LIBSCRIPT_VARIANT=!_A:~10!"
+    ) else if /i "!_A:~0,20!"=="--distro-components=" (
+        REM wincheck disable=CMD2013
+        set "LIBSCRIPT_DISTRO_COMPONENTS=!_A:~20!"
+    ) else if /i "!_A:~0,23!"=="--libscript-components=" (
+        REM wincheck disable=CMD2013
+        set "LIBSCRIPT_LIBSCRIPT_COMPONENTS=!_A:~23!"
+    ) else if /i "!_A:~0,17!"=="--version-policy=" (
+        REM wincheck disable=CMD2013
+        set "LIBSCRIPT_CLI_VERSION_POLICY=!_A:~17!"
+        REM wincheck disable=CMD2013
+        set "LIBSCRIPT_VERSION_POLICY=!_A:~17!"
+    ) else if "!REPO_SOURCE!"=="." (
+        set "REPO_SOURCE=%~1"
+    )
 )
 shift
+if "!_SHIFT!"=="2" shift
 goto :parse_args
 
-:: ## show_deploy_help
-:: Displays usage instructions for the Git-driven deployment workflow.
+REM ## show_deploy_help
+REM Displays usage instructions for the Git-driven deployment workflow.
 :show_deploy_help
 echo LibScript Git-Driven Deployment Workflow (libscript deploy)
 echo Usage: libscript.cmd deploy [repo_url_or_path] [options]
@@ -236,8 +204,8 @@ echo   --install-hook ^<dir^>      Install a Git post-receive push-to-deploy hoo
 echo   --dry-run                 Print planned Git deployment actions without mutating state
 exit /b 0
 
-:: ## args_done
-:: Executes the git-driven deployment workflow after parsing flags.
+REM ## args_done
+REM Executes the git-driven deployment workflow after parsing flags.
 :args_done
 if not "!HOOK_DIR!"=="" (
     call :install_git_hook "!HOOK_DIR!"
@@ -251,11 +219,13 @@ if not "!CLOUD_PROVIDER!"=="" (
 
 set "WORK_DIR=!REPO_SOURCE!"
 set "_IS_REMOTE_GIT=0"
-if /i "!REPO_SOURCE:~0,7!"=="http://" set "_IS_REMOTE_GIT=1"
-if /i "!REPO_SOURCE:~0,8!"=="https://" set "_IS_REMOTE_GIT=1"
-if /i "!REPO_SOURCE:~0,4!"=="git@" set "_IS_REMOTE_GIT=1"
-if /i "!REPO_SOURCE:~0,6!"=="ssh://" set "_IS_REMOTE_GIT=1"
-if /i "!REPO_SOURCE:~-4!"==".git" set "_IS_REMOTE_GIT=1"
+if defined REPO_SOURCE (
+    if /i "!REPO_SOURCE:~0,7!"=="http://" set "_IS_REMOTE_GIT=1"
+    if /i "!REPO_SOURCE:~0,8!"=="https://" set "_IS_REMOTE_GIT=1"
+    if /i "!REPO_SOURCE:~0,4!"=="git@" set "_IS_REMOTE_GIT=1"
+    if /i "!REPO_SOURCE:~0,6!"=="ssh://" set "_IS_REMOTE_GIT=1"
+    if /i "!REPO_SOURCE:~-4!"==".git" set "_IS_REMOTE_GIT=1"
+)
 
 if "!_IS_REMOTE_GIT!"=="1" (
     for %%N in ("!REPO_SOURCE:/=\!") do set "APP_SLUG=%%~nN"
@@ -323,8 +293,8 @@ if exist "!WORK_DIR!\libscript.json" (
 echo [OK] Deployment of !WORK_DIR! ^(commit: !COMMIT_SHA!^) complete.
 exit /b 0
 
-:: ## install_git_hook
-:: Installs a post-receive hook into the target repository hooks directory.
+REM ## install_git_hook
+REM Installs a post-receive hook into the target repository hooks directory.
 :install_git_hook
 set "_H_REPO=%~1"
 set "_H_PATH=!_H_REPO!\hooks"
@@ -343,7 +313,7 @@ if not exist "!_H_PATH!" mkdir "!_H_PATH!"
     echo while read -r oldrev newrev refname; do
     echo   branch="${refname#refs/heads/}"
     echo   if command -v cmd.exe ^>/dev/null 2^>^&1; then
-    echo     cmd.exe /c "\"!LIBSCRIPT_ROOT_DIR!\libscript.cmd\" deploy \"!_H_REPO!\" --branch \"$branch\""
+    echo     cmd.exe /c call "!LIBSCRIPT_ROOT_DIR!\libscript.cmd" deploy "!_H_REPO!" --branch "$branch"
     echo   else
     echo     "!LIBSCRIPT_ROOT_DIR!/libscript.sh" deploy "!_H_REPO!" --branch "$branch"
     echo   fi

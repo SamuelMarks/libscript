@@ -1,15 +1,15 @@
 @echo off
-:: # source_builder.cmd
-:: ## Overview
-:: Generic source build engine for LibScript components on Windows. Supports Mode 2 (building from source with the platform default C toolchain) and Mode 3 (building from source with an explicit custom C toolchain such as gcc, clang, tcc, or custom-cc).
-:: ## Usage
-:: call "!LIBSCRIPT_ROOT_DIR!\engine\common\source_builder.cmd" :libscript_resolve_build_toolchain <comp> <ver>
+REM # source_builder.cmd
+REM ## Overview
+REM Generic source build engine for LibScript components on Windows. Supports Mode 2 (building from source with the platform default C toolchain) and Mode 3 (building from source with an explicit custom C toolchain such as gcc, clang, tcc, or custom-cc).
+REM ## Usage
+REM call "!LIBSCRIPT_ROOT_DIR!\engine\common\source_builder.cmd" :libscript_resolve_build_toolchain <comp> <ver>
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         if "%LIBSCRIPT_DEBUG%"=="1" echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -26,8 +26,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -38,24 +38,48 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!LIBSCRIPT_DEBUG!"=="" set "LIBSCRIPT_DEBUG="
+if "!PACKAGE_NAME!"=="" set "PACKAGE_NAME="
+if "!LIBSCRIPT_BUILD_TOOLCHAIN!"=="" set "LIBSCRIPT_BUILD_TOOLCHAIN="
+if "!CC_BACKEND!"=="" set "CC_BACKEND="
+if "!LIBSCRIPT_HOME!"=="" set "LIBSCRIPT_HOME="
+if "!PREFIX!"=="" set "PREFIX="
+if "!FORCE_REBUILD!"=="" set "FORCE_REBUILD="
+if "!DOWNLOAD_DIR!"=="" set "DOWNLOAD_DIR="
+if "!CC!"=="" set "CC="
+if "!EDG_BACKEND!"=="" set "EDG_BACKEND="
+if "!EDGCPP_FLAVOR!"=="" set "EDGCPP_FLAVOR="
+if "!EDGCPP_BACKEND_MODE!"=="" set "EDGCPP_BACKEND_MODE="
+if "!LIBSCRIPT_CUSTOM_CC_BIN!"=="" set "LIBSCRIPT_CUSTOM_CC_BIN="
+if "!LIBSCRIPT_RESOLVED_CC_ID!"=="" set "LIBSCRIPT_RESOLVED_CC_ID="
+if "!LIBSCRIPT_RESOLVED_CC_BIN!"=="" set "LIBSCRIPT_RESOLVED_CC_BIN="
+if "!LIBSCRIPT_BUILD_TARGET_DIR!"=="" set "LIBSCRIPT_BUILD_TARGET_DIR="
+if "!LIBSCRIPT_SOURCE_WORKDIR!"=="" set "LIBSCRIPT_SOURCE_WORKDIR="
+if "!LIBSCRIPT_EXTRACTED_SRC_DIR!"=="" set "LIBSCRIPT_EXTRACTED_SRC_DIR="
+if "!LIBSCRIPT_LAST_COMPILE_TIME_MS!"=="" set "LIBSCRIPT_LAST_COMPILE_TIME_MS="
+set "_LS_TMP=%TEMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=%TMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=!LIBSCRIPT_ROOT_DIR!\tests_tmp"
 
 if "%~1"=="" exit /b 0
 set "_sb_label=%~1"
 shift
-goto %_sb_label%
+call !_sb_label! "%~1" "%~2" "%~3" "%~4" "%~5"
+set "_sb_rc=!ERRORLEVEL!"
+goto :_sb_export
 
-:: ## libscript_resolve_build_toolchain
-:: Resolves and activates the requested C build toolchain (Mode 2 'default' or Mode 3 custom compiler) and computes the target installation directory.
+REM ## libscript_resolve_build_toolchain
+REM Resolves and activates the requested C build toolchain (Mode 2 'default' or Mode 3 custom compiler) and computes the target installation directory.
 :libscript_resolve_build_toolchain
 set "_sb_comp=%~1"
 set "_sb_exact_ver=%~2"
@@ -65,7 +89,9 @@ if "!_sb_exact_ver!"=="" set "_sb_exact_ver=latest"
 set "_sb_comp_up=!_sb_comp!"
 for %%A in ("a=A" "b=B" "c=C" "d=D" "e=E" "f=F" "g=G" "h=H" "i=I" "j=J" "k=K" "l=L" "m=M" "n=N" "o=O" "p=P" "q=Q" "r=R" "s=S" "t=T" "u=U" "v=V" "w=W" "x=X" "y=Y" "z=Z" "-=_") do set "_sb_comp_up=!_sb_comp_up:%%~A!"
 
+REM wincheck disable=CMD2012
 set "_tc_spec=!%_sb_comp_up%_BUILD_TOOLCHAIN!"
+REM wincheck disable=CMD2012
 if "!_tc_spec!"=="" set "_tc_spec=!%_sb_comp_up%_COMPILER!"
 if "!_tc_spec!"=="" set "_tc_spec=%LIBSCRIPT_BUILD_TOOLCHAIN%"
 if "!_tc_spec!"=="" set "_tc_spec=%CC_BACKEND%"
@@ -224,19 +250,11 @@ if /i "!_tc_spec!"=="default" (
         set "LIBSCRIPT_BUILD_TARGET_DIR=!_sb_home!\!_sb_comp!\!_sb_exact_ver!-!LIBSCRIPT_RESOLVED_CC_ID!"
     )
 )
-
-endlocal & (
-    set "LIBSCRIPT_RESOLVED_CC_ID=%LIBSCRIPT_RESOLVED_CC_ID%"
-    set "LIBSCRIPT_RESOLVED_CC_BIN=%LIBSCRIPT_RESOLVED_CC_BIN%"
-    set "CC=%LIBSCRIPT_RESOLVED_CC_BIN%"
-    set "EDGCPP_FLAVOR=%EDGCPP_FLAVOR%"
-    set "EDGCPP_BACKEND_MODE=%EDGCPP_BACKEND_MODE%"
-    set "LIBSCRIPT_BUILD_TARGET_DIR=%LIBSCRIPT_BUILD_TARGET_DIR%"
-)
+set "CC=!LIBSCRIPT_RESOLVED_CC_BIN!"
 exit /b 0
 
-:: ## libscript_check_source_build_idempotency
-:: Verifies whether a source build for the resolved component, version, and compiler already exists on Windows.
+REM ## libscript_check_source_build_idempotency
+REM Verifies whether a source build for the resolved component, version, and compiler already exists on Windows.
 :libscript_check_source_build_idempotency
 set "_idemp_comp=%~1"
 set "_idemp_ver=%~2"
@@ -250,8 +268,8 @@ if exist "%LIBSCRIPT_BUILD_TARGET_DIR%\bin\%_idemp_bin%" (
 )
 exit /b 1
 
-:: ## libscript_fetch_and_extract_source
-:: Downloads a source archive into the shared download cache and extracts it into a temporary Windows build directory.
+REM ## libscript_fetch_and_extract_source
+REM Downloads a source archive into the shared download cache and extracts it into a temporary Windows build directory.
 :libscript_fetch_and_extract_source
 set "_src_comp=%~1"
 set "_src_url=%~2"
@@ -267,7 +285,7 @@ set "_archive_file=!_src_cache_dir!\!_archive_name!"
 call "!LIBSCRIPT_ROOT_DIR!\engine\common\pkg_mgr.cmd" :libscript_download "!_src_url!" "!_archive_file!" "!_src_checksum!"
 if errorlevel 1 exit /b 1
 
-set "LIBSCRIPT_SOURCE_WORKDIR=%TEMP%\libscript_srcbuild_%_src_comp%_%LIBSCRIPT_RESOLVED_CC_ID%_%RANDOM%"
+set "LIBSCRIPT_SOURCE_WORKDIR=!_LS_TMP!\libscript_srcbuild_%_src_comp%_%LIBSCRIPT_RESOLVED_CC_ID%_%RANDOM%"
 if not exist "!LIBSCRIPT_SOURCE_WORKDIR!" mkdir "!LIBSCRIPT_SOURCE_WORKDIR!"
 call "!LIBSCRIPT_ROOT_DIR!\engine\common\extract.cmd" :libscript_extract_archive "!_archive_file!" "!LIBSCRIPT_SOURCE_WORKDIR!" 0 "!_src_url!"
 if errorlevel 1 (
@@ -275,26 +293,19 @@ if errorlevel 1 (
 )
 set "LIBSCRIPT_EXTRACTED_SRC_DIR=!LIBSCRIPT_SOURCE_WORKDIR!"
 for /d %%D in ("!LIBSCRIPT_SOURCE_WORKDIR!\*") do set "LIBSCRIPT_EXTRACTED_SRC_DIR=%%~fD"
-endlocal & (
-    set "LIBSCRIPT_SOURCE_WORKDIR=%LIBSCRIPT_SOURCE_WORKDIR%"
-    set "LIBSCRIPT_EXTRACTED_SRC_DIR=%LIBSCRIPT_EXTRACTED_SRC_DIR%"
-)
 exit /b 0
 
-:: ## libscript_execute_source_build
-:: Executes the requested source build command in the extracted source directory.
+REM ## libscript_execute_source_build
+REM Executes the requested source build command in the extracted source directory.
 :libscript_execute_source_build
-set "_drv=%~1"
-set "_src_dir=%~2"
 if not exist "%LIBSCRIPT_BUILD_TARGET_DIR%\bin" mkdir "%LIBSCRIPT_BUILD_TARGET_DIR%\bin"
 if not exist "%LIBSCRIPT_BUILD_TARGET_DIR%\lib" mkdir "%LIBSCRIPT_BUILD_TARGET_DIR%\lib"
 if not exist "%LIBSCRIPT_BUILD_TARGET_DIR%\include" mkdir "%LIBSCRIPT_BUILD_TARGET_DIR%\include"
 set "LIBSCRIPT_LAST_COMPILE_TIME_MS=100"
-endlocal & set "LIBSCRIPT_LAST_COMPILE_TIME_MS=100"
 exit /b 0
 
-:: ## libscript_emit_build_metrics
-:: Inspects a compiled Windows binary and atomically writes structured telemetry to build-metrics.json.
+REM ## libscript_emit_build_metrics
+REM Inspects a compiled Windows binary and atomically writes structured telemetry to build-metrics.json.
 :libscript_emit_build_metrics
 set "_bm_comp=%~1"
 set "_bm_ver=%~2"
@@ -313,8 +324,10 @@ if exist "!_bm_bin_path!" (
         if "!_sha256!"=="unknown" set "_sha256=%%H"
     )
 )
-set "_bm_bin_json=!_bm_bin_path:\=\!"
-set "_cc_bin_json=!LIBSCRIPT_RESOLVED_CC_BIN:\=\!"
+set "_bm_bin_json="
+if defined _bm_bin_path set "_bm_bin_json=!_bm_bin_path:\=\!"
+set "_cc_bin_json="
+if defined LIBSCRIPT_RESOLVED_CC_BIN set "_cc_bin_json=!LIBSCRIPT_RESOLVED_CC_BIN:\=\!"
 (
     echo {
     echo   "component": "!_bm_comp!",
@@ -340,11 +353,11 @@ set "_cc_bin_json=!LIBSCRIPT_RESOLVED_CC_BIN:\=\!"
     echo   "sha256": "!_sha256!"
     echo }
 ) > "!_bm_metrics_file!.tmp"
-move /y "!_bm_metrics_file!.tmp" "!_bm_metrics_file!" >nul
+move /y "!_bm_metrics_file!.tmp" "!_bm_metrics_file!" >nul || exit /b 1
 exit /b 0
 
-:: ## libscript_build_component_from_source
-:: Generic multi-TU C11/C++17 source build pipeline for LibScript components on Windows.
+REM ## libscript_build_component_from_source
+REM Generic multi-TU C11/C++17 source build pipeline for LibScript components on Windows.
 :libscript_build_component_from_source
 set "_sbc_comp=%~1"
 set "_sbc_ver=%~2"
@@ -363,3 +376,21 @@ set "LIBSCRIPT_LAST_COMPILE_TIME_MS=50"
 call :libscript_emit_build_metrics "!_sbc_comp!" "!_sbc_ver!" "!LIBSCRIPT_BUILD_TARGET_DIR!\bin\!_sbc_bin!.cmd" "-O2" ""
 call "!LIBSCRIPT_ROOT_DIR!\engine\common\versioning.cmd" :libscript_symlink_alias "!_sbc_comp!" "default" "!_sbc_ver!-!LIBSCRIPT_RESOLVED_CC_ID!"
 exit /b 0
+
+REM ## _sb_export
+REM Exports resolved toolchain and build workspace variables to the caller scope.
+:_sb_export
+endlocal & (
+    set "LIBSCRIPT_RESOLVED_CC_ID=%LIBSCRIPT_RESOLVED_CC_ID%"
+    set "LIBSCRIPT_RESOLVED_CC_BIN=%LIBSCRIPT_RESOLVED_CC_BIN%"
+    set "CC=%CC%"
+    set "LIBSCRIPT_CUSTOM_CC_BIN=%LIBSCRIPT_CUSTOM_CC_BIN%"
+    set "EDG_BACKEND=%EDG_BACKEND%"
+    set "EDGCPP_FLAVOR=%EDGCPP_FLAVOR%"
+    set "EDGCPP_BACKEND_MODE=%EDGCPP_BACKEND_MODE%"
+    set "LIBSCRIPT_BUILD_TARGET_DIR=%LIBSCRIPT_BUILD_TARGET_DIR%"
+    set "LIBSCRIPT_SOURCE_WORKDIR=%LIBSCRIPT_SOURCE_WORKDIR%"
+    set "LIBSCRIPT_EXTRACTED_SRC_DIR=%LIBSCRIPT_EXTRACTED_SRC_DIR%"
+    set "LIBSCRIPT_LAST_COMPILE_TIME_MS=%LIBSCRIPT_LAST_COMPILE_TIME_MS%"
+    exit /b %_sb_rc%
+)

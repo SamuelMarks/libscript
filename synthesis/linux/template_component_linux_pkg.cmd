@@ -1,17 +1,17 @@
 @echo off
-:: # template_component_linux_pkg.cmd
-::
-:: ## Overview
-:: Templates the FHS staging root, `systemd` & `OpenRC` service units, DEP-5/`%license` files,
-:: and reference-counted POSIX `/bin/sh` lifecycle scripts on Windows build hosts.
-::
-:: ## Usage
-:: call synthesis\linux\template_component_linux_pkg.cmd --component <name> --version <ver> --stage-dir <dir> [--variant online|offline] [--offline-source <dir>]
+REM # template_component_linux_pkg.cmd
+REM
+REM ## Overview
+REM Templates the FHS staging root, `systemd` & `OpenRC` service units, DEP-5/`%license` files,
+REM and reference-counted POSIX `/bin/sh` lifecycle scripts on Windows build hosts.
+REM
+REM ## Usage
+REM call synthesis\linux\template_component_linux_pkg.cmd --component <name> --version <ver> --stage-dir <dir> [--variant online|offline] [--offline-source <dir>]
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         if "%LIBSCRIPT_DEBUG%"=="1" echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -28,8 +28,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -40,47 +40,66 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!LIBSCRIPT_DEBUG!"=="" set "LIBSCRIPT_DEBUG="
 set "COMP_NAME="
 set "COMP_VER=1.0.0"
 set "STAGE_DIR="
 set "VARIANT=online"
 set "OFFLINE_SRC="
-goto :parse_args
+set "_SHOW_HELP=0"
+call :parse_args %*
+if "!_SHOW_HELP!"=="1" (
+    call :show_help
+    exit /b 0
+)
+call :run_template
+exit /b !ERRORLEVEL!
 
-:: ## parse_args
-:: Parses CLI options for template_component_linux_pkg.cmd.
+REM ## parse_args
+REM Parses CLI options for template_component_linux_pkg.cmd.
 :parse_args
-if "%~1"=="" goto :run_template
+if "%~1"=="" exit /b 0
 set "_A=%~1"
-if /i "!_A!"=="--help" goto :show_help
-if /i "!_A!"=="-h" goto :show_help
-if /i "!_A!"=="/?" goto :show_help
-if /i "!_A!"=="--component" ( set "COMP_NAME=%~2" & shift & shift & goto :parse_args )
-if /i "!_A!"=="--version" ( set "COMP_VER=%~2" & shift & shift & goto :parse_args )
-if /i "!_A!"=="--stage-dir" ( set "STAGE_DIR=%~2" & shift & shift & goto :parse_args )
-if /i "!_A!"=="--variant" ( set "VARIANT=%~2" & shift & shift & goto :parse_args )
-if /i "!_A!"=="--offline-source" ( set "OFFLINE_SRC=%~2" & shift & shift & goto :parse_args )
+set "_N=%~2"
+set "_SHIFT=1"
+call :parse_one_arg
+if "!_SHOW_HELP!"=="1" exit /b 0
 shift
+if "!_SHIFT!"=="2" shift
 goto :parse_args
 
-:: ## show_help
-:: Displays usage instructions for template_component_linux_pkg.cmd.
+REM ## parse_one_arg
+REM Evaluates a single CLI token (_A and optional _N) for template_component_linux_pkg.cmd.
+:parse_one_arg
+if not defined _A exit /b 0
+if /i "!_A!"=="--help" ( set "_SHOW_HELP=1" & exit /b 0 )
+if /i "!_A!"=="-h" ( set "_SHOW_HELP=1" & exit /b 0 )
+if /i "!_A!"=="/?" ( set "_SHOW_HELP=1" & exit /b 0 )
+if /i "!_A!"=="--component" ( set "COMP_NAME=!_N!" & set "_SHIFT=2" & exit /b 0 )
+if /i "!_A!"=="--version" ( set "COMP_VER=!_N!" & set "_SHIFT=2" & exit /b 0 )
+if /i "!_A!"=="--stage-dir" ( set "STAGE_DIR=!_N!" & set "_SHIFT=2" & exit /b 0 )
+if /i "!_A!"=="--variant" ( set "VARIANT=!_N!" & set "_SHIFT=2" & exit /b 0 )
+if /i "!_A!"=="--offline-source" ( set "OFFLINE_SRC=!_N!" & set "_SHIFT=2" & exit /b 0 )
+exit /b 0
+
+REM ## show_help
+REM Displays usage instructions for template_component_linux_pkg.cmd.
 :show_help
 echo Usage: %~nx0 --component ^<name^> --version ^<ver^> --stage-dir ^<dir^> [--variant online^|offline]
 exit /b 0
 
-:: ## run_template
-:: Writes component FHS files and LF-normalized POSIX /bin/sh lifecycle hooks.
+REM ## run_template
+REM Writes component FHS files and LF-normalized POSIX /bin/sh lifecycle hooks.
 :run_template
 if "!COMP_NAME!"=="" ( echo [ERROR] --component is required. 1>&2 & exit /b 1 )
 if "!STAGE_DIR!"=="" ( echo [ERROR] --stage-dir is required. 1>&2 & exit /b 1 )

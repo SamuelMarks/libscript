@@ -1,14 +1,14 @@
 @echo off
-:: # template_inno.cmd
-:: ## Overview
-:: Template file for Inno Setup installer generation on Windows. Supports tasks, icons, post-install service setup, and uninstallation hooks.
-:: ## Usage
-:: This file is processed during the build phase and not executed directly.
+REM # template_inno.cmd
+REM ## Overview
+REM Template file for Inno Setup installer generation on Windows. Supports tasks, icons, post-install service setup, and uninstallation hooks.
+REM ## Usage
+REM This file is processed during the build phase and not executed directly.
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -25,8 +25,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -37,16 +37,23 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!APP_URL!"=="" set "APP_URL="
+if "!UPGRADE_CODE!"=="" set "UPGRADE_CODE="
+if "!ICON_PATH!"=="" set "ICON_PATH="
+if "!BANNER_SIDE_PATH!"=="" set "BANNER_SIDE_PATH="
+if "!IMAGE_PATH!"=="" set "IMAGE_PATH="
+if "!BANNER_TOP_PATH!"=="" set "BANNER_TOP_PATH="
+if "!LICENSE_PATH!"=="" set "LICENSE_PATH="
 
 if "%APP_NAME%"=="" set "APP_NAME=MyApp"
 if "%APP_VERSION%"=="" set "APP_VERSION=1.0.0"

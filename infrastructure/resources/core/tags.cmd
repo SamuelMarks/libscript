@@ -1,15 +1,15 @@
 @echo off
-:: # tags.cmd
-:: ## Overview
-:: Provides global configuration for tag-based resource management, and utilities for formatting tags according to provider requirements (AWS, GCP, Azure) on Windows.
-:: ## Usage
-:: call "%~dp0tags.cmd" :init call "%~dp0tags.cmd" :libscript_format_tags aws
+REM # tags.cmd
+REM ## Overview
+REM Provides global configuration for tag-based resource management, and utilities for formatting tags according to provider requirements (AWS, GCP, Azure) on Windows.
+REM ## Usage
+REM call "%~dp0tags.cmd" :init call "%~dp0tags.cmd" :libscript_format_tags aws
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -26,8 +26,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -38,45 +38,41 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!LIBSCRIPT_ALLOW_ANY_TAG_MANIPULATION!"=="" set "LIBSCRIPT_ALLOW_ANY_TAG_MANIPULATION="
 
 goto :%1
 
-:: ## init
-:: Initializes default environment variables and module state.
+REM ## init
+REM Initializes default environment variables and module state.
 :init
 if "%LIBSCRIPT_TAG_ENABLE%"=="" set "LIBSCRIPT_TAG_ENABLE=true"
 if "%LIBSCRIPT_TAG_KEY%"=="" set "LIBSCRIPT_TAG_KEY=libscript"
 if "%LIBSCRIPT_TAG_VALUE%"=="" set "LIBSCRIPT_TAG_VALUE=managed"
-endlocal & (
-    set "LIBSCRIPT_TAG_ENABLE=%LIBSCRIPT_TAG_ENABLE%"
-    set "LIBSCRIPT_TAG_KEY=%LIBSCRIPT_TAG_KEY%"
-    set "LIBSCRIPT_TAG_VALUE=%LIBSCRIPT_TAG_VALUE%"
-)
-exit /b 0
+goto :_export_init_tags
 
-:: ## libscript_verify_managed
-:: Verifies if a cloud resource is managed by libscript (i.e. has the correct tag).
-:: If the resource is not managed, it exits with an error unless 
-:: LIBSCRIPT_ALLOW_ANY_TAG_MANIPULATION=1 is set, in which case it warns.
-::
-:: Arguments:
-::   %2 - Provider (aws, gcp, azure)
-::   %3 - Resource Type (node, network, firewall, storage, dns, volume, cdn, cert, gpu-vm, tpu-vm, filestore)
-::   %4 - Resource Name or ID
-::   %5 - (Optional) Resource Group (for Azure) or Zone/Region (for GCP depending on resource)
-::
-:: Returns:
-::   errorlevel 0 if managed (or overridden), 1 if not managed.
+REM ## libscript_verify_managed
+REM Verifies if a cloud resource is managed by libscript (i.e. has the correct tag).
+REM If the resource is not managed, it exits with an error unless
+REM LIBSCRIPT_ALLOW_ANY_TAG_MANIPULATION=1 is set, in which case it warns.
+REM
+REM Arguments:
+REM   %2 - Provider (aws, gcp, azure)
+REM   %3 - Resource Type (node, network, firewall, storage, dns, volume, cdn, cert, gpu-vm, tpu-vm, filestore)
+REM   %4 - Resource Name or ID
+REM   %5 - (Optional) Resource Group (for Azure) or Zone/Region (for GCP depending on resource)
+REM
+REM Returns:
+REM   errorlevel 0 if managed (or overridden), 1 if not managed.
 :libscript_verify_managed
 set "provider=%~2"
 set "type=%~3"
@@ -85,7 +81,6 @@ set "rg=%~5"
 set "actual_val="
 
 if not "!LIBSCRIPT_TAG_ENABLE!"=="true" (
-    endlocal
     exit /b 0
 )
 
@@ -152,27 +147,23 @@ if "%provider%"=="aws" (
 )
 
 if "!actual_val!"=="!LIBSCRIPT_TAG_VALUE!" (
-    endlocal
     exit /b 0
 )
 
 if "!LIBSCRIPT_ALLOW_ANY_TAG_MANIPULATION!"=="1" (
     echo [WARNING] Resource "!name!" is not managed by libscript. Proceeding due to override flag. >&2
-    endlocal
     exit /b 0
 )
 if "!LIBSCRIPT_ALLOW_ANY_TAG_MANIPULATION!"=="true" (
     echo [WARNING] Resource "!name!" is not managed by libscript. Proceeding due to override flag. >&2
-    endlocal
     exit /b 0
 )
 
 echo [ERROR] Refusing to modify "!name!": Resource is not managed by libscript ^(missing tag^). Set LIBSCRIPT_ALLOW_ANY_TAG_MANIPULATION=1 to override. >&2
-endlocal
 exit /b 1
 
-:: ## libscript_format_tags
-:: Formats resource tag key-value pairs into provider-specific CLI tagging arguments.
+REM ## libscript_format_tags
+REM Formats resource tag key-value pairs into provider-specific CLI tagging arguments.
 :libscript_format_tags
 set "provider=%~2"
 if not "%LIBSCRIPT_TAG_ENABLE%"=="true" exit /b 0
@@ -199,8 +190,8 @@ if "%provider%"=="aws" (
 )
 exit /b 0
 
-:: ## libscript_format_tag_filter
-:: Formats resource tag key-value pairs into a provider-specific CLI filter expression.
+REM ## libscript_format_tag_filter
+REM Formats resource tag key-value pairs into a provider-specific CLI filter expression.
 :libscript_format_tag_filter
 set "provider=%~2"
 if not "%LIBSCRIPT_TAG_ENABLE%"=="true" exit /b 0
@@ -218,11 +209,26 @@ if "%provider%"=="aws" (
 ) else if "%provider%"=="vultr" (
     echo --tag %LIBSCRIPT_TAG_KEY%=%LIBSCRIPT_TAG_VALUE%
 ) else if "%provider%"=="oci" (
-    echo --query "data[?\"freeform-tags\".\"%LIBSCRIPT_TAG_KEY%\"=='%LIBSCRIPT_TAG_VALUE%']"
+    set "_BS=\x"
+    if defined _BS set "_BS=!_BS:~0,1!"
+    set "_Q="
+    for %%Q in ("") do set "_QQ=%%Q"
+    if defined _QQ set "_Q=!_QQ:~0,1!"
+    echo --query !_Q!data[?!_BS!!_Q!freeform-tags!_BS!!_Q!.!_BS!!_Q!%LIBSCRIPT_TAG_KEY%!_BS!!_Q!=='%LIBSCRIPT_TAG_VALUE%']!_Q!
 ) else if "%provider%"=="ovh" (
     echo --label %LIBSCRIPT_TAG_KEY%=%LIBSCRIPT_TAG_VALUE%
 ) else (
     echo Error: Unknown cloud provider "%provider%" for tag filtering. >&2
     exit /b 1
+)
+exit /b 0
+
+REM ## _export_init_tags
+REM Exports initialized tag configuration variables to the caller scope.
+:_export_init_tags
+endlocal & (
+    set "LIBSCRIPT_TAG_ENABLE=%LIBSCRIPT_TAG_ENABLE%"
+    set "LIBSCRIPT_TAG_KEY=%LIBSCRIPT_TAG_KEY%"
+    set "LIBSCRIPT_TAG_VALUE=%LIBSCRIPT_TAG_VALUE%"
 )
 exit /b 0

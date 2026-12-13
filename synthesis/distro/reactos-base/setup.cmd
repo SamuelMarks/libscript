@@ -1,17 +1,17 @@
 @echo off
-:: # setup.cmd
-::
-:: ## Overview
-:: ReactOS kernel and userland compilation and base staging engine on Windows.
-:: Supports source builds via _lib\toolchains\rosbe or upstream ISO extraction via distro\base.cmd.
-::
-:: ## Usage
-:: synthesis\distro\reactos-base\setup.cmd [--strict | --allow-stub] [--from-source] [compile|install|clean]
+REM # setup.cmd
+REM
+REM ## Overview
+REM ReactOS kernel and userland compilation and base staging engine on Windows.
+REM Supports source builds via _lib\toolchains\rosbe or upstream ISO extraction via distro\base.cmd.
+REM
+REM ## Usage
+REM synthesis\distro\reactos-base\setup.cmd [--strict | --allow-stub] [--from-source] [compile|install|clean]
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -28,8 +28,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -40,16 +40,24 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!LIBSCRIPT_STRICT_IMAGE_BUILD!"=="" set "LIBSCRIPT_STRICT_IMAGE_BUILD="
+if "!LIBSCRIPT_ALLOW_STUB!"=="" set "LIBSCRIPT_ALLOW_STUB="
+if "!REACTOS_BUILD_FROM_SOURCE!"=="" set "REACTOS_BUILD_FROM_SOURCE="
+if "!ACTION!"=="" set "ACTION="
+if "!LIBSCRIPT_TARGET_SYSROOT!"=="" set "LIBSCRIPT_TARGET_SYSROOT="
+if "!REACTOS_VERSION!"=="" set "REACTOS_VERSION="
+if "!LIBSCRIPT_TARGET_ARCH!"=="" set "LIBSCRIPT_TARGET_ARCH="
+if "!REACTOS_SRC_DIR!"=="" set "REACTOS_SRC_DIR="
 
 set "STRICT_BUILD=%LIBSCRIPT_STRICT_IMAGE_BUILD%"
 if "!STRICT_BUILD!"=="" set "STRICT_BUILD=0"
@@ -58,23 +66,36 @@ if "!ALLOW_STUB!"=="" set "ALLOW_STUB=0"
 set "FROM_SOURCE=%REACTOS_BUILD_FROM_SOURCE%"
 if "!FROM_SOURCE!"=="" set "FROM_SOURCE=0"
 set "ACTION_ARG="
-goto :parse_args
+set "SHOW_HELP=0"
+call :parse_args %*
+if "!SHOW_HELP!"=="1" (
+    call :show_help
+    exit /b 0
+)
+goto :args_done
 
-:: ## parse_args
-:: Parses CLI options for ReactOS setup.cmd.
+REM ## parse_args
+REM Parses CLI options for ReactOS setup.cmd.
 :parse_args
-if "%~1"=="" goto :args_done
-if /I "%~1"=="--help" goto :show_help
-if /I "%~1"=="-h" goto :show_help
-if /I "%~1"=="--strict" ( set "STRICT_BUILD=1" & set "ALLOW_STUB=0" & shift & goto :parse_args )
-if /I "%~1"=="--allow-stub" ( set "ALLOW_STUB=1" & set "STRICT_BUILD=0" & shift & goto :parse_args )
-if /I "%~1"=="--from-source" ( set "FROM_SOURCE=1" & shift & goto :parse_args )
-set "ACTION_ARG=%~1"
+if "%~1"=="" exit /b 0
+if /I "%~1"=="--help" ( set "SHOW_HELP=1" & exit /b 0 )
+if /I "%~1"=="-h" ( set "SHOW_HELP=1" & exit /b 0 )
+if /I "%~1"=="--strict" (
+    set "STRICT_BUILD=1"
+    set "ALLOW_STUB=0"
+) else if /I "%~1"=="--allow-stub" (
+    set "ALLOW_STUB=1"
+    set "STRICT_BUILD=0"
+) else if /I "%~1"=="--from-source" (
+    set "FROM_SOURCE=1"
+) else (
+    set "ACTION_ARG=%~1"
+)
 shift
 goto :parse_args
 
-:: ## args_done
-:: Executes the requested ReactOS build or staging action.
+REM ## args_done
+REM Executes the requested ReactOS build or staging action.
 :args_done
 set "LIBSCRIPT_STRICT_IMAGE_BUILD=!STRICT_BUILD!"
 set "LIBSCRIPT_ALLOW_STUB=!ALLOW_STUB!"
@@ -125,8 +146,8 @@ echo mode=repack> "!STAMP_FILE!"
 echo [OK]    reactos_system staged successfully: !STAMP_FILE!
 exit /b 0
 
-:: ## show_help
-:: Displays usage instructions for ReactOS setup.cmd.
+REM ## show_help
+REM Displays usage instructions for ReactOS setup.cmd.
 :show_help
 echo Usage: %~nx0 [--strict ^| --allow-stub] [--from-source] [compile^|install^|clean]
 exit /b 0

@@ -1,17 +1,17 @@
 @echo off
-:: # filesystem.cmd
-::
-:: ## Overview
-:: Compiles mkdosfs_img.exe on Windows and packs LIBSCRIPT_TARGET_SYSROOT into a bootable FAT12/16/32 image.
-::
-:: ## Usage
-:: synthesis\distro\dos\filesystem.cmd <sysroot_dir> <output_img> [media_type]
+REM # filesystem.cmd
+REM
+REM ## Overview
+REM Compiles mkdosfs_img.exe on Windows and packs LIBSCRIPT_TARGET_SYSROOT into a bootable FAT12/16/32 image.
+REM
+REM ## Usage
+REM synthesis\distro\dos\filesystem.cmd <sysroot_dir> <output_img> [media_type]
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -28,8 +28,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -40,16 +40,20 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!LIBSCRIPT_TARGET_SYSROOT!"=="" set "LIBSCRIPT_TARGET_SYSROOT="
+if "!LIBSCRIPT_DOS_MEDIA_TYPE!"=="" set "LIBSCRIPT_DOS_MEDIA_TYPE="
+if "!LIBSCRIPT_DOS_STRATUM!"=="" set "LIBSCRIPT_DOS_STRATUM="
+if "!LIBSCRIPT_TARGET_OS!"=="" set "LIBSCRIPT_TARGET_OS="
 
 set "SYSROOT=%~1"
 if "!SYSROOT!"=="" set "SYSROOT=%LIBSCRIPT_TARGET_SYSROOT%"
@@ -83,8 +87,8 @@ if /I "!STRATUM!"=="dos16-fcb" (
 "!MKFAT!" "--sysroot=!SYSROOT!" "--out=!OUT_IMG!" "--media=!MEDIA!" "--label=LIBSCRIP" !EXTRA!
 exit /b !errorlevel!
 
-:: ## ensure_mkfat
-:: Compiles mkdosfs_img.c with cl.exe, gcc/clang, or zig cc.
+REM ## ensure_mkfat
+REM Compiles mkdosfs_img.c with cl.exe, gcc/clang, or zig cc.
 :ensure_mkfat
 set "STACK="
 call "!LIBSCRIPT_ROOT_DIR!\engine\common\dos32\compile_host_c89.cmd" "!SCRIPT_DIR!\src\mkdosfs_img.c" "!MKFAT!"

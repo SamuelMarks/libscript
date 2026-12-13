@@ -1,17 +1,17 @@
 @echo off
-:: # create_installer_from_json.cmd
-::
-:: ## Overview
-:: Synthesizes `.deb`, `.rpm`, and/or `.apk` packages on Windows from an `installer.schema.json`
-:: or `libscript.json` specification by converting it into a normalized `packaging.json` manifest.
-::
-:: ## Usage
-:: call synthesis\linux\create_installer_from_json.cmd [--config] <INSTALL_JSON> [--format deb|rpm|apk|all] [--out-dir <dir>] [OPTIONS]
+REM # create_installer_from_json.cmd
+REM
+REM ## Overview
+REM Synthesizes `.deb`, `.rpm`, and/or `.apk` packages on Windows from an `installer.schema.json`
+REM or `libscript.json` specification by converting it into a normalized `packaging.json` manifest.
+REM
+REM ## Usage
+REM call synthesis\linux\create_installer_from_json.cmd [--config] <INSTALL_JSON> [--format deb|rpm|apk|all] [--out-dir <dir>] [OPTIONS]
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         if "%LIBSCRIPT_DEBUG%"=="1" echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -28,8 +28,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -40,48 +40,71 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!LIBSCRIPT_DEBUG!"=="" set "LIBSCRIPT_DEBUG="
+set "_LS_TMP=%TEMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=%TMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=!LIBSCRIPT_ROOT_DIR!\tests_tmp"
 set "IN_JSON="
 set "FWD_ARGS="
+set "_SHOW_HELP=0"
+call :parse_args %*
+if "!_SHOW_HELP!"=="1" (
+    call :show_help
+    exit /b 0
+)
+call :args_done
+exit /b !ERRORLEVEL!
+
+REM ## parse_args
+REM Parses input JSON path and forwards all remaining CLI flags to build.cmd.
+:parse_args
+if "%~1"=="" (
+    if "%1"=="" exit /b 0
+)
+set "_A=%~1"
+set "_N=%~2"
+set "_SHIFT=1"
+call :parse_one_arg
+if "!_SHOW_HELP!"=="1" exit /b 0
+shift
+if "!_SHIFT!"=="2" shift
 goto :parse_args
 
-:: ## parse_args
-:: Parses input JSON path and forwards all remaining CLI flags to build.cmd.
-:parse_args
-if "%~1"=="" if "%1"=="" goto :args_done
-set "_A=%~1"
-if /i "!_A!"=="--help" goto :show_help
-if /i "!_A!"=="-h" goto :show_help
-if /i "!_A!"=="/?" goto :show_help
-if /i "!_A!"=="-?" goto :show_help
-if /i "!_A!"=="--config" ( set "IN_JSON=%~2" & shift & shift & goto :parse_args )
-if /i "!_A!"=="--manifest" ( set "IN_JSON=%~2" & shift & shift & goto :parse_args )
-if /i "!_A:~0,9!"=="--config=" ( set "IN_JSON=!_A:~9!" & shift & goto :parse_args )
-if /i "!_A:~0,11!"=="--manifest=" ( set "IN_JSON=!_A:~11!" & shift & goto :parse_args )
+REM ## parse_one_arg
+REM Evaluates a single CLI token (_A and optional _N) for create_installer_from_json.cmd.
+:parse_one_arg
+if not defined _A exit /b 0
+if /i "!_A!"=="--help" ( set "_SHOW_HELP=1" & exit /b 0 )
+if /i "!_A!"=="-h" ( set "_SHOW_HELP=1" & exit /b 0 )
+if /i "!_A!"=="/?" ( set "_SHOW_HELP=1" & exit /b 0 )
+if /i "!_A!"=="-?" ( set "_SHOW_HELP=1" & exit /b 0 )
+if /i "!_A!"=="--config" ( set "IN_JSON=!_N!" & set "_SHIFT=2" & exit /b 0 )
+if /i "!_A!"=="--manifest" ( set "IN_JSON=!_N!" & set "_SHIFT=2" & exit /b 0 )
+if /i "!_A:~0,9!"=="--config=" ( set "IN_JSON=!_A:~9!" & exit /b 0 )
+if /i "!_A:~0,11!"=="--manifest=" ( set "IN_JSON=!_A:~11!" & exit /b 0 )
 if "!IN_JSON!"=="" if not "!_A:~0,1!"=="-" (
-    set "IN_JSON=%~1"
-    shift
-    goto :parse_args
+    set "IN_JSON=!_A!"
+    exit /b 0
 )
 if defined FWD_ARGS (
-    set "FWD_ARGS=!FWD_ARGS! "%~1""
+    set "FWD_ARGS=!FWD_ARGS! "!_A!""
 ) else (
-    set "FWD_ARGS="%~1""
+    set "FWD_ARGS="!_A!""
 )
-shift
-goto :parse_args
+exit /b 0
 
-:: ## args_done
-:: Validates input JSON, normalizes libscript.json into packaging.json when required, and invokes build.cmd.
+REM ## args_done
+REM Validates input JSON, normalizes libscript.json into packaging.json when required, and invokes build.cmd.
 :args_done
 if "!IN_JSON!"=="" (
     echo [ERROR] JSON specification not found: ^<none^> 1>&2
@@ -104,9 +127,7 @@ if not errorlevel 1 (
     exit /b !ERRORLEVEL!
 )
 
-set "_CIFJ_BASE=%TEMP%"
-if "!_CIFJ_BASE!"=="" set "_CIFJ_BASE=!LIBSCRIPT_ROOT_DIR!\tmp"
-set "TMP_SPEC_DIR=!_CIFJ_BASE!\ls_lnx_from_json_!RANDOM!_!RANDOM!"
+set "TMP_SPEC_DIR=!_LS_TMP!\ls_lnx_from_json_!RANDOM!_!RANDOM!"
 if not exist "!TMP_SPEC_DIR!" mkdir "!TMP_SPEC_DIR!"
 
 set "NORM_JQ=!TMP_SPEC_DIR!\norm.jq"
@@ -137,8 +158,8 @@ set "_BUILD_RC=!ERRORLEVEL!"
 rd /s /q "!TMP_SPEC_DIR!" >nul 2>&1
 exit /b !_BUILD_RC!
 
-:: ## ensure_jq
-:: Bootstraps _lib\utilities\jq when jq is not already available on PATH.
+REM ## ensure_jq
+REM Bootstraps _lib\utilities\jq when jq is not already available on PATH.
 :ensure_jq
 where jq >nul 2>&1
 if not errorlevel 1 exit /b 0
@@ -151,8 +172,8 @@ if exist "!LIBSCRIPT_ROOT_DIR!\_lib\utilities\jq\env.cmd" call "!LIBSCRIPT_ROOT_
 where jq >nul 2>&1
 exit /b !ERRORLEVEL!
 
-:: ## show_help
-:: Prints usage instructions for create_installer_from_json.cmd.
+REM ## show_help
+REM Prints usage instructions for create_installer_from_json.cmd.
 :show_help
 echo Usage: %~nx0 [--config] ^<INSTALL_OR_LIBSCRIPT_JSON^> [--format deb^|rpm^|apk^|all] [--out-dir ^<dir^>] [OPTIONS]
 exit /b 0

@@ -1,17 +1,17 @@
 @echo off
-:: # semver.cmd
-:: ## Overview
-:: Handles Semantic Versioning (SemVer) parsing and comparison operations natively in Windows Batch.
-:: ## Usage
-:: Execute this script to compare version strings: semver.cmd semver <v1> <operator> <v2>
+REM # semver.cmd
+REM ## Overview
+REM Handles Semantic Versioning (SemVer) parsing and comparison operations natively in Windows Batch.
+REM ## Usage
+REM Execute this script to compare version strings: semver.cmd semver <v1> <operator> <v2>
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
-        if "%LIBSCRIPT_DEBUG%"=="1" echo [STOP] processing "!THIS_FILE!" >&2
+        echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
     )
 )
@@ -26,8 +26,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -38,15 +38,15 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
 
 if /i "%~1"=="semver" (
@@ -65,13 +65,15 @@ if "!v1!"=="" (
     exit /b 1
 )
 
-:: Strip leading v or V if present
+REM Strip leading v or V if present
 if "!v1:~0,1!"=="v" set "v1=!v1:~1!"
 if "!v1:~0,1!"=="V" set "v1=!v1:~1!"
-if "!v2:~0,1!"=="v" set "v2=!v2:~1!"
-if "!v2:~0,1!"=="V" set "v2=!v2:~1!"
+if defined v2 (
+    if "!v2:~0,1!"=="v" set "v2=!v2:~1!"
+    if "!v2:~0,1!"=="V" set "v2=!v2:~1!"
+)
 
-:: Split into major, minor, patch, build
+REM Split into major, minor, patch, build
 for /f "tokens=1-4 delims=.+-" %%A in ("!v1!") do (
     set "a1=%%A" & set "a2=%%B" & set "a3=%%C" & set "a4=%%D"
 )
@@ -90,8 +92,8 @@ if "!b3!"=="" set "b3=0"
 if "!b4!"=="" set "b4=0"
 goto :compare_semver
 
-:: ## compare_semver
-:: Compares two semantic version strings and outputs their ordering relationship.
+REM ## compare_semver
+REM Compares two semantic version strings and outputs their ordering relationship.
 :compare_semver
 set "cmp=0"
 REM wincheck disable=CMD2003

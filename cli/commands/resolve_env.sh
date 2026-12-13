@@ -129,7 +129,7 @@ emit_dedup_path() {
   [ -z "$_edp_bin" ] && return 0
   case "$_edp_fmt" in
     cmd)
-      printf 'echo ";%%PATH%%;" | findstr /i /c:";%s;" >nul || SET "PATH=%s;%%PATH%%"\n' "$_edp_bin" "$_edp_bin"
+      printf 'echo ";%%PATH%%;" | findstr /i /c:";%s;" >nul\r\nREM wincheck disable=CMD4005\r\nif errorlevel 1 SET "PATH=%s;%%PATH%%"\r\n' "$_edp_bin" "$_edp_bin"
       ;;
     ps1|powershell)
       # shellcheck disable=SC2016
@@ -170,7 +170,7 @@ EOF
       printf '{"libscript_home":"%s","active_bin":"%s","pins":{%s}}\n' "${_rre_home}" "${_rre_home}/bin" "${_j_items}"
       ;;
     cmd)
-      printf '%s\n' '@echo off'
+      printf '@echo off\r\n'
       emit_dedup_path 'cmd' "${_rre_home}/bin"
       if [ -n "$_rre_pins" ]; then
         while IFS='=' read -r _pk _pv; do
@@ -180,7 +180,7 @@ EOF
           if [ ! -d "${_pkg_dir}/bin" ] && [ -d "${_rre_home}/${_pk}/v${_pv}/bin" ]; then
             _pkg_dir="${_rre_home}/${_pk}/v${_pv}"
           fi
-          printf 'SET "%s_VERSION=%s"\n' "$_up" "$_pv"
+          printf 'REM wincheck disable=CMD2013,CMD4005\r\nSET "%s_VERSION=%s"\r\n' "$_up" "$_pv"
           emit_dedup_path 'cmd' "${_pkg_dir}/bin"
         done << EOF
 ${_rre_pins}

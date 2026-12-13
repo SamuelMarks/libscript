@@ -1,15 +1,15 @@
 @echo off
-:: # mount.cmd
-:: ## Overview
-:: Idempotently formats unformatted disks via engine\common\format_fs.cmd, supports --auto-data-disk discovery, and mounts volumes on Windows.
-:: ## Usage
-:: traits\storage\mount.cmd <device_or_disk|--auto-data-disk> <mount_point> [fstype]
+REM # mount.cmd
+REM ## Overview
+REM Idempotently formats unformatted disks via engine\common\format_fs.cmd, supports --auto-data-disk discovery, and mounts volumes on Windows.
+REM ## Usage
+REM traits\storage\mount.cmd <device_or_disk|--auto-data-disk> <mount_point> [fstype]
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -26,8 +26,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -38,19 +38,27 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!DATA_DISK_MOUNT!"=="" set "DATA_DISK_MOUNT="
+if "!DATA_MOUNT_DIR!"=="" set "DATA_MOUNT_DIR="
+if "!POSTGRES_DATA_DIR!"=="" set "POSTGRES_DATA_DIR="
+if "!PGDATA!"=="" set "PGDATA="
+if "!VALKEY_DATA_DIR!"=="" set "VALKEY_DATA_DIR="
+if "!REDIS_DATA_DIR!"=="" set "REDIS_DATA_DIR="
+if "!OLLAMA_MODELS_DIR!"=="" set "OLLAMA_MODELS_DIR="
+if "!OLLAMA_MODELS!"=="" set "OLLAMA_MODELS="
 
-if "%~1"=="--help" goto :help
-if "%~1"=="-h" goto :help
+if "%~1"=="--help" (call :help & exit /b !errorlevel!)
+if "%~1"=="-h" (call :help & exit /b !errorlevel!)
 
 if /i "%~1"=="--auto-data-disk" (
     set "DEVICE=auto"
@@ -66,8 +74,8 @@ if /i "%~1"=="--auto-data-disk" (
 )
 if "%FSTYPE%"=="" set "FSTYPE=ntfs"
 
-if "%DEVICE%"=="" goto :help_err
-if "%MOUNT_POINT%"=="" goto :help_err
+if "%DEVICE%"=="" (call :help_err & exit /b !errorlevel!)
+if "%MOUNT_POINT%"=="" (call :help_err & exit /b !errorlevel!)
 
 if not exist "%MOUNT_POINT%" mkdir "%MOUNT_POINT%"
 call :restore_ollama_models_ownership "%MOUNT_POINT%"
@@ -75,8 +83,8 @@ call :restore_service_data_ownership "%MOUNT_POINT%"
 echo [INFO] Storage trait applied for %DEVICE% -^> %MOUNT_POINT% (%FSTYPE%).
 exit /b 0
 
-:: ## restore_service_data_ownership
-:: Preserves and restores service ACLs on postgres, valkey, and redis directories inside the mounted volume on Windows.
+REM ## restore_service_data_ownership
+REM Preserves and restores service ACLs on postgres, valkey, and redis directories inside the mounted volume on Windows.
 :restore_service_data_ownership
 set "_RSDO_BASE=%~1"
 if not "!_RSDO_BASE!"=="" (
@@ -108,8 +116,8 @@ if defined REDIS_DATA_DIR (
 )
 exit /b 0
 
-:: ## restore_ollama_models_ownership
-:: Preserves and restores read/write permissions on the ollama_models directory inside the mounted volume on Windows.
+REM ## restore_ollama_models_ownership
+REM Preserves and restores read/write permissions on the ollama_models directory inside the mounted volume on Windows.
 :restore_ollama_models_ownership
 set "_ROMO_BASE=%~1"
 if not "!_ROMO_BASE!"=="" (
@@ -129,14 +137,14 @@ if defined OLLAMA_MODELS (
 )
 exit /b 0
 
-:: ## help
-:: Prints usage help for mount.cmd.
+REM ## help
+REM Prints usage help for mount.cmd.
 :help
 echo Usage: mount.cmd ^<device_or_disk^|--auto-data-disk^> ^<mount_point^> [fstype]
 exit /b 0
 
-:: ## help_err
-:: Prints usage help and exits with code 1.
+REM ## help_err
+REM Prints usage help and exits with code 1.
 :help_err
 echo Usage: mount.cmd ^<device_or_disk^|--auto-data-disk^> ^<mount_point^> [fstype] 1>&2
 exit /b 1

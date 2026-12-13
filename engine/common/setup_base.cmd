@@ -1,17 +1,17 @@
 @echo off
-:: # LibScript Common Setup Entrypoint (Windows Batch)
-:: ## Overview
-:: Standardized entrypoint for component installation on Windows, integrating deterministic
-:: `libscript` vs `distro` (`winget`/`choco`/`scoop`) variant resolution (`variant_resolver.cmd`) and receipt tracking.
-:: ## Usage
-:: Your component's `setup.cmd` should call this.
+REM # LibScript Common Setup Entrypoint (Windows Batch)
+REM ## Overview
+REM Standardized entrypoint for component installation on Windows, integrating deterministic
+REM `libscript` vs `distro` (`winget`/`choco`/`scoop`) variant resolution (`variant_resolver.cmd`) and receipt tracking.
+REM ## Usage
+REM Your component's `setup.cmd` should call this.
 
 setlocal EnableDelayedExpansion
 set "CALLER_FILE=!THIS_FILE!"
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         if "%LIBSCRIPT_DEBUG%"=="1" echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -28,8 +28,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -40,33 +40,62 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!ACTION!"=="" set "ACTION="
+if "!DISTRO_SERVICE_UNIT!"=="" set "DISTRO_SERVICE_UNIT="
+if "!LIBSCRIPT_DEBUG!"=="" set "LIBSCRIPT_DEBUG="
+if "!LIBSCRIPT_DEFAULT_INSTALL_METHOD!"=="" set "LIBSCRIPT_DEFAULT_INSTALL_METHOD="
+if "!LIBSCRIPT_DRY_RUN_PKG_MGR!"=="" set "LIBSCRIPT_DRY_RUN_PKG_MGR="
+if "!LIBSCRIPT_FORCE_OFFLINE!"=="" set "LIBSCRIPT_FORCE_OFFLINE="
+if "!LIBSCRIPT_GLOBAL_INSTALL_METHOD!"=="" set "LIBSCRIPT_GLOBAL_INSTALL_METHOD="
+if "!LIBSCRIPT_PKG_MGR!"=="" set "LIBSCRIPT_PKG_MGR="
+if "!LIBSCRIPT_REQUIRE_ADMIN!"=="" set "LIBSCRIPT_REQUIRE_ADMIN="
+if "!LIBSCRIPT_SERVICE_NAME!"=="" set "LIBSCRIPT_SERVICE_NAME="
+if "!LIBSCRIPT_TARGET_OS!"=="" set "LIBSCRIPT_TARGET_OS="
+if "!LIBSCRIPT_TARGET_SYSROOT!"=="" set "LIBSCRIPT_TARGET_SYSROOT="
+if "!LIBSCRIPT_WINNING_POLICY!"=="" set "LIBSCRIPT_WINNING_POLICY="
+if "!LIBSCRIPT_WINNING_VARIANT!"=="" set "LIBSCRIPT_WINNING_VARIANT="
+if "!PROBED_CANDIDATE_VERSION!"=="" set "PROBED_CANDIDATE_VERSION="
+if "!RESOLVED_DISTRO_PKGS!"=="" set "RESOLVED_DISTRO_PKGS="
+if "!VERSION!"=="" set "VERSION="
+if "!_LS_ACTIVE_COMP_DEPS!"=="" set "_LS_ACTIVE_COMP_DEPS="
+if "!PACKAGE_NAME!"=="" set "PACKAGE_NAME="
+if "!PREFIX!"=="" set "PREFIX="
 set "LOG_CMD=!LIBSCRIPT_ROOT_DIR!\engine\common\log.cmd"
 set "VR_CMD=!LIBSCRIPT_ROOT_DIR!\engine\common\variant_resolver.cmd"
 set "PM_CMD=!LIBSCRIPT_ROOT_DIR!\engine\common\pkg_mgr.cmd"
 
-if not "%~1"=="" (
-    set "_SB_SUB=%~1"
-    if "!_SB_SUB:~0,1!"==":" (
-        shift
-        goto !_SB_SUB!
-    )
+set "_SB_JUMP=:sb_main_entry"
+set "_SB_SUB=%~1"
+if defined _SB_SUB if "!_SB_SUB:~0,1!"==":" (
+    set "_SB_JUMP=!_SB_SUB!"
+    shift
 )
+goto !_SB_JUMP!
 
+REM ## _sb_str_contains
+REM Returns 0 if string (%~1) contains literal substring (%~2) case-insensitively.
+:_sb_str_contains
+echo "%~1" | findstr /I /C:"%~2" >nul 2>&1
+exit /b !errorlevel!
+
+REM ## sb_main_entry
+REM Resolves target component directory and variant policy for primary setup invocations.
+:sb_main_entry
 set "TARGET_DIR="
 if not "%CALLER_FILE%"=="" (
     for %%I in ("%CALLER_FILE%") do set "TARGET_DIR=%%~dpI"
 )
-if "%TARGET_DIR:~-1%"=="\" set "TARGET_DIR=%TARGET_DIR:~0,-1%"
+if defined TARGET_DIR if "%TARGET_DIR:~-1%"=="\" set "TARGET_DIR=%TARGET_DIR:~0,-1%"
 if "%TARGET_DIR%"=="" set "TARGET_DIR=%CD%"
 if /i "%TARGET_DIR%"=="!LIBSCRIPT_ROOT_DIR!\engine\common" set "TARGET_DIR=%CD%"
 
@@ -75,13 +104,17 @@ if defined LIBSCRIPT_TARGET_SYSROOT (
         if /i "%LIBSCRIPT_TARGET_OS%"=="reactos" (
             set "LIBSCRIPT_HOME=!LIBSCRIPT_TARGET_SYSROOT!\libscript"
             set "LIBSCRIPT_DATA_DIR=!LIBSCRIPT_TARGET_SYSROOT!\libscript\data"
+            REM wincheck disable=CMD2013
             set "LIBSCRIPT_ETC_DIR=!LIBSCRIPT_TARGET_SYSROOT!\libscript\etc"
+            REM wincheck disable=CMD2013
             set "LIBSCRIPT_LOG_DIR=!LIBSCRIPT_TARGET_SYSROOT!\libscript\logs"
             set "PREFIX=!LIBSCRIPT_TARGET_SYSROOT!\ReactOS\System32"
         ) else (
             set "LIBSCRIPT_HOME=!LIBSCRIPT_TARGET_SYSROOT!\opt\libscript"
             set "LIBSCRIPT_DATA_DIR=!LIBSCRIPT_TARGET_SYSROOT!\var\lib\libscript"
+            REM wincheck disable=CMD2013
             set "LIBSCRIPT_ETC_DIR=!LIBSCRIPT_TARGET_SYSROOT!\etc"
+            REM wincheck disable=CMD2013
             set "LIBSCRIPT_LOG_DIR=!LIBSCRIPT_TARGET_SYSROOT!\var\log"
             set "PREFIX=!LIBSCRIPT_TARGET_SYSROOT!\usr\local\bin"
         )
@@ -100,7 +133,7 @@ if "!_SB_VER!"=="" set "_SB_VER=latest"
 set "_SB_ACT=%ACTION%"
 if "!_SB_ACT!"=="" set "_SB_ACT=install"
 
-:: Resolve effective variant via variant_resolver.cmd
+REM Resolve effective variant via variant_resolver.cmd
 set "EFFECTIVE_VARIANT=libscript"
 set "EFFECTIVE_PKG_MGR=libscript"
 set "EFFECTIVE_DISTRO_PKGS="
@@ -148,31 +181,41 @@ if /i "!EFFECTIVE_VARIANT!"=="distro" (
     )
 )
 
+set "_SB_FLOW=:sb_native_flow"
 if /i "!EFFECTIVE_VARIANT!"=="distro" (
     call "!VR_CMD!" :libscript_resolve_distro_paths "!_SB_COMP!" "!_SB_PLAT!" "!EFFECTIVE_PKG_MGR!" "!_SB_VER!" >nul 2>&1
-    if /i "!_SB_ACT!"=="install" goto :sb_distro_install
-    if /i "!_SB_ACT!"=="setup" goto :sb_distro_install
-    if /i "!_SB_ACT!"=="use" (
+    if /i "!_SB_ACT!"=="install" (
+        set "_SB_FLOW=:sb_distro_install"
+    ) else if /i "!_SB_ACT!"=="setup" (
+        set "_SB_FLOW=:sb_distro_install"
+    ) else if /i "!_SB_ACT!"=="use" (
         call "!VR_CMD!" :libscript_distro_use "!_SB_COMP!" "!_SB_VER!"
         exit /b !errorlevel!
-    )
-    if /i "!_SB_ACT!"=="ls" (
+    ) else if /i "!_SB_ACT!"=="ls" (
         echo distro ^(!EFFECTIVE_PKG_MGR!: !EFFECTIVE_DISTRO_PKGS!^)
         exit /b 0
+    ) else if /i "!_SB_ACT!"=="start" (
+        set "_SB_FLOW=:sb_distro_svc"
+    ) else if /i "!_SB_ACT!"=="stop" (
+        set "_SB_FLOW=:sb_distro_svc"
+    ) else if /i "!_SB_ACT!"=="restart" (
+        set "_SB_FLOW=:sb_distro_svc"
+    ) else if /i "!_SB_ACT!"=="status" (
+        set "_SB_FLOW=:sb_distro_svc"
+    ) else if /i "!_SB_ACT!"=="health" (
+        set "_SB_FLOW=:sb_distro_svc"
+    ) else if /i "!_SB_ACT!"=="logs" (
+        set "_SB_FLOW=:sb_distro_svc"
+    ) else if /i "!_SB_ACT!"=="ls-remote" (
+        set "_SB_FLOW=:sb_native_flow"
+    ) else (
+        exit /b 0
     )
-    if /i "!_SB_ACT!"=="start" goto :sb_distro_svc
-    if /i "!_SB_ACT!"=="stop" goto :sb_distro_svc
-    if /i "!_SB_ACT!"=="restart" goto :sb_distro_svc
-    if /i "!_SB_ACT!"=="status" goto :sb_distro_svc
-    if /i "!_SB_ACT!"=="health" goto :sb_distro_svc
-    if /i "!_SB_ACT!"=="logs" goto :sb_distro_svc
-    if /i "!_SB_ACT!"=="ls-remote" goto :sb_native_flow
-    exit /b 0
 )
-goto :sb_native_flow
+goto !_SB_FLOW!
 
-:: ## sb_distro_install
-:: Installs Windows/distro native packages idempotently and records install_receipt.json.
+REM ## sb_distro_install
+REM Installs Windows/distro native packages idempotently and records install_receipt.json.
 :sb_distro_install
 set "_SB_PRE=false"
 call "!PM_CMD!" :libscript_are_distro_pkgs_installed "!EFFECTIVE_PKG_MGR!" "!EFFECTIVE_DISTRO_PKGS!" >nul 2>&1
@@ -183,8 +226,8 @@ call "!VR_CMD!" :libscript_write_install_receipt "!_SB_COMP!" "distro" "!_SB_VER
 call "!VR_CMD!" :libscript_distro_use "!_SB_COMP!" "!_SB_VER!" >nul 2>&1
 exit /b 0
 
-:: ## sb_distro_svc
-:: Routes service actions for distro-installed Windows components to service.cmd.
+REM ## sb_distro_svc
+REM Routes service actions for distro-installed Windows components to service.cmd.
 :sb_distro_svc
 set "_SB_UNIT=!LIBSCRIPT_SERVICE_NAME!"
 if "!_SB_UNIT!"=="" set "_SB_UNIT=!DISTRO_SERVICE_UNIT!"
@@ -193,8 +236,8 @@ set "STACK="
 call "!LIBSCRIPT_ROOT_DIR!\engine\common\service.cmd" "!_SB_ACT!" "!_SB_UNIT!"
 exit /b !errorlevel!
 
-:: ## sb_native_flow
-:: Continues standard native Windows component setup delegation.
+REM ## sb_native_flow
+REM Continues standard native Windows component setup delegation.
 :sb_native_flow
 set "_SB_NEED_ADMIN=0"
 if "%LIBSCRIPT_REQUIRE_ADMIN%"=="1" set "_SB_NEED_ADMIN=1"
@@ -261,7 +304,7 @@ if not "%ACTION%"=="" (
 if "%PACKAGE_NAME%"=="" set "PACKAGE_NAME=!_SB_COMP!"
 if "%LIBSCRIPT_FORCE_SYSTEM_PKG_MGR%"=="1" exit /b !SETUP_ERR!
 if defined _LS_ACTIVE_COMP_DEPS (
-    echo "!_LS_ACTIVE_COMP_DEPS!" | findstr /I /C:":!PACKAGE_NAME!:" >nul 2>&1
+    call :_sb_str_contains "!_LS_ACTIVE_COMP_DEPS!" ":!PACKAGE_NAME!:"
     if not errorlevel 1 exit /b !SETUP_ERR!
 )
 
@@ -276,8 +319,8 @@ if "!_SB_FB_ERR!" equ "0" exit /b 0
 
 exit /b !SETUP_ERR!
 
-:: ## libscript_install_binary
-:: Installs a downloaded binary into the component version directory and updates aliases.
+REM ## libscript_install_binary
+REM Installs a downloaded binary into the component version directory and updates aliases.
 :libscript_install_binary
 set "src_path=%~1"
 set "bin_name=%~2"
@@ -304,8 +347,8 @@ if not errorlevel 1 (
 call "!LOG_CMD!" :log_error "Failed to install %bin_name% to %dest_dir%"
 exit /b 1
 
-:: ## libscript_handle_generic_action
-:: Delegates generic component lifecycle actions to versioning.cmd.
+REM ## libscript_handle_generic_action
+REM Delegates generic component lifecycle actions to versioning.cmd.
 :libscript_handle_generic_action
 set "STACK="
 call "!LIBSCRIPT_ROOT_DIR!\engine\common\versioning.cmd" :libscript_handle_generic_action "%~1" "%~2" "%~3" "%~4" "%~5" "%~6" "%~7" "%~8" "%~9"

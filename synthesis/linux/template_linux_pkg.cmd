@@ -1,18 +1,18 @@
 @echo off
-:: # template_linux_pkg.cmd
-::
-:: ## Overview
-:: Generates normalized Linux FHS directory definitions, Debian `debconf` (`config` + `templates`)
-:: and `<name>_preseed.cfg`, `<name>_seed.env.example`, custom `systemd` & `OpenRC` units, and
-:: EULA/port/offline/secret-scrubbing lifecycle hooks on Windows build hosts.
-::
-:: ## Usage
-:: call synthesis\linux\template_linux_pkg.cmd <PACKAGING_JSON> --stage-dir <dir> [--preseed-out <file>] [--seed-out <file>] [--variant online|offline]
+REM # template_linux_pkg.cmd
+REM
+REM ## Overview
+REM Generates normalized Linux FHS directory definitions, Debian `debconf` (`config` + `templates`)
+REM and `<name>_preseed.cfg`, `<name>_seed.env.example`, custom `systemd` & `OpenRC` units, and
+REM EULA/port/offline/secret-scrubbing lifecycle hooks on Windows build hosts.
+REM
+REM ## Usage
+REM call synthesis\linux\template_linux_pkg.cmd <PACKAGING_JSON> --stage-dir <dir> [--preseed-out <file>] [--seed-out <file>] [--variant online|offline]
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         if "%LIBSCRIPT_DEBUG%"=="1" echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -29,8 +29,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -41,16 +41,17 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!LIBSCRIPT_DEBUG!"=="" set "LIBSCRIPT_DEBUG="
 set "PKG_JSON="
 set "STAGE_DIR="
 set "PRESEED_OUT="
@@ -58,34 +59,52 @@ set "SEED_OUT="
 set "VARIANT=online"
 set "APP_NAME_OVR="
 set "APP_VER_OVR="
-goto :parse_args
+set "_SHOW_HELP=0"
+call :parse_args %*
+if "!_SHOW_HELP!"=="1" (
+    call :show_help
+    exit /b 0
+)
+call :run_tpl
+exit /b !ERRORLEVEL!
 
-:: ## parse_args
-:: Parses CLI options for template_linux_pkg.cmd.
+REM ## parse_args
+REM Parses CLI options for template_linux_pkg.cmd.
 :parse_args
-if "%~1"=="" goto :run_tpl
+if "%~1"=="" exit /b 0
 set "_A=%~1"
-if /i "!_A!"=="--help" goto :show_help
-if /i "!_A!"=="-h" goto :show_help
-if /i "!_A!"=="/?" goto :show_help
-if /i "!_A!"=="--stage-dir" ( set "STAGE_DIR=%~2" & shift & shift & goto :parse_args )
-if /i "!_A!"=="--preseed-out" ( set "PRESEED_OUT=%~2" & shift & shift & goto :parse_args )
-if /i "!_A!"=="--seed-out" ( set "SEED_OUT=%~2" & shift & shift & goto :parse_args )
-if /i "!_A!"=="--variant" ( set "VARIANT=%~2" & shift & shift & goto :parse_args )
-if /i "!_A!"=="--app-name" ( set "APP_NAME_OVR=%~2" & shift & shift & goto :parse_args )
-if /i "!_A!"=="--app-version" ( set "APP_VER_OVR=%~2" & shift & shift & goto :parse_args )
-if "!PKG_JSON!"=="" set "PKG_JSON=%~1"
+set "_N=%~2"
+set "_SHIFT=1"
+call :parse_one_arg
+if "!_SHOW_HELP!"=="1" exit /b 0
 shift
+if "!_SHIFT!"=="2" shift
 goto :parse_args
 
-:: ## show_help
-:: Prints usage instructions for template_linux_pkg.cmd.
+REM ## parse_one_arg
+REM Evaluates a single CLI token (_A and optional _N) for template_linux_pkg.cmd.
+:parse_one_arg
+if not defined _A exit /b 0
+if /i "!_A!"=="--help" ( set "_SHOW_HELP=1" & exit /b 0 )
+if /i "!_A!"=="-h" ( set "_SHOW_HELP=1" & exit /b 0 )
+if /i "!_A!"=="/?" ( set "_SHOW_HELP=1" & exit /b 0 )
+if /i "!_A!"=="--stage-dir" ( set "STAGE_DIR=!_N!" & set "_SHIFT=2" & exit /b 0 )
+if /i "!_A!"=="--preseed-out" ( set "PRESEED_OUT=!_N!" & set "_SHIFT=2" & exit /b 0 )
+if /i "!_A!"=="--seed-out" ( set "SEED_OUT=!_N!" & set "_SHIFT=2" & exit /b 0 )
+if /i "!_A!"=="--variant" ( set "VARIANT=!_N!" & set "_SHIFT=2" & exit /b 0 )
+if /i "!_A!"=="--app-name" ( set "APP_NAME_OVR=!_N!" & set "_SHIFT=2" & exit /b 0 )
+if /i "!_A!"=="--app-version" ( set "APP_VER_OVR=!_N!" & set "_SHIFT=2" & exit /b 0 )
+if "!PKG_JSON!"=="" set "PKG_JSON=!_A!"
+exit /b 0
+
+REM ## show_help
+REM Prints usage instructions for template_linux_pkg.cmd.
 :show_help
 echo Usage: %~nx0 ^<PACKAGING_JSON^> --stage-dir ^<dir^> [--preseed-out ^<file^>] [--seed-out ^<file^>]
 exit /b 0
 
-:: ## run_tpl
-:: Writes directories.env, debconf files, and POSIX /bin/sh lifecycle hooks.
+REM ## run_tpl
+REM Writes directories.env, debconf files, and POSIX /bin/sh lifecycle hooks.
 :run_tpl
 if "!PKG_JSON!"=="" ( echo [ERROR] PACKAGING_JSON is required. 1>&2 & exit /b 1 )
 if "!STAGE_DIR!"=="" ( echo [ERROR] --stage-dir is required. 1>&2 & exit /b 1 )
@@ -96,14 +115,16 @@ if not exist "!STAGE_DIR!\init_units\systemd" mkdir "!STAGE_DIR!\init_units\syst
 if not exist "!STAGE_DIR!\init_units\openrc" mkdir "!STAGE_DIR!\init_units\openrc"
 
 set "APP_ID=libscript-app"
-for /f "usebackq delims=" %%I in (`jq -r ".name // .app_id // \"libscript-app\"" "!PKG_JSON!" 2^>nul`) do set "APP_ID=%%I"
+for /f "usebackq delims=" %%I in (`jq -r ".name // .app_id // empty" "!PKG_JSON!" 2^>nul`) do set "APP_ID=%%I"
 set "APP_TITLE=!APP_NAME_OVR!"
 if "!APP_TITLE!"=="" (
-    for /f "usebackq delims=" %%T in (`jq -r ".title // .app_title // .name // \"LibScript Deployment\"" "!PKG_JSON!" 2^>nul`) do set "APP_TITLE=%%T"
+    set "APP_TITLE=LibScript Deployment"
+    for /f "usebackq delims=" %%T in (`jq -r ".title // .app_title // .name // empty" "!PKG_JSON!" 2^>nul`) do set "APP_TITLE=%%T"
 )
 set "APP_VERSION=!APP_VER_OVR!"
 if "!APP_VERSION!"=="" (
-    for /f "usebackq delims=" %%V in (`jq -r ".version // \"1.0.0\"" "!PKG_JSON!" 2^>nul`) do set "APP_VERSION=%%V"
+    set "APP_VERSION=1.0.0"
+    for /f "usebackq delims=" %%V in (`jq -r ".version // empty" "!PKG_JSON!" 2^>nul`) do set "APP_VERSION=%%V"
 )
 set "LINUX_APP_DIR=/opt/libscript/!APP_ID!"
 set "LINUX_DATA_DIR=/var/lib/libscript/!APP_ID!/data"
@@ -115,6 +136,7 @@ set "LINUX_CONF_DIR=/etc/libscript/!APP_ID!"
     echo APP_ID='!APP_ID!'
     echo APP_TITLE='!APP_TITLE!'
     echo APP_VERSION='!APP_VERSION!'
+    echo VARIANT='!VARIANT!'
     echo LINUX_APP_DIR='!LINUX_APP_DIR!'
     echo LINUX_DATA_DIR='!LINUX_DATA_DIR!'
     echo LINUX_LOGS_DIR='!LINUX_LOGS_DIR!'

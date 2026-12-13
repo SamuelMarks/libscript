@@ -1,20 +1,20 @@
 @echo off
-:: # test_vm_replacements.cmd
-::
-:: ## Overview
-:: End-to-end Windows Batch integration test suite verifying Pillar 1 (`VM-01`..`VM-15`):
-:: capability-typed daemon verb rejection, `O(1)` `%LIBSCRIPT_HOME%\bin` active shim farm,
-:: `.libscript-version` workspace pin resolution (`resolve-env`), 2x-idempotent side-by-side
-:: Rust/Node/Python installations, `target-add` / `component-add`, and `uninstall` cleanup.
-::
-:: ## Usage
-:: .\tests\test_vm_replacements.cmd
+REM # test_vm_replacements.cmd
+REM
+REM ## Overview
+REM End-to-end Windows Batch integration test suite verifying Pillar 1 (`VM-01`..`VM-15`):
+REM capability-typed daemon verb rejection, `O(1)` `%LIBSCRIPT_HOME%\bin` active shim farm,
+REM `.libscript-version` workspace pin resolution (`resolve-env`), 2x-idempotent side-by-side
+REM Rust/Node/Python installations, `target-add` / `component-add`, and `uninstall` cleanup.
+REM
+REM ## Usage
+REM .\tests\test_vm_replacements.cmd
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -31,8 +31,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -43,20 +43,26 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+set "_LS_TMP=%TEMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=%TMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=!LIBSCRIPT_ROOT_DIR!\tests_tmp"
 
-set "TEST_TMP=%TEMP%\libscript_vm_test_%RANDOM%"
+set "TEST_TMP=!_LS_TMP!\libscript_vm_test_%RANDOM%"
+REM wincheck disable=CMD2013
 set "LIBSCRIPT_HOME=%TEST_TMP%\home"
+REM wincheck disable=CMD2013
 set "DOWNLOAD_DIR=%TEST_TMP%\downloads"
+REM wincheck disable=CMD2013
 set "LIBSCRIPT_OFFLINE=1"
 if not exist "%TEST_TMP%" mkdir "%TEST_TMP%"
 
@@ -95,8 +101,8 @@ echo [PASS] Windows Version Manager Replacement tests passed^^!
 call :cleanup
 exit /b 0
 
-:: ## cleanup
-:: Removes temporary directory created during testing.
+REM ## cleanup
+REM Removes temporary directory created during testing.
 :cleanup
 if exist "%TEST_TMP%" rmdir /s /q "%TEST_TMP%" >nul 2>&1
 exit /b 0

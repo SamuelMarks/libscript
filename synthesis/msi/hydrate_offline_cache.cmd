@@ -1,14 +1,14 @@
 @echo off
-:: # synthesis/msi/hydrate_offline_cache.cmd
-:: ## Overview
-:: Windows Batch driver for hydrating and verifying the offline air-gapped artifact cache for LibScript installers.
-:: ## Usage
-:: call synthesis\msi\hydrate_offline_cache.cmd [OPTIONS] Options: --manifest <path>     Path to offline_bundle.json manifest --cache-dir <dir>     Target cache staging directory --verify-only         Verify SHA-256 integrity without downloading --wheels              Trigger Python wheels downloading --codebase            Fetch core codebase archive --help, -h            Show this help text
+REM # synthesis/msi/hydrate_offline_cache.cmd
+REM ## Overview
+REM Windows Batch driver for hydrating and verifying the offline air-gapped artifact cache for LibScript installers.
+REM ## Usage
+REM call synthesis\msi\hydrate_offline_cache.cmd [OPTIONS] Options: --manifest <path>     Path to offline_bundle.json manifest --cache-dir <dir>     Target cache staging directory --verify-only         Verify SHA-256 integrity without downloading --wheels              Trigger Python wheels downloading --codebase            Fetch core codebase archive --help, -h            Show this help text
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -25,8 +25,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -37,15 +37,15 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
 set "_DELEGATE_DISTRO=0"
 call :prescan_distro %*
@@ -62,56 +62,60 @@ set "TARGET_PLATFORM="
 set "VERIFY_ONLY="
 set "WHEELS="
 set "CODEBASE="
-goto :parse_loop
+set "_SHOW_HELP=0"
+set "_PARSE_ERR=0"
+call :parse_args %*
+if "!_PARSE_ERR!"=="1" exit /b 1
+if "!_SHOW_HELP!"=="1" (
+    call :show_help
+    exit /b 0
+)
+goto :execute
 
-:: ## parse_loop
-:: Parses command-line arguments and populates configuration variables.
-:parse_loop
-if "%~1"=="" goto :execute
-if /i "%~1"=="--manifest" (
+REM ## parse_args
+REM Parses command-line arguments and populates configuration variables.
+:parse_args
+if "%~1"=="" exit /b 0
+set "_A=%~1"
+set "_SHIFT=1"
+if /i "!_A!"=="--manifest" (
     set "MANIFEST=%~2"
-    shift & shift
-    goto :parse_loop
-)
-if /i "%~1"=="--cache-dir" (
+    set "_SHIFT=2"
+) else if /i "!_A!"=="--cache-dir" (
     set "CACHE_DIR=%~2"
-    shift & shift
-    goto :parse_loop
-)
-if /i "%~1"=="--component" (
+    set "_SHIFT=2"
+) else if /i "!_A!"=="--component" (
     set "COMPONENT=%~2"
-    shift & shift
-    goto :parse_loop
-)
-if /i "%~1"=="--platform" (
+    set "_SHIFT=2"
+) else if /i "!_A!"=="--platform" (
     set "TARGET_PLATFORM=%~2"
-    shift & shift
-    goto :parse_loop
-)
-if /i "%~1"=="--verify-only" (
+    set "_SHIFT=2"
+) else if /i "!_A!"=="--verify-only" (
     set "VERIFY_ONLY=1"
-    shift
-    goto :parse_loop
-)
-if /i "%~1"=="--wheels" (
+) else if /i "!_A!"=="--wheels" (
     set "WHEELS=1"
-    shift
-    goto :parse_loop
-)
-if /i "%~1"=="--codebase" (
+) else if /i "!_A!"=="--codebase" (
     set "CODEBASE=1"
-    shift
-    goto :parse_loop
+) else if /i "!_A!"=="--help" (
+    set "_SHOW_HELP=1"
+    exit /b 0
+) else if /i "!_A!"=="-h" (
+    set "_SHOW_HELP=1"
+    exit /b 0
+) else if /i "!_A!"=="/?" (
+    set "_SHOW_HELP=1"
+    exit /b 0
+) else (
+    echo Error: Unknown option "%~1" >&2
+    set "_PARSE_ERR=1"
+    exit /b 1
 )
-if /i "%~1"=="--help" goto :show_help
-if /i "%~1"=="-h" goto :show_help
-if /i "%~1"=="/?" goto :show_help
+shift
+if "!_SHIFT!"=="2" shift
+goto :parse_args
 
-echo Error: Unknown option "%~1" >&2
-exit /b 1
-
-:: ## show_help
-:: Displays command-line usage instructions and available options.
+REM ## show_help
+REM Displays command-line usage instructions and available options.
 :show_help
 echo Usage: %~nx0 [OPTIONS]
 echo.
@@ -125,8 +129,8 @@ echo   --codebase            Fetch core codebase archive
 echo   --help, -h            Show this help text
 exit /b 0
 
-:: ## execute
-:: Executes the primary orchestration workflow for this script.
+REM ## execute
+REM Executes the primary orchestration workflow for this script.
 :execute
 if defined TARGET_PLATFORM (
     if /i "!TARGET_PLATFORM:~0,6!"=="darwin" (
@@ -152,8 +156,8 @@ if "%CODEBASE%"=="1" set PS_ARGS=!PS_ARGS! -Codebase
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File "!SCRIPT_DIR!\hydrate_offline_cache.ps1" !PS_ARGS!
 exit /b %errorlevel%
 
-:: ## prescan_distro
-:: Pre-scans CLI arguments for distro-variant or OCI hydration flags.
+REM ## prescan_distro
+REM Pre-scans CLI arguments for distro-variant or OCI hydration flags.
 :prescan_distro
 if "%~1"=="" if "%1"=="" exit /b 0
 set "_PA=%~1"

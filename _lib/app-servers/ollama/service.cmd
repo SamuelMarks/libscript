@@ -1,15 +1,15 @@
 @echo off
-:: # service.cmd
-:: ## Overview
-:: Manages background service lifecycle operations (start, stop, status, configure) and OLLAMA_MODELS directory configuration for the ollama component on Windows.
-:: ## Usage
-:: service.cmd [action]
+REM # service.cmd
+REM ## Overview
+REM Manages background service lifecycle operations (start, stop, status, configure) and OLLAMA_MODELS directory configuration for the ollama component on Windows.
+REM ## Usage
+REM service.cmd [action]
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -26,8 +26,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -38,16 +38,38 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!ACTION!"=="" set "ACTION="
+if "!DATA_DISK_MOUNT!"=="" set "DATA_DISK_MOUNT="
+if "!DATA_MOUNT_DIR!"=="" set "DATA_MOUNT_DIR="
+if "!GGML_BACKEND_AMX!"=="" set "GGML_BACKEND_AMX="
+if "!LIBSCRIPT_DRY_RUN!"=="" set "LIBSCRIPT_DRY_RUN="
+if "!LIBSCRIPT_SERVICE_NAME!"=="" set "LIBSCRIPT_SERVICE_NAME="
+if "!OLLAMA_CONTEXT_LENGTH!"=="" set "OLLAMA_CONTEXT_LENGTH="
+if "!OLLAMA_DEFAULT_MODEL!"=="" set "OLLAMA_DEFAULT_MODEL="
+if "!OLLAMA_FLASH_ATTENTION!"=="" set "OLLAMA_FLASH_ATTENTION="
+if "!OLLAMA_KEEP_ALIVE!"=="" set "OLLAMA_KEEP_ALIVE="
+if "!OLLAMA_KV_CACHE_TYPE!"=="" set "OLLAMA_KV_CACHE_TYPE="
+if "!OLLAMA_LLM_LIBRARY!"=="" set "OLLAMA_LLM_LIBRARY="
+if "!OLLAMA_MAX_LOADED_MODELS!"=="" set "OLLAMA_MAX_LOADED_MODELS="
+if "!OLLAMA_MAX_QUEUE!"=="" set "OLLAMA_MAX_QUEUE="
+if "!OLLAMA_MODEL_LIST!"=="" set "OLLAMA_MODEL_LIST="
+if "!OLLAMA_NUM_GPU!"=="" set "OLLAMA_NUM_GPU="
+if "!OLLAMA_NUM_PARALLEL!"=="" set "OLLAMA_NUM_PARALLEL="
+if "!OLLAMA_READY_TIMEOUT!"=="" set "OLLAMA_READY_TIMEOUT="
+if "!OLLAMA_VERIFY_INFERENCE!"=="" set "OLLAMA_VERIFY_INFERENCE="
+set "_LS_TMP=%TEMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=%TMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=!LIBSCRIPT_ROOT_DIR!\tests_tmp"
 
 set "STACK="
 call "!SCRIPT_DIR!\env.cmd"
@@ -94,8 +116,8 @@ if /i "!_ACT!"=="restart" call :wait_for_ollama_ready
 if /i "!_ACT!"=="up" call :wait_for_ollama_ready
 exit /b !_SVC_RC!
 
-:: ## resolve_ollama_models_dir
-:: Resolves a valid filesystem path for OLLAMA_MODELS_DIR and OLLAMA_MODELS on Windows, rejecting non-path model catalog strings.
+REM ## resolve_ollama_models_dir
+REM Resolves a valid filesystem path for OLLAMA_MODELS_DIR and OLLAMA_MODELS on Windows, rejecting non-path model catalog strings.
 :resolve_ollama_models_dir
 if not "!OLLAMA_MODELS_DIR!"=="" (
     if not "!OLLAMA_MODELS_DIR:~0,1!"=="/" if not "!OLLAMA_MODELS_DIR:~0,1!"=="\" if not "!OLLAMA_MODELS_DIR:~1,1!"==":" set "OLLAMA_MODELS_DIR="
@@ -116,8 +138,8 @@ if "!OLLAMA_MODELS!"=="" (
 set "OLLAMA_MODELS_DIR=!OLLAMA_MODELS!"
 exit /b 0
 
-:: ## sanitize_ollama_host
-:: Strips http://, https://, and any /v1 or /v1/ suffix from OLLAMA_HOST.
+REM ## sanitize_ollama_host
+REM Strips http://, https://, and any /v1 or /v1/ suffix from OLLAMA_HOST.
 :sanitize_ollama_host
 set "_SOH_RAW=!OLLAMA_HOST!"
 if "!_SOH_RAW!"=="" set "_SOH_RAW=127.0.0.1:11434"
@@ -131,8 +153,8 @@ set "OLLAMA_HOST_BIND=!_SOH_RAW!"
 set "OLLAMA_HOST=http://!_SOH_RAW!"
 exit /b 0
 
-:: ## configure_ollama_env
-:: Creates the OLLAMA_MODELS directory and persists the environment overrides (including CPU-safe llama-server settings) exclusively for the ollama daemon.
+REM ## configure_ollama_env
+REM Creates the OLLAMA_MODELS directory and persists the environment overrides (including CPU-safe llama-server settings) exclusively for the ollama daemon.
 :configure_ollama_env
 set "_COE_DIR=%~1"
 if /i "!_COE_DIR!"=="ollama" set "_COE_DIR="
@@ -189,8 +211,8 @@ if not errorlevel 1 (
 )
 exit /b 0
 
-:: ## verify_authentic_gemma_model
-:: Verifies that gemma:2b has its genuine Google Gemma digest/family and was not aliased to llama3.2:1b; if aliased, removes and re-pulls authentic gemma:2b.
+REM ## verify_authentic_gemma_model
+REM Verifies that gemma:2b has its genuine Google Gemma digest/family and was not aliased to llama3.2:1b; if aliased, removes and re-pulls authentic gemma:2b.
 :verify_authentic_gemma_model
 if "%LIBSCRIPT_DRY_RUN%"=="1" exit /b 0
 where ollama >nul 2>&1
@@ -213,8 +235,8 @@ if not "!_VAG_GEMMA_ID!"=="" if not "!_VAG_LLAMA_ID!"=="" (
 )
 exit /b 0
 
-:: ## verify_ollama_model_inference
-:: Sends a 1-token /api/generate smoke request for a model and re-pulls the authentic model once if llama-server crashes.
+REM ## verify_ollama_model_inference
+REM Sends a 1-token /api/generate smoke request for a model and re-pulls the authentic model once if llama-server crashes.
 :verify_ollama_model_inference
 set "_VOMI_MOD=%~1"
 if "!_VOMI_MOD!"=="" exit /b 0
@@ -228,8 +250,10 @@ if /i "!_VOMI_MOD!"=="gemma:2b" (
 where curl.exe >nul 2>&1
 if errorlevel 1 exit /b 0
 set "_VOMI_URL=!OLLAMA_HOST!"
-set "_VOMI_TMP=%TEMP%\ollama_vomi_!RANDOM!.json"
-curl.exe -sS --connect-timeout 5 --max-time 60 -H "Content-Type: application/json" -H "X-Local-Default: 127.0.0.1" -d "{\"model\":\"!_VOMI_MOD!\",\"prompt\":\"SELECT 1;\",\"stream\":false,\"keep_alive\":\"30m\",\"options\":{\"num_predict\":1,\"num_ctx\":512,\"num_gpu\":0,\"num_thread\":4,\"use_mmap\":false}}" "!_VOMI_URL!/api/generate" > "!_VOMI_TMP!" 2>nul
+set "_VOMI_TMP=!_LS_TMP!\ollama_vomi_!RANDOM!.json"
+set "_VOMI_REQ=!_LS_TMP!\ollama_vomi_req_!RANDOM!.json"
+> "!_VOMI_REQ!" echo {"model":"!_VOMI_MOD!","prompt":"SELECT 1;","stream":false,"keep_alive":"30m","options":{"num_predict":1,"num_ctx":512,"num_gpu":0,"num_thread":4,"use_mmap":false}}
+curl.exe -sS --connect-timeout 5 --max-time 60 -H "Content-Type: application/json" -H "X-Local-Default: 127.0.0.1" -d "@!_VOMI_REQ!" "!_VOMI_URL!/api/generate" > "!_VOMI_TMP!" 2>nul
 if exist "!_VOMI_TMP!" (
     findstr /I /C:"llama-server process has terminated" /C:"segmentation fault" /C:"core dumped" /C:"signal: " "!_VOMI_TMP!" >nul 2>&1
     if not errorlevel 1 (
@@ -244,7 +268,8 @@ if exist "!_VOMI_TMP!" (
             ollama rm "!_VOMI_MOD!" >nul 2>&1
             ollama pull "!_VOMI_MOD!"
         )
-        curl.exe -sS --connect-timeout 5 --max-time 60 -H "Content-Type: application/json" -H "X-Local-Default: 127.0.0.1" -d "{\"model\":\"!_VOMI_MOD!\",\"prompt\":\"SELECT 1;\",\"stream\":false,\"keep_alive\":\"30m\",\"options\":{\"num_predict\":1,\"num_ctx\":512,\"num_gpu\":0,\"num_thread\":4,\"use_mmap\":false}}" "!_VOMI_URL!/api/generate" > "!_VOMI_TMP!" 2>nul
+        curl.exe -sS --connect-timeout 5 --max-time 60 -H "Content-Type: application/json" -H "X-Local-Default: 127.0.0.1" -d "@!_VOMI_REQ!" "!_VOMI_URL!/api/generate" > "!_VOMI_TMP!" 2>nul
+        if exist "!_VOMI_REQ!" del /q "!_VOMI_REQ!" >nul 2>&1
         if exist "!_VOMI_TMP!" (
             findstr /I /C:"llama-server process has terminated" /C:"segmentation fault" /C:"core dumped" /C:"signal: " "!_VOMI_TMP!" >nul 2>&1
             if not errorlevel 1 (
@@ -256,12 +281,15 @@ if exist "!_VOMI_TMP!" (
         )
     ) else (
         del /q "!_VOMI_TMP!" >nul 2>&1
+        if exist "!_VOMI_REQ!" del /q "!_VOMI_REQ!" >nul 2>&1
     )
+) else (
+    if exist "!_VOMI_REQ!" del /q "!_VOMI_REQ!" >nul 2>&1
 )
 exit /b 0
 
-:: ## wait_for_ollama_ready
-:: Polls http://127.0.0.1:11434/api/tags for up to 30 seconds until the Ollama daemon is responsive.
+REM ## wait_for_ollama_ready
+REM Polls http://127.0.0.1:11434/api/tags for up to 30 seconds until the Ollama daemon is responsive.
 :wait_for_ollama_ready
 if "%LIBSCRIPT_DRY_RUN%"=="1" exit /b 0
 call :resolve_ollama_models_dir
@@ -281,8 +309,8 @@ for /l %%I in (1,1,!_WOR_MAX!) do (
 )
 exit /b 0
 
-:: ## is_ollama_model_installed
-:: Checks whether the requested model (or model:latest) is already registered in ollama list.
+REM ## is_ollama_model_installed
+REM Checks whether the requested model (or model:latest) is already registered in ollama list.
 :is_ollama_model_installed
 set "_IOM_MOD=%~1"
 if "!_IOM_MOD!"=="" exit /b 1
@@ -295,8 +323,8 @@ for /f "skip=1 tokens=1" %%M in ('ollama list 2^>nul') do (
 )
 exit /b 1
 
-:: ## ensure_ollama_models
-:: Idempotently ensures each requested model is present, pulling missing models and verifying registration.
+REM ## ensure_ollama_models
+REM Idempotently ensures each requested model is present, pulling missing models and verifying registration.
 :ensure_ollama_models
 call :configure_ollama_env
 call :wait_for_ollama_ready
@@ -341,8 +369,8 @@ for %%M in (!_EOM_LIST!) do (
 )
 exit /b 0
 
-:: ## prune_ollama_models
-:: Removes any locally installed Ollama models that are not in the allowed model list.
+REM ## prune_ollama_models
+REM Removes any locally installed Ollama models that are not in the allowed model list.
 :prune_ollama_models
 call :wait_for_ollama_ready
 set "_POM_KEEP=%~1 %~2 %~3 %~4"
@@ -354,10 +382,16 @@ if "!_POM_KEEP!"=="" exit /b 0
 where ollama >nul 2>&1
 if errorlevel 1 exit /b 0
 for /f "skip=1 tokens=1" %%I in ('ollama list 2^>nul') do (
-    echo.!_POM_KEEP! | findstr /i /c:"%%I" >nul 2>&1
+    call :contains_model "!_POM_KEEP!" "%%I"
     if errorlevel 1 (
         echo [INFO] [OLLAMA] [PRUNE] Removing unconfigured model '%%I'...
         ollama rm "%%I" >nul 2>&1
     )
 )
 exit /b 0
+
+REM ## contains_model
+REM Returns 0 if %~2 appears case-insensitively inside %~1.
+:contains_model
+echo.%~1| findstr /i /c:"%~2" >nul 2>&1
+exit /b !ERRORLEVEL!

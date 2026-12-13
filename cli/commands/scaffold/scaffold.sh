@@ -923,19 +923,19 @@ EOF
 
   write_component_file "${_comp_dir}/cli.cmd" 0 1 << 'EOF'
 @echo off
-:: # cli.cmd
-::
-:: ## Overview
-:: Command-line interface entrypoint for the __SCAF_NAME__ component on Windows.
-:: It initializes the lifecycle and delegates execution to the shared batch components.
-::
-:: ## Usage
-:: Execute this script with standard component actions (e.g., install, status, start, stop).
+REM # cli.cmd
+REM
+REM ## Overview
+REM Command-line interface entrypoint for the __SCAF_NAME__ component on Windows.
+REM It initializes the lifecycle and delegates execution to the shared batch components.
+REM
+REM ## Usage
+REM Execute this script with standard component actions (e.g., install, status, start, stop).
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -952,8 +952,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -964,17 +964,18 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
 
+REM wincheck disable=CMD2013
 set "PACKAGE_NAME=__SCAF_NAME__"
 call "!LIBSCRIPT_ROOT_DIR!\engine\common\component_core.cmd" %*
 EOF
@@ -1025,19 +1026,19 @@ EOF
 
   write_component_file "${_comp_dir}/setup.cmd" 0 1 << 'EOF'
 @echo off
-:: # setup.cmd
-::
-:: ## Overview
-:: Installation and configuration script for the __SCAF_NAME__ component on Windows.
-:: It handles downloading, verifying, and installing the component on the host system.
-::
-:: ## Usage
-:: Execute this script directly or via the global CLI to install the component.
+REM # setup.cmd
+REM
+REM ## Overview
+REM Installation and configuration script for the __SCAF_NAME__ component on Windows.
+REM It handles downloading, verifying, and installing the component on the host system.
+REM
+REM ## Usage
+REM Execute this script directly or via the global CLI to install the component.
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -1054,8 +1055,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -1066,15 +1067,15 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
 
 call "!LIBSCRIPT_ROOT_DIR!\engine\common\setup_base.cmd" %*
@@ -1327,16 +1328,16 @@ EOF
 
   write_component_file "${_comp_dir}/setup_generic.cmd" 0 1 << 'EOF'
 @echo off
-:: # setup_generic.cmd
-:: ## Overview
-:: Windows setup for __SCAF_NAME__ implementing the Version Manager Contract.
-::
-:: ## Usage
-:: Managed by libscript. Provides download, install, ls, ls-remote, use capabilities.
+REM # setup_generic.cmd
+REM ## Overview
+REM Windows setup for __SCAF_NAME__ implementing the Version Manager Contract.
+REM
+REM ## Usage
+REM Managed by libscript. Provides download, install, ls, ls-remote, use capabilities.
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -1353,8 +1354,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -1365,16 +1366,25 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!LIBSCRIPT_DEFAULT_INSTALL_METHOD!"=="" set "LIBSCRIPT_DEFAULT_INSTALL_METHOD="
+if "!LIBSCRIPT_GLOBAL_INSTALL_METHOD!"=="" set "LIBSCRIPT_GLOBAL_INSTALL_METHOD="
+if "!__COMP_PREFIX___RELEASES_URL!"=="" set "__COMP_PREFIX___RELEASES_URL="
+if "!__COMP_PREFIX___DOWNLOAD_URL!"=="" set "__COMP_PREFIX___DOWNLOAD_URL="
+if "!DOWNLOAD_DIR!"=="" set "DOWNLOAD_DIR="
+if "!FORCE_REINSTALL!"=="" set "FORCE_REINSTALL="
+set "_LS_TMP=%TEMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=%TMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=!LIBSCRIPT_ROOT_DIR!\tests_tmp"
 
 if "%LIBSCRIPT_HOME%"=="" set "LIBSCRIPT_HOME=%USERPROFILE%\.libscript"
 if "%__COMP_PREFIX___INSTALL_METHOD%"=="" (
@@ -1389,15 +1399,15 @@ if "%__COMP_PREFIX___INSTALL_METHOD%"=="" (
 if "%ACTION%"=="" set "ACTION=install"
 if "%__COMP_PREFIX___VERSION%"=="" set "__COMP_PREFIX___VERSION=__SCAF_DEFAULT_VERSION__"
 
-if "%ACTION%"=="ls" goto :action_ls
-if "%ACTION%"=="ls-remote" goto :action_ls_remote
-if "%ACTION%"=="use" goto :action_use
-if "%ACTION%"=="download" goto :action_download
-if "%ACTION%"=="install" goto :action_install
+if "%ACTION%"=="ls" (call :action_ls & exit /b !errorlevel!)
+if "%ACTION%"=="ls-remote" (call :action_ls_remote & exit /b !errorlevel!)
+if "%ACTION%"=="use" (call :action_use & exit /b !errorlevel!)
+if "%ACTION%"=="download" (call :action_download & exit /b !errorlevel!)
+if "%ACTION%"=="install" (call :action_install & exit /b !errorlevel!)
 goto :action_other
 
-:: ## action_ls
-:: Lists locally installed versions of __SCAF_NAME__.
+REM ## action_ls
+REM Lists locally installed versions of __SCAF_NAME__.
 :action_ls
 if "%__COMP_PREFIX___INSTALL_METHOD%"=="libscript_native" (
     if exist "%LIBSCRIPT_HOME%\__SCAF_NAME__" dir /b "%LIBSCRIPT_HOME%\__SCAF_NAME__"
@@ -1406,8 +1416,8 @@ if "%__COMP_PREFIX___INSTALL_METHOD%"=="libscript_native" (
 )
 exit /b 0
 
-:: ## action_ls_remote
-:: Queries available remote versions of __SCAF_NAME__.
+REM ## action_ls_remote
+REM Queries available remote versions of __SCAF_NAME__.
 :action_ls_remote
 set "RELEASES_URL=%__COMP_PREFIX___RELEASES_URL%"
 if "!RELEASES_URL!"=="" set "RELEASES_URL=__SCAF_RELEASES_URL__"
@@ -1415,8 +1425,8 @@ echo [ls-remote] Fetching available __SCAF_NAME__ versions from !RELEASES_URL!..
 call "%LIBSCRIPT_ROOT_DIR%\engine\common\pkg_mgr.cmd" :libscript_fetch_stdout "!RELEASES_URL!"
 exit /b 0
 
-:: ## action_use
-:: Activates a specific installed version of __SCAF_NAME__ and updates alias junctions.
+REM ## action_use
+REM Activates a specific installed version of __SCAF_NAME__ and updates alias junctions.
 :action_use
 call :resolve_version
 set "TARGET_DIR=%LIBSCRIPT_HOME%\__SCAF_NAME__\!EXACT_VERSION!"
@@ -1430,15 +1440,15 @@ call "%LIBSCRIPT_ROOT_DIR%\engine\common\versioning.cmd" :libscript_symlink_alia
 call "%LIBSCRIPT_ROOT_DIR%\engine\common\versioning.cmd" :libscript_symlink_alias "__SCAF_NAME__" "default" "!EXACT_VERSION!"
 exit /b 0
 
-:: ## action_download
-:: Downloads the __SCAF_NAME__ release artifact to the local cache directory.
+REM ## action_download
+REM Downloads the __SCAF_NAME__ release artifact to the local cache directory.
 :action_download
 call :resolve_version
 set "URL=%__COMP_PREFIX___DOWNLOAD_URL%"
 if "!URL!"=="" set "URL=__SCAF_URL_WINDOWS__"
 call set "URL=%%URL:{VERSION}=!EXACT_VERSION!%%"
 set "DL_DIR=%DOWNLOAD_DIR%"
-if "!DL_DIR!"=="" set "DL_DIR=%TEMP%\libscript_downloads"
+if "!DL_DIR!"=="" set "DL_DIR=!_LS_TMP!\libscript_downloads"
 set "DL_DIR=!DL_DIR!\__SCAF_NAME__"
 if not exist "!DL_DIR!" mkdir "!DL_DIR!"
 for %%F in ("!URL!") do set "ARCHIVE_NAME=%%~nxF"
@@ -1446,12 +1456,11 @@ echo [download] Pre-downloading __SCAF_NAME__ %__COMP_PREFIX___VERSION% from !UR
 call "%LIBSCRIPT_ROOT_DIR%\engine\common\pkg_mgr.cmd" :libscript_download "!URL!" "!DL_DIR!\!ARCHIVE_NAME!"
 exit /b !errorlevel!
 
-:: ## action_install
-:: Installs __SCAF_NAME__ via from-source, system package manager, or libscript_native isolation.
+REM ## action_install
+REM Installs __SCAF_NAME__ via from-source, system package manager, or libscript_native isolation.
 :action_install
 if /i "%__COMP_PREFIX___INSTALL_METHOD%"=="from-source" (
     call :resolve_version
-    set "TARGET_DIR=%LIBSCRIPT_HOME%\__SCAF_NAME__\!EXACT_VERSION!"
     set "SRC_URL=%__COMP_PREFIX___DOWNLOAD_URL%"
     if "!SRC_URL!"=="" set "SRC_URL=__SCAF_SRC_URL__"
     call set "SRC_URL=%%SRC_URL:{VERSION}=!EXACT_VERSION!%%"
@@ -1497,14 +1506,14 @@ if "!URL!"=="" (
 )
 if not exist "!TARGET_DIR!\bin" mkdir "!TARGET_DIR!\bin"
 set "DL_DIR=%DOWNLOAD_DIR%"
-if "!DL_DIR!"=="" set "DL_DIR=%TEMP%\libscript_downloads"
+if "!DL_DIR!"=="" set "DL_DIR=!_LS_TMP!\libscript_downloads"
 for %%F in ("!URL!") do set "ARCHIVE_NAME=%%~nxF"
 set "CACHED_DL=!DL_DIR!\__SCAF_NAME__\!ARCHIVE_NAME!"
 if exist "!CACHED_DL!" (
     echo [install] Using cached archive !CACHED_DL!...
     set "TMP_FILE=!CACHED_DL!"
 ) else (
-    set "TMP_FILE=%TEMP%\__SCAF_NAME__-!RANDOM!.archive"
+    set "TMP_FILE=!_LS_TMP!\__SCAF_NAME__-!RANDOM!.archive"
     call "%LIBSCRIPT_ROOT_DIR%\engine\common\pkg_mgr.cmd" :libscript_download "!URL!" "!TMP_FILE!"
     if errorlevel 1 exit /b 1
 )
@@ -1537,8 +1546,8 @@ if not "!_IS_ARCHIVE!"=="0" (
             if exist "%%~fD\__SCAF_BINARY_NAME__.cmd" set "_DO_FLAT=1"
             if exist "%%~fD\__SCAF_BINARY_NAME__.bat" set "_DO_FLAT=1"
             if "!_DO_FLAT!"=="1" (
-                move /y "%%~fD" "!TARGET_DIR!_flat" >nul
-                xcopy /E /I /Y "!TARGET_DIR!_flat\*" "!TARGET_DIR!\" >nul
+                move /y "%%~fD" "!TARGET_DIR!_flat" >nul || exit /b 1
+                xcopy /E /I /Y "!TARGET_DIR!_flat\*" "!TARGET_DIR!" >nul
                 rmdir /s /q "!TARGET_DIR!_flat"
             )
         )
@@ -1566,17 +1575,17 @@ call "%LIBSCRIPT_ROOT_DIR%\engine\common\versioning.cmd" :libscript_symlink_alia
 call "%LIBSCRIPT_ROOT_DIR%\engine\common\versioning.cmd" :libscript_symlink_alias "__SCAF_NAME__" "default" "!EXACT_VERSION!"
 exit /b 0
 
-:: ## resolve_version
-:: Resolves latest or lts version alias into EXACT_VERSION.
+REM ## resolve_version
+REM Resolves latest or lts version alias into EXACT_VERSION.
 :resolve_version
-if /i "%__COMP_PREFIX___VERSION%"=="latest" goto :resolve_remote_gh_tag
-if /i "%__COMP_PREFIX___VERSION%"=="lts" goto :resolve_remote_gh_tag
-if /i "%__COMP_PREFIX___VERSION%"=="stable" goto :resolve_remote_gh_tag
+if /i "%__COMP_PREFIX___VERSION%"=="latest" (call :resolve_remote_gh_tag & exit /b !errorlevel!)
+if /i "%__COMP_PREFIX___VERSION%"=="lts" (call :resolve_remote_gh_tag & exit /b !errorlevel!)
+if /i "%__COMP_PREFIX___VERSION%"=="stable" (call :resolve_remote_gh_tag & exit /b !errorlevel!)
 set "EXACT_VERSION=%__COMP_PREFIX___VERSION%"
 exit /b 0
 
-:: ## resolve_remote_gh_tag
-:: Queries GitHub Releases API for the latest tag with offline fallback.
+REM ## resolve_remote_gh_tag
+REM Queries GitHub Releases API for the latest tag with offline fallback.
 :resolve_remote_gh_tag
 set "EXACT_VERSION="
 if not "__SCAF_GITHUB_REPO__" == "" (
@@ -1590,10 +1599,10 @@ if not "__SCAF_TAG_PREFIX__" == "" (
 if "!EXACT_VERSION!"=="" set "EXACT_VERSION=__SCAF_SRC_FALLBACK_VER__"
 exit /b 0
 
-:: ## action_other
-:: Delegates service and lifecycle actions to setup_base.cmd.
+REM ## action_other
+REM Delegates service and lifecycle actions to setup_base.cmd.
 :action_other
-call "%LIBSCRIPT_ROOT_DIR%\engine\common\setup_base.cmd" :libscript_handle_generic_action "__SCAF_NAME__" "%ACTION%" "%__COMP_PREFIX___VERSION%" "%__COMP_PREFIX___INSTALL_METHOD%" "" "" "" "\"%LIBSCRIPT_HOME%\__SCAF_NAME__\%__COMP_PREFIX___VERSION%\\bin\\__SCAF_BINARY_NAME__.exe\"" "%LIBSCRIPT_HOME%\__SCAF_NAME__\%__COMP_PREFIX___VERSION%"
+call "%LIBSCRIPT_ROOT_DIR%\engine\common\setup_base.cmd" :libscript_handle_generic_action "__SCAF_NAME__" "%ACTION%" "%__COMP_PREFIX___VERSION%" "%__COMP_PREFIX___INSTALL_METHOD%" "" "" "" "%LIBSCRIPT_HOME%\__SCAF_NAME__\%__COMP_PREFIX___VERSION%\bin\__SCAF_BINARY_NAME__.exe" "%LIBSCRIPT_HOME%\__SCAF_NAME__\%__COMP_PREFIX___VERSION%"
 exit /b !errorlevel!
 EOF
 }
@@ -1656,19 +1665,19 @@ EOF
 
   write_component_file "${_comp_dir}/env.cmd" 0 1 << 'EOF'
 @echo off
-:: # env.cmd
-::
-:: ## Overview
-:: Windows environment configuration and PATH setup for __SCAF_NAME__.
-::
-:: ## Usage
-:: call _lib\__SCAF_CATEGORY__\__SCAF_NAME__\env.cmd
+REM # env.cmd
+REM
+REM ## Overview
+REM Windows environment configuration and PATH setup for __SCAF_NAME__.
+REM
+REM ## Usage
+REM call _lib\__SCAF_CATEGORY__\__SCAF_NAME__\env.cmd
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -1685,8 +1694,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -1697,15 +1706,15 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
 
 if "%LIBSCRIPT_HOME%"=="" (
@@ -1717,8 +1726,9 @@ if "%__COMP_PREFIX___VERSION%"=="" (
 )
 
 set "_CAND_P=%LIBSCRIPT_HOME%\__SCAF_NAME__\%__COMP_PREFIX___VERSION%\bin"
-echo ";!PATH!;" | findstr /I /C:";!_CAND_P!;" >nul 2>&1
+echo ";%PATH%;" | findstr /I /C:";%_CAND_P%;" >nul 2>&1
 if errorlevel 1 set "PATH=!_CAND_P!;!PATH!"
+REM wincheck disable=CMD2013
 set "CALLER_SCRIPT_DIR=%SCRIPT_DIR%"
 call "%LIBSCRIPT_ROOT_DIR%\engine\common\env_base.cmd" "__SCAF_NAME__" "%__COMP_PREFIX___VERSION%"
 
@@ -1773,19 +1783,19 @@ EOF
 
     write_component_file "${_comp_dir}/service.cmd" 0 1 << 'EOF'
 @echo off
-:: # service.cmd
-::
-:: ## Overview
-:: Manages background service lifecycle operations (start, stop, status) for the __SCAF_NAME__ component.
-::
-:: ## Usage
-:: service.cmd
+REM # service.cmd
+REM
+REM ## Overview
+REM Manages background service lifecycle operations (start, stop, status) for the __SCAF_NAME__ component.
+REM
+REM ## Usage
+REM service.cmd
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -1802,8 +1812,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -1814,15 +1824,15 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
 
 exit /b 0
@@ -1868,18 +1878,18 @@ EOF
 
   write_component_file "${_comp_dir}/status.cmd" 0 1 << 'EOF'
 @echo off
-:: # status.cmd
-::
-:: ## Overview
-:: Status check for __SCAF_CATEGORY__/__SCAF_NAME__.
-::
-:: ## Usage
-:: status.cmd
+REM # status.cmd
+REM
+REM ## Overview
+REM Status check for __SCAF_CATEGORY__/__SCAF_NAME__.
+REM
+REM ## Usage
+REM status.cmd
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -1895,8 +1905,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -1907,15 +1917,15 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
 
 if exist "!SCRIPT_DIR!\test.cmd" (
@@ -1961,18 +1971,18 @@ EOF
 
   write_component_file "${_comp_dir}/logs.cmd" 0 1 << 'EOF'
 @echo off
-:: # logs.cmd
-::
-:: ## Overview
-:: Logs reader for __SCAF_CATEGORY__/__SCAF_NAME__.
-::
-:: ## Usage
-:: logs.cmd [tail|-f]
+REM # logs.cmd
+REM
+REM ## Overview
+REM Logs reader for __SCAF_CATEGORY__/__SCAF_NAME__.
+REM
+REM ## Usage
+REM logs.cmd [tail|-f]
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -1988,8 +1998,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -2000,15 +2010,15 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
 
 echo No logging implemented for this component.
@@ -2055,19 +2065,19 @@ EOF
 
   write_component_file "${_comp_dir}/uninstall.cmd" 0 1 << 'EOF'
 @echo off
-:: # uninstall.cmd
-::
-:: ## Overview
-:: Uninstallation script for the __SCAF_NAME__ component on Windows.
-:: It safely removes the component and its associated files from the host system.
-::
-:: ## Usage
-:: Execute this script to remove the component.
+REM # uninstall.cmd
+REM
+REM ## Overview
+REM Uninstallation script for the __SCAF_NAME__ component on Windows.
+REM It safely removes the component and its associated files from the host system.
+REM
+REM ## Usage
+REM Execute this script to remove the component.
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -2084,8 +2094,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -2096,15 +2106,15 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
 
 call "!LIBSCRIPT_ROOT_DIR!\engine\common\uninstall_base.cmd" %*
@@ -2151,18 +2161,18 @@ EOF
 
   write_component_file "${_comp_dir}/uninstall_generic.cmd" 0 1 << 'EOF'
 @echo off
-:: # uninstall_generic.cmd
-::
-:: ## Overview
-:: Generic uninstall script for __SCAF_NAME__ on Windows.
-::
-:: ## Usage
-:: Routes to generic uninstallation via _common\uninstall_generic.cmd.
+REM # uninstall_generic.cmd
+REM
+REM ## Overview
+REM Generic uninstall script for __SCAF_NAME__ on Windows.
+REM
+REM ## Usage
+REM Routes to generic uninstallation via engine\common\uninstall_generic.cmd.
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -2179,8 +2189,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -2191,15 +2201,15 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
 
 if exist "!LIBSCRIPT_ROOT_DIR!\engine\common\uninstall_generic.cmd" (
@@ -2247,18 +2257,18 @@ EOF
 
   write_component_file "${_comp_dir}/test.cmd" 0 1 << 'EOF'
 @echo off
-:: # test.cmd
-:: ## Overview
-:: Test suite for the __SCAF_NAME__ component on Windows.
-::
-:: ## Usage
-:: Execute this script to perform a component-specific smoke test.
+REM # test.cmd
+REM ## Overview
+REM Test suite for the __SCAF_NAME__ component on Windows.
+REM
+REM ## Usage
+REM Execute this script to perform a component-specific smoke test.
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -2275,8 +2285,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -2287,15 +2297,15 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
 
 call "!SCRIPT_DIR!\env.cmd"
@@ -2463,19 +2473,19 @@ EOF
     if [ "$_os_clean" = 'windows' ]; then
       write_component_file "${_comp_dir}/setup_${_os_clean}.cmd" 0 1 '__OS_TARGET__' "$_os_clean" << 'EOF'
 @echo off
-:: # setup___OS_TARGET__.cmd
-::
-:: ## Overview
-:: OS-specific setup script (__OS_TARGET__) for __SCAF_NAME__ on Windows.
-::
-:: ## Usage
-:: Delegates to setup_generic.cmd on Windows.
+REM # setup___OS_TARGET__.cmd
+REM
+REM ## Overview
+REM OS-specific setup script (__OS_TARGET__) for __SCAF_NAME__ on Windows.
+REM
+REM ## Usage
+REM Delegates to setup_generic.cmd on Windows.
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -2492,8 +2502,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -2504,15 +2514,15 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
 
 call "!SCRIPT_DIR!\setup_generic.cmd" %*
@@ -2521,19 +2531,19 @@ EOF
     else
       write_component_file "${_comp_dir}/setup_${_os_clean}.cmd" 0 1 '__OS_TARGET__' "$_os_clean" << 'EOF'
 @echo off
-:: # setup___OS_TARGET__.cmd
-::
-:: ## Overview
-:: Proforma Windows companion script for POSIX OS setup (__OS_TARGET__) of __SCAF_NAME__.
-::
-:: ## Usage
-:: Exits with Option A unsupported-platform code 86 on Windows hosts.
+REM # setup___OS_TARGET__.cmd
+REM
+REM ## Overview
+REM Proforma Windows companion script for POSIX OS setup (__OS_TARGET__) of __SCAF_NAME__.
+REM
+REM ## Usage
+REM Exits with Option A unsupported-platform code 86 on Windows hosts.
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -2550,8 +2560,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -2562,15 +2572,15 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
 
 echo [ERROR] setup___OS_TARGET__.cmd is unsupported on Windows hosts ^(Option A^). >&2
@@ -2637,19 +2647,19 @@ EOF
 
     write_component_file "${_comp_dir}/hooks/${_hk}.cmd" 0 1 '__HOOK_NAME__' "$_hk" << 'EOF'
 @echo off
-:: # __HOOK_NAME__.cmd
-::
-:: ## Overview
-:: Lifecycle hook '__HOOK_NAME__' for the __SCAF_NAME__ component on Windows.
-::
-:: ## Usage
-:: hooks\__HOOK_NAME__.cmd [args...]
+REM # __HOOK_NAME__.cmd
+REM
+REM ## Overview
+REM Lifecycle hook '__HOOK_NAME__' for the __SCAF_NAME__ component on Windows.
+REM
+REM ## Usage
+REM hooks\__HOOK_NAME__.cmd [args...]
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -2666,8 +2676,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -2678,15 +2688,15 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
 
 call "!LIBSCRIPT_ROOT_DIR!\engine\common\component_hook_impl.cmd" "__SCAF_NAME__" "__HOOK_NAME__" %*

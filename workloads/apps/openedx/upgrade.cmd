@@ -1,15 +1,15 @@
 @echo off
-:: # upgrade.cmd
-:: ## Overview
-:: Upgrade and release migration engine for Open edX on Windows. Performs pre-upgrade backups, repository updates, database migrations, and cache clearing.
-:: ## Usage
-:: call upgrade.cmd run [--from <release>] [--to <release>] call upgrade.cmd help ## Exit Codes 0 - Upgrade completed successfully 1 - Error during upgrade
+REM # upgrade.cmd
+REM ## Overview
+REM Upgrade and release migration engine for Open edX on Windows. Performs pre-upgrade backups, repository updates, database migrations, and cache clearing.
+REM ## Usage
+REM call upgrade.cmd run [--from <release>] [--to <release>] call upgrade.cmd help ## Exit Codes 0 - Upgrade completed successfully 1 - Error during upgrade
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -26,8 +26,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -38,16 +38,17 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!LIBSCRIPT_HOME!"=="" set "LIBSCRIPT_HOME="
 
 
 if "%OPENEDX_INSTALL_DIR%"=="" (
@@ -70,46 +71,51 @@ if not exist "%PYTHON_BIN%" (
 )
 
 set "CMD=%~1"
-if "%CMD%"=="" goto show_help
-if "%CMD%"=="help" goto show_help
-if "%CMD%"=="--help" goto show_help
-if "%CMD%"=="-h" goto show_help
+if "!CMD!"=="" (call :show_help & exit /b !errorlevel!)
+if /I "!CMD!"=="help" (call :show_help & exit /b !errorlevel!)
+if /I "!CMD!"=="--help" (call :show_help & exit /b !errorlevel!)
+if /I "!CMD!"=="-h" (call :show_help & exit /b !errorlevel!)
 
-if "%CMD%"=="run" goto do_run
-if "%CMD%"=="upgrade" goto do_run
+if /I "!CMD!"=="run" (call :do_run %* & exit /b !errorlevel!)
+if /I "!CMD!"=="upgrade" (call :do_run %* & exit /b !errorlevel!)
 
-echo [ERROR] Unknown upgrade command: %CMD% >&2
-goto show_help
+echo [ERROR] Unknown upgrade command: !CMD! >&2
+call :show_help
+exit /b !errorlevel!
 
-:: ## do_run
-:: Initializes release upgrade parameter setup.
+REM ## do_run
+REM Initializes release upgrade parameter setup.
 :do_run
-shift
 set "FROM_REL=current"
 set "TO_REL=release/verawood.1"
+call :parse_upgrade_args_entry %*
+if errorlevel 1 exit /b 1
+goto :run_upgrade_pipeline
+
+REM ## parse_upgrade_args_entry
+REM Skips the subcommand argument and enters the upgrade option loop.
+:parse_upgrade_args_entry
+shift
 goto :parse_upgrade_args
 
-:: ## parse_upgrade_args
-:: Parses command-line arguments for the release upgrade pipeline.
+REM ## parse_upgrade_args
+REM Parses command-line arguments for the release upgrade pipeline.
 :parse_upgrade_args
-if "%~1"=="" goto run_upgrade_pipeline
+if "%~1"=="" exit /b 0
 if "%~1"=="--from" (
     set "FROM_REL=%~2"
-    shift
-    shift
-    goto parse_upgrade_args
-)
-if "%~1"=="--to" (
+) else if "%~1"=="--to" (
     set "TO_REL=%~2"
-    shift
-    shift
-    goto parse_upgrade_args
+) else (
+    echo [ERROR] Unknown option: %~1 >&2
+    exit /b 1
 )
-echo [ERROR] Unknown option: %~1 >&2
-exit /b 1
+shift
+shift
+goto :parse_upgrade_args
 
-:: ## run_upgrade_pipeline
-:: Executes complete release upgrade workflow across all tiers.
+REM ## run_upgrade_pipeline
+REM Executes complete release upgrade workflow across all tiers.
 :run_upgrade_pipeline
 echo [INFO] === Commencing Open edX Upgrade Pipeline (%FROM_REL% -^> %TO_REL%) ===
 
@@ -172,8 +178,8 @@ if exist "!SCRIPT_DIR!\healthcheck.cmd" call "!SCRIPT_DIR!\healthcheck.cmd"
 echo [SUCCESS] Open edX platform upgrade to '%TO_REL%' completed successfully.
 exit /b 0
 
-:: ## show_help
-:: Displays upgrade CLI command usage.
+REM ## show_help
+REM Displays upgrade CLI command usage.
 :show_help
 echo Open edX Release Upgrade ^& Migration CLI (Windows)
 echo.

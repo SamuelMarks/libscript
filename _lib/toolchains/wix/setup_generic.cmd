@@ -1,16 +1,16 @@
 @echo off
-:: # setup_generic.cmd
-::
-:: ## Overview
-:: Windows setup for cross-platform .NET 8 WiX v4/v5 and WiX v3.14 Toolset.
-::
-:: ## Usage
-:: Managed by libscript (`install`, `ls`, `ls-remote`, `use`, `download`).
+REM # setup_generic.cmd
+REM
+REM ## Overview
+REM Windows setup for cross-platform .NET 8 WiX v4/v5 and WiX v3.14 Toolset.
+REM
+REM ## Usage
+REM Managed by libscript (`install`, `ls`, `ls-remote`, `use`, `download`).
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -25,8 +25,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -37,16 +37,20 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!WIX_DOWNLOAD_URL!"=="" set "WIX_DOWNLOAD_URL="
+set "_LS_TMP=%TEMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=%TMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=!LIBSCRIPT_ROOT_DIR!\tests_tmp"
 if "%ACTION%"=="" set "ACTION=install"
 if "%WIX_VERSION%"=="" set "WIX_VERSION=5.0.2"
 set "EXACT_VERSION=%WIX_VERSION%"
@@ -84,9 +88,9 @@ if "!EXACT_VERSION!"=="3.14" (
     if not exist "!TARGET_DIR!\bin" mkdir "!TARGET_DIR!\bin"
     set "DL_URL=%WIX_DOWNLOAD_URL%"
     if "!DL_URL!"=="" set "DL_URL=https://github.com/wixtoolset/wix3/releases/download/wix3141rtm/wix314-binaries.zip"
-    call "!LIBSCRIPT_ROOT_DIR!\engine\common\pkg_mgr.cmd" :libscript_download "!DL_URL!" "%TEMP%\wix314.zip"
-    tar -xf "%TEMP%\wix314.zip" -C "!TARGET_DIR!\bin"
-    del /f /q "%TEMP%\wix314.zip" >nul 2>&1
+    call "!LIBSCRIPT_ROOT_DIR!\engine\common\pkg_mgr.cmd" :libscript_download "!DL_URL!" "!_LS_TMP!\wix314.zip"
+    tar -xf "!_LS_TMP!\wix314.zip" -C "!TARGET_DIR!\bin"
+    del /f /q "!_LS_TMP!\wix314.zip" >nul 2>&1
     call "!LIBSCRIPT_ROOT_DIR!\engine\common\versioning.cmd" :libscript_symlink_alias "wix" "%WIX_VERSION%" "!EXACT_VERSION!"
     call "!LIBSCRIPT_ROOT_DIR!\engine\common\versioning.cmd" :libscript_symlink_alias "wix" "default" "!EXACT_VERSION!"
     exit /b 0

@@ -1,15 +1,15 @@
 @echo off
-:: # apk_index.cmd
-:: ## Overview
-:: Generates repository index metadata (`APKINDEX.tar.gz`) for Alpine APKv2 package repositories
-:: on Windows by inspecting real `.PKGINFO` fields via C11 `ls-apk-pack.exe`.
-:: ## Usage
-:: call synthesis\repogen\apk_index.cmd <repo_dir> [arch] [branch]
+REM # apk_index.cmd
+REM ## Overview
+REM Generates repository index metadata (`APKINDEX.tar.gz`) for Alpine APKv2 package repositories
+REM on Windows by inspecting real `.PKGINFO` fields via C11 `ls-apk-pack.exe`.
+REM ## Usage
+REM call synthesis\repogen\apk_index.cmd <repo_dir> [arch] [branch]
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         if "%LIBSCRIPT_DEBUG%"=="1" echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -26,8 +26,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -38,16 +38,17 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!LIBSCRIPT_DEBUG!"=="" set "LIBSCRIPT_DEBUG="
 
 set "REPO_DIR=%~1"
 if "!REPO_DIR!"=="" set "REPO_DIR=!LIBSCRIPT_ROOT_DIR!\build\packages\apk"
@@ -99,8 +100,8 @@ for %%f in ("!TARGET_DIR!\*.apk") do (
             if "!_KEY!"=="provides" if not "!_VAL!"=="" set "provs=!provs! !_VAL!"
         )
     )
-    if "!deps:~0,1!"==" " set "deps=!deps:~1!"
-    if "!provs:~0,1!"==" " set "provs=!provs:~1!"
+    if defined deps if "!deps:~0,1!"==" " set "deps=!deps:~1!"
+    if defined provs if "!provs:~0,1!"==" " set "provs=!provs:~1!"
     (
         echo C:Q1!sha1!
         echo P:!pname!

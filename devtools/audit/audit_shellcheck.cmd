@@ -1,15 +1,15 @@
 @echo off
-:: # audit_shellcheck.cmd
-:: ## Overview
-:: Windows Batch companion for auditing POSIX shell (.sh and .githooks/pre-commit) scripts across the repository using shellcheck from _lib\toolchains\shellcheck, with automatic zero-PowerShell bootstrapping when shellcheck is absent from PATH.
-:: ## Usage
-:: devtools\audit\audit_shellcheck.cmd [--all | --staged | <file>...] [--severity <level>] [--exclude <rules>]
+REM # audit_shellcheck.cmd
+REM ## Overview
+REM Windows Batch companion for auditing POSIX shell (.sh and .githooks/pre-commit) scripts across the repository using shellcheck from _lib\toolchains\shellcheck, with automatic zero-PowerShell bootstrapping when shellcheck is absent from PATH.
+REM ## Usage
+REM devtools\audit\audit_shellcheck.cmd [--all | --staged | <file>...] [--severity <level>] [--exclude <rules>]
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -26,8 +26,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -38,18 +38,25 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!LIBSCRIPT_SHELLCHECK_SEVERITY!"=="" set "LIBSCRIPT_SHELLCHECK_SEVERITY="
+if "!LIBSCRIPT_SHELLCHECK_EXCLUDE!"=="" set "LIBSCRIPT_SHELLCHECK_EXCLUDE="
+if "!SHELLCHECK_VERSION!"=="" set "SHELLCHECK_VERSION="
+if "!LIBSCRIPT_NEVER_REFRESH_CHECKSUM_DB!"=="" set "LIBSCRIPT_NEVER_REFRESH_CHECKSUM_DB="
 
-if /I "%~1"=="--worker-shard" goto :worker_shard_entry
+if /I "%~1"=="--worker-shard" (
+    call :worker_shard_entry %*
+    exit /b !errorlevel!
+)
 
 set "_SC_MODE=all"
 set "_SC_SEV=%LIBSCRIPT_SHELLCHECK_SEVERITY%"
@@ -64,76 +71,63 @@ set "_SC_EXP_LIST=!_SC_TMP_BASE!\libscript_sc_exp_!RANDOM!_!RANDOM!.txt"
 set "_SC_CAND_LIST=!_SC_TMP_BASE!\libscript_sc_cand_!RANDOM!_!RANDOM!.txt"
 type nul > "!_SC_EXP_LIST!"
 type nul > "!_SC_CAND_LIST!"
-goto :parse_args
+set "_SC_HELP=0"
+call :parse_args %*
+if "!_SC_HELP!"=="1" (
+    call :show_help
+    exit /b !errorlevel!
+)
+goto :args_done
 
-:: ## parse_args
-:: Parses CLI options and explicit target file paths.
+REM ## parse_args
+REM Parses CLI options and explicit target file paths.
 :parse_args
-if "%~1"=="" goto :args_done
-if /I "%~1"=="-h" goto :show_help
-if /I "%~1"=="--help" goto :show_help
-if "%~1"=="/?" goto :show_help
-if "%~1"=="-?" goto :show_help
+if "%~1"=="" exit /b 0
+if /I "%~1"=="-h" set "_SC_HELP=1"
+if /I "%~1"=="--help" set "_SC_HELP=1"
+if "%~1"=="/?" set "_SC_HELP=1"
+if "%~1"=="-?" set "_SC_HELP=1"
+if "!_SC_HELP!"=="1" exit /b 0
+set "_SC_SH=1"
+set "_SC_ARG=%~1"
 if /I "%~1"=="--all" (
     set "_SC_MODE=all"
-    shift
-    goto :parse_args
-)
-if /I "%~1"=="--staged" (
+) else if /I "%~1"=="--staged" (
     set "_SC_MODE=staged"
-    shift
-    goto :parse_args
-)
-if /I "%~1"=="-s" (
+) else if /I "%~1"=="-s" (
     set "_SC_SEV=%~2"
-    shift
-    shift
-    goto :parse_args
-)
-if /I "%~1"=="--severity" (
+    set "_SC_SH=2"
+) else if /I "%~1"=="--severity" (
     set "_SC_SEV=%~2"
-    shift
-    shift
-    goto :parse_args
-)
-if /I "%~1"=="-e" (
+    set "_SC_SH=2"
+) else if /I "%~1"=="-e" (
     set "_SC_EXCL=%~2"
-    shift
-    shift
-    goto :parse_args
-)
-if /I "%~1"=="--exclude" (
+    set "_SC_SH=2"
+) else if /I "%~1"=="--exclude" (
     set "_SC_EXCL=%~2"
-    shift
-    shift
-    goto :parse_args
-)
-set "_SC_ARG=%~1"
-if /I "!_SC_ARG:~0,11!"=="--severity=" (
+    set "_SC_SH=2"
+) else if /I "!_SC_ARG:~0,11!"=="--severity=" (
     set "_SC_SEV=!_SC_ARG:~11!"
-    shift
-    goto :parse_args
-)
-if /I "!_SC_ARG:~0,10!"=="--exclude=" (
+) else if /I "!_SC_ARG:~0,10!"=="--exclude=" (
     set "_SC_EXCL=!_SC_ARG:~10!"
-    shift
-    goto :parse_args
+) else (
+    set "_SC_MODE=explicit"
+    echo.%~1>> "!_SC_EXP_LIST!"
 )
-set "_SC_MODE=explicit"
-echo.%~1>> "!_SC_EXP_LIST!"
 shift
+if "!_SC_SH!"=="2" shift
 goto :parse_args
 
-:: ## show_help
-:: Displays usage instructions and exits with status 0.
+REM ## show_help
+REM Displays usage instructions and exits with status 0.
 :show_help
 del /f /q "!_SC_EXP_LIST!" "!_SC_CAND_LIST!" >nul 2>&1
 echo Usage: devtools\audit\audit_shellcheck.cmd [--all ^| --staged ^| ^<file^>...] [--severity ^<level^>] [--exclude ^<rules^>]
 echo Audits POSIX /bin/sh scripts using shellcheck ^(_lib\toolchains\shellcheck^).
 exit /b 0
 
-:: ## args_done
-:: Collects candidate .sh and .githooks\pre-commit files and dispatches sharded shellcheck workers via parallel.cmd.
+REM ## args_done
+REM Collects candidate .sh and .githooks\pre-commit files and dispatches sharded shellcheck workers via parallel.cmd.
 :args_done
 echo === LibScript POSIX Shell Static Analysis Audit ^(shellcheck^) ===
 set "_SC_REPO_ROOT=!LIBSCRIPT_ROOT_DIR!"
@@ -201,8 +195,8 @@ if not "!_SC_RC!"=="0" exit /b 1
 echo [PASS] All audited POSIX shell scripts pass shellcheck static analysis.
 exit /b 0
 
-:: ## maybe_append_repo_rel
-:: Appends a repository-relative .sh or .githooks\pre-commit path if not in an excluded scratch directory.
+REM ## maybe_append_repo_rel
+REM Appends a repository-relative .sh or .githooks\pre-commit path if not in an excluded scratch directory.
 :maybe_append_repo_rel
 set "_MAR_REL=%~1"
 set "_MAR_N=!_MAR_REL:\=/!"
@@ -224,8 +218,8 @@ if exist "!_SC_REPO_ROOT!\!_MAR_WIN!" (
 )
 exit /b 0
 
-:: ## maybe_append_explicit
-:: Appends an explicit CLI path if it ends with .sh or pre-commit and exists on disk.
+REM ## maybe_append_explicit
+REM Appends an explicit CLI path if it ends with .sh or pre-commit and exists on disk.
 :maybe_append_explicit
 set "_MAE_P=%~1"
 for %%E in ("!_MAE_P!") do (
@@ -257,8 +251,8 @@ if exist "!_MAE_P!" (
 )
 exit /b 0
 
-:: ## load_shellcheck_env
-:: Loads _lib\toolchains\shellcheck\env.cmd while preserving STACK state.
+REM ## load_shellcheck_env
+REM Loads _lib\toolchains\shellcheck\env.cmd while preserving STACK state.
 :load_shellcheck_env
 if exist "!LIBSCRIPT_ROOT_DIR!\_lib\toolchains\shellcheck\env.cmd" (
     set "_SC_SAVED_ST=!STACK!"
@@ -268,8 +262,8 @@ if exist "!LIBSCRIPT_ROOT_DIR!\_lib\toolchains\shellcheck\env.cmd" (
 )
 exit /b 0
 
-:: ## ensure_shellcheck_bootstrapped
-:: Loads shellcheck env.cmd and auto-installs shellcheck via libscript.cmd if missing or non-functional.
+REM ## ensure_shellcheck_bootstrapped
+REM Loads shellcheck env.cmd and auto-installs shellcheck via libscript.cmd if missing or non-functional.
 :ensure_shellcheck_bootstrapped
 call :load_shellcheck_env
 where shellcheck >nul 2>&1
@@ -305,8 +299,8 @@ if errorlevel 1 (
 )
 exit /b 0
 
-:: ## worker_shard_entry
-:: Processes one shard of POSIX shell script paths in pure Batch batches of 60 without PowerShell.
+REM ## worker_shard_entry
+REM Processes one shard of POSIX shell script paths in pure Batch batches of 60 without PowerShell.
 :worker_shard_entry
 set "_WS_SHARD=%~2"
 if "!_WS_SHARD!"=="" exit /b 0

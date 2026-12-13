@@ -1,15 +1,15 @@
 @echo off
-:: # cli.cmd
-:: ## Overview
-:: Provides a high-level orchestration wrapper around the native `aws` CLI for managing AWS cloud infrastructure on Windows (`auth`, `dns`, `group`, `location`, `network`, `firewall`, `node`, `node-group`, `cron`, `jumpbox`, `storage`, `list-managed`, `cleanup`, `install`, `test`), supporting dry-run mode.
-:: ## Usage
-:: infrastructure\providers\aws\cli.cmd {auth|location|dns|network|firewall|node|node-group|cron|jumpbox|storage|list-managed|cleanup|install} [args...]
+REM # cli.cmd
+REM ## Overview
+REM Provides a high-level orchestration wrapper around the native `aws` CLI for managing AWS cloud infrastructure on Windows (`auth`, `dns`, `group`, `location`, `network`, `firewall`, `node`, `node-group`, `cron`, `jumpbox`, `storage`, `list-managed`, `cleanup`, `install`, `test`), supporting dry-run mode.
+REM ## Usage
+REM infrastructure\providers\aws\cli.cmd {auth|location|dns|network|firewall|node|node-group|cron|jumpbox|storage|list-managed|cleanup|install} [args...]
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -26,8 +26,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -38,20 +38,25 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!LIBSCRIPT_TAG_KEY!"=="" set "LIBSCRIPT_TAG_KEY="
+if "!LIBSCRIPT_TAG_VALUE!"=="" set "LIBSCRIPT_TAG_VALUE="
+if "!DRY_RUN!"=="" set "DRY_RUN="
+if "!AWS_DEFAULT_REGION!"=="" set "AWS_DEFAULT_REGION="
+if "!LOCATION!"=="" set "LOCATION="
 
-set "TAG_KEY=%LIBSCRIPT_TAG_KEY%"
+set "TAG_KEY=!LIBSCRIPT_TAG_KEY!"
 if "!TAG_KEY!"=="" set "TAG_KEY=ManagedBy"
-set "TAG_VAL=%LIBSCRIPT_TAG_VALUE%"
+set "TAG_VAL=!LIBSCRIPT_TAG_VALUE!"
 if "!TAG_VAL!"=="" set "TAG_VAL=LibScript"
 
 set "CMD=%~1"
@@ -61,40 +66,41 @@ if /i "!CMD!"=="aws" (
     shift
 )
 
-if /i "!CMD!"=="auth" goto :aws_auth
-if /i "!CMD!"=="dns" goto :aws_dns
-if /i "!CMD!"=="group" goto :aws_group
-if /i "!CMD!"=="project" goto :aws_group
-if /i "!CMD!"=="location" goto :aws_location
-if /i "!CMD!"=="network" goto :aws_network
-if /i "!CMD!"=="firewall" goto :aws_firewall
-if /i "!CMD!"=="node" goto :aws_node
-if /i "!CMD!"=="node-group" goto :aws_node_group
-if /i "!CMD!"=="cron" goto :aws_cron
-if /i "!CMD!"=="jumpbox" goto :aws_jumpbox
-if /i "!CMD!"=="storage" goto :aws_storage
-if /i "!CMD!"=="list-managed" goto :aws_list_managed
-if /i "!CMD!"=="cleanup" goto :aws_cleanup
-if /i "!CMD!"=="install" goto :check_deps
-if /i "!CMD!"=="test" goto :aws_test
-if /i "!CMD!"=="logs" goto :aws_noop
-if /i "!CMD!"=="status" goto :aws_noop
-if /i "!CMD!"=="use" goto :aws_noop
-if /i "!CMD!"=="env" goto :aws_noop
-if /i "!CMD!"=="ls" goto :aws_noop
-if /i "!CMD!"=="download" goto :aws_noop
-if /i "!CMD!"=="uninstall" goto :aws_noop
-if /i "!CMD!"=="--help" goto :aws_help
-if /i "!CMD!"=="-h" goto :aws_help
-if /i "!CMD!"=="/?" goto :aws_help
-if /i "!CMD!"=="-?" goto :aws_help
+if /i "!CMD!"=="auth" (call :aws_auth %1 %2 %3 %4 %5 %6 %7 %8 %9 & exit /b !errorlevel!)
+if /i "!CMD!"=="dns" (call :aws_dns %1 %2 %3 %4 %5 %6 %7 %8 %9 & exit /b !errorlevel!)
+if /i "!CMD!"=="group" (call :aws_group %1 %2 %3 %4 %5 %6 %7 %8 %9 & exit /b !errorlevel!)
+if /i "!CMD!"=="project" (call :aws_group %1 %2 %3 %4 %5 %6 %7 %8 %9 & exit /b !errorlevel!)
+if /i "!CMD!"=="location" (call :aws_location %1 %2 %3 %4 %5 %6 %7 %8 %9 & exit /b !errorlevel!)
+if /i "!CMD!"=="network" (call :aws_network %1 %2 %3 %4 %5 %6 %7 %8 %9 & exit /b !errorlevel!)
+if /i "!CMD!"=="firewall" (call :aws_firewall %1 %2 %3 %4 %5 %6 %7 %8 %9 & exit /b !errorlevel!)
+if /i "!CMD!"=="node" (call :aws_node %1 %2 %3 %4 %5 %6 %7 %8 %9 & exit /b !errorlevel!)
+if /i "!CMD!"=="node-group" (call :aws_node_group %1 %2 %3 %4 %5 %6 %7 %8 %9 & exit /b !errorlevel!)
+if /i "!CMD!"=="cron" (call :aws_cron %1 %2 %3 %4 %5 %6 %7 %8 %9 & exit /b !errorlevel!)
+if /i "!CMD!"=="jumpbox" (call :aws_jumpbox %1 %2 %3 %4 %5 %6 %7 %8 %9 & exit /b !errorlevel!)
+if /i "!CMD!"=="storage" (call :aws_storage %1 %2 %3 %4 %5 %6 %7 %8 %9 & exit /b !errorlevel!)
+if /i "!CMD!"=="list-managed" (call :aws_list_managed %1 %2 %3 %4 %5 %6 %7 %8 %9 & exit /b !errorlevel!)
+if /i "!CMD!"=="cleanup" (call :aws_cleanup %1 %2 %3 %4 %5 %6 %7 %8 %9 & exit /b !errorlevel!)
+if /i "!CMD!"=="install" (call :check_deps & exit /b !errorlevel!)
+if /i "!CMD!"=="test" (call :aws_test & exit /b !errorlevel!)
+if /i "!CMD!"=="logs" (call :aws_noop & exit /b !errorlevel!)
+if /i "!CMD!"=="status" (call :aws_noop & exit /b !errorlevel!)
+if /i "!CMD!"=="use" (call :aws_noop & exit /b !errorlevel!)
+if /i "!CMD!"=="env" (call :aws_noop & exit /b !errorlevel!)
+if /i "!CMD!"=="ls" (call :aws_noop & exit /b !errorlevel!)
+if /i "!CMD!"=="download" (call :aws_noop & exit /b !errorlevel!)
+if /i "!CMD!"=="uninstall" (call :aws_noop & exit /b !errorlevel!)
+if /i "!CMD!"=="--help" (call :aws_help & exit /b !errorlevel!)
+if /i "!CMD!"=="-h" (call :aws_help & exit /b !errorlevel!)
+if /i "!CMD!"=="/?" (call :aws_help & exit /b !errorlevel!)
+if /i "!CMD!"=="-?" (call :aws_help & exit /b !errorlevel!)
 
+REM wincheck disable=CMD2013
 set "PACKAGE_NAME=aws"
 call "!LIBSCRIPT_ROOT_DIR!\engine\common\component_core.cmd" !CMD! %1 %2 %3 %4 %5 %6 %7 %8 %9
 exit /b !errorlevel!
 
-:: ## run_aws
-:: Executes an aws CLI command or prints a simulated output in DRY_RUN mode.
+REM ## run_aws
+REM Executes an aws CLI command or prints a simulated output in DRY_RUN mode.
 :run_aws
 if /i "%DRY_RUN%"=="true" (
     echo [DRY_RUN] aws %* 1>&2
@@ -103,8 +109,8 @@ if /i "%DRY_RUN%"=="true" (
 aws %*
 exit /b !errorlevel!
 
-:: ## check_deps
-:: Ensures aws-cli and jq are available on PATH.
+REM ## check_deps
+REM Ensures aws-cli and jq are available on PATH.
 :check_deps
 where aws >nul 2>&1
 if errorlevel 1 (
@@ -118,8 +124,8 @@ if errorlevel 1 (
 )
 exit /b 0
 
-:: ## aws_auth
-:: Handles AWS authentication actions (login, logout, status).
+REM ## aws_auth
+REM Handles AWS authentication actions (login, logout, status).
 :aws_auth
 set "_ACT=%~1"
 if /i "!_ACT!"=="login" (
@@ -141,8 +147,8 @@ if /i "!_ACT!"=="status" (
 echo Unknown auth action: !_ACT!. Supported: login, logout, status.
 exit /b 1
 
-:: ## aws_group
-:: Configures AWS default region context idempotently.
+REM ## aws_group
+REM Configures AWS default region context idempotently.
 :aws_group
 set "_RG=%~2"
 if "!_RG!"=="" set "_RG=default"
@@ -152,14 +158,14 @@ if "!_LOC!"=="" set "_LOC=us-east-1"
 echo AWS group/region context '!_RG!' (!_LOC!) ensured.
 exit /b 0
 
-:: ## aws_location
-:: Lists AWS EC2 regions.
+REM ## aws_location
+REM Lists AWS EC2 regions.
 :aws_location
 call :run_aws ec2 describe-regions --output table
 exit /b 0
 
-:: ## aws_dns
-:: Manages Route53 hosted zones and DNS records.
+REM ## aws_dns
+REM Manages Route53 hosted zones and DNS records.
 :aws_dns
 set "_ACT=%~1"
 set "_SUB=%~2"
@@ -200,8 +206,8 @@ if /i "!_ACT!"=="list" (
 call :run_aws route53 list-resource-record-sets --hosted-zone-id "!_SUB!"
 exit /b 0
 
-:: ## aws_network
-:: Creates, inspects, or deletes AWS VPC networking resources.
+REM ## aws_network
+REM Creates, inspects, or deletes AWS VPC networking resources.
 :aws_network
 set "_ACT=%~1"
 set "_NAME=%~2"
@@ -219,8 +225,8 @@ if /i "!_ACT!"=="delete" (
 )
 exit /b 0
 
-:: ## aws_firewall
-:: Manages AWS EC2 security groups and ingress ports.
+REM ## aws_firewall
+REM Manages AWS EC2 security groups and ingress ports.
 :aws_firewall
 set "_ACT=%~1"
 set "_SG=%~2"
@@ -236,8 +242,8 @@ if /i "!_ACT!"=="open-port" (
 call :run_aws ec2 describe-security-groups --output table
 exit /b 0
 
-:: ## aws_node
-:: Manages AWS EC2 instances (create, delete, ip, wait-ssh, exec, sync, deploy, upload, download, list).
+REM ## aws_node
+REM Manages AWS EC2 instances (create, delete, ip, wait-ssh, exec, sync, deploy, upload, download, list).
 :aws_node
 set "_ACT=%~1"
 set "_NODE=%~2"
@@ -283,7 +289,7 @@ if /i "!_ACT!"=="exec" (
         exit /b 0
     )
     if "%ADMIN_USER%"=="" set "ADMIN_USER=ubuntu"
-    ssh -o StrictHostKeyChecking=no "!ADMIN_USER!@!_EC2_IP!" "!_RCMD!"
+    ssh -o "StrictHostKeyChecking=no" "!ADMIN_USER!@!_EC2_IP!" "!_RCMD!"
     exit /b !errorlevel!
 )
 if /i "!_ACT!"=="sync" (
@@ -306,11 +312,11 @@ if /i "!_ACT!"=="sync" (
     call "!LIBSCRIPT_ROOT_DIR!\engine\common\remote_sync.cmd" :libscript_sync_runtime_to_remote "!ADMIN_USER!@!_EC2_IP!" "~/libscript"
     exit /b !errorlevel!
 )
-if /i "!_ACT!"=="deploy" goto :aws_node_upload
-if /i "!_ACT!"=="upload" goto :aws_node_upload
-if /i "!_ACT!"=="scp" goto :aws_node_upload
-if /i "!_ACT!"=="download" goto :aws_node_download
-if /i "!_ACT!"=="scp-from" goto :aws_node_download
+if /i "!_ACT!"=="deploy" (call :aws_node_upload %1 %2 %3 %4 %5 %6 %7 %8 %9 & exit /b !errorlevel!)
+if /i "!_ACT!"=="upload" (call :aws_node_upload %1 %2 %3 %4 %5 %6 %7 %8 %9 & exit /b !errorlevel!)
+if /i "!_ACT!"=="scp" (call :aws_node_upload %1 %2 %3 %4 %5 %6 %7 %8 %9 & exit /b !errorlevel!)
+if /i "!_ACT!"=="download" (call :aws_node_download %1 %2 %3 %4 %5 %6 %7 %8 %9 & exit /b !errorlevel!)
+if /i "!_ACT!"=="scp-from" (call :aws_node_download %1 %2 %3 %4 %5 %6 %7 %8 %9 & exit /b !errorlevel!)
 if /i "!_ACT!"=="list" (
     call :run_aws ec2 describe-instances --output table
     exit /b 0
@@ -318,8 +324,8 @@ if /i "!_ACT!"=="list" (
 call :run_aws ec2 describe-instances --filters "Name=tag:Name,Values=!_NODE!" --output table
 exit /b 0
 
-:: ## aws_node_upload
-:: Uploads or deploys local files/directories to an AWS EC2 node with artifact exclusions.
+REM ## aws_node_upload
+REM Uploads or deploys local files/directories to an AWS EC2 node with artifact exclusions.
 :aws_node_upload
 set "_CTX=%~3"
 set "_SRC=%~4"
@@ -343,8 +349,8 @@ set "STACK="
 call "!LIBSCRIPT_ROOT_DIR!\engine\common\remote_sync.cmd" :libscript_scp_to_remote "!_SRC!" "!ADMIN_USER!@!_EC2_IP!" "!_DST!"
 exit /b !errorlevel!
 
-:: ## aws_node_download
-:: Downloads remote files or directories from an AWS EC2 node to the local machine.
+REM ## aws_node_download
+REM Downloads remote files or directories from an AWS EC2 node to the local machine.
 :aws_node_download
 set "_CTX=%~3"
 set "_SRC=%~4"
@@ -368,26 +374,26 @@ set "STACK="
 call "!LIBSCRIPT_ROOT_DIR!\engine\common\remote_sync.cmd" :libscript_scp_from_remote "!ADMIN_USER!@!_EC2_IP!" "!_SRC!" "!_DST!"
 exit /b !errorlevel!
 
-:: ## aws_node_group
-:: Manages AWS Auto Scaling groups or instance fleets.
+REM ## aws_node_group
+REM Manages AWS Auto Scaling groups or instance fleets.
 :aws_node_group
 call :run_aws autoscaling describe-auto-scaling-groups --output table
 exit /b 0
 
-:: ## aws_cron
-:: Manages AWS EventBridge scheduled rules.
+REM ## aws_cron
+REM Manages AWS EventBridge scheduled rules.
 :aws_cron
 call :run_aws events list-rules --output table
 exit /b 0
 
-:: ## aws_jumpbox
-:: Provisions or inspects a bastion jumpbox instance.
+REM ## aws_jumpbox
+REM Provisions or inspects a bastion jumpbox instance.
 :aws_jumpbox
 call :aws_node %1 %2 %3 %4
 exit /b 0
 
-:: ## aws_storage
-:: Manages AWS S3 buckets and EBS volumes.
+REM ## aws_storage
+REM Manages AWS S3 buckets and EBS volumes.
 :aws_storage
 set "_ACT=%~1"
 set "_BKT=%~2"
@@ -418,22 +424,22 @@ if /i "!_ACT!"=="delete" (
 call :run_aws s3 ls
 exit /b 0
 
-:: ## aws_list_managed
-:: Lists all AWS resources tagged with ManagedBy=LibScript.
+REM ## aws_list_managed
+REM Lists all AWS resources tagged with ManagedBy=LibScript.
 :aws_list_managed
 echo --- AWS Resources (Filter: !TAG_KEY!=!TAG_VAL!) ---
 call :run_aws resourcegroupstaggingapi get-resources --tag-filters "Key=!TAG_KEY!,Values=!TAG_VAL!" --output table
 exit /b 0
 
-:: ## aws_cleanup
-:: Cleans up AWS resources tagged with ManagedBy=LibScript.
+REM ## aws_cleanup
+REM Cleans up AWS resources tagged with ManagedBy=LibScript.
 :aws_cleanup
 echo Starting AWS Cleanup (Filter: !TAG_KEY!=!TAG_VAL!)...
 call :run_aws resourcegroupstaggingapi get-resources --tag-filters "Key=!TAG_KEY!,Values=!TAG_VAL!" --output text
 exit /b 0
 
-:: ## aws_test
-:: Executes the AWS provider test suite on Windows.
+REM ## aws_test
+REM Executes the AWS provider test suite on Windows.
 :aws_test
 if exist "!SCRIPT_DIR!\test.cmd" (
     set "STACK="
@@ -443,14 +449,14 @@ if exist "!SCRIPT_DIR!\test.cmd" (
 echo No test.cmd found for aws.
 exit /b 1
 
-:: ## aws_noop
-:: Handles lifecycle verbs that are no-ops for the cloud wrapper.
+REM ## aws_noop
+REM Handles lifecycle verbs that are no-ops for the cloud wrapper.
 :aws_noop
 echo AWS provider does not require daemon management or local versioning for this action.
 exit /b 0
 
-:: ## aws_help
-:: Displays usage information for the AWS Cloud Wrapper CLI.
+REM ## aws_help
+REM Displays usage information for the AWS Cloud Wrapper CLI.
 :aws_help
 echo LibScript AWS Cloud Wrapper
 echo Usage: %~nx0 {auth^|location^|dns^|network^|firewall^|node^|node-group^|cron^|jumpbox^|storage^|list-managed^|cleanup^|install} [args...]

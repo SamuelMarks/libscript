@@ -1,15 +1,15 @@
 @echo off
-:: # setup_generic.cmd
-:: ## Overview
-:: Windows setup for azure
-::
-:: ## Usage
-:: Managed by libscript. Provides download, install, ls, ls-remote, use capabilities.
+REM # setup_generic.cmd
+REM ## Overview
+REM Windows setup for azure
+REM
+REM ## Usage
+REM Managed by libscript. Provides download, install, ls, ls-remote, use capabilities.
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -26,8 +26,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -38,16 +38,28 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!LIBSCRIPT_DEFAULT_INSTALL_METHOD!"=="" set "LIBSCRIPT_DEFAULT_INSTALL_METHOD="
+if "!AZURE_RELEASES_URL!"=="" set "AZURE_RELEASES_URL="
+if "!AZURE_DOWNLOAD_URL!"=="" set "AZURE_DOWNLOAD_URL="
+if "!DRY_RUN!"=="" set "DRY_RUN="
+if "!AZURE_LOCATION!"=="" set "AZURE_LOCATION="
+if "!LOCATION!"=="" set "LOCATION="
+if "!DNS_RG!"=="" set "DNS_RG="
+if "!SIZE!"=="" set "SIZE="
+if "!VM_SIZE!"=="" set "VM_SIZE="
+set "_LS_TMP=%TEMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=%TMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=!LIBSCRIPT_ROOT_DIR!\tests_tmp"
 
 if "%ACTION%"=="" set ACTION=install
 if "%AZURE_VERSION%"=="" set AZURE_VERSION=latest
@@ -56,10 +68,10 @@ if "%LIBSCRIPT_HOME%"=="" (
     set "LIBSCRIPT_HOME=%USERPROFILE%\.libscript"
 )
 if "%DOWNLOAD_DIR%"=="" (
-    set "DOWNLOAD_DIR=%TEMP%\libscript_downloads"
+    set "DOWNLOAD_DIR=!_LS_TMP!\libscript_downloads"
 )
 
-:: Resolve install method
+REM Resolve install method
 if "%AZURE_INSTALL_METHOD%"=="" (
     if not "%LIBSCRIPT_DEFAULT_INSTALL_METHOD%"=="" (
         set "AZURE_INSTALL_METHOD=%LIBSCRIPT_DEFAULT_INSTALL_METHOD%"
@@ -68,50 +80,50 @@ if "%AZURE_INSTALL_METHOD%"=="" (
     )
 )
 
-if "%ACTION%"=="ls" goto :action_ls
-if "%ACTION%"=="ls-remote" goto :action_ls_remote
-if "%ACTION%"=="use" goto :action_use
-if "%ACTION%"=="download" goto :action_download
-if "%ACTION%"=="install" goto :action_install
-if "%ACTION%"=="start" goto :action_service
-if "%ACTION%"=="stop" goto :action_service
-if "%ACTION%"=="restart" goto :action_service
-if "%ACTION%"=="status" goto :action_service
-if "%ACTION%"=="health" goto :action_service
-if "%ACTION%"=="logs" goto :action_service
-if "%ACTION%"=="up" goto :action_service
-if "%ACTION%"=="down" goto :action_service
-if "%ACTION%"=="install-service" goto :action_install_service
-if "%ACTION%"=="uninstall-service" goto :action_uninstall_service
-if /i "%ACTION%"=="group" goto :action_group
-if /i "%ACTION%"=="project" goto :action_group
-if /i "%ACTION%"=="network" goto :action_network
-if /i "%ACTION%"=="firewall" goto :action_firewall
-if /i "%ACTION%"=="storage" goto :action_storage
-if /i "%ACTION%"=="dns" goto :action_dns
-if /i "%ACTION%"=="auth" goto :action_auth
-if /i "%ACTION%"=="location" goto :action_location
-if /i "%ACTION%"=="node" goto :action_node
-if /i "%~1"=="group" goto :action_group
-if /i "%~1"=="project" goto :action_group
-if /i "%~1"=="network" goto :action_network
-if /i "%~1"=="firewall" goto :action_firewall
-if /i "%~1"=="storage" goto :action_storage
-if /i "%~1"=="dns" goto :action_dns
-if /i "%~1"=="auth" goto :action_auth
-if /i "%~1"=="location" goto :action_location
-if /i "%~1"=="node" goto :action_node
+if "%ACTION%"=="ls" (call :action_ls & exit /b !errorlevel!)
+if "%ACTION%"=="ls-remote" (call :action_ls_remote & exit /b !errorlevel!)
+if "%ACTION%"=="use" (call :action_use & exit /b !errorlevel!)
+if "%ACTION%"=="download" (call :action_download & exit /b !errorlevel!)
+if "%ACTION%"=="install" (call :action_install & exit /b !errorlevel!)
+if "%ACTION%"=="start" (call :action_service & exit /b !errorlevel!)
+if "%ACTION%"=="stop" (call :action_service & exit /b !errorlevel!)
+if "%ACTION%"=="restart" (call :action_service & exit /b !errorlevel!)
+if "%ACTION%"=="status" (call :action_service & exit /b !errorlevel!)
+if "%ACTION%"=="health" (call :action_service & exit /b !errorlevel!)
+if "%ACTION%"=="logs" (call :action_service & exit /b !errorlevel!)
+if "%ACTION%"=="up" (call :action_service & exit /b !errorlevel!)
+if "%ACTION%"=="down" (call :action_service & exit /b !errorlevel!)
+if "%ACTION%"=="install-service" (call :action_install_service & exit /b !errorlevel!)
+if "%ACTION%"=="uninstall-service" (call :action_uninstall_service & exit /b !errorlevel!)
+if /i "%ACTION%"=="group" (call :action_group %* & exit /b !errorlevel!)
+if /i "%ACTION%"=="project" (call :action_group %* & exit /b !errorlevel!)
+if /i "%ACTION%"=="network" (call :action_network %* & exit /b !errorlevel!)
+if /i "%ACTION%"=="firewall" (call :action_firewall %* & exit /b !errorlevel!)
+if /i "%ACTION%"=="storage" (call :action_storage %* & exit /b !errorlevel!)
+if /i "%ACTION%"=="dns" (call :action_dns %* & exit /b !errorlevel!)
+if /i "%ACTION%"=="auth" (call :action_auth %* & exit /b !errorlevel!)
+if /i "%ACTION%"=="location" (call :action_location %* & exit /b !errorlevel!)
+if /i "%ACTION%"=="node" (call :action_node %* & exit /b !errorlevel!)
+if /i "%~1"=="group" (call :action_group %* & exit /b !errorlevel!)
+if /i "%~1"=="project" (call :action_group %* & exit /b !errorlevel!)
+if /i "%~1"=="network" (call :action_network %* & exit /b !errorlevel!)
+if /i "%~1"=="firewall" (call :action_firewall %* & exit /b !errorlevel!)
+if /i "%~1"=="storage" (call :action_storage %* & exit /b !errorlevel!)
+if /i "%~1"=="dns" (call :action_dns %* & exit /b !errorlevel!)
+if /i "%~1"=="auth" (call :action_auth %* & exit /b !errorlevel!)
+if /i "%~1"=="location" (call :action_location %* & exit /b !errorlevel!)
+if /i "%~1"=="node" (call :action_node %* & exit /b !errorlevel!)
 goto :action_install
 
-:: ## action_ls
-:: Lists all locally installed versions of the component under LIBSCRIPT_HOME.
+REM ## action_ls
+REM Lists all locally installed versions of the component under LIBSCRIPT_HOME.
 :action_ls
 if "%AZURE_INSTALL_METHOD%"=="system" ( echo System package manager does not support ls directly here. & exit /b 0 )
 if exist "%LIBSCRIPT_HOME%\azure" ( dir /b "%LIBSCRIPT_HOME%\azure" )
 exit /b 0
 
-:: ## action_ls_remote
-:: Lists upstream release versions available for download.
+REM ## action_ls_remote
+REM Lists upstream release versions available for download.
 :action_ls_remote
 if "%AZURE_INSTALL_METHOD%"=="system" ( echo System package manager does not support ls-remote directly here. & exit /b 0 )
 if not "%AZURE_RELEASES_URL%"=="" (
@@ -121,8 +133,8 @@ if not "%AZURE_RELEASES_URL%"=="" (
 )
 exit /b 0
 
-:: ## action_use
-:: Activates the specified component version by updating the active symlink or junction.
+REM ## action_use
+REM Activates the specified component version by updating the active symlink or junction.
 :action_use
 if "%AZURE_INSTALL_METHOD%"=="system" ( echo Cannot 'use' specific version with system package manager. & exit /b 0 )
 
@@ -146,8 +158,8 @@ if not "%TARGET_DIR%"=="%ALIAS_DIR%" (
 )
 exit /b 0
 
-:: ## action_download
-:: Downloads the component release archive into the local offline cache directory.
+REM ## action_download
+REM Downloads the component release archive into the local offline cache directory.
 :action_download
 if "%AZURE_INSTALL_METHOD%"=="libscript_native" (
     echo Downloading azure %AZURE_VERSION% to %DOWNLOAD_DIR%\azure...
@@ -160,8 +172,8 @@ if "%AZURE_INSTALL_METHOD%"=="libscript_native" (
 )
 exit /b 0
 
-:: ## action_install
-:: Installs and configures the requested version of the component.
+REM ## action_install
+REM Installs and configures the requested version of the component.
 :action_install
 if "%AZURE_INSTALL_METHOD%"=="system" (
     call "!LIBSCRIPT_ROOT_DIR!\engine\common\pkg_mgr.cmd" :libscript_depends azure
@@ -180,8 +192,8 @@ if not exist "%TARGET_DIR%\bin" (
         tar -xf "%DOWNLOAD_DIR%\azure\azure-%AZURE_VERSION%.tar.gz" -C "%TARGET_DIR%"
     ) else if not "%AZURE_DOWNLOAD_URL%"=="" (
         echo Downloading and extracting...
-        call "!LIBSCRIPT_ROOT_DIR!\engine\common\pkg_mgr.cmd" :libscript_download "%AZURE_DOWNLOAD_URL%" "%TEMP%\azure.zip"
-        tar -xf "%TEMP%\azure.zip" -C "%TARGET_DIR%"
+        call "!LIBSCRIPT_ROOT_DIR!\engine\common\pkg_mgr.cmd" :libscript_download "%AZURE_DOWNLOAD_URL%" "!_LS_TMP!\azure.zip"
+        tar -xf "!_LS_TMP!\azure.zip" -C "%TARGET_DIR%"
     ) else (
         echo No download URL or cache available for azure.
         exit /b 1
@@ -200,23 +212,23 @@ if not "%TARGET_DIR%"=="%ALIAS_DIR%" (
 )
 exit /b 0
 
-:: ## action_service
-:: Routes service daemon control actions (start, stop, restart, status) to the common handler.
+REM ## action_service
+REM Routes service daemon control actions (start, stop, restart, status) to the common handler.
 :action_service
 goto :action_install_service
-:: ## action_install_service
-:: Registers and configures the component as a persistent system service.
+REM ## action_install_service
+REM Registers and configures the component as a persistent system service.
 :action_install_service
 goto :action_uninstall_service
-:: ## action_uninstall_service
-:: Stops and removes the registered system service for the component.
+REM ## action_uninstall_service
+REM Stops and removes the registered system service for the component.
 :action_uninstall_service
 set "STACK="
-call "!LIBSCRIPT_ROOT_DIR!\engine\common\setup_base.cmd" :libscript_handle_generic_action "azure" "%ACTION%" "%AZURE_VERSION%" "%AZURE_INSTALL_METHOD%" "" "" "" "\"%LIBSCRIPT_HOME%\azure\%AZURE_VERSION%\\bin\\azure.exe\"" "%LIBSCRIPT_HOME%\azure\%AZURE_VERSION%"
+call "!LIBSCRIPT_ROOT_DIR!\engine\common\setup_base.cmd" :libscript_handle_generic_action "azure" "%ACTION%" "%AZURE_VERSION%" "%AZURE_INSTALL_METHOD%" "" "" "" "%LIBSCRIPT_HOME%\azure\%AZURE_VERSION%\bin\azure.exe" "%LIBSCRIPT_HOME%\azure\%AZURE_VERSION%"
 exit /b !errorlevel!
 
-:: ## run_az
-:: Executes an Azure CLI command or prints a simulated output in DRY_RUN mode.
+REM ## run_az
+REM Executes an Azure CLI command or prints a simulated output in DRY_RUN mode.
 :run_az
 if /i "%DRY_RUN%"=="true" (
     echo [DRY_RUN] az %*
@@ -234,8 +246,8 @@ if errorlevel 1 (
 call az %*
 exit /b !errorlevel!
 
-:: ## action_auth
-:: Handles Azure CLI authentication actions (login, logout, status).
+REM ## action_auth
+REM Handles Azure CLI authentication actions (login, logout, status).
 :action_auth
 if /i "%~1"=="auth" shift
 set "_SUB=%~1"
@@ -255,8 +267,8 @@ if /i "!_SUB!"=="status" (
 echo Unknown auth action: !_SUB!. Supported: login, logout, status.
 exit /b 1
 
-:: ## action_location
-:: Lists or selects Azure geographical locations.
+REM ## action_location
+REM Lists or selects Azure geographical locations.
 :action_location
 if /i "%~1"=="location" shift
 set "_SUB=%~1"
@@ -271,8 +283,8 @@ if /i "!_SUB!"=="select" (
 call :run_az account list-locations --query "[].{Name:name, DisplayName:displayName}" -o table
 exit /b !errorlevel!
 
-:: ## action_group
-:: Ensures, creates, deletes, or lists Azure Resource Groups idempotently.
+REM ## action_group
+REM Ensures, creates, deletes, or lists Azure Resource Groups idempotently.
 :action_group
 if /i "%~1"=="group" shift
 if /i "%~1"=="project" shift
@@ -282,8 +294,8 @@ set "_LOC=%AZURE_LOCATION%"
 if "!_LOC!"=="" set "_LOC=%LOCATION%"
 if "!_LOC!"=="" set "_LOC=eastus"
 if /i "%~3"=="--location" if not "%~4"=="" set "_LOC=%~4"
-if /i "!_SUB!"=="ensure" goto :group_create
-if /i "!_SUB!"=="create" goto :group_create
+if /i "!_SUB!"=="ensure" (call :group_create & exit /b !errorlevel!)
+if /i "!_SUB!"=="create" (call :group_create & exit /b !errorlevel!)
 if /i "!_SUB!"=="delete" (
     call :run_az group delete --name "!_RG!" --yes --no-wait
     exit /b !errorlevel!
@@ -295,8 +307,8 @@ if /i "!_SUB!"=="list" (
 echo Unknown group action: !_SUB!
 exit /b 1
 
-:: ## group_create
-:: Idempotently creates an Azure Resource Group.
+REM ## group_create
+REM Idempotently creates an Azure Resource Group.
 :group_create
 if "!_RG!"=="" (
     echo Usage: group ensure^|create ^<name^> [--location ^<loc^>]
@@ -305,8 +317,8 @@ if "!_RG!"=="" (
 call :run_az group create --name "!_RG!" --location "!_LOC!" --tags "ManagedBy=LibScript"
 exit /b !errorlevel!
 
-:: ## action_network
-:: Creates, updates, deletes, or lists Azure Virtual Networks idempotently.
+REM ## action_network
+REM Creates, updates, deletes, or lists Azure Virtual Networks idempotently.
 :action_network
 if /i "%~1"=="network" shift
 set "_SUB=%~1"
@@ -326,8 +338,8 @@ if /i "!_SUB!"=="list" (
 )
 exit /b 0
 
-:: ## action_firewall
-:: Creates, updates, opens ports, deletes, or lists Azure Network Security Groups.
+REM ## action_firewall
+REM Creates, updates, opens ports, deletes, or lists Azure Network Security Groups.
 :action_firewall
 if /i "%~1"=="firewall" shift
 set "_SUB=%~1"
@@ -359,9 +371,10 @@ if /i "!_SUB!"=="list" (
 )
 exit /b 0
 
-:: ## action_storage
-:: Creates, attaches disks, deletes, or lists Azure Storage Accounts and Managed Disks.
+REM ## action_storage
+REM Creates, attaches disks, deletes, or lists Azure Storage Accounts and Managed Disks.
 :action_storage
+if /i "%~1"=="node" shift
 if /i "%~1"=="storage" shift
 set "_SUB=%~1"
 set "_NAME=%~2"
@@ -414,8 +427,8 @@ if /i "!_SUB!"=="list" (
 )
 exit /b 0
 
-:: ## action_dns
-:: Manages Azure DNS Zones and Record Sets idempotently.
+REM ## action_dns
+REM Manages Azure DNS Zones and Record Sets idempotently.
 :action_dns
 if /i "%~1"=="dns" shift
 set "_SUB=%~1"
@@ -498,17 +511,19 @@ if /i "!_SUB!"=="unmap-node" (
 )
 exit /b 0
 
-:: ## action_node
-:: Manages Azure VM compute nodes (create, delete, ip, wait-ssh, exec, sync, deploy, upload, download).
+REM ## action_node
+REM Manages Azure VM compute nodes (create, delete, ip, wait-ssh, exec, sync, deploy, upload, download).
 :action_node
 if /i "%~1"=="node" shift
 set "_SUB=%~1"
 set "_NODE=%~2"
 if /i "!_SUB!"=="create" (
-    goto :node_create_cmd
+    call :node_create_cmd %*
+    exit /b !errorlevel!
 )
 if /i "!_SUB!"=="attach-disk" (
-    goto :action_storage
+    call :action_storage %*
+    exit /b !errorlevel!
 )
 if /i "!_SUB!"=="delete" (
     set "_RG=%~3"
@@ -571,7 +586,7 @@ if /i "!_SUB!"=="exec" (
         exit /b 0
     )
     if "%ADMIN_USER%"=="" set "ADMIN_USER=azureuser"
-    ssh -o StrictHostKeyChecking=no "!ADMIN_USER!@!_VM_IP!" "export PATH=\"$HOME/.local/bin:/usr/local/bin:$PATH\"; !_RCMD!"
+    ssh -o "StrictHostKeyChecking=no" "!ADMIN_USER!@!_VM_IP!" "PATH=$HOME/.local/bin:/usr/local/bin:$PATH; export PATH; !_RCMD!"
     exit /b !errorlevel!
 )
 if /i "!_SUB!"=="sync" (
@@ -595,19 +610,19 @@ if /i "!_SUB!"=="sync" (
     call "!LIBSCRIPT_ROOT_DIR!\engine\common\remote_sync.cmd" :libscript_sync_runtime_to_remote "!ADMIN_USER!@!_VM_IP!" "~/libscript"
     exit /b !errorlevel!
 )
-if /i "!_SUB!"=="deploy" goto :node_transfer_up
-if /i "!_SUB!"=="upload" goto :node_transfer_up
-if /i "!_SUB!"=="scp" goto :node_transfer_up
-if /i "!_SUB!"=="download" goto :node_transfer_down
-if /i "!_SUB!"=="scp-from" goto :node_transfer_down
+if /i "!_SUB!"=="deploy" (call :node_transfer_up %1 %2 %3 %4 %5 %6 %7 %8 %9 & exit /b !errorlevel!)
+if /i "!_SUB!"=="upload" (call :node_transfer_up %1 %2 %3 %4 %5 %6 %7 %8 %9 & exit /b !errorlevel!)
+if /i "!_SUB!"=="scp" (call :node_transfer_up %1 %2 %3 %4 %5 %6 %7 %8 %9 & exit /b !errorlevel!)
+if /i "!_SUB!"=="download" (call :node_transfer_down %1 %2 %3 %4 %5 %6 %7 %8 %9 & exit /b !errorlevel!)
+if /i "!_SUB!"=="scp-from" (call :node_transfer_down %1 %2 %3 %4 %5 %6 %7 %8 %9 & exit /b !errorlevel!)
 if /i "!_SUB!"=="list" (
     call :run_az vm list -d -o table
     exit /b !errorlevel!
 )
 exit /b 0
 
-:: ## node_transfer_up
-:: Uploads or deploys local files/directories to the Azure VM with full artifact exclusions.
+REM ## node_transfer_up
+REM Uploads or deploys local files/directories to the Azure VM with full artifact exclusions.
 :node_transfer_up
 set "_RG=%~3"
 set "_SRC=%~4"
@@ -631,8 +646,8 @@ set "STACK="
 call "!LIBSCRIPT_ROOT_DIR!\engine\common\remote_sync.cmd" :libscript_scp_to_remote "!_SRC!" "!ADMIN_USER!@!_VM_IP!" "!_DST!"
 exit /b !errorlevel!
 
-:: ## node_transfer_down
-:: Downloads remote files or directories from the Azure VM to the local machine.
+REM ## node_transfer_down
+REM Downloads remote files or directories from the Azure VM to the local machine.
 :node_transfer_down
 set "_RG=%~3"
 set "_SRC=%~4"
@@ -657,38 +672,60 @@ call "!LIBSCRIPT_ROOT_DIR!\engine\common\remote_sync.cmd" :libscript_scp_from_re
 exit /b !errorlevel!
 
 
-:: ## node_create_cmd
-:: Parses VM creation options and idempotently creates an Azure VM if it does not already exist.
+REM ## node_create_cmd
+REM Parses VM creation options and idempotently creates an Azure VM if it does not already exist.
 :node_create_cmd
-set "_IMG=%~3"
-set "_RG=%~4"
-if "!_IMG!"=="" set "_IMG=Ubuntu2204"
-set "_VM_SZ=%size%"
-if "!_VM_SZ!"=="" set "_VM_SZ=%VM_SIZE%"
+set "_IMG="
+set "_RG="
+set "_NC_POS=0"
+set "_VM_SZ=!SIZE!"
+if "!_VM_SZ!"=="" set "_VM_SZ=!VM_SIZE!"
 if "!_VM_SZ!"=="" set "_VM_SZ=Standard_D8s_v7"
 set "_VNET="
 set "_NSG="
 set "_OS_DISK=128"
 set "_ADM=%ADMIN_USER%"
 if "!_ADM!"=="" set "_ADM=azureuser"
-shift
-shift
-shift
-shift
-goto :node_create_args
-:: ## node_create_args
-:: Iterates through optional flags passed to node create.
+call :node_create_args %*
+if "!_IMG!"=="" set "_IMG=Ubuntu2204"
+goto :node_create_exec
+REM ## node_create_args
+REM Iterates through optional flags passed to node create.
 :node_create_args
-if "%~1"=="" goto :node_create_exec
-if /i "%~1"=="--size" ( set "_VM_SZ=%~2" & shift & shift & goto :node_create_args )
-if /i "%~1"=="--vnet-name" ( set "_VNET=%~2" & shift & shift & goto :node_create_args )
-if /i "%~1"=="--nsg" ( set "_NSG=%~2" & shift & shift & goto :node_create_args )
-if /i "%~1"=="--os-disk-size-gb" ( set "_OS_DISK=%~2" & shift & shift & goto :node_create_args )
-if /i "%~1"=="--admin-username" ( set "_ADM=%~2" & shift & shift & goto :node_create_args )
+if "%~1"=="" exit /b 0
+set "_SHIFT=1"
+if /i "%~1"=="--size" (
+    set "_VM_SZ=%~2"
+    set "_SHIFT=2"
+) else if /i "%~1"=="--vnet-name" (
+    set "_VNET=%~2"
+    set "_SHIFT=2"
+) else if /i "%~1"=="--nsg" (
+    set "_NSG=%~2"
+    set "_SHIFT=2"
+) else if /i "%~1"=="--os-disk-size-gb" (
+    set "_OS_DISK=%~2"
+    set "_SHIFT=2"
+) else if /i "%~1"=="--admin-username" (
+    set "_ADM=%~2"
+    set "_SHIFT=2"
+) else if "!_NC_POS!"=="0" (
+    if /i not "%~1"=="node" set "_NC_POS=1"
+) else if "!_NC_POS!"=="1" (
+    set "_NODE=%~1"
+    set "_NC_POS=2"
+) else if "!_NC_POS!"=="2" (
+    set "_IMG=%~1"
+    set "_NC_POS=3"
+) else if "!_NC_POS!"=="3" (
+    set "_RG=%~1"
+    set "_NC_POS=4"
+)
 shift
+if "!_SHIFT!"=="2" shift
 goto :node_create_args
-:: ## node_create_exec
-:: Checks for existing VM or invokes az vm create.
+REM ## node_create_exec
+REM Checks for existing VM or invokes az vm create.
 :node_create_exec
 if /i not "%DRY_RUN%"=="true" (
     if not "%DRY_RUN%"=="1" (

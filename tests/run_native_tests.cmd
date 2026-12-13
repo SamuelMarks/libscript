@@ -1,14 +1,14 @@
 @echo off
-:: # run_native_tests.cmd
-:: ## Overview
-:: Runs native tests on the current host system across specified targets or categories without requiring Vagrant or virtual machines. Results and execution logs are captured into the tests_tmp directory.
-:: ## Usage
-:: run_native_tests.cmd tests/run_native_tests.cmd [TARGETS...|all] [--category <category>] [--os <os_name>] [--dry-run] [--help] Examples: ./tests/run_native_tests.cmd sqlite curl ./tests/run_native_tests.cmd --category databases ./tests/run_native_tests.cmd all
+REM # run_native_tests.cmd
+REM ## Overview
+REM Runs native tests on the current host system across specified targets or categories without requiring Vagrant or virtual machines. Results and execution logs are captured into the tests_tmp directory.
+REM ## Usage
+REM run_native_tests.cmd tests/run_native_tests.cmd [TARGETS...|all] [--category <category>] [--os <os_name>] [--dry-run] [--help] Examples: ./tests/run_native_tests.cmd sqlite curl ./tests/run_native_tests.cmd --category databases ./tests/run_native_tests.cmd all
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -25,8 +25,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -37,15 +37,15 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
 
 
@@ -60,45 +60,10 @@ if not exist "%TESTS_TMP_DIR%" mkdir "%TESTS_TMP_DIR%"
 
 set "DRY_RUN=0"
 set "ARGS="
-goto :parse_args
+call :parse_args %*
+if errorlevel 2 exit /b 0
+if errorlevel 1 exit /b 1
 
-:: ## parse_args
-:: Parses command line arguments and switches.
-:parse_args
-if "%~1"=="" goto :done_args
-if /I "%~1"=="--help" goto :show_help
-if /I "%~1"=="-h" goto :show_help
-if /I "%~1"=="/?" goto :show_help
-if /I "%~1"=="-?" goto :show_help
-if /I "%~1"=="--dry-run" (
-    set "DRY_RUN=1"
-    shift
-    goto :parse_args
-)
-if /I "%~1"=="--category" (
-    set "CAT_NAME=%~2"
-    if exist "%REPO_ROOT%\_lib\!CAT_NAME!\*" (
-        for /d %%D in ("%REPO_ROOT%\_lib\!CAT_NAME!\*") do (
-            set "cname=%%~nxD"
-            if not "!cname:~0,1!"=="_" (
-                set "ARGS=!ARGS! !cname!"
-            )
-        )
-    ) else (
-        echo Error: Category '!CAT_NAME!' not found in %REPO_ROOT%\_lib\
-        exit /b 1
-    )
-    shift
-    shift
-    goto :parse_args
-)
-set "ARGS=!ARGS! %1"
-shift
-goto :parse_args
-
-:: ## done_args
-:: Finalizes target list after argument parsing.
-:done_args
 if "!ARGS!"=="" set "ARGS=databases languages toolchains"
 
 set "TARGETS="
@@ -133,10 +98,10 @@ for %%A in (!ARGS!) do (
         if "!FOUND!"=="0" echo Warning: Target '%%A' not found.
     )
 )
-:: wincheck disable=CMD3005
+REM wincheck disable=CMD3005
 
-:: ## execute_targets
-:: Iterates through targets and executes native install and test lifecycle.
+REM ## execute_targets
+REM Iterates through targets and executes native install and test lifecycle.
 :execute_targets
 for %%T in (!TARGETS!) do (
     set "TARGET_NAME=%%T"
@@ -147,7 +112,6 @@ for %%T in (!TARGETS!) do (
         )
     )
 
-    set "SKIP_TARGET=0"
     if defined MANIFEST_PATH (
         if exist "!MANIFEST_PATH!" (
             findstr /i /c:""windows"" "!MANIFEST_PATH!" >nul 2>&1
@@ -196,20 +160,52 @@ for %%T in (!TARGETS!) do (
         )
     )
 )
-:: wincheck disable=CMD3005
+REM wincheck disable=CMD3005
 
-:: ## finalize_reporting
-:: Invokes update_results.cmd to refresh root README matrix.
+REM ## finalize_reporting
+REM Invokes update_results.cmd to refresh root README matrix.
 :finalize_reporting
 if exist "%THIS_DIR%\update_results.cmd" (
     call "%THIS_DIR%\update_results.cmd" "%REPO_ROOT%"
 )
 
 echo All native tests complete. Results are in %TESTS_TMP_DIR%.
-goto :eof
+exit /b 0
 
-:: ## show_help
-:: Displays command line help and usage instructions.
+REM ## parse_args
+REM Parses command line arguments and switches.
+:parse_args
+if "%~1"=="" exit /b 0
+if /I "%~1"=="--help" (call :show_help & exit /b !errorlevel!)
+if /I "%~1"=="-h" (call :show_help & exit /b !errorlevel!)
+if /I "%~1"=="/?" (call :show_help & exit /b !errorlevel!)
+if /I "%~1"=="-?" (call :show_help & exit /b !errorlevel!)
+set "_RN_SHIFT2=0"
+if /I "%~1"=="--dry-run" (
+    set "DRY_RUN=1"
+) else if /I "%~1"=="--category" (
+    set "CAT_NAME=%~2"
+    if exist "%REPO_ROOT%\_lib\!CAT_NAME!\*" (
+        for /d %%D in ("%REPO_ROOT%\_lib\!CAT_NAME!\*") do (
+            set "cname=%%~nxD"
+            if not "!cname:~0,1!"=="_" (
+                set "ARGS=!ARGS! !cname!"
+            )
+        )
+    ) else (
+        echo Error: Category '!CAT_NAME!' not found in %REPO_ROOT%\_lib\
+        exit /b 1
+    )
+    set "_RN_SHIFT2=1"
+) else (
+    set "ARGS=!ARGS! %1"
+)
+shift
+if "!_RN_SHIFT2!"=="1" shift
+goto :parse_args
+
+REM ## show_help
+REM Displays command line help and usage instructions.
 :show_help
 echo Usage: %~nx0 [TARGETS...^|all] [--category ^<category^>] [--dry-run] [--help]
 echo.
@@ -224,4 +220,4 @@ echo   --dry-run            Simulate test execution without calling libscript in
 echo   --help, -h, /?       Show this help message.
 echo.
 echo Results and output logs are written to tests_tmp\.
-endlocal
+exit /b 2

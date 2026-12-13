@@ -1,18 +1,18 @@
 @echo off
-:: # firmware_bin.cmd
-::
-:: ## Overview
-:: Tier 2/3 RTOS firmware & simulation bundle exporter on Windows supporting firmware-elf,
-:: firmware-bin, firmware-hex, firmware-uf2, mcuboot-signed, renode-resc, and `--profile` dispatch.
-::
-:: ## Usage
-:: firmware_bin.cmd [--profile <path|preset>] [--format=<fmt>] [--kernel=<zephyr|freertos>] [--board=<board>] [--output <path>] [--dry-run] [sysroot] [out_path]
+REM # firmware_bin.cmd
+REM
+REM ## Overview
+REM Tier 2/3 RTOS firmware & simulation bundle exporter on Windows supporting firmware-elf,
+REM firmware-bin, firmware-hex, firmware-uf2, mcuboot-signed, renode-resc, and `--profile` dispatch.
+REM
+REM ## Usage
+REM firmware_bin.cmd [--profile <path|preset>] [--format=<fmt>] [--kernel=<zephyr|freertos>] [--board=<board>] [--output <path>] [--dry-run] [sysroot] [out_path]
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         if "%LIBSCRIPT_DEBUG%"=="1" echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -29,8 +29,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -41,18 +41,24 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!LIBSCRIPT_DEBUG!"=="" set "LIBSCRIPT_DEBUG="
+if "!LIBSCRIPT_HOME!"=="" set "LIBSCRIPT_HOME=%USERPROFILE%\.libscript"
+if "!LIBSCRIPT_TARGET_OS!"=="" set "LIBSCRIPT_TARGET_OS="
+if "!LIBSCRIPT_RTOS_BOARD!"=="" set "LIBSCRIPT_RTOS_BOARD="
+if "!LIBSCRIPT_TARGET_SYSROOT!"=="" set "LIBSCRIPT_TARGET_SYSROOT="
+if "!FORCE_REBUILD!"=="" set "FORCE_REBUILD="
+if "!FREERTOS_HEAP_IMPL!"=="" set "FREERTOS_HEAP_IMPL="
 
-if "%LIBSCRIPT_HOME%"=="" set "LIBSCRIPT_HOME=%USERPROFILE%\.libscript"
 set "FORMAT=firmware-elf"
 set "KERNEL_KIND=%LIBSCRIPT_TARGET_OS%"
 if "!KERNEL_KIND!"=="" set "KERNEL_KIND=zephyr"
@@ -64,46 +70,76 @@ set "SYSROOT="
 set "OUT_PATH="
 set "DRY_RUN=0"
 set "EXTRA_RTOS="
-goto :parse_fw_args
+set "SHOW_HELP=0"
+call :parse_fw_args %*
+if "!SHOW_HELP!"=="1" (
+    call :show_help
+    exit /b 0
+)
+goto :fw_args_done
 
-:: ## parse_fw_args
-:: Parses options and positional arguments for firmware_bin.cmd.
+REM ## parse_fw_args
+REM Parses options and positional arguments for firmware_bin.cmd.
 :parse_fw_args
 set "_WA=%~1"
-if "!_WA!"=="" goto :fw_args_done
-if /I "!_WA!"=="--help" goto :show_help
-if /I "!_WA!"=="-h" goto :show_help
-if /I "!_WA!"=="--profile" ( set "PROFILE=%~2" & shift & shift & goto :parse_fw_args )
-if /I "!_WA!"=="-p" ( set "PROFILE=%~2" & shift & shift & goto :parse_fw_args )
-if /I "!_WA:~0,10!"=="--profile=" ( set "PROFILE=!_WA:~10!" & shift & goto :parse_fw_args )
-if /I "!_WA!"=="--format" ( set "FORMAT=%~2" & shift & shift & goto :parse_fw_args )
-if /I "!_WA!"=="-f" ( set "FORMAT=%~2" & shift & shift & goto :parse_fw_args )
-if /I "!_WA:~0,9!"=="--format=" ( set "FORMAT=!_WA:~9!" & shift & goto :parse_fw_args )
-if /I "!_WA!"=="--kernel" ( set "KERNEL_KIND=%~2" & shift & shift & goto :parse_fw_args )
-if /I "!_WA:~0,9!"=="--kernel=" ( set "KERNEL_KIND=!_WA:~9!" & shift & goto :parse_fw_args )
-if /I "!_WA!"=="--board" ( set "BOARD=%~2" & set "BOARD_EXPLICIT=%~2" & shift & shift & goto :parse_fw_args )
-if /I "!_WA:~0,8!"=="--board=" ( set "BOARD=!_WA:~8!" & set "BOARD_EXPLICIT=!_WA:~8!" & shift & goto :parse_fw_args )
-if /I "!_WA!"=="--output" ( set "OUT_PATH=%~2" & shift & shift & goto :parse_fw_args )
-if /I "!_WA!"=="--out" ( set "OUT_PATH=%~2" & shift & shift & goto :parse_fw_args )
-if /I "!_WA!"=="-o" ( set "OUT_PATH=%~2" & shift & shift & goto :parse_fw_args )
-if /I "!_WA:~0,9!"=="--output=" ( set "OUT_PATH=!_WA:~9!" & shift & goto :parse_fw_args )
-if /I "!_WA:~0,6!"=="--out=" ( set "OUT_PATH=!_WA:~6!" & shift & goto :parse_fw_args )
-if /I "!_WA!"=="--dry-run" ( set "DRY_RUN=1" & set "EXTRA_RTOS=!EXTRA_RTOS! --dry-run" & shift & goto :parse_fw_args )
-if /I "!_WA!"=="--strict" ( set "EXTRA_RTOS=!EXTRA_RTOS! --strict" & shift & goto :parse_fw_args )
-if /I "!_WA!"=="--allow-stub" ( set "EXTRA_RTOS=!EXTRA_RTOS! --allow-stub" & shift & goto :parse_fw_args )
-if /I "!_WA!"=="--offline" ( set "EXTRA_RTOS=!EXTRA_RTOS! --offline" & shift & goto :parse_fw_args )
-if "!SYSROOT!"=="" ( set "SYSROOT=!_WA!" ) else ( set "OUT_PATH=!_WA!" )
+if "!_WA!"=="" exit /b 0
+set "_WA2=%~2"
+set "_SHIFT=1"
+if /I "!_WA!"=="--help" ( set "SHOW_HELP=1" & exit /b 0 )
+if /I "!_WA!"=="-h" ( set "SHOW_HELP=1" & exit /b 0 )
+if /I "!_WA!"=="--profile" (
+    set "PROFILE=!_WA2!" & set "_SHIFT=2"
+) else if /I "!_WA!"=="-p" (
+    set "PROFILE=!_WA2!" & set "_SHIFT=2"
+) else if /I "!_WA:~0,10!"=="--profile=" (
+    set "PROFILE=!_WA:~10!"
+) else if /I "!_WA!"=="--format" (
+    set "FORMAT=!_WA2!" & set "_SHIFT=2"
+) else if /I "!_WA!"=="-f" (
+    set "FORMAT=!_WA2!" & set "_SHIFT=2"
+) else if /I "!_WA:~0,9!"=="--format=" (
+    set "FORMAT=!_WA:~9!"
+) else if /I "!_WA!"=="--kernel" (
+    set "KERNEL_KIND=!_WA2!" & set "_SHIFT=2"
+) else if /I "!_WA:~0,9!"=="--kernel=" (
+    set "KERNEL_KIND=!_WA:~9!"
+) else if /I "!_WA!"=="--board" (
+    set "BOARD=!_WA2!" & set "BOARD_EXPLICIT=!_WA2!" & set "_SHIFT=2"
+) else if /I "!_WA:~0,8!"=="--board=" (
+    set "BOARD=!_WA:~8!" & set "BOARD_EXPLICIT=!_WA:~8!"
+) else if /I "!_WA!"=="--output" (
+    set "OUT_PATH=!_WA2!" & set "_SHIFT=2"
+) else if /I "!_WA!"=="--out" (
+    set "OUT_PATH=!_WA2!" & set "_SHIFT=2"
+) else if /I "!_WA!"=="-o" (
+    set "OUT_PATH=!_WA2!" & set "_SHIFT=2"
+) else if /I "!_WA:~0,9!"=="--output=" (
+    set "OUT_PATH=!_WA:~9!"
+) else if /I "!_WA:~0,6!"=="--out=" (
+    set "OUT_PATH=!_WA:~6!"
+) else if /I "!_WA!"=="--dry-run" (
+    set "DRY_RUN=1" & set "EXTRA_RTOS=!EXTRA_RTOS! --dry-run"
+) else if /I "!_WA!"=="--strict" (
+    set "EXTRA_RTOS=!EXTRA_RTOS! --strict"
+) else if /I "!_WA!"=="--allow-stub" (
+    set "EXTRA_RTOS=!EXTRA_RTOS! --allow-stub"
+) else if /I "!_WA!"=="--offline" (
+    set "EXTRA_RTOS=!EXTRA_RTOS! --offline"
+) else (
+    if "!SYSROOT!"=="" ( set "SYSROOT=!_WA!" ) else ( set "OUT_PATH=!_WA!" )
+)
 shift
+if "!_SHIFT!"=="2" shift
 goto :parse_fw_args
 
-:: ## show_help
-:: Displays usage instructions for firmware_bin.cmd.
+REM ## show_help
+REM Displays usage instructions for firmware_bin.cmd.
 :show_help
 echo Usage: %~nx0 [--profile ^<path^|preset^>] [--format=^<fmt^>] [--kernel=^<zephyr^|freertos^>] [--board=^<board^>] [--output ^<path^>] [--dry-run] [sysroot] [out_path]
 exit /b 0
 
-:: ## fw_args_done
-:: Packages ELF, BIN, HEX, UF2, MCUboot signed image, or Renode .resc script.
+REM ## fw_args_done
+REM Packages ELF, BIN, HEX, UF2, MCUboot signed image, or Renode .resc script.
 :fw_args_done
 if /I "!FORMAT!"=="firmware_bin" set "FORMAT=firmware-bin"
 if not "!PROFILE!"=="" (
@@ -167,8 +203,8 @@ if /I "!FORMAT!"=="firmware-uf2" (
     if not exist "!UF2_DIR!" mkdir "!UF2_DIR!"
     if not exist "!UF2_DIR!\uf2_c_packer.exe" (
         where cl >nul 2>&1 && cl /nologo /O2 /Fe:"!UF2_DIR!\uf2_c_packer.exe" "!SCRIPT_DIR!\uf2_c_packer.c" >nul 2>&1
-        if not exist "!UF2_DIR!\uf2_c_packer.exe" where gcc >nul 2>&1 && gcc -std=c11 -O2 -o "!UF2_DIR!\uf2_c_packer.exe" "!SCRIPT_DIR!\uf2_c_packer.c" >nul 2>&1
-        if not exist "!UF2_DIR!\uf2_c_packer.exe" where clang >nul 2>&1 && clang -std=c11 -O2 -o "!UF2_DIR!\uf2_c_packer.exe" "!SCRIPT_DIR!\uf2_c_packer.c" >nul 2>&1
+        if not exist "!UF2_DIR!\uf2_c_packer.exe" where gcc >nul 2>&1 && gcc "-std=c11" -O2 -o "!UF2_DIR!\uf2_c_packer.exe" "!SCRIPT_DIR!\uf2_c_packer.c" >nul 2>&1
+        if not exist "!UF2_DIR!\uf2_c_packer.exe" where clang >nul 2>&1 && clang "-std=c11" -O2 -o "!UF2_DIR!\uf2_c_packer.exe" "!SCRIPT_DIR!\uf2_c_packer.c" >nul 2>&1
     )
     "!UF2_DIR!\uf2_c_packer.exe" "!BIN_SRC!" "!OUT_PATH!" || exit /b 1
 )

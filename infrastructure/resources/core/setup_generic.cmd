@@ -1,15 +1,15 @@
 @echo off
-:: # setup.cmd
-:: ## Overview
-:: Action dispatcher for cloud core on Windows.
-:: ## Usage
-:: Handles sub-actions (`list-managed`, `status`, `diff`, `backup`, `restore`) by delegating to dedicated scripts.
+REM # setup.cmd
+REM ## Overview
+REM Action dispatcher for cloud core on Windows.
+REM ## Usage
+REM Handles sub-actions (`list-managed`, `status`, `diff`, `backup`, `restore`) by delegating to dedicated scripts.
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -26,8 +26,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -38,22 +38,22 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
 
 set "action=%ACTION%"
 
-if /i "%action%"=="list-managed" goto handle_list_managed
-if /i "%action%"=="status" goto handle_list_managed
-if /i "%action%"=="diff" goto handle_diff
+if /i "%action%"=="list-managed" (call :handle_list_managed & exit /b !errorlevel!)
+if /i "%action%"=="status" (call :handle_list_managed & exit /b !errorlevel!)
+if /i "%action%"=="diff" (call :handle_diff & exit /b !errorlevel!)
 if /i "%action%"=="backup" (
     call "!SCRIPT_DIR!\backup_cloud.cmd" %*
     exit /b !ERRORLEVEL!
@@ -78,29 +78,30 @@ if /i "%action%"=="logs-aggregate" (
     call "!SCRIPT_DIR!\dashboard.cmd" logs-aggregate %*
     exit /b !ERRORLEVEL!
 )
-if /i "%action%"=="aws" goto :route_provider
-if /i "%action%"=="azure" goto :route_provider
-if /i "%action%"=="gcp" goto :route_provider
-if /i "%action%"=="hetzner" goto :route_provider
-if /i "%action%"=="proxmox" goto :route_provider
-if /i "%action%"=="digitalocean" goto :route_provider
-if /i "%action%"=="linode" goto :route_provider
-if /i "%action%"=="vultr" goto :route_provider
-if /i "%action%"=="storage" goto :route_storage
+if /i "%action%"=="aws" (call :route_provider %* & exit /b !errorlevel!)
+if /i "%action%"=="azure" (call :route_provider %* & exit /b !errorlevel!)
+if /i "%action%"=="gcp" (call :route_provider %* & exit /b !errorlevel!)
+if /i "%action%"=="hetzner" (call :route_provider %* & exit /b !errorlevel!)
+if /i "%action%"=="proxmox" (call :route_provider %* & exit /b !errorlevel!)
+if /i "%action%"=="digitalocean" (call :route_provider %* & exit /b !errorlevel!)
+if /i "%action%"=="linode" (call :route_provider %* & exit /b !errorlevel!)
+if /i "%action%"=="vultr" (call :route_provider %* & exit /b !errorlevel!)
+if /i "%action%"=="storage" (call :route_storage %* & exit /b !errorlevel!)
 
-:: Default behavior (no-op)
+REM Default behavior (no-op)
 goto :eof
 
-:: ## route_storage
-:: Dispatches cloud storage commands to infrastructure\resources\storage\cli.cmd.
+REM ## route_storage
+REM Dispatches cloud storage commands to infrastructure\resources\storage\cli.cmd.
 :route_storage
 call "!LIBSCRIPT_ROOT_DIR!\infrastructure\resources\storage\cli.cmd" %*
 exit /b %errorlevel%
 
-:: ## route_provider
-:: Dispatches cloud provider commands to the corresponding provider cli.cmd.
+REM ## route_provider
+REM Dispatches cloud provider commands to the corresponding provider cli.cmd.
 :route_provider
 if /i "%~1"=="storage" (
+    REM wincheck disable=CMD2013
     set "LIBSCRIPT_CLOUD=%action%"
     call "!LIBSCRIPT_ROOT_DIR!\infrastructure\resources\storage\cli.cmd" %2 %3 %4 %5 %6 %7 %8 %9
     exit /b !ERRORLEVEL!
@@ -113,8 +114,8 @@ if not exist "%CLI_PATH%" (
 call "%CLI_PATH%" %*
 exit /b %errorlevel%
 
-:: ## handle_diff
-:: Computes and displays differences between desired topology configuration and live cloud state.
+REM ## handle_diff
+REM Computes and displays differences between desired topology configuration and live cloud state.
 :handle_diff
 echo Comparing local .libscript_state.json with cloud provider reality...
 if not exist ".libscript_state.json" (
@@ -128,8 +129,8 @@ echo --- GCP Drift
 echo GCP Diff Placeholder
 exit /b 0
 
-:: ## handle_list_managed
-:: Queries the active cloud provider and lists all resources tagged as LibScript-managed.
+REM ## handle_list_managed
+REM Queries the active cloud provider and lists all resources tagged as LibScript-managed.
 :handle_list_managed
 echo --- AWS Resources
 where aws >nul 2>&1

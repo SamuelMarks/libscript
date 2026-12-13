@@ -1,14 +1,14 @@
 @echo off
-:: # settings_updater.cmd
-:: ## Overview
-:: Provides utilities for emitting configuration or environment settings (`:lang_export`) and updating JSON configuration files (`:update_json`) across `cmd`, `sh`, and `sqlite`.
-:: ## Usage
-:: call "%LIBSCRIPT_ROOT_DIR%\engine\common\settings_updater.cmd" :lang_export <lang> <key> <val> call "%LIBSCRIPT_ROOT_DIR%\engine\common\settings_updater.cmd" :update_json <file> <key> <val>
+REM # settings_updater.cmd
+REM ## Overview
+REM Provides utilities for emitting configuration or environment settings (`:lang_export`) and updating JSON configuration files (`:update_json`) across `cmd`, `sh`, and `sqlite`.
+REM ## Usage
+REM call "%LIBSCRIPT_ROOT_DIR%\engine\common\settings_updater.cmd" :lang_export <lang> <key> <val> call "%LIBSCRIPT_ROOT_DIR%\engine\common\settings_updater.cmd" :update_json <file> <key> <val>
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         if "%LIBSCRIPT_DEBUG%"=="1" echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -25,8 +25,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -37,16 +37,19 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!LIBSCRIPT_DEBUG!"=="" set "LIBSCRIPT_DEBUG="
+if "!sql3!"=="" set "sql3="
+if "!db_file!"=="" set "db_file="
 
 if "%~1"=="" exit /b 0
 if /i "%~1"==":lang_export" (
@@ -64,8 +67,8 @@ if /i "%~1"==":update_json" (
 call :lang_export "%~1" "%~2" "%~3"
 exit /b !errorlevel!
 
-:: ## lang_export
-:: Emits a key-value assignment formatted for cmd, sh, or sqlite.
+REM ## lang_export
+REM Emits a key-value assignment formatted for cmd, sh, or sqlite.
 :lang_export
 set "_LANG=%~1"
 set "_KEY=%~2"
@@ -99,8 +102,8 @@ if /i "!_LANG!"=="sqlite" (
 echo Unsupported language: !_LANG! 1>&2
 exit /b 5
 
-:: ## update_json
-:: Safely updates a top-level key in a JSON file using jq.
+REM ## update_json
+REM Safely updates a top-level key in a JSON file using jq.
 :update_json
 set "_JFILE=%~1"
 set "_JKEY=%~2"
@@ -109,5 +112,5 @@ if not exist "!_JFILE!" echo {}> "!_JFILE!"
 where jq >nul 2>&1
 if errorlevel 1 exit /b 1
 jq --arg k "!_JKEY!" --arg v "!_JVAL!" ".[$k] = $v" "!_JFILE!" > "!_JFILE!.tmp"
-move /y "!_JFILE!.tmp" "!_JFILE!" >nul
+move /y "!_JFILE!.tmp" "!_JFILE!" >nul || exit /b 1
 exit /b 0

@@ -404,7 +404,7 @@ mkdir -p "$HOOK_REPO" "$HOOK_LS_HOME"
   git config user.email 'test@example.com'
   git config user.name 'LibScript Test'
   cp "${LIBSCRIPT_ROOT_DIR}/.cspell.json" .cspell.json
-  printf '@echo off\r\n:: # valid.cmd\r\n:: ## Overview\r\n:: Valid batch script.\r\n:: ## Usage\r\n:: valid.cmd\r\nsetlocal EnableDelayedExpansion\r\necho hello\r\nexit /b 0\r\n' > valid.cmd
+  printf '@echo off\r\nREM # valid.cmd\r\nREM ## Overview\r\nREM Valid batch script.\r\nREM ## Usage\r\nREM valid.cmd\r\nsetlocal EnableDelayedExpansion\r\necho hello\r\nexit /b 0\r\n' > valid.cmd
   git add valid.cmd
 )
 
@@ -456,7 +456,7 @@ fi
 
 (
   cd "$HOOK_REPO"
-  printf '@echo off\r\n:: # broken.cmd\r\n:: ## Overview\r\n:: Broken batch script.\r\n:: ## Usage\r\n:: broken.cmd\r\nif "1"=="1" (\r\n    :: CMD1001 double-colon inside parenthesized block\r\n    echo broken\r\n)\r\n' > broken.cmd
+  printf '@echo off\r\nREM # broken.cmd\r\nREM ## Overview\r\nREM Broken batch script.\r\nREM ## Usage\r\nREM broken.cmd\r\nsetlocal EnableDelayedExpansion\r\nif "1"=="1" (\r\n    :: CMD1001 double-colon inside parenthesized block\r\n    echo broken\r\n)\r\nexit /b 0\r\n' > broken.cmd
   git add broken.cmd
 )
 

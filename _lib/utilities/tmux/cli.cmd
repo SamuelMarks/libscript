@@ -1,14 +1,14 @@
 @echo off
-:: # cli.cmd
-:: ## Overview
-:: Command-line interface entrypoint for the tmux component on Windows. It initializes the lifecycle and delegates execution to the shared batch components.
-:: ## Usage
-:: Execute this script directly to run the CLI functionality for the component.
+REM # cli.cmd
+REM ## Overview
+REM Command-line interface entrypoint for the tmux component on Windows. It initializes the lifecycle and delegates execution to the shared batch components.
+REM ## Usage
+REM Execute this script directly to run the CLI functionality for the component.
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -25,8 +25,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -37,26 +37,27 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
 
+REM wincheck disable=CMD2013
 set "PACKAGE_NAME=tmux"
 
 set "ACTION=%~1"
-if "%ACTION%"=="install" goto :delegate
-if "%ACTION%"=="test" goto :delegate
-if "%ACTION%"=="uninstall" goto :delegate
-if "%ACTION%"=="remove" goto :delegate
-if "%ACTION%"=="info" goto :delegate
-if "%ACTION%"=="env" goto :delegate
+if "%ACTION%"=="install" (call :delegate %* & exit /b !errorlevel!)
+if "%ACTION%"=="test" (call :delegate %* & exit /b !errorlevel!)
+if "%ACTION%"=="uninstall" (call :delegate %* & exit /b !errorlevel!)
+if "%ACTION%"=="remove" (call :delegate %* & exit /b !errorlevel!)
+if "%ACTION%"=="info" (call :delegate %* & exit /b !errorlevel!)
+if "%ACTION%"=="env" (call :delegate %* & exit /b !errorlevel!)
 
 set "LOG_CMD=!LIBSCRIPT_ROOT_DIR!\engine\common\log.cmd"
 
@@ -89,33 +90,36 @@ if "!TMUX_CMD!"=="" (
 
 set "ACTION=%~1"
 
-if "%ACTION%"=="new-session" goto :new_session
-if "%ACTION%"=="attach" goto :attach
-if "%ACTION%"=="kill" goto :kill
-if "%ACTION%"=="list" goto :list
+if "%ACTION%"=="new-session" (call :new_session %* & exit /b !errorlevel!)
+if "%ACTION%"=="attach" (call :attach %* & exit /b !errorlevel!)
+if "%ACTION%"=="kill" (call :kill %* & exit /b !errorlevel!)
+if "%ACTION%"=="list" (call :list %* & exit /b !errorlevel!)
 
 call "!LOG_CMD!" :log_error "Unknown action: %ACTION%. Supported: new-session, attach, kill, list."
 exit /b 1
 
-:: ## new_session
-:: Creates a new detached tmux session with the specified name.
+REM ## new_session
+REM Creates a new detached tmux session with the specified name.
 :new_session
 set "SESSION_NAME=%~2"
 if "%SESSION_NAME%"=="" set "SESSION_NAME=ml-session"
 shift
 shift
 set "REST_ARGS="
-goto :loop
-:: ## loop
-:: Parses command-line arguments and populates configuration variables.
-:loop
-if "%~1"=="" goto run
-set "REST_ARGS=%REST_ARGS% %~1"
-shift
-goto loop
+call :loop "%~1" "%~2" "%~3" "%~4" "%~5" "%~6" "%~7" "%~8" "%~9"
+call :run
+exit /b !errorlevel!
 
-:: ## run
-:: Executes a command inside the specified tmux session.
+REM ## loop
+REM Parses command-line arguments and populates configuration variables.
+:loop
+if "%~1"=="" exit /b 0
+set "REST_ARGS=!REST_ARGS! %~1"
+shift
+goto :loop
+
+REM ## run
+REM Executes a command inside the specified tmux session.
 :run
 !TMUX_CMD! has-session -t "%SESSION_NAME%" >nul 2>&1
 if "%errorlevel%" equ "0" (
@@ -132,8 +136,8 @@ if "%errorlevel%" equ "0" (
 )
 exit /b 0
 
-:: ## attach
-:: Attaches the terminal to an existing tmux session.
+REM ## attach
+REM Attaches the terminal to an existing tmux session.
 :attach
 set "SESSION_NAME=%~2"
 if "%SESSION_NAME%"=="" set "SESSION_NAME=ml-session"
@@ -141,8 +145,8 @@ call "!LOG_CMD!" :log_info "Attaching to session: %SESSION_NAME%"
 !TMUX_CMD! attach-session -t "%SESSION_NAME%"
 exit /b 0
 
-:: ## kill
-:: Terminates the specified tmux session.
+REM ## kill
+REM Terminates the specified tmux session.
 :kill
 set "SESSION_NAME=%~2"
 if "%SESSION_NAME%"=="" set "SESSION_NAME=ml-session"
@@ -150,14 +154,14 @@ call "!LOG_CMD!" :log_info "Killing session: %SESSION_NAME%"
 !TMUX_CMD! kill-session -t "%SESSION_NAME%" >nul 2>&1
 exit /b 0
 
-:: ## list
-:: Lists all active tmux sessions.
+REM ## list
+REM Lists all active tmux sessions.
 :list
 !TMUX_CMD! list-sessions
 exit /b 0
 
-:: ## delegate
-:: Delegates execution to the shared component_core router.
+REM ## delegate
+REM Delegates execution to the shared component_core router.
 :delegate
 call "!LIBSCRIPT_ROOT_DIR!\engine\common\component_core.cmd" %*
 exit /b %errorlevel%

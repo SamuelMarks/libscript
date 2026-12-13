@@ -131,21 +131,22 @@ exec "\${LIBSCRIPT_ROOT_DIR}/synthesis/macos/build_pkg.sh" "\${SCRIPT_DIR}/packa
 EOF_BSH
 chmod 0755 "$BUILD_MAC_SH"
 
+_WIN_ROOT=$(printf '%s' "$LIBSCRIPT_ROOT_DIR" | tr '/' '\134')
 cat << GEN_CMD | awk '{ printf "%s\r\n", $0 }' > "$BUILD_MAC_CMD"
 @echo off
-:: # build_macos_${SLUG}.cmd
-::
-:: ## Overview
-:: Generated Windows Batch companion macOS .pkg & .dmg builder for ${APP_NAME}.
-::
-:: ## Usage
-:: build_macos_${SLUG}.cmd [--online|--offline] [--format pkg|dmg]
+REM # build_macos_${SLUG}.cmd
+REM
+REM ## Overview
+REM Generated Windows Batch companion macOS .pkg & .dmg builder for ${APP_NAME}.
+REM
+REM ## Usage
+REM build_macos_${SLUG}.cmd [--online|--offline] [--format pkg|dmg]
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -162,8 +163,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -174,15 +175,15 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
-    set "LIBSCRIPT_ROOT_DIR=${LIBSCRIPT_ROOT_DIR}"
+    set "LIBSCRIPT_ROOT_DIR=${_WIN_ROOT}"
     exit /b 0
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
 call "!LIBSCRIPT_ROOT_DIR!\synthesis\macos\build_pkg.cmd" "!SCRIPT_DIR!\packaging.json" --out-dir "!SCRIPT_DIR!" %*
 exit /b !ERRORLEVEL!

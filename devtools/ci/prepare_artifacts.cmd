@@ -1,14 +1,14 @@
 @echo off
-:: # prepare_artifacts.cmd
-:: ## Overview
-:: Validates generated installer artifact packages and produces cryptographic SHA256 checksums (.cmda256) for release distribution.
-:: ## Usage
-:: prepare_artifacts.cmd devtools/ci/prepare_artifacts.cmd <artifact_path> [artifact_path...]
+REM # prepare_artifacts.cmd
+REM ## Overview
+REM Validates generated installer artifact packages and produces cryptographic SHA256 checksums (.cmda256) for release distribution.
+REM ## Usage
+REM prepare_artifacts.cmd devtools/ci/prepare_artifacts.cmd <artifact_path> [artifact_path...]
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -25,8 +25,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -37,27 +37,30 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
 
 
-if "%~1"=="" goto :no_args
-if /I "%~1"=="--help" goto :show_help
-if /I "%~1"=="-h" goto :show_help
-if /I "%~1"=="/?" goto :show_help
-if /I "%~1"=="-?" goto :show_help
+if "%~1"=="" (
+    call :no_args
+    exit /b !errorlevel!
+)
+if /I "%~1"=="--help" (call :show_help & exit /b !errorlevel!)
+if /I "%~1"=="-h" (call :show_help & exit /b !errorlevel!)
+if /I "%~1"=="/?" (call :show_help & exit /b !errorlevel!)
+if /I "%~1"=="-?" (call :show_help & exit /b !errorlevel!)
 goto :main
 
-:: ## show_help
-:: Displays usage instructions and supported command-line options.
+REM ## show_help
+REM Displays usage instructions and supported command-line options.
 :show_help
 echo Usage: %~nx0 ^<artifact_path^> [artifact_path...]
 echo Validates artifact files and produces companion .sha256 checksum files.
@@ -66,29 +69,31 @@ echo Options:
 echo   --help, -h, /?, -?  Show this help message.
 exit /b 0
 
-:: ## no_args
-:: Handles missing artifact path arguments error.
+REM ## no_args
+REM Handles missing artifact path arguments error.
 :no_args
 echo [ERROR] No artifact paths specified. >&2
 call :show_help >&2
 exit /b 1
 
-:: ## main
-:: Iterates over all artifact file paths passed on the command line.
+REM ## main
+REM Iterates over all artifact file paths passed on the command line.
 :main
 set "ERRORS=0"
-goto :process_loop
-:: ## process_loop
-:: Iterates through build artifacts to compute checksums and stage release files.
+call :process_loop %*
+goto :finish
+
+REM ## process_loop
+REM Iterates through build artifacts to compute checksums and stage release files.
 :process_loop
-if "%~1"=="" goto :finish
+if "%~1"=="" exit /b 0
 call :process_single "%~1"
 if "%ERRORLEVEL%" neq "0" set /a ERRORS+=1
 shift
 goto :process_loop
 
-:: ## process_single
-:: Verifies an artifact file exists and produces its SHA256 hash.
+REM ## process_single
+REM Verifies an artifact file exists and produces its SHA256 hash.
 :process_single
 set "TARGET_FILE=%~f1"
 set "FILE_NAME=%~nx1"
@@ -99,7 +104,7 @@ if not exist "%TARGET_FILE%" (
     exit /b 1
 )
 
-:: Get file size
+REM Get file size
 for %%A in ("%TARGET_FILE%") do set "FILE_SIZE=%%~zA"
 if "%FILE_SIZE%"=="0" (
     echo [ERROR] Artifact file is empty: %TARGET_FILE% >&2
@@ -110,7 +115,7 @@ if !FILE_SIZE! LSS 1024 (
     echo [FAIL] Artifact is abnormally small ^(!FILE_SIZE! bytes ^< 1 KB^): %TARGET_FILE% >&2
     exit /b 1
 )
-echo "%FILE_NAME%" | findstr /I "offline" | findstr /I ".msi .pkg .dmg" >nul 2>&1
+echo "%FILE_NAME%" | findstr /I /C:"offline" | findstr /I /C:".msi" /C:".pkg" /C:".dmg" >nul 2>&1
 if not errorlevel 1 (
     REM wincheck disable=CMD2003
     if !FILE_SIZE! LSS 1048576 (
@@ -141,7 +146,7 @@ if /i "!_EXT!"==".apk" if exist "!LIBSCRIPT_ROOT_DIR!\devtools\audit\linux_pkg_v
 )
 
 set "SHA256_HASH="
-:: Prefer PowerShell .NET SHA256 if available
+REM Prefer PowerShell .NET SHA256 if available
 where powershell >nul 2>&1
 if "%ERRORLEVEL%" equ "0" (
     for /f "usebackq delims=" %%H in (`powershell -NoProfile -ExecutionPolicy Bypass -Command "$s=[System.IO.File]::OpenRead('%TARGET_FILE%');$h=[System.BitConverter]::ToString([System.Security.Cryptography.SHA256]::Create().ComputeHash($s)).Replace('-','').ToLower();$s.Close();$h" 2^>nul`) do (
@@ -149,23 +154,18 @@ if "%ERRORLEVEL%" equ "0" (
     )
 )
 
-:: Fallback to certutil if powershell not available or failed
+REM Fallback to certutil if powershell not available or failed
 if not defined SHA256_HASH (
     where certutil >nul 2>&1
     if "!ERRORLEVEL!" equ "0" (
         for /f "tokens=* skip=1" %%H in ('certutil -hashfile "%TARGET_FILE%" SHA256 2^>nul') do (
             if not defined SHA256_HASH (
                 set "line=%%H"
-                if not "!line:CertUtil=!"=="!line!" goto :skip_hash
-                set "SHA256_HASH=!line: =!"
+                if "!line:CertUtil=!"=="!line!" set "SHA256_HASH=!line: =!"
             )
         )
     )
 )
-:: wincheck disable=CMD3005
-:: ## skip_hash
-:: Skips checksum generation for hash metadata files.
-:skip_hash
 
 if not defined SHA256_HASH (
     echo [ERROR] Unable to compute SHA256 hash for %TARGET_FILE% >&2
@@ -176,8 +176,8 @@ if not defined SHA256_HASH (
 echo [INFO] Successfully prepared: %TARGET_FILE% (%FILE_SIZE% bytes, SHA256: %SHA256_HASH%)
 exit /b 0
 
-:: ## finish
-:: Concludes execution and exits with aggregate error status.
+REM ## finish
+REM Concludes execution and exits with aggregate error status.
 :finish
 REM wincheck disable=CMD2003
 if %ERRORS% gtr 0 exit /b 1

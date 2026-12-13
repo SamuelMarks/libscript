@@ -1,17 +1,17 @@
 @echo off
-:: # provision_proxy.cmd
-::
-:: ## Overview
-:: Declarative Reverse Proxy Synthesizer. Generates Nginx, Caddy, Httpd, or IIS configurations
-:: to map multi-vHost architectures to underlying WSGI ports, static webroots, MFEs, and WebSockets.
-::
-:: ## Usage
-::   call provision_proxy.cmd --proxy <nginx|caddy|httpd|iis> --app-dir <dir> --packaging <path>
+REM # provision_proxy.cmd
+REM
+REM ## Overview
+REM Declarative Reverse Proxy Synthesizer. Generates Nginx, Caddy, Httpd, or IIS configurations
+REM to map multi-vHost architectures to underlying WSGI ports, static webroots, MFEs, and WebSockets.
+REM
+REM ## Usage
+REM   call provision_proxy.cmd --proxy <nginx|caddy|httpd|iis> --app-dir <dir> --packaging <path>
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -27,8 +27,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -39,34 +39,47 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!LIBSCRIPT_HOME!"=="" set "LIBSCRIPT_HOME="
 
 set "PROXY_TYPE="
 set "APP_DIR="
 set "PACKAGING_PATH="
+call :parse_args %*
+goto :run_provision
+
+REM ## parse_args
+REM Parses command-line arguments and populates configuration variables.
+:parse_args
+if "%~1"=="" exit /b 0
+set "_arg=%~1"
+set "_val=%~2"
+set "_shifts=1"
+if "!_arg!"=="--proxy" (
+    set "PROXY_TYPE=!_val!"
+    set "_shifts=2"
+) else if "!_arg!"=="--app-dir" (
+    set "APP_DIR=!_val!"
+    set "_shifts=2"
+) else if "!_arg!"=="--packaging" (
+    set "PACKAGING_PATH=!_val!"
+    set "_shifts=2"
+)
+shift
+if "!_shifts!"=="2" shift
 goto :parse_args
 
-:: ## parse_args
-:: Parses command-line arguments and populates configuration variables.
-:parse_args
-if "%~1"=="" goto run_provision
-if "%~1"=="--proxy" ( set "PROXY_TYPE=%~2" & shift & shift & goto parse_args )
-if "%~1"=="--app-dir" ( set "APP_DIR=%~2" & shift & shift & goto parse_args )
-if "%~1"=="--packaging" ( set "PACKAGING_PATH=%~2" & shift & shift & goto parse_args )
-shift
-goto parse_args
-
-:: ## run_provision
-:: Validates arguments and executes the provisioning workflow.
+REM ## run_provision
+REM Validates arguments and executes the provisioning workflow.
 :run_provision
 if "%PROXY_TYPE%"=="" ( echo Error: Missing proxy >&2 & exit /b 1 )
 if "%APP_DIR%"=="" ( echo Error: Missing app-dir >&2 & exit /b 1 )
@@ -81,20 +94,24 @@ call :ensure_jq_and_dash
 
 where dash >nul 2>&1
 if not errorlevel 1 (
-    set "LIBSCRIPT_ROOT_DIR=!LIBSCRIPT_ROOT_DIR:\=/!"
+    if defined LIBSCRIPT_ROOT_DIR set "LIBSCRIPT_ROOT_DIR=!LIBSCRIPT_ROOT_DIR:\=/!"
     set "_PP_SH=!SCRIPT_DIR:\=/!/provision_proxy.sh"
-    set "_PP_APP=!APP_DIR:\=/!"
-    set "_PP_PKG=!PACKAGING_PATH:\=/!"
+    set "_PP_APP="
+    if defined APP_DIR set "_PP_APP=!APP_DIR:\=/!"
+    set "_PP_PKG="
+    if defined PACKAGING_PATH set "_PP_PKG=!PACKAGING_PATH:\=/!"
     set "STACK="
     dash "!_PP_SH!" --proxy "%PROXY_TYPE%" --app-dir "!_PP_APP!" --packaging "!_PP_PKG!"
     exit /b !ERRORLEVEL!
 )
 where sh >nul 2>&1
 if not errorlevel 1 (
-    set "LIBSCRIPT_ROOT_DIR=!LIBSCRIPT_ROOT_DIR:\=/!"
+    if defined LIBSCRIPT_ROOT_DIR set "LIBSCRIPT_ROOT_DIR=!LIBSCRIPT_ROOT_DIR:\=/!"
     set "_PP_SH=!SCRIPT_DIR:\=/!/provision_proxy.sh"
-    set "_PP_APP=!APP_DIR:\=/!"
-    set "_PP_PKG=!PACKAGING_PATH:\=/!"
+    set "_PP_APP="
+    if defined APP_DIR set "_PP_APP=!APP_DIR:\=/!"
+    set "_PP_PKG="
+    if defined PACKAGING_PATH set "_PP_PKG=!PACKAGING_PATH:\=/!"
     set "STACK="
     sh "!_PP_SH!" --proxy "%PROXY_TYPE%" --app-dir "!_PP_APP!" --packaging "!_PP_PKG!"
     exit /b !ERRORLEVEL!
@@ -118,7 +135,7 @@ echo $manifest = Get-Content -Raw $packagingPath ^| ConvertFrom-Json >> "%PS1_TM
 echo if ^($null -eq $manifest.services^) { exit 0 } >> "%PS1_TMP%"
 echo. >> "%PS1_TMP%"
 
-:: NGINX
+REM NGINX
 echo if ^($proxyType -eq 'nginx'^) { >> "%PS1_TMP%"
 echo   $confFile = Join-Path $confDir 'nginx.conf' >> "%PS1_TMP%"
 echo   Set-Content -Path $confFile -Value '# Auto-generated Nginx Config' >> "%PS1_TMP%"
@@ -147,7 +164,7 @@ echo     } >> "%PS1_TMP%"
 echo   } >> "%PS1_TMP%"
 echo } >> "%PS1_TMP%"
 
-:: CADDY
+REM CADDY
 echo elseif ^($proxyType -eq 'caddy'^) { >> "%PS1_TMP%"
 echo   $confFile = Join-Path $confDir 'Caddyfile' >> "%PS1_TMP%"
 echo   Set-Content -Path $confFile -Value '# Auto-generated Caddyfile' >> "%PS1_TMP%"
@@ -176,7 +193,7 @@ echo     } >> "%PS1_TMP%"
 echo   } >> "%PS1_TMP%"
 echo } >> "%PS1_TMP%"
 
-:: HTTPD
+REM HTTPD
 echo elseif ^($proxyType -eq 'httpd' -or $proxyType -eq 'apache2'^) { >> "%PS1_TMP%"
 echo   $confFile = Join-Path $confDir 'httpd-vhosts.conf' >> "%PS1_TMP%"
 echo   Set-Content -Path $confFile -Value '# Auto-generated Httpd Config' >> "%PS1_TMP%"
@@ -205,7 +222,7 @@ echo     } >> "%PS1_TMP%"
 echo   } >> "%PS1_TMP%"
 echo } >> "%PS1_TMP%"
 
-:: IIS
+REM IIS
 echo elseif ^($proxyType -eq 'iis'^) { >> "%PS1_TMP%"
 echo   $confFile = Join-Path $confDir 'Web.config' >> "%PS1_TMP%"
 echo   Set-Content -Path $confFile -Value ^"^<?xml version=`^"1.0`^" encoding=`^"UTF-8`^"?^>^<configuration^>^<system.webServer^>^<rewrite^>^<rules^>^" >> "%PS1_TMP%"
@@ -241,8 +258,8 @@ set "PS1_EXIT=%ERRORLEVEL%"
 del "%PS1_TMP%"
 exit /b !PS1_EXIT!
 
-:: ## ensure_jq_and_dash
-:: Loads LibScript's isolated jq and dash environments onto PATH when available.
+REM ## ensure_jq_and_dash
+REM Loads LibScript's isolated jq and dash environments onto PATH when available.
 :ensure_jq_and_dash
 set "_PP_LS_HOME=%LIBSCRIPT_HOME%"
 if "!_PP_LS_HOME!"=="" set "_PP_LS_HOME=%USERPROFILE%\.libscript"
@@ -261,11 +278,13 @@ if exist "!LIBSCRIPT_ROOT_DIR!\_lib\utilities\dash\env.cmd" (
 )
 exit /b 0
 
-:: ## render_via_jq
-:: Synthesizes nginx, caddy, httpd/apache2, or iis reverse-proxy configurations using pure jq without PowerShell.
+REM ## render_via_jq
+REM Synthesizes nginx, caddy, httpd/apache2, or iis reverse-proxy configurations using pure jq without PowerShell.
 :render_via_jq
-set "_PP_WEB=!WEBROOT_BASE:\=/!"
+set "_PP_WEB="
+if defined WEBROOT_BASE set "_PP_WEB=!WEBROOT_BASE:\=/!"
 set "_PP_JQ=%CONF_DIR%\_proxy_gen.jq"
+set "_PP_OUT="
 if /I "%PROXY_TYPE%"=="nginx" set "_PP_OUT=%CONF_DIR%\nginx.conf"
 if /I "%PROXY_TYPE%"=="caddy" set "_PP_OUT=%CONF_DIR%\Caddyfile"
 if /I "%PROXY_TYPE%"=="httpd" set "_PP_OUT=%CONF_DIR%\httpd-vhosts.conf"
@@ -282,7 +301,7 @@ if "!_PP_OUT!"=="" (
 >> "!_PP_JQ!" echo     "server {\n    listen 80;\n    server_name \($d);",
 >> "!_PP_JQ!" echo     (.static_paths[]? ^| "    location \(.path) {\n        alias \(.dir)/;\n    }"),
 >> "!_PP_JQ!" echo     (.mfes[]? ^| if .port then "    location \(.path) {\n        proxy_pass http://127.0.0.1:\(.port);\n        proxy_set_header Host $host;\n    }" elif .dir then "    location \(.path) {\n        alias \(.dir)/;\n        try_files $uri $uri/ /index.html;\n    }" else empty end),
->> "!_PP_JQ!" echo     (.websockets[]? ^| "    location \(.path) {\n        proxy_pass http://127.0.0.1:\(.port);\n        proxy_http_version 1.1;\n        proxy_set_header Upgrade $http_upgrade;\n        proxy_set_header Connection \"Upgrade\";\n        proxy_set_header Host $host;\n    }"),
+>> "!_PP_JQ!" echo     (.websockets[]? ^| "    location \(.path) {\n        proxy_pass http://127.0.0.1:\(.port);\n        proxy_http_version 1.1;\n        proxy_set_header Upgrade $http_upgrade;\n        proxy_set_header Connection \u0022Upgrade\u0022;\n        proxy_set_header Host $host;\n    }"),
 >> "!_PP_JQ!" echo     "    location / {\n        proxy_pass http://127.0.0.1:\(.port_binding);\n        proxy_set_header Host $host;\n        proxy_set_header X-Real-IP $remote_addr;\n        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;\n    }\n}"
 >> "!_PP_JQ!" echo   elif .type == "static" then "server {\n    listen 80;\n    server_name \($d);\n    root \($wb)/\(.id);\n    index index.html;\n    location / {\n        try_files $uri $uri/ /index.html;\n    }\n}" else empty end)
 >> "!_PP_JQ!" echo elif $pt == "caddy" then
@@ -297,21 +316,21 @@ if "!_PP_OUT!"=="" (
 >> "!_PP_JQ!" echo elif ($pt == "httpd" or $pt == "apache2") then
 >> "!_PP_JQ!" echo   "# Auto-generated Httpd Config",
 >> "!_PP_JQ!" echo   (.services[]? ^| dom(.) as $d ^| if .type == "wsgi" or .type == "asgi" then
->> "!_PP_JQ!" echo     "^<VirtualHost *:80^>\n    ServerName \($d)",
->> "!_PP_JQ!" echo     (.static_paths[]? ^| "    Alias \(.path) \"\(.dir)/\""),
->> "!_PP_JQ!" echo     (.mfes[]? ^| if .port then "    ProxyPass \(.path) http://127.0.0.1:\(.port)\(.path)\n    ProxyPassReverse \(.path) http://127.0.0.1:\(.port)\(.path)" elif .dir then "    Alias \(.path) \"\(.dir)/\"" else empty end),
+>> "!_PP_JQ!" echo     "\u003cVirtualHost *:80\u003e\n    ServerName \($d)",
+>> "!_PP_JQ!" echo     (.static_paths[]? ^| "    Alias \(.path) \u0022\(.dir)/\u0022"),
+>> "!_PP_JQ!" echo     (.mfes[]? ^| if .port then "    ProxyPass \(.path) http://127.0.0.1:\(.port)\(.path)\n    ProxyPassReverse \(.path) http://127.0.0.1:\(.port)\(.path)" elif .dir then "    Alias \(.path) \u0022\(.dir)/\u0022" else empty end),
 >> "!_PP_JQ!" echo     (.websockets[]? ^| "    ProxyPass \(.path) ws://127.0.0.1:\(.port)\(.path)\n    ProxyPassReverse \(.path) ws://127.0.0.1:\(.port)\(.path)"),
->> "!_PP_JQ!" echo     "    ProxyPass / http://127.0.0.1:\(.port_binding)/\n    ProxyPassReverse / http://127.0.0.1:\(.port_binding)/\n^</VirtualHost^>"
->> "!_PP_JQ!" echo   elif .type == "static" then "^<VirtualHost *:80^>\n    ServerName \($d)\n    DocumentRoot \"\($wb)/\(.id)\"\n^</VirtualHost^>" else empty end)
+>> "!_PP_JQ!" echo     "    ProxyPass / http://127.0.0.1:\(.port_binding)/\n    ProxyPassReverse / http://127.0.0.1:\(.port_binding)/\n\u003c/VirtualHost\u003e"
+>> "!_PP_JQ!" echo   elif .type == "static" then "\u003cVirtualHost *:80\u003e\n    ServerName \($d)\n    DocumentRoot \u0022\($wb)/\(.id)\u0022\n\u003c/VirtualHost\u003e" else empty end)
 >> "!_PP_JQ!" echo elif $pt == "iis" then
->> "!_PP_JQ!" echo   "^<?xml version=\"1.0\" encoding=\"UTF-8\"?^>^<configuration^>^<system.webServer^>^<rewrite^>^<rules^>",
+>> "!_PP_JQ!" echo   "\($lt)?xml version=\u00221.0\u0022 encoding=\u0022UTF-8\u0022?\($gt)\($lt)configuration\($gt)\($lt)system.webServer\($gt)\($lt)rewrite\($gt)\($lt)rules\($gt)",
 >> "!_PP_JQ!" echo   (.services[]? ^| select(.type == "wsgi" or .type == "asgi") ^| . as $s ^| dom($s) as $d ^|
->> "!_PP_JQ!" echo     ($s.websockets[]? ^| (.path ^| ltrimstr("/")) as $pm ^| "        ^<rule name=\"ReverseProxyWebSocket_\($s.id)_\(.port)\" stopProcessing=\"true\"^>^<match url=\"^\($pm)(.*)\" /^>^<conditions^>^<add input=\"{HTTP_HOST}\" pattern=\"^\($d)$\" /^>^</conditions^>^<action type=\"Rewrite\" url=\"ws://127.0.0.1:\(.port)\(.path){R:1}\" /^>^</rule^>"),
->> "!_PP_JQ!" echo     ($s.mfes[]? ^| select(.port) ^| (.path ^| ltrimstr("/")) as $pm ^| "        ^<rule name=\"ReverseProxyMFE_\($s.id)_\(.port)\" stopProcessing=\"true\"^>^<match url=\"^\($pm)(.*)\" /^>^<conditions^>^<add input=\"{HTTP_HOST}\" pattern=\"^\($d)$\" /^>^</conditions^>^<action type=\"Rewrite\" url=\"http://127.0.0.1:\(.port)\(.path){R:1}\" /^>^</rule^>"),
->> "!_PP_JQ!" echo     "        ^<rule name=\"ReverseProxyInbound_\($s.id)\" stopProcessing=\"true\"^>^<match url=\"(.*)\" /^>^<conditions^>^<add input=\"{HTTP_HOST}\" pattern=\"^\($d)$\" /^>^</conditions^>^<action type=\"Rewrite\" url=\"http://127.0.0.1:\($s.port_binding)/{R:1}\" /^>^</rule^>"),
->> "!_PP_JQ!" echo   "^</rules^>^</rewrite^>^</system.webServer^>^</configuration^>"
+>> "!_PP_JQ!" echo     ($s.websockets[]? ^| (.path ^| ltrimstr("/")) as $pm ^| "        \($lt)rule name=\u0022ReverseProxyWebSocket_\($s.id)_\(.port)\u0022 stopProcessing=\u0022true\u0022\($gt)\($lt)match url=\u0022\u005E\($pm)(.*)\u0022 /\($gt)\($lt)conditions\($gt)\($lt)add input=\u0022{HTTP_HOST}\u0022 pattern=\u0022\u005E\($d)$\u0022 /\($gt)\($lt)/conditions\($gt)\($lt)action type=\u0022Rewrite\u0022 url=\u0022ws://127.0.0.1:\(.port)\(.path){R:1}\u0022 /\($gt)\($lt)/rule\($gt)"),
+>> "!_PP_JQ!" echo     ($s.mfes[]? ^| select(.port) ^| (.path ^| ltrimstr("/")) as $pm ^| "        \($lt)rule name=\u0022ReverseProxyMFE_\($s.id)_\(.port)\u0022 stopProcessing=\u0022true\u0022\($gt)\($lt)match url=\u0022\u005E\($pm)(.*)\u0022 /\($gt)\($lt)conditions\($gt)\($lt)add input=\u0022{HTTP_HOST}\u0022 pattern=\u0022\u005E\($d)$\u0022 /\($gt)\($lt)/conditions\($gt)\($lt)action type=\u0022Rewrite\u0022 url=\u0022http://127.0.0.1:\(.port)\(.path){R:1}\u0022 /\($gt)\($lt)/rule\($gt)"),
+>> "!_PP_JQ!" echo     "        \($lt)rule name=\u0022ReverseProxyInbound_\($s.id)\u0022 stopProcessing=\u0022true\u0022\($gt)\($lt)match url=\u0022(.*)\u0022 /\($gt)\($lt)conditions\($gt)\($lt)add input=\u0022{HTTP_HOST}\u0022 pattern=\u0022\u005E\($d)$\u0022 /\($gt)\($lt)/conditions\($gt)\($lt)action type=\u0022Rewrite\u0022 url=\u0022http://127.0.0.1:\($s.port_binding)/{R:1}\u0022 /\($gt)\($lt)/rule\($gt)"),
+>> "!_PP_JQ!" echo   "\($lt)/rules\($gt)\($lt)/rewrite\($gt)\($lt)/system.webServer\($gt)\($lt)/configuration\($gt)"
 >> "!_PP_JQ!" echo else empty end
-jq -r --arg pt "%PROXY_TYPE%" --arg wb "!_PP_WEB!" -f "!_PP_JQ!" "%PACKAGING_PATH%" > "!_PP_OUT!"
+jq -r --arg pt "%PROXY_TYPE%" --arg wb "!_PP_WEB!" --arg lt "<" --arg gt ">" -f "!_PP_JQ!" "%PACKAGING_PATH%" > "!_PP_OUT!"
 set "_PP_RC=!ERRORLEVEL!"
 del /f /q "!_PP_JQ!" >nul 2>&1
 exit /b !_PP_RC!

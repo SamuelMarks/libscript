@@ -1,15 +1,15 @@
 @echo off
-:: # freebsd_distro.cmd
-:: ## Overview
-:: Unified CLI entrypoint to package a FreeBSD distribution profile on Windows.
-:: ## Usage
-:: freebsd_distro.cmd [--format <qcow2|box|raw|vhd|vmdk|iso|direct-kernel>] [--profile <profile_json>] [--output <path>] [--dry-run] [--allow-stub] [--strict]
+REM # freebsd_distro.cmd
+REM ## Overview
+REM Unified CLI entrypoint to package a FreeBSD distribution profile on Windows.
+REM ## Usage
+REM freebsd_distro.cmd [--format <qcow2|box|raw|vhd|vmdk|iso|direct-kernel>] [--profile <profile_json>] [--output <path>] [--dry-run] [--allow-stub] [--strict]
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         if "%LIBSCRIPT_DEBUG%"=="1" echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -26,8 +26,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -38,16 +38,18 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!LIBSCRIPT_DEBUG!"=="" set "LIBSCRIPT_DEBUG="
+if "!LIBSCRIPT_DRY_RUN!"=="" set "LIBSCRIPT_DRY_RUN="
 
 set "REPO_ROOT=!LIBSCRIPT_ROOT_DIR!"
 set "FORMAT=qcow2"
@@ -56,43 +58,81 @@ set "OUTPUT="
 set "SYSROOT="
 set "DRY_RUN=0"
 if "%LIBSCRIPT_DRY_RUN%"=="1" set "DRY_RUN=1"
+set "SHOW_HELP=0"
+call :parse_loop %*
+if errorlevel 1 exit /b 1
+if "!SHOW_HELP!"=="1" (
+    call :show_help
+    exit /b 0
+)
+goto :after_parse
+
+REM ## parse_loop
+REM Parses command-line arguments and populates configuration variables.
+:parse_loop
+if "%~1"=="" exit /b 0
+set "_FA=%~1"
+set "_FA2=%~2"
+set "_SHIFT=1"
+if /I "!_FA!"=="--help" ( set "SHOW_HELP=1" & exit /b 0 )
+if /I "!_FA!"=="-h" ( set "SHOW_HELP=1" & exit /b 0 )
+if /I "!_FA!"=="--format" (
+    set "FORMAT=!_FA2!" & set "_SHIFT=2"
+) else if /I "!_FA!"=="-f" (
+    set "FORMAT=!_FA2!" & set "_SHIFT=2"
+) else if /I "!_FA:~0,9!"=="--format=" (
+    set "FORMAT=!_FA:~9!"
+) else if /I "!_FA!"=="--profile" (
+    set "PROFILE=!_FA2!" & set "_SHIFT=2"
+) else if /I "!_FA!"=="-p" (
+    set "PROFILE=!_FA2!" & set "_SHIFT=2"
+) else if /I "!_FA:~0,10!"=="--profile=" (
+    set "PROFILE=!_FA:~10!"
+) else if /I "!_FA!"=="--output" (
+    set "OUTPUT=!_FA2!" & set "_SHIFT=2"
+) else if /I "!_FA!"=="--out" (
+    set "OUTPUT=!_FA2!" & set "_SHIFT=2"
+) else if /I "!_FA!"=="-o" (
+    set "OUTPUT=!_FA2!" & set "_SHIFT=2"
+) else if /I "!_FA:~0,9!"=="--output=" (
+    set "OUTPUT=!_FA:~9!"
+) else if /I "!_FA:~0,6!"=="--out=" (
+    set "OUTPUT=!_FA:~6!"
+) else if /I "!_FA!"=="--sysroot" (
+    set "SYSROOT=!_FA2!" & set "_SHIFT=2"
+) else if /I "!_FA:~0,10!"=="--sysroot=" (
+    set "SYSROOT=!_FA:~10!"
+) else if /I "!_FA!"=="--dry-run" (
+    set "DRY_RUN=1"
+) else if /I "!_FA!"=="--strict" (
+    REM wincheck disable=CMD2013
+    set "LIBSCRIPT_STRICT_IMAGE_BUILD=1"
+    REM wincheck disable=CMD2013
+    set "LIBSCRIPT_ALLOW_STUB=0"
+) else if /I "!_FA!"=="--allow-stub" (
+    REM wincheck disable=CMD2013
+    set "LIBSCRIPT_ALLOW_STUB=1"
+    REM wincheck disable=CMD2013
+    set "LIBSCRIPT_STRICT_IMAGE_BUILD=0"
+) else if /I "!_FA!"=="--offline" (
+    REM wincheck disable=CMD2013
+    set "LIBSCRIPT_OFFLINE=1"
+) else (
+    echo [ERROR] Unknown argument: !_FA! >&2
+    exit /b 1
+)
+shift
+if "!_SHIFT!"=="2" shift
 goto :parse_loop
 
-:: ## parse_loop
-:: Parses command-line arguments and populates configuration variables.
-:parse_loop
-if "%~1"=="" goto :after_parse
-set "_FA=%~1"
-if /I "!_FA!"=="--help" goto :show_help
-if /I "!_FA!"=="-h" goto :show_help
-if /I "!_FA!"=="--format" ( set "FORMAT=%~2" & shift & shift & goto :parse_loop )
-if /I "!_FA!"=="-f" ( set "FORMAT=%~2" & shift & shift & goto :parse_loop )
-if /I "!_FA:~0,9!"=="--format=" ( set "FORMAT=!_FA:~9!" & shift & goto :parse_loop )
-if /I "!_FA!"=="--profile" ( set "PROFILE=%~2" & shift & shift & goto :parse_loop )
-if /I "!_FA!"=="-p" ( set "PROFILE=%~2" & shift & shift & goto :parse_loop )
-if /I "!_FA:~0,10!"=="--profile=" ( set "PROFILE=!_FA:~10!" & shift & goto :parse_loop )
-if /I "!_FA!"=="--output" ( set "OUTPUT=%~2" & shift & shift & goto :parse_loop )
-if /I "!_FA!"=="--out" ( set "OUTPUT=%~2" & shift & shift & goto :parse_loop )
-if /I "!_FA!"=="-o" ( set "OUTPUT=%~2" & shift & shift & goto :parse_loop )
-if /I "!_FA:~0,9!"=="--output=" ( set "OUTPUT=!_FA:~9!" & shift & goto :parse_loop )
-if /I "!_FA:~0,6!"=="--out=" ( set "OUTPUT=!_FA:~6!" & shift & goto :parse_loop )
-if /I "!_FA!"=="--sysroot" ( set "SYSROOT=%~2" & shift & shift & goto :parse_loop )
-if /I "!_FA:~0,10!"=="--sysroot=" ( set "SYSROOT=!_FA:~10!" & shift & goto :parse_loop )
-if /I "!_FA!"=="--dry-run" ( set "DRY_RUN=1" & shift & goto :parse_loop )
-if /I "!_FA!"=="--strict" ( set "LIBSCRIPT_STRICT_IMAGE_BUILD=1" & set "LIBSCRIPT_ALLOW_STUB=0" & shift & goto :parse_loop )
-if /I "!_FA!"=="--allow-stub" ( set "LIBSCRIPT_ALLOW_STUB=1" & set "LIBSCRIPT_STRICT_IMAGE_BUILD=0" & shift & goto :parse_loop )
-if /I "!_FA!"=="--offline" ( set "LIBSCRIPT_OFFLINE=1" & shift & goto :parse_loop )
-echo [ERROR] Unknown argument: !_FA! >&2
-exit /b 1
-
-:: ## show_help
-:: Displays usage instructions for freebsd_distro.cmd.
+REM ## show_help
+REM Displays usage instructions for freebsd_distro.cmd.
 :show_help
 echo Usage: %~nx0 [--format ^<qcow2^|box^|raw^|vhd^|vmdk^|iso^|direct-kernel^>] [--profile ^<path^|preset^>] [--output ^<path^>] [--dry-run] [--allow-stub]
 exit /b 0
 
-:: ## after_parse
-:: Validates profile, checks idempotency stamp, and dispatches FreeBSD synthesis.
+REM ## after_parse
+REM Validates profile, checks idempotency stamp, and dispatches FreeBSD synthesis.
 :after_parse
 set "_FP=!PROFILE:/=\!"
 if not exist "!_FP!" if exist "!REPO_ROOT!\synthesis\profiles\!_FP!.json" set "_FP=!REPO_ROOT!\synthesis\profiles\!_FP!.json"

@@ -1,19 +1,19 @@
 @echo off
-:: # wattcp_cfg.cmd
-::
-:: ## Overview
-:: Idempotently synthesizes `WATTCP.CFG` for **Watt-32** Crynwr packet-driver networking
-:: (`ne2k_isa`, `pcnet`, FreeDOS, MS-DOS 6.22) when online downloads run on `IS_MSDOS=1`,
-:: while completely bypassing packet-driver setup when `LIBSCRIPT_OFFLINE=1` (`--offline`).
-::
-:: ## Usage
-:: call "%LIBSCRIPT_ROOT_DIR%\engine\common\dos32\wattcp_cfg.cmd"
+REM # wattcp_cfg.cmd
+REM
+REM ## Overview
+REM Idempotently synthesizes `WATTCP.CFG` for **Watt-32** Crynwr packet-driver networking
+REM (`ne2k_isa`, `pcnet`, FreeDOS, MS-DOS 6.22) when online downloads run on `IS_MSDOS=1`,
+REM while completely bypassing packet-driver setup when `LIBSCRIPT_OFFLINE=1` (`--offline`).
+REM
+REM ## Usage
+REM call "%LIBSCRIPT_ROOT_DIR%\engine\common\dos32\wattcp_cfg.cmd"
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -30,8 +30,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -42,16 +42,27 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!LIBSCRIPT_OFFLINE!"=="" set "LIBSCRIPT_OFFLINE="
+if "!LIBSCRIPT_HOME!"=="" set "LIBSCRIPT_HOME="
+if "!WATTCP_CFG_DIR!"=="" set "WATTCP_CFG_DIR="
+if "!WATTCP_CFG_FILE!"=="" set "WATTCP_CFG_FILE="
+if "!LIBSCRIPT_DOS_NET_MODE!"=="" set "LIBSCRIPT_DOS_NET_MODE="
+if "!LIBSCRIPT_DOS_PKT_VEC!"=="" set "LIBSCRIPT_DOS_PKT_VEC="
+if "!LIBSCRIPT_DOS_NAMESERVER!"=="" set "LIBSCRIPT_DOS_NAMESERVER="
+if "!LIBSCRIPT_DOS_MTU!"=="" set "LIBSCRIPT_DOS_MTU="
+if "!LIBSCRIPT_DOS_IP!"=="" set "LIBSCRIPT_DOS_IP="
+if "!LIBSCRIPT_DOS_NETMASK!"=="" set "LIBSCRIPT_DOS_NETMASK="
+if "!LIBSCRIPT_DOS_GATEWAY!"=="" set "LIBSCRIPT_DOS_GATEWAY="
 
 if "%LIBSCRIPT_OFFLINE%"=="1" exit /b 0
 
@@ -100,7 +111,8 @@ if /i "!_WC_MODE!"=="static" (
         echo sockdelay = 30
     ) > "!_WC_FILE!.TMP"
 )
-move /y "!_WC_FILE!.TMP" "!_WC_FILE!" >nul
+move /y "!_WC_FILE!.TMP" "!_WC_FILE!" >nul || exit /b 1
 echo.!_WC_FILE!
+REM wincheck disable=CMD2013
 endlocal & set "WATTCP.CFG=%_WC_DIR%" & set "WATTCP_CFG=%_WC_DIR%"
 exit /b 0

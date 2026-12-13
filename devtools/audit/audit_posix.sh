@@ -286,7 +286,7 @@ _audit_cmd_hdr_chunk() {
         if (prev_c == "") return
         if (!has_del) { print "[FAIL] [" prev_c "] Windows companion missing EnableDelayedExpansion"; errs++ }
         if (!has_this) { print "[FAIL] [" prev_c "] Windows companion missing THIS_FILE= definition"; errs++ }
-        if (!has_stack_guard) { print "[FAIL] [" prev_c "] Windows companion missing quoted case-insensitive STACK guard (echo \"!STACK!\" | findstr /I)"; errs++ }
+        if (!has_stack_guard) { print "[FAIL] [" prev_c "] Windows companion missing quoted case-insensitive STACK guard (echo \"%STACK%\" | findstr /I)"; errs++ }
       }
       FNR == 1 {
         check_cmd()
@@ -299,7 +299,7 @@ _audit_cmd_hdr_chunk() {
         if (line_l !~ /^[[:space:]]*(::|rem([[:space:]]|$))/) {
           if (line_l ~ /^[[:space:]]*setlocal[[:space:]]+enabledelayedexpansion/) has_del = 1
           if (line_l ~ /this_file=/) has_this = 1
-          if (line_l ~ /echo "!stack!" \| findstr \/i \/c:":/) has_stack_guard = 1
+          if (line_l ~ /echo "[%!]stack[%!]" \| findstr \/i \/c:":/) has_stack_guard = 1
         }
       }
       END {

@@ -1,17 +1,17 @@
 @echo off
-:: # uuid_gen.cmd
-:: ## Overview
-:: Deterministic RFC 4122 UUIDv5 generator utility for LibScript Windows Installer packaging.
-:: Generates reproducible GUIDs based on namespace and component name/version using native Win32
-:: `certutil` SHA-1 hashing (zero PowerShell dependency), with `openssl` and PowerShell fallbacks.
-:: ## Usage
-:: uuid_gen.cmd [NAMESPACE_UUID] <NAME>
+REM # uuid_gen.cmd
+REM ## Overview
+REM Deterministic RFC 4122 UUIDv5 generator utility for LibScript Windows Installer packaging.
+REM Generates reproducible GUIDs based on namespace and component name/version using native Win32
+REM `certutil` SHA-1 hashing (zero PowerShell dependency), with `openssl` and PowerShell fallbacks.
+REM ## Usage
+REM uuid_gen.cmd [NAMESPACE_UUID] <NAME>
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         if "%LIBSCRIPT_DEBUG%"=="1" echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -28,8 +28,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -40,16 +40,20 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!LIBSCRIPT_DEBUG!"=="" set "LIBSCRIPT_DEBUG="
+set "_LS_TMP=%TEMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=%TMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=!LIBSCRIPT_ROOT_DIR!\tests_tmp"
 
 set "NAMESPACE=%~1"
 set "SEED_NAME=%~2"
@@ -70,8 +74,8 @@ if "%SEED_NAME%"=="" (
 call :generate_uuid_v5 "%NAMESPACE%" "%SEED_NAME%"
 exit /b %ERRORLEVEL%
 
-:: ## format_sha1_uuidv5
-:: Formats a 40-char hex SHA-1 digest into an uppercase RFC 4122 UUIDv5 string.
+REM ## format_sha1_uuidv5
+REM Formats a 40-char hex SHA-1 digest into an uppercase RFC 4122 UUIDv5 string.
 :format_sha1_uuidv5
 set "_HEX=%~1"
 set "_HEX=!_HEX: =!"
@@ -103,16 +107,17 @@ set "_UUID=!_UUID:f=F!"
 echo.!_UUID!
 exit /b 0
 
-:: ## generate_uuid_v5
-:: Generates an RFC 4122 UUIDv5 string using native Windows certutil SHA-1 or PowerShell fallback.
+REM ## generate_uuid_v5
+REM Generates an RFC 4122 UUIDv5 string using native Windows certutil SHA-1 or PowerShell fallback.
 :generate_uuid_v5
 set "_NS_RAW=%~1"
+REM wincheck disable=CMD2013
 set "_SEED=%~2"
 set "_NS_HEX=!_NS_RAW:-=!"
 
 where certutil >nul 2>nul
 if "%ERRORLEVEL%" equ "0" (
-    set "_TMP_BASE=%TEMP%\ls_uuid_!RANDOM!_!RANDOM!"
+    set "_TMP_BASE=!_LS_TMP!\ls_uuid_!RANDOM!_!RANDOM!"
     <nul set /p ="!_SEED!" > "!_TMP_BASE!.seed"
     certutil -encodehex -f "!_TMP_BASE!.seed" "!_TMP_BASE!.seed.hex" 12 >nul 2>&1
     set "_SEED_HEX="

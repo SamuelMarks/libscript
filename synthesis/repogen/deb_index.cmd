@@ -1,15 +1,15 @@
 @echo off
-:: # deb_index.cmd
-:: ## Overview
-:: Generates Debian APT repository index archives (`Packages`, `Packages.gz`, `Release`, and `InRelease`)
-:: on Windows by inspecting real `.deb` archives via `ls-deb-pack.exe` and `ls-apk-pack.exe`.
-:: ## Usage
-:: call synthesis\repogen\deb_index.cmd <repo_dir> [suite] [arch] [component]
+REM # deb_index.cmd
+REM ## Overview
+REM Generates Debian APT repository index archives (`Packages`, `Packages.gz`, `Release`, and `InRelease`)
+REM on Windows by inspecting real `.deb` archives via `ls-deb-pack.exe` and `ls-apk-pack.exe`.
+REM ## Usage
+REM call synthesis\repogen\deb_index.cmd <repo_dir> [suite] [arch] [component]
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         if "%LIBSCRIPT_DEBUG%"=="1" echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -26,8 +26,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -38,16 +38,20 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!LIBSCRIPT_DEBUG!"=="" set "LIBSCRIPT_DEBUG="
+set "_LS_TMP=%TEMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=%TMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=!LIBSCRIPT_ROOT_DIR!\tests_tmp"
 
 set "REPO_DIR=%~1"
 if "!REPO_DIR!"=="" set "REPO_DIR=!LIBSCRIPT_ROOT_DIR!\build\packages\deb"
@@ -79,7 +83,7 @@ set "RELEASE_FILE=!REPO_DIR!\dists\!SUITE!\Release"
 echo [REPOGEN-DEB] Scanning pool and generating Packages manifest at !PACKAGES_FILE!...
 type nul > "!PACKAGES_FILE!"
 
-set "TMP_IDX=%TEMP%\ls_deb_idx_%RANDOM%"
+set "TMP_IDX=!_LS_TMP!\ls_deb_idx_%RANDOM%"
 for %%f in ("!POOL_DIR!\*.deb") do (
     set "pkg=%%~nxf"
     set "fsize=%%~zf"

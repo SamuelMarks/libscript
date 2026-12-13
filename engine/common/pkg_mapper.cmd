@@ -1,16 +1,16 @@
 @echo off
-:: # pkg_mapper.cmd
-::
-:: ## Overview
-:: Cross-platform package name translation module on Windows backed by engine\common\pkg_map.tsv.
-::
-:: ## Usage
-:: call "%LIBSCRIPT_ROOT_DIR%\engine\common\pkg_mapper.cmd" :map_package "<generic_name>"
+REM # pkg_mapper.cmd
+REM
+REM ## Overview
+REM Cross-platform package name translation module on Windows backed by engine\common\pkg_map.tsv.
+REM
+REM ## Usage
+REM call "%LIBSCRIPT_ROOT_DIR%\engine\common\pkg_mapper.cmd" :map_package "<generic_name>"
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         if "%LIBSCRIPT_DEBUG%"=="1" echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -27,8 +27,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -39,16 +39,19 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!LIBSCRIPT_DEBUG!"=="" set "LIBSCRIPT_DEBUG="
+if "!IS_REACTOS!"=="" set "IS_REACTOS="
+if "!TARGET_OS!"=="" set "TARGET_OS="
 
 if "%~1"=="" (
     echo This is a LibScript library module and should be called via 'call'. 1>&2
@@ -57,14 +60,10 @@ if "%~1"=="" (
 
 call %1 "%~2"
 set "_PM_RC=!ERRORLEVEL!"
-endlocal & (
-    set "MAPPED_PKG=%MAPPED_PKG%"
-    exit /b %_PM_RC%
-)
-:: wincheck disable=CMD3005
+goto :_pkg_mapper_export
 
-:: ## map_package
-:: Translates a generic package identifier into the native Windows package manager ID via pkg_map.tsv.
+REM ## map_package
+REM Translates a generic package identifier into the native Windows package manager ID via pkg_map.tsv.
 :map_package
 set "PKG=%~1"
 set "MAPPED_PKG="
@@ -120,3 +119,11 @@ if "!_RES!"=="__NONE__" (
 )
 set "MAPPED_PKG=!_RES!"
 exit /b 0
+
+REM ## _pkg_mapper_export
+REM Exports MAPPED_PKG to the caller scope and returns the subroutine exit code.
+:_pkg_mapper_export
+endlocal & (
+    set "MAPPED_PKG=%MAPPED_PKG%"
+    exit /b %_PM_RC%
+)

@@ -1,15 +1,15 @@
 @echo off
-:: # _common_installer_args.cmd
-:: ## Overview
-:: Shared argument parser and deterministic identifier generator for package installers (.msi, .pkg, .dmg, .deb, .rpm, .apk, .exe).
-:: ## Usage
-:: call synthesis\formats\_common_installer_args.cmd [OPTIONS] [ARGS...]
+REM # _common_installer_args.cmd
+REM ## Overview
+REM Shared argument parser and deterministic identifier generator for package installers (.msi, .pkg, .dmg, .deb, .rpm, .apk, .exe).
+REM ## Usage
+REM call synthesis\formats\_common_installer_args.cmd [OPTIONS] [ARGS...]
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         if "%LIBSCRIPT_DEBUG%"=="1" echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -26,8 +26,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -38,16 +38,26 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!LIBSCRIPT_DEBUG!"=="" set "LIBSCRIPT_DEBUG="
+if "!pkg_type!"=="" set "pkg_type="
+if "!LIBSCRIPT_OFFLINE!"=="" set "LIBSCRIPT_OFFLINE="
+if "!MACOS_INSTALLER_IDENTITY!"=="" set "MACOS_INSTALLER_IDENTITY="
+if "!MACOS_APP_IDENTITY!"=="" set "MACOS_APP_IDENTITY="
+if "!MACOS_NOTARIZE_PROFILE!"=="" set "MACOS_NOTARIZE_PROFILE="
+if "!LINUX_GPG_KEY_ID!"=="" set "LINUX_GPG_KEY_ID="
+if "!LINUX_APK_PRIVATE_KEY!"=="" set "LINUX_APK_PRIVATE_KEY="
+if "!LINUX_APK_KEY_NAME!"=="" set "LINUX_APK_KEY_NAME="
+if "!LIBSCRIPT_FORCE_CROSS_LINUX_PKG!"=="" set "LIBSCRIPT_FORCE_CROSS_LINUX_PKG="
 
 set "install_scope=perMachine"
 set "inno_priv=admin"
@@ -128,90 +138,103 @@ set "JAILFILE_OUT="
 set "JAIL_FORMAT=ocijail"
 set "_OUT_EXPLICIT=0"
 set "pos_args="
+call :args_loop %*
+if errorlevel 1 exit /b 1
+goto :args_done
+
+REM ## args_loop
+REM Iterates through command-line arguments and populates installer configuration options.
+:args_loop
+if "%~1"=="" exit /b 0
+call :parse_one_arg "%~1" "%~2"
+if errorlevel 1 exit /b 1
+shift
+if "!_SHIFT!"=="2" shift
 goto :args_loop
 
-:: ## args_loop
-:: Iterates through command-line arguments and populates installer configuration options.
-:args_loop
-if "%~1"=="" goto :args_done
+REM ## parse_one_arg
+REM Evaluates a single CLI option token (%1) and optional value (%2), setting _SHIFT to 1 or 2.
+:parse_one_arg
 set "_A=%~1"
-if /i "!_A!"=="--user-mode" ( set "install_scope=perUser" & set "inno_priv=lowest" & set "nsis_admin=user" & shift & goto :args_loop )
-if /i "!_A!"=="--elevated-mode" ( set "install_scope=perMachine" & set "inno_priv=admin" & set "nsis_admin=admin" & shift & goto :args_loop )
-if /i "!_A!"=="--app-name" ( set "APP_NAME=%~2" & shift & shift & goto :args_loop )
-if /i "!_A:~0,11!"=="--app-name=" ( set "APP_NAME=!_A:~11!" & shift & goto :args_loop )
-if /i "!_A!"=="--app-version" ( set "APP_VERSION=%~2" & shift & shift & goto :args_loop )
-if /i "!_A:~0,14!"=="--app-version=" ( set "APP_VERSION=!_A:~14!" & shift & goto :args_loop )
-if /i "!_A!"=="--app-publisher" ( set "APP_PUBLISHER=%~2" & shift & shift & goto :args_loop )
-if /i "!_A:~0,16!"=="--app-publisher=" ( set "APP_PUBLISHER=!_A:~16!" & shift & goto :args_loop )
-if /i "!_A!"=="--app-url" ( set "APP_URL=%~2" & shift & shift & goto :args_loop )
-if /i "!_A:~0,10!"=="--app-url=" ( set "APP_URL=!_A:~10!" & shift & goto :args_loop )
-if /i "!_A!"=="--upgrade-code" ( set "UPGRADE_CODE=%~2" & shift & shift & goto :args_loop )
-if /i "!_A:~0,15!"=="--upgrade-code=" ( set "UPGRADE_CODE=!_A:~15!" & shift & goto :args_loop )
-if /i "!_A!"=="--out" ( set "OUT_FILE=%~2" & set "_OUT_EXPLICIT=1" & shift & shift & goto :args_loop )
-if /i "!_A:~0,6!"=="--out=" ( set "OUT_FILE=!_A:~6!" & set "_OUT_EXPLICIT=1" & shift & goto :args_loop )
-if /i "!_A!"=="--output" ( set "OUT_FILE=%~2" & set "_OUT_EXPLICIT=1" & shift & shift & goto :args_loop )
-if /i "!_A:~0,9!"=="--output=" ( set "OUT_FILE=!_A:~9!" & set "_OUT_EXPLICIT=1" & shift & goto :args_loop )
-if /i "!_A!"=="--out-file" ( set "OUT_FILE=%~2" & set "_OUT_EXPLICIT=1" & shift & shift & goto :args_loop )
-if /i "!_A:~0,11!"=="--out-file=" ( set "OUT_FILE=!_A:~11!" & set "_OUT_EXPLICIT=1" & shift & goto :args_loop )
-if /i "!_A!"=="--out-dir" ( set "OUT_DIR=%~2" & shift & shift & goto :args_loop )
-if /i "!_A:~0,10!"=="--out-dir=" ( set "OUT_DIR=!_A:~10!" & shift & goto :args_loop )
-if /i "!_A!"=="--cache-dir" ( set "CACHE_DIR=%~2" & shift & shift & goto :args_loop )
-if /i "!_A:~0,12!"=="--cache-dir=" ( set "CACHE_DIR=!_A:~12!" & shift & goto :args_loop )
-if /i "!_A!"=="--profile" ( set "INSTALLER_PROFILE=%~2" & shift & shift & goto :args_loop )
-if /i "!_A:~0,10!"=="--profile=" ( set "INSTALLER_PROFILE=!_A:~10!" & shift & goto :args_loop )
-if /i "!_A!"=="--format" ( set "INSTALLER_FORMAT=%~2" & shift & shift & goto :args_loop )
-if /i "!_A:~0,9!"=="--format=" ( set "INSTALLER_FORMAT=!_A:~9!" & shift & goto :args_loop )
-if /i "!_A!"=="--arch" ( set "TARGET_ARCH=%~2" & shift & shift & goto :args_loop )
-if /i "!_A:~0,7!"=="--arch=" ( set "TARGET_ARCH=!_A:~7!" & shift & goto :args_loop )
-if /i "!_A!"=="--bundle-id" ( set "BUNDLE_ID=%~2" & shift & shift & goto :args_loop )
-if /i "!_A:~0,12!"=="--bundle-id=" ( set "BUNDLE_ID=!_A:~12!" & shift & goto :args_loop )
-if /i "!_A!"=="--dmg-background" ( set "DMG_BACKGROUND=%~2" & shift & shift & goto :args_loop )
-if /i "!_A:~0,17!"=="--dmg-background=" ( set "DMG_BACKGROUND=!_A:~17!" & shift & goto :args_loop )
-if /i "!_A!"=="--dmg-layout" ( set "DMG_LAYOUT=%~2" & shift & shift & goto :args_loop )
-if /i "!_A:~0,13!"=="--dmg-layout=" ( set "DMG_LAYOUT=!_A:~13!" & shift & goto :args_loop )
-if /i "!_A!"=="--sign-identity" ( set "SIGN_IDENTITY=%~2" & shift & shift & goto :args_loop )
-if /i "!_A:~0,16!"=="--sign-identity=" ( set "SIGN_IDENTITY=!_A:~16!" & shift & goto :args_loop )
-if /i "!_A!"=="--app-sign-identity" ( set "APP_SIGN_IDENTITY=%~2" & shift & shift & goto :args_loop )
-if /i "!_A:~0,20!"=="--app-sign-identity=" ( set "APP_SIGN_IDENTITY=!_A:~20!" & shift & goto :args_loop )
-if /i "!_A!"=="--notarize-profile" ( set "NOTARIZE_PROFILE=%~2" & shift & shift & goto :args_loop )
-if /i "!_A:~0,19!"=="--notarize-profile=" ( set "NOTARIZE_PROFILE=!_A:~19!" & shift & goto :args_loop )
-if /i "!_A!"=="--use-remote-macos" ( set "USE_REMOTE_MACOS=1" & shift & goto :args_loop )
-if /i "!_A!"=="--icon" ( set "ICON_PATH=%~2" & shift & shift & goto :args_loop )
-if /i "!_A:~0,7!"=="--icon=" ( set "ICON_PATH=!_A:~7!" & shift & goto :args_loop )
-if /i "!_A!"=="--image" ( set "IMAGE_PATH=%~2" & shift & shift & goto :args_loop )
-if /i "!_A:~0,8!"=="--image=" ( set "IMAGE_PATH=!_A:~8!" & shift & goto :args_loop )
-if /i "!_A!"=="--logo" ( set "LOGO_PATH=%~2" & shift & shift & goto :args_loop )
-if /i "!_A:~0,7!"=="--logo=" ( set "LOGO_PATH=!_A:~7!" & shift & goto :args_loop )
-if /i "!_A!"=="--banner-top" ( set "BANNER_TOP_PATH=%~2" & shift & shift & goto :args_loop )
-if /i "!_A:~0,13!"=="--banner-top=" ( set "BANNER_TOP_PATH=!_A:~13!" & shift & goto :args_loop )
-if /i "!_A!"=="--banner-side" ( set "BANNER_SIDE_PATH=%~2" & shift & shift & goto :args_loop )
-if /i "!_A:~0,14!"=="--banner-side=" ( set "BANNER_SIDE_PATH=!_A:~14!" & shift & goto :args_loop )
-if /i "!_A!"=="--license" ( set "LICENSE_PATH=%~2" & shift & shift & goto :args_loop )
-if /i "!_A:~0,10!"=="--license=" ( set "LICENSE_PATH=!_A:~10!" & shift & goto :args_loop )
-if /i "!_A!"=="--license-file" ( set "LICENSE_PATH=%~2" & shift & shift & goto :args_loop )
-if /i "!_A:~0,15!"=="--license-file=" ( set "LICENSE_PATH=!_A:~15!" & shift & goto :args_loop )
-if /i "!_A!"=="--license-type" ( set "LICENSE_TYPE=%~2" & shift & shift & goto :args_loop )
-if /i "!_A:~0,15!"=="--license-type=" ( set "LICENSE_TYPE=!_A:~15!" & shift & goto :args_loop )
-if /i "!_A!"=="--require-agree" ( set "REQUIRE_AGREE=1" & shift & goto :args_loop )
-if /i "!_A!"=="--no-require-agree" ( set "REQUIRE_AGREE=0" & shift & goto :args_loop )
-if /i "!_A!"=="--agreement-text" ( set "AGREEMENT_TEXT=%~2" & shift & shift & goto :args_loop )
-if /i "!_A:~0,17!"=="--agreement-text=" ( set "AGREEMENT_TEXT=!_A:~17!" & shift & goto :args_loop )
-if /i "!_A!"=="--welcome-title" ( set "WELCOME_TITLE=%~2" & shift & shift & goto :args_loop )
-if /i "!_A:~0,16!"=="--welcome-title=" ( set "WELCOME_TITLE=!_A:~16!" & shift & goto :args_loop )
-if /i "!_A!"=="--welcome" ( set "WELCOME_TEXT=%~2" & shift & shift & goto :args_loop )
-if /i "!_A:~0,10!"=="--welcome=" ( set "WELCOME_TEXT=!_A:~10!" & shift & goto :args_loop )
-if /i "!_A!"=="--welcome-body" ( set "WELCOME_TEXT=%~2" & shift & shift & goto :args_loop )
-if /i "!_A:~0,15!"=="--welcome-body=" ( set "WELCOME_TEXT=!_A:~15!" & shift & goto :args_loop )
-if /i "!_A!"=="--welcome-text" ( set "WELCOME_TEXT=%~2" & shift & shift & goto :args_loop )
-if /i "!_A:~0,15!"=="--welcome-text=" ( set "WELCOME_TEXT=!_A:~15!" & shift & goto :args_loop )
-if /i "!_A!"=="--finish-title" ( set "FINISH_TITLE=%~2" & shift & shift & goto :args_loop )
-if /i "!_A:~0,15!"=="--finish-title=" ( set "FINISH_TITLE=!_A:~15!" & shift & goto :args_loop )
-if /i "!_A!"=="--finish-body" ( set "FINISH_TEXT=%~2" & shift & shift & goto :args_loop )
-if /i "!_A:~0,14!"=="--finish-body=" ( set "FINISH_TEXT=!_A:~14!" & shift & goto :args_loop )
-if /i "!_A!"=="--offline" ( set "OFFLINE=1" & set "VARIANT=offline" & set "ONLINE_REMOTE_PKGS=0" & set "ONLINE_REMOTE_REPO=0" & shift & goto :args_loop )
-if /i "!_A!"=="--online" ( set "OFFLINE=0" & set "VARIANT=online" & shift & goto :args_loop )
+set "_A2=%~2"
+set "_SHIFT=1"
+if /i "!_A!"=="--user-mode" ( set "install_scope=perUser" & set "inno_priv=lowest" & set "nsis_admin=user" & exit /b 0 )
+if /i "!_A!"=="--elevated-mode" ( set "install_scope=perMachine" & set "inno_priv=admin" & set "nsis_admin=admin" & exit /b 0 )
+if /i "!_A!"=="--app-name" ( set "APP_NAME=!_A2!" & set "_SHIFT=2" & exit /b 0 )
+if /i "!_A:~0,11!"=="--app-name=" ( set "APP_NAME=!_A:~11!" & exit /b 0 )
+if /i "!_A!"=="--app-version" ( set "APP_VERSION=!_A2!" & set "_SHIFT=2" & exit /b 0 )
+if /i "!_A:~0,14!"=="--app-version=" ( set "APP_VERSION=!_A:~14!" & exit /b 0 )
+if /i "!_A!"=="--app-publisher" ( set "APP_PUBLISHER=!_A2!" & set "_SHIFT=2" & exit /b 0 )
+if /i "!_A:~0,16!"=="--app-publisher=" ( set "APP_PUBLISHER=!_A:~16!" & exit /b 0 )
+if /i "!_A!"=="--app-url" ( set "APP_URL=!_A2!" & set "_SHIFT=2" & exit /b 0 )
+if /i "!_A:~0,10!"=="--app-url=" ( set "APP_URL=!_A:~10!" & exit /b 0 )
+if /i "!_A!"=="--upgrade-code" ( set "UPGRADE_CODE=!_A2!" & set "_SHIFT=2" & exit /b 0 )
+if /i "!_A:~0,15!"=="--upgrade-code=" ( set "UPGRADE_CODE=!_A:~15!" & exit /b 0 )
+if /i "!_A!"=="--out" ( set "OUT_FILE=!_A2!" & set "_OUT_EXPLICIT=1" & set "_SHIFT=2" & exit /b 0 )
+if /i "!_A:~0,6!"=="--out=" ( set "OUT_FILE=!_A:~6!" & set "_OUT_EXPLICIT=1" & exit /b 0 )
+if /i "!_A!"=="--output" ( set "OUT_FILE=!_A2!" & set "_OUT_EXPLICIT=1" & set "_SHIFT=2" & exit /b 0 )
+if /i "!_A:~0,9!"=="--output=" ( set "OUT_FILE=!_A:~9!" & set "_OUT_EXPLICIT=1" & exit /b 0 )
+if /i "!_A!"=="--out-file" ( set "OUT_FILE=!_A2!" & set "_OUT_EXPLICIT=1" & set "_SHIFT=2" & exit /b 0 )
+if /i "!_A:~0,11!"=="--out-file=" ( set "OUT_FILE=!_A:~11!" & set "_OUT_EXPLICIT=1" & exit /b 0 )
+if /i "!_A!"=="--out-dir" ( set "OUT_DIR=!_A2!" & set "_SHIFT=2" & exit /b 0 )
+if /i "!_A:~0,10!"=="--out-dir=" ( set "OUT_DIR=!_A:~10!" & exit /b 0 )
+if /i "!_A!"=="--cache-dir" ( set "CACHE_DIR=!_A2!" & set "_SHIFT=2" & exit /b 0 )
+if /i "!_A:~0,12!"=="--cache-dir=" ( set "CACHE_DIR=!_A:~12!" & exit /b 0 )
+if /i "!_A!"=="--profile" ( set "INSTALLER_PROFILE=!_A2!" & set "_SHIFT=2" & exit /b 0 )
+if /i "!_A:~0,10!"=="--profile=" ( set "INSTALLER_PROFILE=!_A:~10!" & exit /b 0 )
+if /i "!_A!"=="--format" ( set "INSTALLER_FORMAT=!_A2!" & set "_SHIFT=2" & exit /b 0 )
+if /i "!_A:~0,9!"=="--format=" ( set "INSTALLER_FORMAT=!_A:~9!" & exit /b 0 )
+if /i "!_A!"=="--arch" ( set "TARGET_ARCH=!_A2!" & set "_SHIFT=2" & exit /b 0 )
+if /i "!_A:~0,7!"=="--arch=" ( set "TARGET_ARCH=!_A:~7!" & exit /b 0 )
+if /i "!_A!"=="--bundle-id" ( set "BUNDLE_ID=!_A2!" & set "_SHIFT=2" & exit /b 0 )
+if /i "!_A:~0,12!"=="--bundle-id=" ( set "BUNDLE_ID=!_A:~12!" & exit /b 0 )
+if /i "!_A!"=="--dmg-background" ( set "DMG_BACKGROUND=!_A2!" & set "_SHIFT=2" & exit /b 0 )
+if /i "!_A:~0,17!"=="--dmg-background=" ( set "DMG_BACKGROUND=!_A:~17!" & exit /b 0 )
+if /i "!_A!"=="--dmg-layout" ( set "DMG_LAYOUT=!_A2!" & set "_SHIFT=2" & exit /b 0 )
+if /i "!_A:~0,13!"=="--dmg-layout=" ( set "DMG_LAYOUT=!_A:~13!" & exit /b 0 )
+if /i "!_A!"=="--sign-identity" ( set "SIGN_IDENTITY=!_A2!" & set "_SHIFT=2" & exit /b 0 )
+if /i "!_A:~0,16!"=="--sign-identity=" ( set "SIGN_IDENTITY=!_A:~16!" & exit /b 0 )
+if /i "!_A!"=="--app-sign-identity" ( set "APP_SIGN_IDENTITY=!_A2!" & set "_SHIFT=2" & exit /b 0 )
+if /i "!_A:~0,20!"=="--app-sign-identity=" ( set "APP_SIGN_IDENTITY=!_A:~20!" & exit /b 0 )
+if /i "!_A!"=="--notarize-profile" ( set "NOTARIZE_PROFILE=!_A2!" & set "_SHIFT=2" & exit /b 0 )
+if /i "!_A:~0,19!"=="--notarize-profile=" ( set "NOTARIZE_PROFILE=!_A:~19!" & exit /b 0 )
+if /i "!_A!"=="--use-remote-macos" ( set "USE_REMOTE_MACOS=1" & exit /b 0 )
+if /i "!_A!"=="--icon" ( set "ICON_PATH=!_A2!" & set "_SHIFT=2" & exit /b 0 )
+if /i "!_A:~0,7!"=="--icon=" ( set "ICON_PATH=!_A:~7!" & exit /b 0 )
+if /i "!_A!"=="--image" ( set "IMAGE_PATH=!_A2!" & set "_SHIFT=2" & exit /b 0 )
+if /i "!_A:~0,8!"=="--image=" ( set "IMAGE_PATH=!_A:~8!" & exit /b 0 )
+if /i "!_A!"=="--logo" ( set "LOGO_PATH=!_A2!" & set "_SHIFT=2" & exit /b 0 )
+if /i "!_A:~0,7!"=="--logo=" ( set "LOGO_PATH=!_A:~7!" & exit /b 0 )
+if /i "!_A!"=="--banner-top" ( set "BANNER_TOP_PATH=!_A2!" & set "_SHIFT=2" & exit /b 0 )
+if /i "!_A:~0,13!"=="--banner-top=" ( set "BANNER_TOP_PATH=!_A:~13!" & exit /b 0 )
+if /i "!_A!"=="--banner-side" ( set "BANNER_SIDE_PATH=!_A2!" & set "_SHIFT=2" & exit /b 0 )
+if /i "!_A:~0,14!"=="--banner-side=" ( set "BANNER_SIDE_PATH=!_A:~14!" & exit /b 0 )
+if /i "!_A!"=="--license" ( set "LICENSE_PATH=!_A2!" & set "_SHIFT=2" & exit /b 0 )
+if /i "!_A:~0,10!"=="--license=" ( set "LICENSE_PATH=!_A:~10!" & exit /b 0 )
+if /i "!_A!"=="--license-file" ( set "LICENSE_PATH=!_A2!" & set "_SHIFT=2" & exit /b 0 )
+if /i "!_A:~0,15!"=="--license-file=" ( set "LICENSE_PATH=!_A:~15!" & exit /b 0 )
+if /i "!_A!"=="--license-type" ( set "LICENSE_TYPE=!_A2!" & set "_SHIFT=2" & exit /b 0 )
+if /i "!_A:~0,15!"=="--license-type=" ( set "LICENSE_TYPE=!_A:~15!" & exit /b 0 )
+if /i "!_A!"=="--require-agree" ( set "REQUIRE_AGREE=1" & exit /b 0 )
+if /i "!_A!"=="--no-require-agree" ( set "REQUIRE_AGREE=0" & exit /b 0 )
+if /i "!_A!"=="--agreement-text" ( set "AGREEMENT_TEXT=!_A2!" & set "_SHIFT=2" & exit /b 0 )
+if /i "!_A:~0,17!"=="--agreement-text=" ( set "AGREEMENT_TEXT=!_A:~17!" & exit /b 0 )
+if /i "!_A!"=="--welcome-title" ( set "WELCOME_TITLE=!_A2!" & set "_SHIFT=2" & exit /b 0 )
+if /i "!_A:~0,16!"=="--welcome-title=" ( set "WELCOME_TITLE=!_A:~16!" & exit /b 0 )
+if /i "!_A!"=="--welcome" ( set "WELCOME_TEXT=!_A2!" & set "_SHIFT=2" & exit /b 0 )
+if /i "!_A:~0,10!"=="--welcome=" ( set "WELCOME_TEXT=!_A:~10!" & exit /b 0 )
+if /i "!_A!"=="--welcome-body" ( set "WELCOME_TEXT=!_A2!" & set "_SHIFT=2" & exit /b 0 )
+if /i "!_A:~0,15!"=="--welcome-body=" ( set "WELCOME_TEXT=!_A:~15!" & exit /b 0 )
+if /i "!_A!"=="--welcome-text" ( set "WELCOME_TEXT=!_A2!" & set "_SHIFT=2" & exit /b 0 )
+if /i "!_A:~0,15!"=="--welcome-text=" ( set "WELCOME_TEXT=!_A:~15!" & exit /b 0 )
+if /i "!_A!"=="--finish-title" ( set "FINISH_TITLE=!_A2!" & set "_SHIFT=2" & exit /b 0 )
+if /i "!_A:~0,15!"=="--finish-title=" ( set "FINISH_TITLE=!_A:~15!" & exit /b 0 )
+if /i "!_A!"=="--finish-body" ( set "FINISH_TEXT=!_A2!" & set "_SHIFT=2" & exit /b 0 )
+if /i "!_A:~0,14!"=="--finish-body=" ( set "FINISH_TEXT=!_A:~14!" & exit /b 0 )
+if /i "!_A!"=="--offline" ( set "OFFLINE=1" & set "VARIANT=offline" & set "ONLINE_REMOTE_PKGS=0" & set "ONLINE_REMOTE_REPO=0" & exit /b 0 )
+if /i "!_A!"=="--online" ( set "OFFLINE=0" & set "VARIANT=online" & exit /b 0 )
 if /i "!_A!"=="--variant" (
-    set "_CIA_V=%~2"
+    set "_CIA_V=!_A2!"
     if /i "!_CIA_V!"=="offline" (
         set "VARIANT=offline" & set "OFFLINE=1" & set "ONLINE_REMOTE_PKGS=0" & set "ONLINE_REMOTE_REPO=0"
     ) else if /i "!_CIA_V!"=="online" (
@@ -219,8 +242,8 @@ if /i "!_A!"=="--variant" (
     ) else (
         set "LIBSCRIPT_CLI_VARIANT=!_CIA_V!" & set "LIBSCRIPT_VARIANT=!_CIA_V!"
     )
-    shift & shift
-    goto :args_loop
+    set "_SHIFT=2"
+    exit /b 0
 )
 if /i "!_A:~0,10!"=="--variant=" (
     set "_CIA_V=!_A:~10!"
@@ -231,87 +254,85 @@ if /i "!_A:~0,10!"=="--variant=" (
     ) else (
         set "LIBSCRIPT_CLI_VARIANT=!_CIA_V!" & set "LIBSCRIPT_VARIANT=!_CIA_V!"
     )
-    shift
-    goto :args_loop
+    exit /b 0
 )
-if /i "!_A!"=="--prefer-distro" ( set "LIBSCRIPT_CLI_VARIANT=distro" & set "LIBSCRIPT_VARIANT=distro" & shift & goto :args_loop )
-if /i "!_A!"=="--choose-official" ( set "LIBSCRIPT_CLI_VARIANT=distro" & set "LIBSCRIPT_VARIANT=distro" & shift & goto :args_loop )
-if /i "!_A!"=="--prefer-libscript" ( set "LIBSCRIPT_CLI_VARIANT=libscript" & set "LIBSCRIPT_VARIANT=libscript" & shift & goto :args_loop )
-if /i "!_A!"=="--distro-components" ( set "LIBSCRIPT_DISTRO_COMPONENTS=%~2" & shift & shift & goto :args_loop )
-if /i "!_A:~0,20!"=="--distro-components=" ( set "LIBSCRIPT_DISTRO_COMPONENTS=!_A:~20!" & shift & goto :args_loop )
-if /i "!_A!"=="--libscript-components" ( set "LIBSCRIPT_LIBSCRIPT_COMPONENTS=%~2" & shift & shift & goto :args_loop )
-if /i "!_A:~0,23!"=="--libscript-components=" ( set "LIBSCRIPT_LIBSCRIPT_COMPONENTS=!_A:~23!" & shift & goto :args_loop )
-if /i "!_A!"=="--version-policy" ( set "LIBSCRIPT_CLI_VERSION_POLICY=%~2" & set "LIBSCRIPT_VERSION_POLICY=%~2" & shift & shift & goto :args_loop )
-if /i "!_A:~0,17!"=="--version-policy=" ( set "LIBSCRIPT_CLI_VERSION_POLICY=!_A:~17!" & set "LIBSCRIPT_VERSION_POLICY=!_A:~17!" & shift & goto :args_loop )
-if /i "!_A!"=="--strict-variant" ( set "LIBSCRIPT_STRICT_VARIANT=1" & set "LIBSCRIPT_CLI_VARIANT_FALLBACK=error" & set "LIBSCRIPT_VARIANT_FALLBACK=error" & shift & goto :args_loop )
-if /i "!_A!"=="--no-variant-fallback" ( set "LIBSCRIPT_STRICT_VARIANT=1" & set "LIBSCRIPT_CLI_VARIANT_FALLBACK=error" & set "LIBSCRIPT_VARIANT_FALLBACK=error" & shift & goto :args_loop )
-if /i "!_A!"=="--target-distro" ( set "LIBSCRIPT_TARGET_DISTRO=%~2" & shift & shift & goto :args_loop )
-if /i "!_A:~0,16!"=="--target-distro=" ( set "LIBSCRIPT_TARGET_DISTRO=!_A:~16!" & shift & goto :args_loop )
-if /i "!_A!"=="--pkg-mgr" ( set "LIBSCRIPT_PKG_MGR=%~2" & shift & shift & goto :args_loop )
-if /i "!_A:~0,10!"=="--pkg-mgr=" ( set "LIBSCRIPT_PKG_MGR=!_A:~10!" & shift & goto :args_loop )
-if /i "!_A!"=="--docker-runtime-reuse" ( set "DOCKER_RUNTIME_REUSE=%~2" & shift & shift & goto :args_loop )
-if /i "!_A:~0,23!"=="--docker-runtime-reuse=" ( set "DOCKER_RUNTIME_REUSE=!_A:~23!" & shift & goto :args_loop )
-if /i "!_A!"=="--online-remote-pkgs" ( set "ONLINE_REMOTE_PKGS=1" & set "OFFLINE=0" & set "VARIANT=online" & shift & goto :args_loop )
-if /i "!_A!"=="--pkg-base-url" ( set "PKG_BASE_URL=%~2" & shift & shift & goto :args_loop )
-if /i "!_A:~0,15!"=="--pkg-base-url=" ( set "PKG_BASE_URL=!_A:~15!" & shift & goto :args_loop )
-if /i "!_A!"=="--online-remote-repo" ( set "ONLINE_REMOTE_REPO=1" & set "OFFLINE=0" & set "VARIANT=online" & shift & goto :args_loop )
-if /i "!_A!"=="--repo-base-url" ( set "REPO_BASE_URL=%~2" & shift & shift & goto :args_loop )
-if /i "!_A:~0,16!"=="--repo-base-url=" ( set "REPO_BASE_URL=!_A:~16!" & shift & goto :args_loop )
-if /i "!_A!"=="--gpg-key" ( set "GPG_KEY=%~2" & shift & shift & goto :args_loop )
-if /i "!_A:~0,10!"=="--gpg-key=" ( set "GPG_KEY=!_A:~10!" & shift & goto :args_loop )
-if /i "!_A!"=="--apk-key" ( set "APK_KEY=%~2" & shift & shift & goto :args_loop )
-if /i "!_A:~0,10!"=="--apk-key=" ( set "APK_KEY=!_A:~10!" & shift & goto :args_loop )
-if /i "!_A!"=="--apk-key-name" ( set "APK_KEY_NAME=%~2" & shift & shift & goto :args_loop )
-if /i "!_A:~0,15!"=="--apk-key-name=" ( set "APK_KEY_NAME=!_A:~15!" & shift & goto :args_loop )
-if /i "!_A!"=="--with-repo" ( set "WITH_REPO=1" & shift & goto :args_loop )
-if /i "!_A!"=="--emit-script" ( set "EMIT_SCRIPT=1" & shift & goto :args_loop )
-if /i "!_A!"=="--multi-package" ( set "MULTI_PACKAGE=1" & set "DOCKER_TOPOLOGY=compose" & shift & goto :args_loop )
-if /i "!_A!"=="--multi-dockerfile" ( set "MULTI_PACKAGE=1" & set "DOCKER_TOPOLOGY=compose" & shift & goto :args_loop )
-if /i "!_A!"=="--compose" ( set "MULTI_PACKAGE=1" & set "DOCKER_TOPOLOGY=compose" & shift & goto :args_loop )
-if /i "!_A!"=="--monolithic" ( set "MULTI_PACKAGE=0" & set "DOCKER_TOPOLOGY=monolithic" & shift & goto :args_loop )
-if /i "!_A!"=="--mega-dockerfile" ( set "MULTI_PACKAGE=0" & set "DOCKER_TOPOLOGY=monolithic" & shift & goto :args_loop )
-if /i "!_A!"=="--single-dockerfile" ( set "MULTI_PACKAGE=0" & set "DOCKER_TOPOLOGY=monolithic" & shift & goto :args_loop )
-if /i "!_A!"=="--topology" ( set "DOCKER_TOPOLOGY=%~2" & shift & shift & goto :args_loop )
-if /i "!_A:~0,11!"=="--topology=" ( set "DOCKER_TOPOLOGY=!_A:~11!" & shift & goto :args_loop )
-if /i "!_A!"=="--image-strategy" ( set "DOCKER_IMAGE_STRATEGY=%~2" & shift & shift & goto :args_loop )
-if /i "!_A:~0,17!"=="--image-strategy=" ( set "DOCKER_IMAGE_STRATEGY=!_A:~17!" & shift & goto :args_loop )
-if /i "!_A!"=="--reuse-official-images" ( set "DOCKER_IMAGE_STRATEGY=official-backing" & shift & goto :args_loop )
-if /i "!_A!"=="--no-official-images" ( set "DOCKER_IMAGE_STRATEGY=all-custom" & shift & goto :args_loop )
-if /i "!_A!"=="--all-custom" ( set "DOCKER_IMAGE_STRATEGY=all-custom" & shift & goto :args_loop )
-if /i "!_A!"=="--official-components" ( set "DOCKER_OFFICIAL_COMPONENTS=%~2" & shift & shift & goto :args_loop )
-if /i "!_A:~0,22!"=="--official-components=" ( set "DOCKER_OFFICIAL_COMPONENTS=!_A:~22!" & shift & goto :args_loop )
-if /i "!_A!"=="--custom-components" ( set "DOCKER_CUSTOM_COMPONENTS=%~2" & shift & shift & goto :args_loop )
-if /i "!_A:~0,20!"=="--custom-components=" ( set "DOCKER_CUSTOM_COMPONENTS=!_A:~20!" & shift & goto :args_loop )
-if /i "!_A!"=="--add-checksum" ( set "DOCKER_ADD_CHECKSUM=1" & shift & goto :args_loop )
-if /i "!_A!"=="--no-add-checksum" ( set "DOCKER_ADD_CHECKSUM=0" & shift & goto :args_loop )
-if /i "!_A!"=="--app-payload-dir" ( set "APP_PAYLOAD_DIR=%~2" & shift & shift & goto :args_loop )
-if /i "!_A:~0,18!"=="--app-payload-dir=" ( set "APP_PAYLOAD_DIR=!_A:~18!" & shift & goto :args_loop )
-if /i "!_A!"=="--use-remote-linux" ( set "USE_REMOTE_LINUX=1" & shift & goto :args_loop )
-if /i "!_A!"=="--force-cross" ( set "FORCE_CROSS=1" & shift & goto :args_loop )
-if /i "!_A!"=="--fast-smoke" ( set "LIBSCRIPT_FAST_SMOKE_PAYLOAD=1" & shift & goto :args_loop )
-if /i "!_A!"=="--purge-on-uninstall" ( set "PURGE_ON_UNINSTALL=1" & shift & goto :args_loop )
-if /i "!_A!"=="--jailfile" ( set "EMIT_JAILFILE=1" & shift & goto :args_loop )
-if /i "!_A!"=="--with-jailfile" ( set "EMIT_JAILFILE=1" & shift & goto :args_loop )
-if /i "!_A:~0,11!"=="--jailfile=" ( set "EMIT_JAILFILE=1" & set "JAILFILE_OUT=!_A:~11!" & shift & goto :args_loop )
-if /i "!_A:~0,16!"=="--with-jailfile=" ( set "EMIT_JAILFILE=1" & set "JAILFILE_OUT=!_A:~16!" & shift & goto :args_loop )
-if /i "!_A!"=="--jail-format" ( set "EMIT_JAILFILE=1" & set "JAIL_FORMAT=%~2" & shift & shift & goto :args_loop )
-if /i "!_A:~0,14!"=="--jail-format=" ( set "EMIT_JAILFILE=1" & set "JAIL_FORMAT=!_A:~14!" & shift & goto :args_loop )
-if /i "!_A!"=="--ocijail" ( set "EMIT_JAILFILE=1" & set "JAIL_FORMAT=ocijail" & shift & goto :args_loop )
-if /i "!_A!"=="--bastillefile" ( set "EMIT_JAILFILE=1" & set "JAIL_FORMAT=bastille" & shift & goto :args_loop )
+if /i "!_A!"=="--prefer-distro" ( set "LIBSCRIPT_CLI_VARIANT=distro" & set "LIBSCRIPT_VARIANT=distro" & exit /b 0 )
+if /i "!_A!"=="--choose-official" ( set "LIBSCRIPT_CLI_VARIANT=distro" & set "LIBSCRIPT_VARIANT=distro" & exit /b 0 )
+if /i "!_A!"=="--prefer-libscript" ( set "LIBSCRIPT_CLI_VARIANT=libscript" & set "LIBSCRIPT_VARIANT=libscript" & exit /b 0 )
+if /i "!_A!"=="--distro-components" ( set "LIBSCRIPT_DISTRO_COMPONENTS=!_A2!" & set "_SHIFT=2" & exit /b 0 )
+if /i "!_A:~0,20!"=="--distro-components=" ( set "LIBSCRIPT_DISTRO_COMPONENTS=!_A:~20!" & exit /b 0 )
+if /i "!_A!"=="--libscript-components" ( set "LIBSCRIPT_LIBSCRIPT_COMPONENTS=!_A2!" & set "_SHIFT=2" & exit /b 0 )
+if /i "!_A:~0,23!"=="--libscript-components=" ( set "LIBSCRIPT_LIBSCRIPT_COMPONENTS=!_A:~23!" & exit /b 0 )
+if /i "!_A!"=="--version-policy" ( set "LIBSCRIPT_CLI_VERSION_POLICY=!_A2!" & set "LIBSCRIPT_VERSION_POLICY=!_A2!" & set "_SHIFT=2" & exit /b 0 )
+if /i "!_A:~0,17!"=="--version-policy=" ( set "LIBSCRIPT_CLI_VERSION_POLICY=!_A:~17!" & set "LIBSCRIPT_VERSION_POLICY=!_A:~17!" & exit /b 0 )
+if /i "!_A!"=="--strict-variant" ( set "LIBSCRIPT_STRICT_VARIANT=1" & set "LIBSCRIPT_CLI_VARIANT_FALLBACK=error" & set "LIBSCRIPT_VARIANT_FALLBACK=error" & exit /b 0 )
+if /i "!_A!"=="--no-variant-fallback" ( set "LIBSCRIPT_STRICT_VARIANT=1" & set "LIBSCRIPT_CLI_VARIANT_FALLBACK=error" & set "LIBSCRIPT_VARIANT_FALLBACK=error" & exit /b 0 )
+if /i "!_A!"=="--target-distro" ( set "LIBSCRIPT_TARGET_DISTRO=!_A2!" & set "_SHIFT=2" & exit /b 0 )
+if /i "!_A:~0,16!"=="--target-distro=" ( set "LIBSCRIPT_TARGET_DISTRO=!_A:~16!" & exit /b 0 )
+if /i "!_A!"=="--pkg-mgr" ( set "LIBSCRIPT_PKG_MGR=!_A2!" & set "_SHIFT=2" & exit /b 0 )
+if /i "!_A:~0,10!"=="--pkg-mgr=" ( set "LIBSCRIPT_PKG_MGR=!_A:~10!" & exit /b 0 )
+if /i "!_A!"=="--docker-runtime-reuse" ( set "DOCKER_RUNTIME_REUSE=!_A2!" & set "_SHIFT=2" & exit /b 0 )
+if /i "!_A:~0,23!"=="--docker-runtime-reuse=" ( set "DOCKER_RUNTIME_REUSE=!_A:~23!" & exit /b 0 )
+if /i "!_A!"=="--online-remote-pkgs" ( set "ONLINE_REMOTE_PKGS=1" & set "OFFLINE=0" & set "VARIANT=online" & exit /b 0 )
+if /i "!_A!"=="--pkg-base-url" ( set "PKG_BASE_URL=!_A2!" & set "_SHIFT=2" & exit /b 0 )
+if /i "!_A:~0,15!"=="--pkg-base-url=" ( set "PKG_BASE_URL=!_A:~15!" & exit /b 0 )
+if /i "!_A!"=="--online-remote-repo" ( set "ONLINE_REMOTE_REPO=1" & set "OFFLINE=0" & set "VARIANT=online" & exit /b 0 )
+if /i "!_A!"=="--repo-base-url" ( set "REPO_BASE_URL=!_A2!" & set "_SHIFT=2" & exit /b 0 )
+if /i "!_A:~0,16!"=="--repo-base-url=" ( set "REPO_BASE_URL=!_A:~16!" & exit /b 0 )
+if /i "!_A!"=="--gpg-key" ( set "GPG_KEY=!_A2!" & set "_SHIFT=2" & exit /b 0 )
+if /i "!_A:~0,10!"=="--gpg-key=" ( set "GPG_KEY=!_A:~10!" & exit /b 0 )
+if /i "!_A!"=="--apk-key" ( set "APK_KEY=!_A2!" & set "_SHIFT=2" & exit /b 0 )
+if /i "!_A:~0,10!"=="--apk-key=" ( set "APK_KEY=!_A:~10!" & exit /b 0 )
+if /i "!_A!"=="--apk-key-name" ( set "APK_KEY_NAME=!_A2!" & set "_SHIFT=2" & exit /b 0 )
+if /i "!_A:~0,15!"=="--apk-key-name=" ( set "APK_KEY_NAME=!_A:~15!" & exit /b 0 )
+if /i "!_A!"=="--with-repo" ( set "WITH_REPO=1" & exit /b 0 )
+if /i "!_A!"=="--emit-script" ( set "EMIT_SCRIPT=1" & exit /b 0 )
+if /i "!_A!"=="--multi-package" ( set "MULTI_PACKAGE=1" & set "DOCKER_TOPOLOGY=compose" & exit /b 0 )
+if /i "!_A!"=="--multi-dockerfile" ( set "MULTI_PACKAGE=1" & set "DOCKER_TOPOLOGY=compose" & exit /b 0 )
+if /i "!_A!"=="--compose" ( set "MULTI_PACKAGE=1" & set "DOCKER_TOPOLOGY=compose" & exit /b 0 )
+if /i "!_A!"=="--monolithic" ( set "MULTI_PACKAGE=0" & set "DOCKER_TOPOLOGY=monolithic" & exit /b 0 )
+if /i "!_A!"=="--mega-dockerfile" ( set "MULTI_PACKAGE=0" & set "DOCKER_TOPOLOGY=monolithic" & exit /b 0 )
+if /i "!_A!"=="--single-dockerfile" ( set "MULTI_PACKAGE=0" & set "DOCKER_TOPOLOGY=monolithic" & exit /b 0 )
+if /i "!_A!"=="--topology" ( set "DOCKER_TOPOLOGY=!_A2!" & set "_SHIFT=2" & exit /b 0 )
+if /i "!_A:~0,11!"=="--topology=" ( set "DOCKER_TOPOLOGY=!_A:~11!" & exit /b 0 )
+if /i "!_A!"=="--image-strategy" ( set "DOCKER_IMAGE_STRATEGY=!_A2!" & set "_SHIFT=2" & exit /b 0 )
+if /i "!_A:~0,17!"=="--image-strategy=" ( set "DOCKER_IMAGE_STRATEGY=!_A:~17!" & exit /b 0 )
+if /i "!_A!"=="--reuse-official-images" ( set "DOCKER_IMAGE_STRATEGY=official-backing" & exit /b 0 )
+if /i "!_A!"=="--no-official-images" ( set "DOCKER_IMAGE_STRATEGY=all-custom" & exit /b 0 )
+if /i "!_A!"=="--all-custom" ( set "DOCKER_IMAGE_STRATEGY=all-custom" & exit /b 0 )
+if /i "!_A!"=="--official-components" ( set "DOCKER_OFFICIAL_COMPONENTS=!_A2!" & set "_SHIFT=2" & exit /b 0 )
+if /i "!_A:~0,22!"=="--official-components=" ( set "DOCKER_OFFICIAL_COMPONENTS=!_A:~22!" & exit /b 0 )
+if /i "!_A!"=="--custom-components" ( set "DOCKER_CUSTOM_COMPONENTS=!_A2!" & set "_SHIFT=2" & exit /b 0 )
+if /i "!_A:~0,20!"=="--custom-components=" ( set "DOCKER_CUSTOM_COMPONENTS=!_A:~20!" & exit /b 0 )
+if /i "!_A!"=="--add-checksum" ( set "DOCKER_ADD_CHECKSUM=1" & exit /b 0 )
+if /i "!_A!"=="--no-add-checksum" ( set "DOCKER_ADD_CHECKSUM=0" & exit /b 0 )
+if /i "!_A!"=="--app-payload-dir" ( set "APP_PAYLOAD_DIR=!_A2!" & set "_SHIFT=2" & exit /b 0 )
+if /i "!_A:~0,18!"=="--app-payload-dir=" ( set "APP_PAYLOAD_DIR=!_A:~18!" & exit /b 0 )
+if /i "!_A!"=="--use-remote-linux" ( set "USE_REMOTE_LINUX=1" & exit /b 0 )
+if /i "!_A!"=="--force-cross" ( set "FORCE_CROSS=1" & exit /b 0 )
+if /i "!_A!"=="--fast-smoke" ( set "LIBSCRIPT_FAST_SMOKE_PAYLOAD=1" & exit /b 0 )
+if /i "!_A!"=="--purge-on-uninstall" ( set "PURGE_ON_UNINSTALL=1" & exit /b 0 )
+if /i "!_A!"=="--jailfile" ( set "EMIT_JAILFILE=1" & exit /b 0 )
+if /i "!_A!"=="--with-jailfile" ( set "EMIT_JAILFILE=1" & exit /b 0 )
+if /i "!_A:~0,11!"=="--jailfile=" ( set "EMIT_JAILFILE=1" & set "JAILFILE_OUT=!_A:~11!" & exit /b 0 )
+if /i "!_A:~0,16!"=="--with-jailfile=" ( set "EMIT_JAILFILE=1" & set "JAILFILE_OUT=!_A:~16!" & exit /b 0 )
+if /i "!_A!"=="--jail-format" ( set "EMIT_JAILFILE=1" & set "JAIL_FORMAT=!_A2!" & set "_SHIFT=2" & exit /b 0 )
+if /i "!_A:~0,14!"=="--jail-format=" ( set "EMIT_JAILFILE=1" & set "JAIL_FORMAT=!_A:~14!" & exit /b 0 )
+if /i "!_A!"=="--ocijail" ( set "EMIT_JAILFILE=1" & set "JAIL_FORMAT=ocijail" & exit /b 0 )
+if /i "!_A!"=="--bastillefile" ( set "EMIT_JAILFILE=1" & set "JAIL_FORMAT=bastille" & exit /b 0 )
 if "!_A:~0,1!"=="-" (
     echo Error: Unknown option !_A! 1>&2
     exit /b 1
 )
 if defined pos_args (
-    set "pos_args=!pos_args! %~1"
+    set "pos_args=!pos_args! !_A!"
 ) else (
-    set "pos_args=%~1"
+    set "pos_args=!_A!"
 )
-shift
-goto :args_loop
+exit /b 0
 
-:: ## args_done
-:: Finalizes output paths, reverse-DNS BUNDLE_ID, and deterministic UUIDv5 GUIDs.
+REM ## args_done
+REM Finalizes output paths, reverse-DNS BUNDLE_ID, and deterministic UUIDv5 GUIDs.
 :args_done
 if not "!OUT_DIR!"=="" (
     if not exist "!OUT_DIR!" mkdir "!OUT_DIR!" 2>nul
@@ -325,7 +346,7 @@ if not "!OUT_FILE!"=="" if not "!EMIT_SCRIPT!"=="1" (
     for %%O in ("!OUT_FILE!") do (
         if not "%%~nxO"=="!OUT_FILE!" (
             set "_OUT_P=%%~dpO"
-            if "!_OUT_P:~-1!"=="\" set "_OUT_P=!_OUT_P:~0,-1!"
+            if defined _OUT_P if "!_OUT_P:~-1!"=="\" set "_OUT_P=!_OUT_P:~0,-1!"
             if not "!_OUT_P!"=="" if not exist "!_OUT_P!" mkdir "!_OUT_P!" 2>nul
         )
     )
@@ -347,7 +368,53 @@ if "%UPGRADE_CODE%"=="PUT-GUID-HERE" (
 if /i "%pkg_type%"=="msi" (
     for /f "usebackq tokens=*" %%G in (`call "!LIBSCRIPT_ROOT_DIR!\engine\common\uuid_gen.cmd" "6ba7b810-9dad-11d1-80b4-00c04fd430c8" "!_PRODUCT_ID!"`) do set "PRODUCT_CODE=%%G"
 )
+goto :export_common_installer_args
 
+REM ## sanitize_bundle_slug
+REM Converts an arbitrary application name into a lowercase reverse-DNS slug in _BUNDLE_SLUG.
+:sanitize_bundle_slug
+set "_SLUG=%~1"
+if defined _SLUG (
+    set "_SLUG=!_SLUG:A=a!"
+    set "_SLUG=!_SLUG:B=b!"
+    set "_SLUG=!_SLUG:C=c!"
+    set "_SLUG=!_SLUG:D=d!"
+    set "_SLUG=!_SLUG:E=e!"
+    set "_SLUG=!_SLUG:F=f!"
+    set "_SLUG=!_SLUG:G=g!"
+    set "_SLUG=!_SLUG:H=h!"
+    set "_SLUG=!_SLUG:I=i!"
+    set "_SLUG=!_SLUG:J=j!"
+    set "_SLUG=!_SLUG:K=k!"
+    set "_SLUG=!_SLUG:L=l!"
+    set "_SLUG=!_SLUG:M=m!"
+    set "_SLUG=!_SLUG:N=n!"
+    set "_SLUG=!_SLUG:O=o!"
+    set "_SLUG=!_SLUG:P=p!"
+    set "_SLUG=!_SLUG:Q=q!"
+    set "_SLUG=!_SLUG:R=r!"
+    set "_SLUG=!_SLUG:S=s!"
+    set "_SLUG=!_SLUG:T=t!"
+    set "_SLUG=!_SLUG:U=u!"
+    set "_SLUG=!_SLUG:V=v!"
+    set "_SLUG=!_SLUG:W=w!"
+    set "_SLUG=!_SLUG:X=x!"
+    set "_SLUG=!_SLUG:Y=y!"
+    set "_SLUG=!_SLUG:Z=z!"
+    set "_SLUG=!_SLUG:_=-!"
+    set "_SLUG=!_SLUG:/=-!"
+    set "_SLUG=!_SLUG:\=-!"
+    set "_SLUG=!_SLUG: =-!"
+    set "_SLUG=!_SLUG:.=-!"
+    set "_SLUG=!_SLUG:--=-!"
+)
+if "!_SLUG!"=="" set "_SLUG=deployment"
+set "_BUNDLE_SLUG=!_SLUG!"
+exit /b 0
+
+REM ## export_common_installer_args
+REM Exports parsed installer configuration variables into the caller scope via endlocal tunneling.
+:export_common_installer_args
 endlocal & (
     set "install_scope=%install_scope%"
     set "inno_priv=%inno_priv%"
@@ -403,6 +470,12 @@ endlocal & (
     set "EMIT_JAILFILE=%EMIT_JAILFILE%"
     set "JAILFILE_OUT=%JAILFILE_OUT%"
     set "JAIL_FORMAT=%JAIL_FORMAT%"
+    set "DOCKER_TOPOLOGY=%DOCKER_TOPOLOGY%"
+    set "DOCKER_IMAGE_STRATEGY=%DOCKER_IMAGE_STRATEGY%"
+    set "DOCKER_OFFICIAL_COMPONENTS=%DOCKER_OFFICIAL_COMPONENTS%"
+    set "DOCKER_CUSTOM_COMPONENTS=%DOCKER_CUSTOM_COMPONENTS%"
+    set "DOCKER_ADD_CHECKSUM=%DOCKER_ADD_CHECKSUM%"
+    set "LIBSCRIPT_FAST_SMOKE_PAYLOAD=%LIBSCRIPT_FAST_SMOKE_PAYLOAD%"
     set "LIBSCRIPT_CLI_VARIANT=%LIBSCRIPT_CLI_VARIANT%"
     set "LIBSCRIPT_VARIANT=%LIBSCRIPT_VARIANT%"
     set "LIBSCRIPT_DISTRO_COMPONENTS=%LIBSCRIPT_DISTRO_COMPONENTS%"
@@ -417,44 +490,4 @@ endlocal & (
     set "DOCKER_RUNTIME_REUSE=%DOCKER_RUNTIME_REUSE%"
     set "pos_args=%pos_args%"
 )
-exit /b 0
-
-:: ## sanitize_bundle_slug
-:: Converts an arbitrary application name into a lowercase reverse-DNS slug in _BUNDLE_SLUG.
-:sanitize_bundle_slug
-set "_SLUG=%~1"
-set "_SLUG=!_SLUG:A=a!"
-set "_SLUG=!_SLUG:B=b!"
-set "_SLUG=!_SLUG:C=c!"
-set "_SLUG=!_SLUG:D=d!"
-set "_SLUG=!_SLUG:E=e!"
-set "_SLUG=!_SLUG:F=f!"
-set "_SLUG=!_SLUG:G=g!"
-set "_SLUG=!_SLUG:H=h!"
-set "_SLUG=!_SLUG:I=i!"
-set "_SLUG=!_SLUG:J=j!"
-set "_SLUG=!_SLUG:K=k!"
-set "_SLUG=!_SLUG:L=l!"
-set "_SLUG=!_SLUG:M=m!"
-set "_SLUG=!_SLUG:N=n!"
-set "_SLUG=!_SLUG:O=o!"
-set "_SLUG=!_SLUG:P=p!"
-set "_SLUG=!_SLUG:Q=q!"
-set "_SLUG=!_SLUG:R=r!"
-set "_SLUG=!_SLUG:S=s!"
-set "_SLUG=!_SLUG:T=t!"
-set "_SLUG=!_SLUG:U=u!"
-set "_SLUG=!_SLUG:V=v!"
-set "_SLUG=!_SLUG:W=w!"
-set "_SLUG=!_SLUG:X=x!"
-set "_SLUG=!_SLUG:Y=y!"
-set "_SLUG=!_SLUG:Z=z!"
-set "_SLUG=!_SLUG:_=-!"
-set "_SLUG=!_SLUG:/=-!"
-set "_SLUG=!_SLUG:\=-!"
-set "_SLUG=!_SLUG: =-!"
-set "_SLUG=!_SLUG:.=-!"
-set "_SLUG=!_SLUG:--=-!"
-if "!_SLUG!"=="" set "_SLUG=deployment"
-set "_BUNDLE_SLUG=!_SLUG!"
 exit /b 0

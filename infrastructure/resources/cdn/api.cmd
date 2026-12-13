@@ -1,16 +1,16 @@
 @echo off
-:: # api.cmd
-::
-:: ## Overview
-:: API implementation for CDN operations on Windows. Wraps native cloud CLIs.
-::
-:: ## Usage
-:: call "%~dp0api.cmd" :libscript_cdn_create aws my-bucket
+REM # api.cmd
+REM
+REM ## Overview
+REM API implementation for CDN operations on Windows. Wraps native cloud CLIs.
+REM
+REM ## Usage
+REM call "%~dp0api.cmd" :libscript_cdn_create aws my-bucket
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -27,8 +27,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -39,21 +39,27 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!LIBSCRIPT_TAG_ENABLE!"=="" set "LIBSCRIPT_TAG_ENABLE="
+if "!LIBSCRIPT_TAG_KEY!"=="" set "LIBSCRIPT_TAG_KEY="
+if "!LIBSCRIPT_TAG_VALUE!"=="" set "LIBSCRIPT_TAG_VALUE="
+set "_LS_TMP=%TEMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=%TMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=!LIBSCRIPT_ROOT_DIR!\tests_tmp"
 
 goto :%1
 
-:: ## libscript_cdn_create
-:: Creates a CDN distribution pointing to the specified origin endpoint.
+REM ## libscript_cdn_create
+REM Creates a CDN distribution pointing to the specified origin endpoint.
 :libscript_cdn_create
 set "provider=%~2"
 set "bucket=%~3"
@@ -78,46 +84,46 @@ if "%provider%"=="aws" (
             for /f "tokens=*" %%i in ('aws cloudfront list-origin-access-controls --query "OriginAccessControlList.Items[?Name=='%bucket%-oac'].Id" --output text') do set "oac_id=%%i"
         )
     
-        echo { > "%TEMP%\dist.json"
-        echo   "CallerReference": "libscript-!RANDOM!", >> "%TEMP%\dist.json"
-        echo   "Comment": "libscript managed CDN for %bucket%", >> "%TEMP%\dist.json"
-        echo   "Enabled": true, >> "%TEMP%\dist.json"
-        echo   "DefaultRootObject": "index.html", >> "%TEMP%\dist.json"
-        echo   "Origins": { >> "%TEMP%\dist.json"
-        echo     "Quantity": 1, >> "%TEMP%\dist.json"
-        echo     "Items": [ >> "%TEMP%\dist.json"
-        echo       { >> "%TEMP%\dist.json"
-        echo         "Id": "S3-%bucket%", >> "%TEMP%\dist.json"
-        echo         "DomainName": "%bucket%.s3.amazonaws.com", >> "%TEMP%\dist.json"
-        echo         "OriginAccessControlId": "!oac_id!", >> "%TEMP%\dist.json"
-        echo         "S3OriginConfig": { "OriginAccessIdentity": "" } >> "%TEMP%\dist.json"
-        echo       } >> "%TEMP%\dist.json"
-        echo     ] >> "%TEMP%\dist.json"
-        echo   }, >> "%TEMP%\dist.json"
-        echo   "DefaultCacheBehavior": { >> "%TEMP%\dist.json"
-        echo     "TargetOriginId": "S3-%bucket%", >> "%TEMP%\dist.json"
-        echo     "ViewerProtocolPolicy": "redirect-to-https", >> "%TEMP%\dist.json"
-        echo     "MinTTL": 0, >> "%TEMP%\dist.json"
-        echo     "ForwardedValues": { "QueryString": false, "Cookies": { "Forward": "none" } } >> "%TEMP%\dist.json"
-        echo   } >> "%TEMP%\dist.json"
+        echo { > "!_LS_TMP!\dist.json"
+        echo   "CallerReference": "libscript-!RANDOM!", >> "!_LS_TMP!\dist.json"
+        echo   "Comment": "libscript managed CDN for %bucket%", >> "!_LS_TMP!\dist.json"
+        echo   "Enabled": true, >> "!_LS_TMP!\dist.json"
+        echo   "DefaultRootObject": "index.html", >> "!_LS_TMP!\dist.json"
+        echo   "Origins": { >> "!_LS_TMP!\dist.json"
+        echo     "Quantity": 1, >> "!_LS_TMP!\dist.json"
+        echo     "Items": [ >> "!_LS_TMP!\dist.json"
+        echo       { >> "!_LS_TMP!\dist.json"
+        echo         "Id": "S3-%bucket%", >> "!_LS_TMP!\dist.json"
+        echo         "DomainName": "%bucket%.s3.amazonaws.com", >> "!_LS_TMP!\dist.json"
+        echo         "OriginAccessControlId": "!oac_id!", >> "!_LS_TMP!\dist.json"
+        echo         "S3OriginConfig": { "OriginAccessIdentity": "" } >> "!_LS_TMP!\dist.json"
+        echo       } >> "!_LS_TMP!\dist.json"
+        echo     ] >> "!_LS_TMP!\dist.json"
+        echo   }, >> "!_LS_TMP!\dist.json"
+        echo   "DefaultCacheBehavior": { >> "!_LS_TMP!\dist.json"
+        echo     "TargetOriginId": "S3-%bucket%", >> "!_LS_TMP!\dist.json"
+        echo     "ViewerProtocolPolicy": "redirect-to-https", >> "!_LS_TMP!\dist.json"
+        echo     "MinTTL": 0, >> "!_LS_TMP!\dist.json"
+        echo     "ForwardedValues": { "QueryString": false, "Cookies": { "Forward": "none" } } >> "!_LS_TMP!\dist.json"
+        echo   } >> "!_LS_TMP!\dist.json"
     
         if not "%domain%"=="" (
             if not "%cert_id%"=="" (
-                echo   , >> "%TEMP%\dist.json"
-                echo   "Aliases": { "Quantity": 1, "Items": [ "%domain%" ] }, >> "%TEMP%\dist.json"
-                echo   "ViewerCertificate": { "ACMCertificateArn": "%cert_id%", "SSLSupportMethod": "sni-only", "MinimumProtocolVersion": "TLSv1.2_2021" } >> "%TEMP%\dist.json"
+                echo   , >> "!_LS_TMP!\dist.json"
+                echo   "Aliases": { "Quantity": 1, "Items": [ "%domain%" ] }, >> "!_LS_TMP!\dist.json"
+                echo   "ViewerCertificate": { "ACMCertificateArn": "%cert_id%", "SSLSupportMethod": "sni-only", "MinimumProtocolVersion": "TLSv1.2_2021" } >> "!_LS_TMP!\dist.json"
             ) else (
-                echo   , >> "%TEMP%\dist.json"
-                echo   "ViewerCertificate": { "CloudFrontDefaultCertificate": true } >> "%TEMP%\dist.json"
+                echo   , >> "!_LS_TMP!\dist.json"
+                echo   "ViewerCertificate": { "CloudFrontDefaultCertificate": true } >> "!_LS_TMP!\dist.json"
             )
         ) else (
-            echo   , >> "%TEMP%\dist.json"
-            echo   "ViewerCertificate": { "CloudFrontDefaultCertificate": true } >> "%TEMP%\dist.json"
+            echo   , >> "!_LS_TMP!\dist.json"
+            echo   "ViewerCertificate": { "CloudFrontDefaultCertificate": true } >> "!_LS_TMP!\dist.json"
         )
-        echo } >> "%TEMP%\dist.json"
+        echo } >> "!_LS_TMP!\dist.json"
     
-        for /f "tokens=*" %%i in ('aws cloudfront create-distribution --distribution-config "file://%TEMP%\dist.json" --query "Distribution.DomainName" --output text') do set "dist_domain=%%i"
-        del "%TEMP%\dist.json"
+        for /f "tokens=*" %%i in ('aws cloudfront create-distribution --distribution-config "file://!_LS_TMP!\dist.json" --query "Distribution.DomainName" --output text') do set "dist_domain=%%i"
+        del "!_LS_TMP!\dist.json"
     
         if "%LIBSCRIPT_TAG_ENABLE%"=="true" (
             for /f "tokens=*" %%i in ('aws cloudfront list-distributions --query "DistributionList.Items[?DomainName=='!dist_domain!'].ARN" --output text') do set "dist_arn=%%i"
@@ -142,13 +148,13 @@ if "%provider%"=="aws" (
         if not "%domain%"=="" (
             if not "%cert_id%"=="" (
                 gcloud compute target-https-proxies create "%bucket%-https-proxy" --url-map="%bucket%-urlmap" --ssl-certificates="%cert_id%"
-                gcloud compute forwarding-rules create "%bucket%-https-rule" --target-https-proxy="%bucket%-https-proxy" --ports=443 --global
+                gcloud compute forwarding-rules create "%bucket%-https-rule" --target-https-proxy="%bucket%-https-proxy" "--ports=443" --global
                 echo HTTPS CDN created.
                 exit /b 0
             )
         )
         gcloud compute target-http-proxies create "%bucket%-http-proxy" --url-map="%bucket%-urlmap"
-        gcloud compute forwarding-rules create "%bucket%-http-rule" --target-http-proxy="%bucket%-http-proxy" --ports=80 --global
+        gcloud compute forwarding-rules create "%bucket%-http-rule" --target-http-proxy="%bucket%-http-proxy" "--ports=80" --global
         echo HTTP CDN created.
     )
 ) else if "%provider%"=="azure" (
@@ -156,8 +162,8 @@ if "%provider%"=="aws" (
 )
 exit /b 0
 
-:: ## libscript_cdn_delete
-:: Disables and deletes an existing CDN distribution.
+REM ## libscript_cdn_delete
+REM Disables and deletes an existing CDN distribution.
 :libscript_cdn_delete
 set "provider=%~2"
 set "dist_id=%~3"
@@ -181,8 +187,8 @@ if "%provider%"=="aws" (
 )
 exit /b 0
 
-:: ## libscript_cdn_list
-:: Lists active CDN distributions managed by the current cloud provider.
+REM ## libscript_cdn_list
+REM Lists active CDN distributions managed by the current cloud provider.
 :libscript_cdn_list
 set "provider=%~2"
 
@@ -196,8 +202,8 @@ if "%provider%"=="aws" (
 )
 exit /b 0
 
-:: ## libscript_cdn_invalidate
-:: Submits a cache invalidation request for the specified paths on a CDN distribution.
+REM ## libscript_cdn_invalidate
+REM Submits a cache invalidation request for the specified paths on a CDN distribution.
 :libscript_cdn_invalidate
 set "provider=%~2"
 set "dist_id=%~3"

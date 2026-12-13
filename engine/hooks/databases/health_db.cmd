@@ -1,15 +1,15 @@
 @echo off
-:: # health_db.cmd
-:: ## Overview
-:: Declarative database content and connectivity health verifier for LibScript manifests on Windows. Validates PostgreSQL, DuckDB, SQLite, and Valkey/Redis connectivity, table counts, required tables, row counts, and custom health commands.
-:: ## Usage
-:: Run `health_db.cmd <libscript.json>` to verify declared databases are reachable and populated.
+REM # health_db.cmd
+REM ## Overview
+REM Declarative database content and connectivity health verifier for LibScript manifests on Windows. Validates PostgreSQL, DuckDB, SQLite, and Valkey/Redis connectivity, table counts, required tables, row counts, and custom health commands.
+REM ## Usage
+REM Run `health_db.cmd <libscript.json>` to verify declared databases are reachable and populated.
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -26,8 +26,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -38,16 +38,22 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!DATA_DISK_MOUNT!"=="" set "DATA_DISK_MOUNT="
+if "!DATA_MOUNT_DIR!"=="" set "DATA_MOUNT_DIR="
+set "_LS_TMP=%TEMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=%TMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=!LIBSCRIPT_ROOT_DIR!\tests_tmp"
+if not exist "!_LS_TMP!" mkdir "!_LS_TMP!" >nul 2>&1
 
 set "JSON_FILE=libscript.json"
 set "REMEDIATE_DB=0"
@@ -56,7 +62,9 @@ for %%A in (%*) do (
         set "REMEDIATE_DB=1"
     ) else if not "%%~A"=="" (
         set "_ha=%%~A"
-        if not "!_ha:~0,1!"=="-" set "JSON_FILE=%%~A"
+        if defined _ha (
+            if not "!_ha:~0,1!"=="-" set "JSON_FILE=%%~A"
+        )
     )
 )
 if not exist "!JSON_FILE!" exit /b 0
@@ -65,7 +73,9 @@ where jq >nul 2>nul
 if errorlevel 1 exit /b 0
 
 for %%P in ("!JSON_FILE!") do set "MANIFEST_DIR=%%~dpP"
-if "!MANIFEST_DIR:~-1!"=="\" set "MANIFEST_DIR=!MANIFEST_DIR:~0,-1!"
+if defined MANIFEST_DIR (
+    if "!MANIFEST_DIR:~-1!"=="\" set "MANIFEST_DIR=!MANIFEST_DIR:~0,-1!"
+)
 
 if exist "!LIBSCRIPT_ROOT_DIR!\engine\common\env_printer.cmd" (
     set "STACK="
@@ -75,24 +85,36 @@ if exist "!LIBSCRIPT_ROOT_DIR!\engine\common\env_printer.cmd" (
 if exist "!MANIFEST_DIR!\.env" (
     for /f "usebackq tokens=1* delims==" %%A in ("!MANIFEST_DIR!\.env") do (
         set "_env_k=%%A"
-        if not "!_env_k!"=="" if not "!_env_k:~0,1!"=="#" set "%%A=%%B"
+        if defined _env_k if not "!_env_k:~0,1!"=="#" (
+            REM wincheck disable=CMD2013
+            set "%%A=%%B"
+        )
     )
 )
 
 if exist "!MANIFEST_DIR!\.env.libscript" (
     for /f "usebackq tokens=1* delims==" %%A in ("!MANIFEST_DIR!\.env.libscript") do (
         set "_env_k=%%A"
-        if not "!_env_k!"=="" if not "!_env_k:~0,1!"=="#" set "%%A=%%B"
+        if defined _env_k if not "!_env_k:~0,1!"=="#" (
+            REM wincheck disable=CMD2013
+            set "%%A=%%B"
+        )
     )
 )
 
 set "HEALTH_DB_FAILED=0"
-set "JQ_DB_FILTER=((.databases // .infrastructure.databases) | if type == \"object\" then to_entries | map(.value + {name: (.value.name // .value.db_name // .key)}) elif type == \"array\" then map(. + {name: (.name // .db_name // .id)}) else [] end)[]?"
+set "_JQ_DBS_FILE=!_LS_TMP!\libscript_hdb_dbs_!RANDOM!_!RANDOM!.jq"
+set "_JQ_ENG_FILE=!_LS_TMP!\libscript_hdb_eng_!RANDOM!_!RANDOM!.jq"
+set "_JQ_VARS_FILE=!_LS_TMP!\libscript_hdb_vars_!RANDOM!_!RANDOM!.jq"
+set "_JQ_MIN_ROWS_FILE=!_LS_TMP!\libscript_hdb_min_rows_!RANDOM!_!RANDOM!.jq"
+set "_JQ_MIN_TABLES_FILE=!_LS_TMP!\libscript_hdb_min_tables_!RANDOM!_!RANDOM!.jq"
+call :_write_jq_helpers "!_JQ_DBS_FILE!" "!_JQ_ENG_FILE!" "!_JQ_VARS_FILE!" "!_JQ_MIN_ROWS_FILE!" "!_JQ_MIN_TABLES_FILE!"
 
-for /f "delims=" %%i in ('jq -c "!JQ_DB_FILTER!" "!JSON_FILE!" 2^>nul') do (
+for /f "usebackq delims=" %%i in (`jq -c -f "!_JQ_DBS_FILE!" "!JSON_FILE!" 2^>nul`) do (
     set "db_entry=%%i"
     call :check_db_entry
 )
+del /f /q "!_JQ_DBS_FILE!" "!_JQ_ENG_FILE!" "!_JQ_VARS_FILE!" "!_JQ_MIN_ROWS_FILE!" "!_JQ_MIN_TABLES_FILE!" >nul 2>&1
 
 if "!HEALTH_DB_FAILED!"=="1" (
     if "!REMEDIATE_DB!"=="1" if not "!_HDB_REMEDIATING!"=="1" (
@@ -101,9 +123,11 @@ if "!HEALTH_DB_FAILED!"=="1" (
             set "STACK="
             call "!LIBSCRIPT_ROOT_DIR!\engine\common\daemonize.cmd" stop "!JSON_FILE!" >nul 2>&1
         )
+        REM wincheck disable=CMD2013
         set "LIBSCRIPT_FORCE_SEED=1"
         set "STACK="
         call "!LIBSCRIPT_ROOT_DIR!\engine\hooks\databases\provision_db.cmd" "!JSON_FILE!"
+        REM wincheck disable=CMD2013
         set "LIBSCRIPT_FORCE_SEED="
         set "STACK="
         call "!LIBSCRIPT_ROOT_DIR!\engine\hooks\run_hooks.cmd" "!JSON_FILE!" "db_migrate"
@@ -120,8 +144,18 @@ if "!HEALTH_DB_FAILED!"=="1" (
 )
 exit /b 0
 
-:: ## check_db_entry
-:: Validates a single database entry against connectivity, table, row, and command requirements.
+REM ## _write_jq_helpers
+REM Writes temporary jq filter files for database health checks and variable expansion.
+:_write_jq_helpers
+> "%~1" echo ((.databases // .infrastructure.databases) ^| if type == "object" then to_entries ^| map(.value + {name: (.value.name // .value.db_name // .key)}) elif type == "array" then map(. + {name: (.name // .db_name // .id)}) else [] end)[]?
+> "%~2" echo (.engine // .type // "postgres") ^| ascii_downcase
+> "%~3" echo reduce range(6) as $_ ($s; gsub("\\$\\{(?<k>[A-Za-z_][A-Za-z0-9_]*):-(?<d>[^{}]*)\\}"; if (.k ^| startswith("_")) and ((env[.k] // "") == "") then "${" + .k + ":-" + .d + "}" elif (env[.k] // "") == "" then .d else env[.k] end) ^| gsub("\\$\\{(?<k>[A-Za-z_][A-Za-z0-9_]*)\\}"; if (.k ^| startswith("_")) and ((env[.k] // "") == "") then "${" + .k + "}" else (env[.k] // "") end))
+> "%~4" echo if (.min_rows ^| type) == "number" then .min_rows elif (.min_rows ^| type) == "object" then (.min_rows[$tbl] // 1) else 1 end
+> "%~5" echo if .min_tables == null then (if .require_populated == true then 1 else empty end) else .min_tables end
+exit /b 0
+
+REM ## check_db_entry
+REM Validates a single database entry against connectivity, table, row, and command requirements.
 :check_db_entry
 set "_db_entry_failed=0"
 set "engine=postgres"
@@ -136,28 +170,38 @@ set "db_path="
 set "db_read_only=0"
 set "min_tables="
 set "health_cmd="
+set "_DB_ENT_TMP=!_LS_TMP!\libscript_hdb_ent_!RANDOM!_!RANDOM!.json"
+> "!_DB_ENT_TMP!" echo.!db_entry!
 
-for /f "delims=" %%e in ('echo !db_entry! ^| jq -r "(.engine // .type // \"postgres\") | ascii_downcase" 2^>nul') do set "engine=%%e"
-for /f "delims=" %%n in ('echo !db_entry! ^| jq -r ".name // .db_name // \"app_db\"" 2^>nul') do set "db_name=%%n"
-for /f "delims=" %%u in ('echo !db_entry! ^| jq -r ".user // .username // \"postgres\"" 2^>nul') do set "db_user=%%u"
-for /f "delims=" %%p in ('echo !db_entry! ^| jq -r ".password // empty" 2^>nul') do set "db_pass=%%p"
-for /f "delims=" %%k in ('echo !db_entry! ^| jq -r ".password_env // empty" 2^>nul') do set "pass_env=%%k"
-for /f "delims=" %%h in ('echo !db_entry! ^| jq -r ".host // \"127.0.0.1\"" 2^>nul') do set "db_host=%%h"
-for /f "delims=" %%P in ('echo !db_entry! ^| jq -r ".port // empty" 2^>nul') do set "db_port=%%P"
-for /f "delims=" %%x in ('echo !db_entry! ^| jq -r ".db_index // .database // 0" 2^>nul') do set "db_index=%%x"
-for /f "delims=" %%f in ('echo !db_entry! ^| jq -r ".path // .file // .db_path // empty" 2^>nul') do set "db_path=%%f"
-for /f "delims=" %%o in ('echo !db_entry! ^| jq -r "if .read_only == true or .readonly == true then \"1\" else \"0\" end" 2^>nul') do set "db_read_only=%%o"
-for /f "delims=" %%m in ('echo !db_entry! ^| jq -r "if .min_tables != null then .min_tables elif .require_populated == true then 1 else empty end" 2^>nul') do set "min_tables=%%m"
-for /f "delims=" %%c in ('echo !db_entry! ^| jq -r ".health_command // empty" 2^>nul') do set "health_cmd=%%c"
+for /f "usebackq delims=" %%e in (`jq -r -f "!_JQ_ENG_FILE!" "!_DB_ENT_TMP!" 2^>nul`) do set "engine=%%e"
+for /f "usebackq delims=" %%n in (`jq -r --arg d "app_db" ".name // .db_name // $d" "!_DB_ENT_TMP!" 2^>nul`) do set "db_name=%%n"
+for /f "usebackq delims=" %%u in (`jq -r --arg d "postgres" ".user // .username // $d" "!_DB_ENT_TMP!" 2^>nul`) do set "db_user=%%u"
+for /f "usebackq delims=" %%p in (`jq -r ".password // empty" "!_DB_ENT_TMP!" 2^>nul`) do set "db_pass=%%p"
+for /f "usebackq delims=" %%k in (`jq -r ".password_env // empty" "!_DB_ENT_TMP!" 2^>nul`) do set "pass_env=%%k"
+for /f "usebackq delims=" %%h in (`jq -r --arg d "127.0.0.1" ".host // $d" "!_DB_ENT_TMP!" 2^>nul`) do set "db_host=%%h"
+for /f "usebackq delims=" %%P in (`jq -r ".port // empty" "!_DB_ENT_TMP!" 2^>nul`) do set "db_port=%%P"
+for /f "usebackq delims=" %%x in (`jq -r ".db_index // .database // 0" "!_DB_ENT_TMP!" 2^>nul`) do set "db_index=%%x"
+for /f "usebackq delims=" %%f in (`jq -r ".path // .file // .db_path // empty" "!_DB_ENT_TMP!" 2^>nul`) do set "db_path=%%f"
+for /f "usebackq delims=" %%o in (`jq -r --arg t "1" --arg f "0" "if .read_only == true or .readonly == true then $t else $f end" "!_DB_ENT_TMP!" 2^>nul`) do set "db_read_only=%%o"
+for /f "usebackq delims=" %%m in (`jq -r -f "!_JQ_MIN_TABLES_FILE!" "!_DB_ENT_TMP!" 2^>nul`) do set "min_tables=%%m"
+for /f "usebackq delims=" %%c in (`jq -r ".health_command // empty" "!_DB_ENT_TMP!" 2^>nul`) do set "health_cmd=%%c"
 
 if "!db_pass!"=="" (
     if not "!pass_env!"=="" (
-        for /f "delims=" %%v in ("!pass_env!") do set "db_pass=!%%v!"
+        call set "db_pass=%%!pass_env!%%"
     )
 )
 if "!db_pass!"=="" set "db_pass=postgres"
-if not "!db_path!"=="" call :expand_vars db_path
-if not "!health_cmd!"=="" call :expand_vars health_cmd
+if not "!db_path!"=="" (
+    set "_EV_IN=!db_path!"
+    call :expand_vars
+    set "db_path=!_EV_OUT!"
+)
+if not "!health_cmd!"=="" (
+    set "_EV_IN=!health_cmd!"
+    call :expand_vars
+    set "health_cmd=!_EV_OUT!"
+)
 
 if /i "!engine!"=="postgres" call :check_pg
 if /i "!engine!"=="postgresql" call :check_pg
@@ -176,19 +220,19 @@ if not "!health_cmd!"=="" (
     )
     popd
 )
+del /f /q "!_DB_ENT_TMP!" >nul 2>&1
 exit /b 0
 
-:: ## expand_vars
-:: Expands ${VAR:-default} and ${VAR} references in the named variable using jq and env while preserving quotes and local $_vars.
+REM ## expand_vars
+REM Expands ${VAR:-default} and ${VAR} references in _EV_IN into _EV_OUT using jq and env while preserving local $_vars.
 :expand_vars
-set "_ev_name=%~1"
-set "_ev_val=!%_ev_name%!"
-if "!_ev_val!"=="" exit /b 0
-for /f "delims=" %%x in ('jq -rn "reduce range(6) as $_ ($ENV._ev_val; gsub(\"\\\\$\\\\{(?<k>[A-Za-z_][A-Za-z0-9_]*):-(?<d>[^{}]*)\\\\}\"; if (.k | startswith(\"_\")) and ((env[.k] // \"\") == \"\") then \"${\" + .k + \":-\" + .d + \"}\" else (env[.k] // \"\") | if . == \"\" then .d else . end end) | gsub(\"\\\\$\\\\{(?<k>[A-Za-z_][A-Za-z0-9_]*)\\\\}\"; if (.k | startswith(\"_\")) and ((env[.k] // \"\") == \"\") then \"${\" + .k + \"}\" else (env[.k] // \"\") end))" 2^>nul') do set "!_ev_name!=%%x"
+set "_EV_OUT=!_EV_IN!"
+if "!_EV_IN!"=="" exit /b 0
+for /f "usebackq delims=" %%x in (`jq -rn --arg s "!_EV_IN!" -f "!_JQ_VARS_FILE!" 2^>nul`) do set "_EV_OUT=%%x"
 exit /b 0
 
-:: ## find_manifest_duckdb_python
-:: Searches manifest virtualenvs, LIBSCRIPT_HOME, and PATH for a Python interpreter with duckdb installed.
+REM ## find_manifest_duckdb_python
+REM Searches manifest virtualenvs, LIBSCRIPT_HOME, and PATH for a Python interpreter with duckdb installed.
 :find_manifest_duckdb_python
 set "DUCKDB_PY_BIN="
 for %%P in ("!MANIFEST_DIR!\.venv\Scripts\python.exe" "!MANIFEST_DIR!\.venv\bin\python") do (
@@ -221,11 +265,11 @@ for %%P in (python python3) do (
 )
 exit /b 1
 
-:: ## query_duckdb_scalar
-:: Executes a scalar SQL query against a DuckDB database file using the duckdb CLI with Python duckdb fallback.
+REM ## query_duckdb_scalar
+REM Executes a scalar SQL query file against a DuckDB database file using the duckdb CLI with Python duckdb fallback.
 :query_duckdb_scalar
 set "_qds_path=%~1"
-set "_qds_sql=%~2"
+set "_qds_sql_file=%~2"
 set "_qds_mode=%~3"
 if "!_qds_mode!"=="" set "_qds_mode=scalar"
 set "QDS_OUT="
@@ -240,38 +284,59 @@ where duckdb >nul 2>nul
 if not errorlevel 1 (
     if /i "!_qds_mode!"=="len" (
         set /a _qds_len=0
-        for /f "delims=" %%L in ('duckdb "!_qds_path!" -readonly -csv -noheader -c "!_qds_sql!" 2^>nul') do set /a _qds_len+=1
+        for /f "usebackq delims=" %%L in (`duckdb "!_qds_path!" -readonly -csv -noheader -f "!_qds_sql_file!" 2^>nul`) do set /a _qds_len+=1
         set "QDS_OUT=!_qds_len!"
     ) else (
-        for /f "delims=" %%L in ('duckdb "!_qds_path!" -readonly -csv -noheader -c "!_qds_sql!" 2^>nul') do if "!QDS_OUT!"=="" set "QDS_OUT=%%L"
+        for /f "usebackq delims=" %%L in (`duckdb "!_qds_path!" -readonly -csv -noheader -f "!_qds_sql_file!" 2^>nul`) do if "!QDS_OUT!"=="" set "QDS_OUT=%%L"
     )
 )
 if "!QDS_OUT!"=="" set "QDS_OUT=0"
 if "!QDS_OUT!"=="0" if exist "!_qds_path!" (
     call :find_manifest_duckdb_python
     if not errorlevel 1 if not "!DUCKDB_PY_BIN!"=="" (
-        for /f "delims=" %%R in ('"!DUCKDB_PY_BIN!" -c "import sys,duckdb; con=duckdb.connect(sys.argv[1],read_only=True); rows=con.execute(sys.argv[2]).fetchall(); con.close(); print(len(rows) if sys.argv[3]=='len' else (rows[0][0] if rows and rows[0] else 0))" "!_qds_path!" "!_qds_sql!" "!_qds_mode!" 2^>nul') do set "QDS_OUT=%%R"
+        set "_DUCK_PY_TMP=!_LS_TMP!\libscript_duck_py_!RANDOM!_!RANDOM!.py"
+        call :_write_duckdb_py "!_DUCK_PY_TMP!"
+        for /f "usebackq delims=" %%R in (`"!DUCKDB_PY_BIN!" "!_DUCK_PY_TMP!" "!_qds_path!" "!_qds_sql_file!" "!_qds_mode!" 2^>nul`) do set "QDS_OUT=%%R"
+        del /f /q "!_DUCK_PY_TMP!" >nul 2>&1
     )
 )
 if "!QDS_OUT!"=="" set "QDS_OUT=0"
 exit /b 0
 
-:: ## check_pg
-:: Validates PostgreSQL database connectivity, minimum tables, and required table row counts.
+REM ## _write_duckdb_py
+REM Writes the Python fallback helper for executing a DuckDB SQL file in read-only mode.
+:_write_duckdb_py
+> "%~1" echo import sys, duckdb
+>> "%~1" echo with open(sys.argv[2], encoding="utf-8") as fh:
+>> "%~1" echo     sql = fh.read()
+>> "%~1" echo con = duckdb.connect(sys.argv[1], read_only=True)
+>> "%~1" echo rows = con.execute(sql).fetchall()
+>> "%~1" echo con.close()
+>> "%~1" echo print(len(rows) if sys.argv[3] == "len" else (rows[0][0] if rows and rows[0] else 0))
+exit /b 0
+
+REM ## check_pg
+REM Validates PostgreSQL database connectivity, minimum tables, and required table row counts.
 :check_pg
 if "!db_port!"=="" set "db_port=5432"
 where psql >nul 2>nul
 if errorlevel 1 exit /b 0
+REM wincheck disable=CMD2013
 set "PGPASSWORD=!db_pass!"
 psql -h "!db_host!" -p "!db_port!" -U "!db_user!" -d "!db_name!" -tc "SELECT 1;" >nul 2>&1
 if errorlevel 1 (
     echo [ERROR] PostgreSQL health check failed: cannot connect to '!db_name!' on !db_host!:!db_port! >&2
     set "_db_entry_failed=1"
     set "HEALTH_DB_FAILED=1"
+    REM wincheck disable=CMD2013
+    set "PGPASSWORD="
     exit /b 0
 )
 set "pg_tbl_count=0"
-for /f "delims= " %%t in ('psql -h "!db_host!" -p "!db_port!" -U "!db_user!" -d "!db_name!" -Atc "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE';" 2^>nul') do set "pg_tbl_count=%%t"
+set "_PG_Q_TMP=!_LS_TMP!\libscript_pg_q_!RANDOM!_!RANDOM!.sql"
+> "!_PG_Q_TMP!" echo SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE';
+for /f "usebackq delims= " %%t in (`psql -h "!db_host!" -p "!db_port!" -U "!db_user!" -d "!db_name!" -At -f "!_PG_Q_TMP!" 2^>nul`) do set "pg_tbl_count=%%t"
+del /f /q "!_PG_Q_TMP!" >nul 2>&1
 if not "!min_tables!"=="" (
     REM wincheck disable=CMD2003
     if !pg_tbl_count! lss !min_tables! (
@@ -280,10 +345,12 @@ if not "!min_tables!"=="" (
         set "HEALTH_DB_FAILED=1"
     )
 )
-for /f "delims=" %%t in ('echo !db_entry! ^| jq -r ".required_tables[]?" 2^>nul') do (
+for /f "usebackq delims=" %%t in (`jq -r ".required_tables[]?" "!_DB_ENT_TMP!" 2^>nul`) do (
     set "req_tbl=%%t"
     call :check_pg_table
 )
+REM wincheck disable=CMD2013
+set "PGPASSWORD="
 if "!_db_entry_failed!"=="0" (
     echo [INFO] [DB:POSTGRES] [CONFIRM] Database '!db_name!' healthy ^(!pg_tbl_count! table^(s^)^).
 ) else (
@@ -291,13 +358,16 @@ if "!_db_entry_failed!"=="0" (
 )
 exit /b 0
 
-:: ## check_pg_table
-:: Checks that a single required PostgreSQL table exists and satisfies minimum row count.
+REM ## check_pg_table
+REM Checks that a single required PostgreSQL table exists and satisfies minimum row count.
 :check_pg_table
 set "min_rows_req=1"
-for /f "delims=" %%r in ('echo !db_entry! ^| jq -r --arg tbl "!req_tbl!" "if (.min_rows | type) == \"number\" then .min_rows elif (.min_rows | type) == \"object\" then (.min_rows[$tbl] // 1) else 1 end" 2^>nul') do set "min_rows_req=%%r"
+for /f "usebackq delims=" %%r in (`jq -r --arg tbl "!req_tbl!" -f "!_JQ_MIN_ROWS_FILE!" "!_DB_ENT_TMP!" 2^>nul`) do set "min_rows_req=%%r"
 set "pg_row_count=-1"
-for /f "delims= " %%c in ('psql -h "!db_host!" -p "!db_port!" -U "!db_user!" -d "!db_name!" -Atc "SELECT count(*) FROM \"!req_tbl!\";" 2^>nul') do set "pg_row_count=%%c"
+set "_PG_Q_TMP=!_LS_TMP!\libscript_pg_tbl_!RANDOM!_!RANDOM!.sql"
+> "!_PG_Q_TMP!" echo SELECT count(*) FROM "!req_tbl!";
+for /f "usebackq delims= " %%c in (`psql -h "!db_host!" -p "!db_port!" -U "!db_user!" -d "!db_name!" -At -f "!_PG_Q_TMP!" 2^>nul`) do set "pg_row_count=%%c"
+del /f /q "!_PG_Q_TMP!" >nul 2>&1
 REM wincheck disable=CMD2003
 if !pg_row_count! lss !min_rows_req! (
     echo [ERROR] PostgreSQL database '!db_name!' required table '!req_tbl!' has insufficient rows ^(!pg_row_count! ^< !min_rows_req!^) >&2
@@ -308,8 +378,8 @@ if !pg_row_count! lss !min_rows_req! (
 )
 exit /b 0
 
-:: ## check_duckdb
-:: Validates DuckDB database file existence, non-empty size, minimum tables, and required table row counts.
+REM ## check_duckdb
+REM Validates DuckDB database file existence, non-empty size, minimum tables, and required table row counts.
 :check_duckdb
 if "!db_path!"=="" (
     set "_hdb_def_mount=%DATA_DISK_MOUNT%"
@@ -321,8 +391,11 @@ if "!db_path!"=="" (
         set "db_path=!MANIFEST_DIR!\data\!db_name!.duckdb"
     )
 ) else (
-    set "db_path_win=!db_path:/=\!"
-    if not "!db_path_win:~1,1!"==":" set "db_path=!MANIFEST_DIR!\!db_path_win!"
+    set "db_path_win="
+    if defined db_path set "db_path_win=!db_path:/=\!"
+    if defined db_path_win (
+        if not "!db_path_win:~1,1!"==":" set "db_path=!MANIFEST_DIR!\!db_path_win!"
+    )
 )
 if not exist "!db_path!" (
     echo [ERROR] DuckDB database file '!db_path!' does not exist ^(read_only=!db_read_only!^). >&2
@@ -337,7 +410,10 @@ if "!duck_size!"=="0" (
     set "HEALTH_DB_FAILED=1"
     exit /b 0
 )
-call :query_duckdb_scalar "!db_path!" "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema NOT IN ('information_schema', 'pg_catalog');" "scalar"
+set "_DUCK_Q_TMP=!_LS_TMP!\libscript_duck_q_!RANDOM!_!RANDOM!.sql"
+> "!_DUCK_Q_TMP!" echo SELECT COUNT(*) FROM information_schema.tables WHERE table_schema NOT IN ('information_schema', 'pg_catalog');
+call :query_duckdb_scalar "!db_path!" "!_DUCK_Q_TMP!" "scalar"
+del /f /q "!_DUCK_Q_TMP!" >nul 2>&1
 set "duck_tbl_count=!QDS_OUT!"
 if not "!min_tables!"=="" (
     REM wincheck disable=CMD2003
@@ -347,7 +423,7 @@ if not "!min_tables!"=="" (
         set "HEALTH_DB_FAILED=1"
     )
 )
-for /f "delims=" %%t in ('echo !db_entry! ^| jq -r ".required_tables[]?" 2^>nul') do (
+for /f "usebackq delims=" %%t in (`jq -r ".required_tables[]?" "!_DB_ENT_TMP!" 2^>nul`) do (
     set "req_tbl=%%t"
     call :check_duckdb_table
 )
@@ -358,12 +434,15 @@ if "!_db_entry_failed!"=="0" (
 )
 exit /b 0
 
-:: ## check_duckdb_table
-:: Checks that a single required DuckDB table exists and satisfies minimum row count.
+REM ## check_duckdb_table
+REM Checks that a single required DuckDB table exists and satisfies minimum row count.
 :check_duckdb_table
 set "min_rows_req=1"
-for /f "delims=" %%r in ('echo !db_entry! ^| jq -r --arg tbl "!req_tbl!" "if (.min_rows | type) == \"number\" then .min_rows elif (.min_rows | type) == \"object\" then (.min_rows[$tbl] // 1) else 1 end" 2^>nul') do set "min_rows_req=%%r"
-call :query_duckdb_scalar "!db_path!" "SELECT COUNT(*) FROM \"!req_tbl!\";" "scalar"
+for /f "usebackq delims=" %%r in (`jq -r --arg tbl "!req_tbl!" -f "!_JQ_MIN_ROWS_FILE!" "!_DB_ENT_TMP!" 2^>nul`) do set "min_rows_req=%%r"
+set "_DUCK_Q_TMP=!_LS_TMP!\libscript_duck_tbl_!RANDOM!_!RANDOM!.sql"
+> "!_DUCK_Q_TMP!" echo SELECT COUNT(*) FROM "!req_tbl!";
+call :query_duckdb_scalar "!db_path!" "!_DUCK_Q_TMP!" "scalar"
+del /f /q "!_DUCK_Q_TMP!" >nul 2>&1
 set "duck_row_count=!QDS_OUT!"
 REM wincheck disable=CMD2003
 if !duck_row_count! lss !min_rows_req! (
@@ -375,14 +454,17 @@ if !duck_row_count! lss !min_rows_req! (
 )
 exit /b 0
 
-:: ## check_sqlite
-:: Validates SQLite database file existence, minimum tables, and required table row counts.
+REM ## check_sqlite
+REM Validates SQLite database file existence, minimum tables, and required table row counts.
 :check_sqlite
 if "!db_path!"=="" (
     set "db_path=!MANIFEST_DIR!\data\!db_name!.sqlite"
 ) else (
-    set "db_path_win=!db_path:/=\!"
-    if not "!db_path_win:~1,1!"==":" set "db_path=!MANIFEST_DIR!\!db_path_win!"
+    set "db_path_win="
+    if defined db_path set "db_path_win=!db_path:/=\!"
+    if defined db_path_win (
+        if not "!db_path_win:~1,1!"==":" set "db_path=!MANIFEST_DIR!\!db_path_win!"
+    )
 )
 if not exist "!db_path!" (
     echo [ERROR] SQLite database file '!db_path!' does not exist. >&2
@@ -393,7 +475,10 @@ if not exist "!db_path!" (
 where sqlite3 >nul 2>nul
 if errorlevel 1 exit /b 0
 set "sqlite_tbl_count=0"
-for /f "delims= " %%t in ('sqlite3 "!db_path!" "SELECT count(*) FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%%';" 2^>nul') do set "sqlite_tbl_count=%%t"
+set "_SQLITE_Q_TMP=!_LS_TMP!\libscript_sq_q_!RANDOM!_!RANDOM!.sql"
+> "!_SQLITE_Q_TMP!" echo SELECT count(*) FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%%';
+for /f "usebackq delims= " %%t in (`sqlite3 -batch -list -noheader "!db_path!" ^< "!_SQLITE_Q_TMP!" 2^>nul`) do set "sqlite_tbl_count=%%t"
+del /f /q "!_SQLITE_Q_TMP!" >nul 2>&1
 if not "!min_tables!"=="" (
     REM wincheck disable=CMD2003
     if !sqlite_tbl_count! lss !min_tables! (
@@ -402,7 +487,7 @@ if not "!min_tables!"=="" (
         set "HEALTH_DB_FAILED=1"
     )
 )
-for /f "delims=" %%t in ('echo !db_entry! ^| jq -r ".required_tables[]?" 2^>nul') do (
+for /f "usebackq delims=" %%t in (`jq -r ".required_tables[]?" "!_DB_ENT_TMP!" 2^>nul`) do (
     set "req_tbl=%%t"
     call :check_sqlite_table
 )
@@ -413,13 +498,16 @@ if "!_db_entry_failed!"=="0" (
 )
 exit /b 0
 
-:: ## check_sqlite_table
-:: Checks that a single required SQLite table exists and satisfies minimum row count.
+REM ## check_sqlite_table
+REM Checks that a single required SQLite table exists and satisfies minimum row count.
 :check_sqlite_table
 set "min_rows_req=1"
-for /f "delims=" %%r in ('echo !db_entry! ^| jq -r --arg tbl "!req_tbl!" "if (.min_rows | type) == \"number\" then .min_rows elif (.min_rows | type) == \"object\" then (.min_rows[$tbl] // 1) else 1 end" 2^>nul') do set "min_rows_req=%%r"
+for /f "usebackq delims=" %%r in (`jq -r --arg tbl "!req_tbl!" -f "!_JQ_MIN_ROWS_FILE!" "!_DB_ENT_TMP!" 2^>nul`) do set "min_rows_req=%%r"
 set "sqlite_row_count=-1"
-for /f "delims= " %%c in ('sqlite3 "!db_path!" "SELECT count(*) FROM \"!req_tbl!\";" 2^>nul') do set "sqlite_row_count=%%c"
+set "_SQLITE_Q_TMP=!_LS_TMP!\libscript_sq_tbl_!RANDOM!_!RANDOM!.sql"
+> "!_SQLITE_Q_TMP!" echo SELECT count(*) FROM "!req_tbl!";
+for /f "usebackq delims= " %%c in (`sqlite3 -batch -list -noheader "!db_path!" ^< "!_SQLITE_Q_TMP!" 2^>nul`) do set "sqlite_row_count=%%c"
+del /f /q "!_SQLITE_Q_TMP!" >nul 2>&1
 REM wincheck disable=CMD2003
 if !sqlite_row_count! lss !min_rows_req! (
     echo [ERROR] SQLite database '!db_path!' required table '!req_tbl!' has insufficient rows ^(!sqlite_row_count! ^< !min_rows_req!^) >&2
@@ -430,8 +518,8 @@ if !sqlite_row_count! lss !min_rows_req! (
 )
 exit /b 0
 
-:: ## check_redis
-:: Validates Valkey/Redis server connectivity on the configured host, port, and database index.
+REM ## check_redis
+REM Validates Valkey/Redis server connectivity on the configured host, port, and database index.
 :check_redis
 if "!db_port!"=="" set "db_port=6379"
 if "!db_index!"=="" set "db_index=0"

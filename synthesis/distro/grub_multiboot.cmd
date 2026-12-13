@@ -1,14 +1,14 @@
 @echo off
-:: # grub_multiboot.cmd
-:: ## Overview
-:: Generates GRUB2 configuration blocks for chainloading multiple operating systems. Synthesizes multiboot entries for Linux (direct initrd), FreeBSD (loader.efi chainload), and illumos (bootx64.efi multiboot2).
-:: ## Usage
-:: ./synthesis/distro/grub_multiboot.cmd [output_cfg]
+REM # grub_multiboot.cmd
+REM ## Overview
+REM Generates GRUB2 configuration blocks for chainloading multiple operating systems. Synthesizes multiboot entries for Linux (direct initrd), FreeBSD (loader.efi chainload), and illumos (bootx64.efi multiboot2).
+REM ## Usage
+REM ./synthesis/distro/grub_multiboot.cmd [output_cfg]
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -25,8 +25,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -37,34 +37,34 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
 
 
 
-if /i "%~1"=="--help" goto :show_help
-if /i "%~1"=="-h" goto :show_help
-if /i "%~1"=="/?" goto :show_help
-if /i "%~1"=="-?" goto :show_help
+if /i "%~1"=="--help" (call :show_help & exit /b !errorlevel!)
+if /i "%~1"=="-h" (call :show_help & exit /b !errorlevel!)
+if /i "%~1"=="/?" (call :show_help & exit /b !errorlevel!)
+if /i "%~1"=="-?" (call :show_help & exit /b !errorlevel!)
 
 goto :main
 
-:: ## show_help
-:: Displays command-line usage instructions and available options.
+REM ## show_help
+REM Displays command-line usage instructions and available options.
 :show_help
 echo Usage: %~nx0 [output_cfg]
 exit /b 0
 
-:: ## main
-:: Executes the primary orchestration workflow for this script.
+REM ## main
+REM Executes the primary orchestration workflow for this script.
 :main
 
 where wsl >nul 2>&1

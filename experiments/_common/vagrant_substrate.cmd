@@ -1,15 +1,15 @@
 @echo off
-:: # vagrant_substrate.cmd
-:: ## Overview
-:: Provider-agnostic Vagrant and Bento fork substrate on Windows (`Step 0`), managing box registration,
-:: multi-provider workspaces, guest command/file execution, and clean `"vanilla"` VM snapshots.
-:: ## Usage
-:: vagrant_substrate.cmd <resolve-os|os-family|resolve-provider|provision|prepare-workspace|boot|snapshot-ensure|snapshot-restore|assert-clean|exec|upload|download|teardown> [args...]
+REM # vagrant_substrate.cmd
+REM ## Overview
+REM Provider-agnostic Vagrant and Bento fork substrate on Windows (`Step 0`), managing box registration,
+REM multi-provider workspaces, guest command/file execution, and clean `"vanilla"` VM snapshots.
+REM ## Usage
+REM vagrant_substrate.cmd <resolve-os|os-family|resolve-provider|provision|prepare-workspace|boot|snapshot-ensure|snapshot-restore|assert-clean|exec|upload|download|teardown> [args...]
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -24,23 +24,24 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" ( set "LIBSCRIPT_ROOT_DIR=!d!" & exit /b 0 )
 if exist "!d!\ROOT" ( set "LIBSCRIPT_ROOT_DIR=!d!" & exit /b 0 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" ( echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2 & exit /b 1 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if defined TEMP (set "_LS_TMP=!TEMP!") else if defined TMP (set "_LS_TMP=!TMP!") else (set "_LS_TMP=!LIBSCRIPT_ROOT_DIR!\tests_tmp")
 set "VS_ACT=%~1"
-if "!VS_ACT!"=="" goto :vs_help
-if /i "!VS_ACT!"=="--help" goto :vs_help
-if /i "!VS_ACT!"=="-h" goto :vs_help
+if "!VS_ACT!"=="" (call :vs_help & exit /b !errorlevel!)
+if /i "!VS_ACT!"=="--help" (call :vs_help & exit /b !errorlevel!)
+if /i "!VS_ACT!"=="-h" (call :vs_help & exit /b !errorlevel!)
 if /i "!VS_ACT!"=="resolve-os" ( call :vs_resolve_target_os "%~2" & echo.!VS_OUT! & exit /b 0 )
 if /i "!VS_ACT!"=="os-family" ( call :vs_guest_os_family "%~2" & echo.!VS_FAM! & exit /b 0 )
 if /i "!VS_ACT!"=="resolve-provider" ( call :vs_resolve_provider "%~2" & if errorlevel 1 exit /b 1 & echo.!VS_PROV! & exit /b 0 )
@@ -57,8 +58,8 @@ if /i "!VS_ACT!"=="teardown" ( call :vs_teardown_vm "%~2" "%~3" & exit /b !error
 echo [ERROR] Unknown vagrant_substrate action: !VS_ACT! >&2
 exit /b 1
 
-:: ## vs_resolve_target_os
-:: Normalizes shorthand OS names into canonical Bento box OS slugs.
+REM ## vs_resolve_target_os
+REM Normalizes shorthand OS names into canonical Bento box OS slugs.
 :vs_resolve_target_os
 set "_raw=%~1"
 if "!_raw!"=="" set "_raw=windows-11"
@@ -75,8 +76,8 @@ if /i "!_raw!"=="alpine" set "VS_OUT=alpine-3.24"
 if /i "!_raw!"=="illumos" set "VS_OUT=omnios"
 exit /b 0
 
-:: ## vs_guest_os_family
-:: Classifies a target Bento OS slug into windows, macos, linux, bsd, or posix.
+REM ## vs_guest_os_family
+REM Classifies a target Bento OS slug into windows, macos, linux, bsd, or posix.
 :vs_guest_os_family
 set "_gos=%~1"
 if "!_gos!"=="" set "_gos=windows-11"
@@ -90,8 +91,8 @@ if /i "!_gos:~0,5!"=="rocky" set "VS_FAM=linux"
 if /i "!_gos:~0,6!"=="alpine" set "VS_FAM=linux"
 exit /b 0
 
-:: ## vs_resolve_provider
-:: Resolves `auto` or validates an explicit Vagrant provider on Windows hosts.
+REM ## vs_resolve_provider
+REM Resolves `auto` or validates an explicit Vagrant provider on Windows hosts.
 :vs_resolve_provider
 set "_rp=%~1"
 if "!_rp!"=="" set "_rp=auto"
@@ -111,8 +112,8 @@ for %%P in (virtualbox libvirt hyperv vmware_desktop qemu utm) do (
 echo [ERROR] Unsupported Vagrant provider: !_rp! >&2
 exit /b 1
 
-:: ## vs_register_bento_box
-:: Idempotently ensures `<bento_prefix>/<target_os>` is registered in Vagrant.
+REM ## vs_register_bento_box
+REM Idempotently ensures `<bento_prefix>/<target_os>` is registered in Vagrant.
 :vs_register_bento_box
 set "_pfx=%~1"
 if "!_pfx!"=="" set "_pfx=bento"
@@ -132,7 +133,7 @@ if errorlevel 1 (
     if errorlevel 1 exit /b 1
 )
 
-vagrant box list 2>nul | findstr /I /C:"!_box! " | findstr /I /C:"(!_prov!," >nul 2>&1
+vagrant box list 2>nul | findstr /I /C:"%_box% " | findstr /I /C:"(%_prov%," >nul 2>&1
 if not errorlevel 1 (
     echo [SKIP] Vagrant box !_box! ^(!_prov!^) is already registered. >&2
     echo.!_box!
@@ -160,8 +161,8 @@ if not "!_url_tpl!"=="" (
 echo.!_box!
 exit /b 0
 
-:: ## vs_prepare_workspace
-:: Generates an isolated Vagrant workspace directory and multi-provider Vagrantfile.
+REM ## vs_prepare_workspace
+REM Generates an isolated Vagrant workspace directory and multi-provider Vagrantfile.
 :vs_prepare_workspace
 set "_suite=%~1"
 set "_pfx=%~2"
@@ -195,16 +196,16 @@ if not exist "!_ws!" mkdir "!_ws!"
 echo.!_ws!
 exit /b 0
 
-:: ## vs_exec_guest
-:: Executes a command inside the guest via `vagrant winrm` or `vagrant ssh` with retry/backoff.
+REM ## vs_exec_guest
+REM Executes a command inside the guest via `vagrant winrm` or `vagrant ssh` with retry/backoff.
 :vs_exec_guest
 set "_ws=%~1"
 set "_fam=%~2"
 set "_cmd=%~3"
 set "_att=0"
 goto :veg_retry
-:: ## veg_retry
-:: Retries guest WinRM or SSH execution after a brief backoff interval.
+REM ## veg_retry
+REM Retries guest WinRM or SSH execution after a brief backoff interval.
 :veg_retry
 pushd "!_ws!"
 if /i "!_fam!"=="windows" (
@@ -217,20 +218,18 @@ popd
 if "!_rc!"=="0" exit /b 0
 set /a "_att+=1"
 REM wincheck disable=CMD2003
-if !_att! LSS 5 (
-    ping -n 4 127.0.0.1 >nul 2>&1
-    goto :veg_retry
-)
-exit /b 1
+if !_att! geq 5 exit /b 1
+ping -n 4 127.0.0.1 >nul 2>&1
+goto :veg_retry
 
-:: ## vs_boot_vm
-:: Boots the Vagrant VM idempotently under the target provider and waits for communicator readiness.
+REM ## vs_boot_vm
+REM Boots the Vagrant VM idempotently under the target provider and waits for communicator readiness.
 :vs_boot_vm
 set "_ws=%~1"
 set "_prov=%~2"
 set "_fam=%~3"
 pushd "!_ws!"
-vagrant up --no-provision --provider=!_prov!
+vagrant up --no-provision "--provider=!_prov!"
 set "_rc=!errorlevel!"
 popd
 if not "!_rc!"=="0" exit /b !_rc!
@@ -241,8 +240,8 @@ if /i "!_fam!"=="windows" (
 )
 exit /b !errorlevel!
 
-:: ## vs_upload_guest
-:: Transfers a host file or folder into the guest VM using `vagrant upload`.
+REM ## vs_upload_guest
+REM Transfers a host file or folder into the guest VM using `vagrant upload`.
 :vs_upload_guest
 pushd "%~1"
 vagrant upload "%~2" "%~3"
@@ -250,8 +249,8 @@ set "_rc=!errorlevel!"
 popd
 exit /b !_rc!
 
-:: ## vs_download_guest
-:: Downloads a file from the guest VM back to the host via communicator streaming without raw scp.
+REM ## vs_download_guest
+REM Downloads a file from the guest VM back to the host via communicator streaming without raw scp.
 :vs_download_guest
 set "_ws=%~1"
 set "_fam=%~2"
@@ -270,15 +269,19 @@ if /i "!_fam!"=="windows" (
 )
 exit /b 0
 
-:: ## vs_assert_vanilla_clean
-:: Verifies clean_state_probes inside the guest VM after snapshot restore.
+REM ## vs_assert_vanilla_clean
+REM Verifies clean_state_probes inside the guest VM after snapshot restore.
 :vs_assert_vanilla_clean
 set "_ws=%~1"
 set "_fam=%~2"
 set "_sj=%~3"
 if "!_sj!"=="" exit /b 0
 if not exist "!_sj!" exit /b 0
-for /f "usebackq tokens=1,2,3 delims=|" %%A in (`jq -r ".installer_e2e.vagrant.clean_state_probes[]? | \"\(.kind)|\(.target)|\(.os_family // \"any\")\"" "!_sj!"`) do (
+set "_JQ_PRB=!_LS_TMP!\vs_prb_!RANDOM!.jq"
+setlocal DisableDelayedExpansion
+(echo .installer_e2e.vagrant.clean_state_probes[]? ^| "\(.kind)|\(.target)|\(.os_family // "any")") > "%_JQ_PRB%"
+endlocal
+for /f "usebackq tokens=1,2,3 delims=|" %%A in (`jq -r -f "!_JQ_PRB!" "!_sj!"`) do (
     set "_pk=%%A"
     set "_pt=%%B"
     set "_pf=%%C"
@@ -286,17 +289,24 @@ for /f "usebackq tokens=1,2,3 delims=|" %%A in (`jq -r ".installer_e2e.vagrant.c
     if /i "!_pf!"=="!_fam!" (
         if /i "!_fam!"=="windows" (
             if /i "!_pk!"=="path_absent" call :vs_exec_guest "!_ws!" "windows" "if (Test-Path '!_pt!') { exit 1 } else { exit 0 }" >nul
-            if errorlevel 1 exit /b 1
+            if errorlevel 1 (
+                del /f /q "!_JQ_PRB!" >nul 2>&1
+                exit /b 1
+            )
         ) else (
-            if /i "!_pk!"=="path_absent" call :vs_exec_guest "!_ws!" "!_fam!" "test ! -e '!_pt!'" >nul
-            if errorlevel 1 exit /b 1
+            if /i "!_pk!"=="path_absent" call :vs_exec_guest "!_ws!" "!_fam!" "if [ -e '!_pt!' ]; then exit 1; else exit 0; fi" >nul
+            if errorlevel 1 (
+                del /f /q "!_JQ_PRB!" >nul 2>&1
+                exit /b 1
+            )
         )
     )
 )
+del /f /q "!_JQ_PRB!" >nul 2>&1
 exit /b 0
 
-:: ## vs_ensure_vanilla_snapshot
-:: Idempotently saves the `"vanilla"` snapshot once on a verified clean guest VM.
+REM ## vs_ensure_vanilla_snapshot
+REM Idempotently saves the `"vanilla"` snapshot once on a verified clean guest VM.
 :vs_ensure_vanilla_snapshot
 set "_ws=%~1"
 set "_prov=%~2"
@@ -305,7 +315,7 @@ set "_snap=%~4"
 if "!_snap!"=="" set "_snap=vanilla"
 set "_sj=%~5"
 pushd "!_ws!"
-vagrant snapshot list 2>nul | findstr /I /X /C:"!_snap!" >nul 2>&1
+vagrant snapshot list 2>nul | findstr /I /X /C:"%_snap%" >nul 2>&1
 if not errorlevel 1 (
     popd
     echo [SKIP] Vagrant snapshot "!_snap!" already exists in !_ws!. >&2
@@ -320,8 +330,8 @@ set "_rc=!errorlevel!"
 popd
 exit /b !_rc!
 
-:: ## vs_restore_vanilla_snapshot
-:: Restores the guest VM to its `"vanilla"` snapshot and verifies clean-state probes.
+REM ## vs_restore_vanilla_snapshot
+REM Restores the guest VM to its `"vanilla"` snapshot and verifies clean-state probes.
 :vs_restore_vanilla_snapshot
 set "_ws=%~1"
 set "_prov=%~2"
@@ -337,8 +347,8 @@ if not "!_rc!"=="0" exit /b !_rc!
 call :vs_assert_vanilla_clean "!_ws!" "!_fam!" "!_sj!"
 exit /b !errorlevel!
 
-:: ## vs_teardown_vm
-:: Halts or destroys the Vagrant workspace VM cleanly.
+REM ## vs_teardown_vm
+REM Halts or destroys the Vagrant workspace VM cleanly.
 :vs_teardown_vm
 set "_ws=%~1"
 set "_dest=%~2"
@@ -352,8 +362,8 @@ if "!_dest!"=="1" (
 popd
 exit /b 0
 
-:: ## vs_help
-:: Prints CLI usage for vagrant_substrate.cmd.
+REM ## vs_help
+REM Prints CLI usage for vagrant_substrate.cmd.
 :vs_help
 echo Usage: vagrant_substrate.cmd ^<resolve-os^|os-family^|resolve-provider^|provision^|prepare-workspace^|boot^|snapshot-ensure^|snapshot-restore^|assert-clean^|exec^|upload^|download^|teardown^> [args...]
 exit /b 0

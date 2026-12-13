@@ -1,16 +1,16 @@
 @echo off
-:: # _docker_common.cmd
-:: ## Overview
-:: Shared Tier 3 (T3) Docker and Docker Compose normalization, ADD download-cache resolution,
-:: official upstream image lookup, and idempotent file writer subroutines on Windows.
-:: ## Usage
-:: call synthesis\docker\_docker_common.cmd <subroutine> [args...]
+REM # _docker_common.cmd
+REM ## Overview
+REM Shared Tier 3 (T3) Docker and Docker Compose normalization, ADD download-cache resolution,
+REM official upstream image lookup, and idempotent file writer subroutines on Windows.
+REM ## Usage
+REM call synthesis\docker\_docker_common.cmd <subroutine> [args...]
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         if "%LIBSCRIPT_DEBUG%"=="1" echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -27,8 +27,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -39,33 +39,34 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Dispatches requested helper action once LIBSCRIPT_ROOT_DIR is resolved.
+REM ## root_found
+REM Dispatches requested helper action once LIBSCRIPT_ROOT_DIR is resolved.
 :root_found
+if "!LIBSCRIPT_DEBUG!"=="" set "LIBSCRIPT_DEBUG="
 if "%~1"=="" exit /b 0
-if /i "%~1"=="--help" goto :show_help
-if /i "%~1"=="-h" goto :show_help
-if /i "%~1"=="build-spec" goto :do_build_spec
-if /i "%~1"=="write-idempotent" goto :do_write_idempotent
-if /i "%~1"=="emit-dockerignore" goto :do_emit_dockerignore
-if /i "%~1"=="emit-env-example" goto :do_emit_env_example
+if /i "%~1"=="--help" (call :show_help & exit /b !errorlevel!)
+if /i "%~1"=="-h" (call :show_help & exit /b !errorlevel!)
+if /i "%~1"=="build-spec" (call :do_build_spec %* & exit /b !errorlevel!)
+if /i "%~1"=="write-idempotent" (call :do_write_idempotent %* & exit /b !errorlevel!)
+if /i "%~1"=="emit-dockerignore" (call :do_emit_dockerignore %* & exit /b !errorlevel!)
+if /i "%~1"=="emit-env-example" (call :do_emit_env_example %* & exit /b !errorlevel!)
 exit /b 0
 
-:: ## show_help
-:: Displays usage instructions for _docker_common.cmd.
+REM ## show_help
+REM Displays usage instructions for _docker_common.cmd.
 :show_help
 echo Usage: _docker_common.cmd ^<build-spec^|write-idempotent^|emit-dockerignore^|emit-env-example^> [args...]
 exit /b 0
 
-:: ## ensure_jq
-:: Ensures jq.exe is available on PATH, bootstrapping _lib\utilities\jq if required.
+REM ## ensure_jq
+REM Ensures jq.exe is available on PATH, bootstrapping _lib\utilities\jq if required.
 :ensure_jq
 where jq >nul 2>&1
 if not errorlevel 1 exit /b 0
@@ -82,8 +83,8 @@ if exist "!LIBSCRIPT_ROOT_DIR!\_lib\utilities\jq\env.cmd" (
 where jq >nul 2>&1
 exit /b !ERRORLEVEL!
 
-:: ## do_build_spec
-:: Normalizes CLI triples, libscript.json, packaging.json, or workload directories into WORK_DIR\spec.json.
+REM ## do_build_spec
+REM Normalizes CLI triples, libscript.json, packaging.json, or workload directories into WORK_DIR\spec.json.
 :do_build_spec
 call :ensure_jq
 if errorlevel 1 (
@@ -111,71 +112,70 @@ set "_DBS_CLI_FILE=!_DBS_WORK!\cli_triples.tsv"
 > "!_DBS_BUNDLE_JSON!" echo null
 type nul > "!_DBS_CLI_FILE!"
 
-shift
-shift
-shift
-shift
-shift
-shift
-
-if "%~1"=="" (
+set "_NEXT_STEP=triples"
+if "%~7"=="" (
     if exist "libscript.json" (
         set "_DBS_MODE=libscript"
         set "_DBS_INPUT_JSON=libscript.json"
         set "STACK="
         call "!LIBSCRIPT_ROOT_DIR!\engine\solver\resolve_stack.cmd" "libscript.json" > "!_DBS_RES_JSON!" 2>nul
     )
-    goto :run_jq_spec
-)
-
-if not "%~2"=="" goto :parse_cli_triples
-
-set "_T1=%~1"
-set "_T1_NORM=!_T1:\=/!"
-if /i "!_T1_NORM!"=="openedx" goto :set_openedx_mode
-if /i "!_T1_NORM!"=="workloads/apps/openedx" goto :set_openedx_mode
-if /i "!_T1_NORM:~-22!"=="workloads/apps/openedx" goto :set_openedx_mode
-if /i "!_T1_NORM:~-37!"=="workloads/apps/openedx/packaging.json" goto :set_openedx_mode
-
-if exist "!_T1!\packaging.json" (
-    set "_DBS_MODE=packaging"
-    set "_DBS_INPUT_JSON=!_T1!\packaging.json"
-    if exist "!_T1!\offline_bundle.linux.json" (
-        set "_DBS_BUNDLE_JSON=!_T1!\offline_bundle.linux.json"
-    ) else if exist "!_T1!\offline_bundle.json" (
-        set "_DBS_BUNDLE_JSON=!_T1!\offline_bundle.json"
-    )
-    goto :run_jq_spec
-)
-
-if /i "!_T1:~-5!"==".json" if exist "!_T1!" (
-    jq -e ".upgrade_code != null or .chained_packages != null or .linux_package != null" "!_T1!" >nul 2>&1
-    if not errorlevel 1 (
+    set "_NEXT_STEP=jq"
+) else if "%~8"=="" (
+    set "_T1=%~7"
+    set "_T1_NORM=!_T1:\=/!"
+    if /i "!_T1_NORM!"=="openedx" (
+        set "_NEXT_STEP=openedx"
+    ) else if /i "!_T1_NORM!"=="workloads/apps/openedx" (
+        set "_NEXT_STEP=openedx"
+    ) else if /i "!_T1_NORM:~-22!"=="workloads/apps/openedx" (
+        set "_NEXT_STEP=openedx"
+    ) else if /i "!_T1_NORM:~-37!"=="workloads/apps/openedx/packaging.json" (
+        set "_NEXT_STEP=openedx"
+    ) else if exist "!_T1!\packaging.json" (
         set "_DBS_MODE=packaging"
-        set "_DBS_INPUT_JSON=!_T1!"
-        for %%F in ("!_T1!") do set "_PKG_DIR=%%~dpF"
-        if "!_PKG_DIR:~-1!"=="\" set "_PKG_DIR=!_PKG_DIR:~0,-1!"
-        if exist "!_PKG_DIR!\offline_bundle.linux.json" (
-            set "_DBS_BUNDLE_JSON=!_PKG_DIR!\offline_bundle.linux.json"
-        ) else if exist "!_PKG_DIR!\offline_bundle.json" (
-            set "_DBS_BUNDLE_JSON=!_PKG_DIR!\offline_bundle.json"
+        set "_DBS_INPUT_JSON=!_T1!\packaging.json"
+        if exist "!_T1!\offline_bundle.linux.json" (
+            set "_DBS_BUNDLE_JSON=!_T1!\offline_bundle.linux.json"
+        ) else if exist "!_T1!\offline_bundle.json" (
+            set "_DBS_BUNDLE_JSON=!_T1!\offline_bundle.json"
         )
-        for /f "delims=" %%N in ('jq -r ".name // empty" "!_T1!" 2^>nul') do (
-            if /i "%%N"=="openedx" goto :set_openedx_mode
+        set "_NEXT_STEP=jq"
+    ) else if /i "!_T1:~-5!"==".json" (
+        if exist "!_T1!" (
+            jq -e "[.upgrade_code, .chained_packages, .linux_package] | map(select(. == null | not)) | length > 0" "!_T1!" >nul 2>&1
+            if not errorlevel 1 (
+                set "_DBS_MODE=packaging"
+                set "_DBS_INPUT_JSON=!_T1!"
+                set "_PKG_DIR="
+                for %%F in ("!_T1!") do set "_PKG_DIR=%%~dpF"
+                if defined _PKG_DIR if "!_PKG_DIR:~-1!"=="\" set "_PKG_DIR=!_PKG_DIR:~0,-1!"
+                if exist "!_PKG_DIR!\offline_bundle.linux.json" (
+                    set "_DBS_BUNDLE_JSON=!_PKG_DIR!\offline_bundle.linux.json"
+                ) else if exist "!_PKG_DIR!\offline_bundle.json" (
+                    set "_DBS_BUNDLE_JSON=!_PKG_DIR!\offline_bundle.json"
+                )
+                set "_NEXT_STEP=jq"
+                for /f "delims=" %%N in ('jq -r ".name // empty" "!_T1!" 2^>nul') do (
+                    if /i "%%N"=="openedx" set "_NEXT_STEP=openedx"
+                )
+            ) else (
+                set "_DBS_MODE=libscript"
+                set "_DBS_INPUT_JSON=!_T1!"
+                set "STACK="
+                call "!LIBSCRIPT_ROOT_DIR!\engine\solver\resolve_stack.cmd" "!_T1!" > "!_DBS_RES_JSON!" 2>nul
+                set "_NEXT_STEP=jq"
+            )
         )
-        goto :run_jq_spec
-    ) else (
-        set "_DBS_MODE=libscript"
-        set "_DBS_INPUT_JSON=!_T1!"
-        set "STACK="
-        call "!LIBSCRIPT_ROOT_DIR!\engine\solver\resolve_stack.cmd" "!_T1!" > "!_DBS_RES_JSON!" 2>nul
-        goto :run_jq_spec
     )
 )
-goto :parse_cli_triples
 
-:: ## set_openedx_mode
-:: Configures spec builder inputs for the Open edX multi-service application stack.
+if "!_NEXT_STEP!"=="openedx" call :set_openedx_mode
+if "!_NEXT_STEP!"=="triples" call :parse_cli_triples_init %*
+goto :run_jq_spec
+
+REM ## set_openedx_mode
+REM Configures spec builder inputs for the Open edX multi-service application stack.
 :set_openedx_mode
 set "_DBS_MODE=openedx"
 set "_DBS_WDIR=workloads/apps/openedx"
@@ -185,59 +185,63 @@ if exist "!LIBSCRIPT_ROOT_DIR!\workloads\apps\openedx\offline_bundle.linux.json"
 ) else if exist "!LIBSCRIPT_ROOT_DIR!\workloads\apps\openedx\offline_bundle.json" (
     set "_DBS_BUNDLE_JSON=!LIBSCRIPT_ROOT_DIR!\workloads\apps\openedx\offline_bundle.json"
 )
-goto :run_jq_spec
+exit /b 0
 
-:: ## parse_cli_triples
-:: Parses positional <component> [version] [http_url] tokens into TSV lines.
+REM ## parse_cli_triples_init
+REM Skips the six fixed header arguments before parsing component/version/URL tuples.
+:parse_cli_triples_init
+shift
+shift
+shift
+shift
+shift
+shift
+goto :parse_cli_triples
+
+REM ## parse_cli_triples
+REM Parses positional <component> [version] [http_url] tokens into TSV lines.
 :parse_cli_triples
-if "%~1"=="" goto :run_jq_spec
+if "%~1"=="" exit /b 0
 set "_CUR_PKG=%~1"
 set "_CVER=latest"
 set "_CURL="
 set "_N2=%~2"
 set "_N3=%~3"
+set "_SHIFT=1"
 if /i "!_N2:~0,7!"=="http://" (
     set "_CURL=!_N2!"
-    shift
-    shift
-    goto :append_cli_triple
-)
-if /i "!_N2:~0,8!"=="https://" (
+    set "_SHIFT=2"
+) else if /i "!_N2:~0,8!"=="https://" (
     set "_CURL=!_N2!"
-    shift
-    shift
-    goto :append_cli_triple
-)
-set "_IS_VER=0"
-if not "!_N2!"=="" (
-    echo X_!_N2!| findstr /R /I "^X_[0-9] ^X_v[0-9] ^X_latest$ ^X_lts$ ^X_stable$ ^X_nightly$ ^X_main$ ^X_master$ ^X_release/ ^X_open-release/ ^X_verawood ^X_quince ^X_redwood ^X_sumac ^X_teak" >nul 2>&1
-    if not errorlevel 1 set "_IS_VER=1"
-)
-if "!_IS_VER!"=="1" (
-    set "_CVER=!_N2!"
-    if /i "!_N3:~0,7!"=="http://" (
-        set "_CURL=!_N3!"
-        shift
-        shift
-        shift
-        goto :append_cli_triple
+    set "_SHIFT=2"
+) else (
+    set "_IS_VER=0"
+    if not "!_N2!"=="" (
+        > "!_DBS_WORK!\ver_probe.txt" echo X_!_N2!
+        findstr /R /I /C:"^X_[0-9]" /C:"^X_v[0-9]" /C:"^X_latest$" /C:"^X_lts$" /C:"^X_stable$" /C:"^X_nightly$" /C:"^X_main$" /C:"^X_master$" /C:"^X_release/" /C:"^X_open-release/" /C:"^X_verawood" /C:"^X_quince" /C:"^X_redwood" /C:"^X_sumac" /C:"^X_teak" "!_DBS_WORK!\ver_probe.txt" >nul 2>&1
+        if not errorlevel 1 set "_IS_VER=1"
     )
-    if /i "!_N3:~0,8!"=="https://" (
-        set "_CURL=!_N3!"
-        shift
-        shift
-        shift
-        goto :append_cli_triple
+    if "!_IS_VER!"=="1" (
+        set "_CVER=!_N2!"
+        set "_SHIFT=2"
+        if /i "!_N3:~0,7!"=="http://" (
+            set "_CURL=!_N3!"
+            set "_SHIFT=3"
+        ) else if /i "!_N3:~0,8!"=="https://" (
+            set "_CURL=!_N3!"
+            set "_SHIFT=3"
+        )
     )
-    shift
-    shift
-    goto :append_cli_triple
 )
+call :append_cli_triple
 shift
-goto :append_cli_triple
+if "!_SHIFT!"=="2" shift
+if "!_SHIFT!"=="3" shift
+if "!_SHIFT!"=="3" shift
+goto :parse_cli_triples
 
-:: ## append_cli_triple
-:: Appends a single parsed component/version/URL tuple to cli_triples.tsv.
+REM ## append_cli_triple
+REM Appends a single parsed component/version/URL tuple to cli_triples.tsv.
 :append_cli_triple
 >> "!_DBS_CLI_FILE!" echo !_CUR_PKG!	!_CVER!	!_CURL!	END
 if /i "!_CUR_PKG!"=="openedx" (
@@ -245,10 +249,10 @@ if /i "!_CUR_PKG!"=="openedx" (
         set "_DBS_BUNDLE_JSON=!LIBSCRIPT_ROOT_DIR!\workloads\apps\openedx\offline_bundle.linux.json"
     )
 )
-goto :parse_cli_triples
+exit /b 0
 
-:: ## run_jq_spec
-:: Executes normalize_spec.jq to produce WORK_DIR\spec.json.
+REM ## run_jq_spec
+REM Executes normalize_spec.jq to produce WORK_DIR\spec.json.
 :run_jq_spec
 set "_MF_CAT=!LIBSCRIPT_ROOT_DIR!\cache\manifests_catalog_v2.json"
 if not exist "!_MF_CAT!" (
@@ -284,8 +288,8 @@ jq -n ^
   -f "!LIBSCRIPT_ROOT_DIR!\synthesis\docker\normalize_spec.jq" > "!_DBS_WORK!\spec.json"
 exit /b !ERRORLEVEL!
 
-:: ## do_write_idempotent
-:: Copies a staged file (%2) to target (%3) only when binary contents differ.
+REM ## do_write_idempotent
+REM Copies a staged file (%2) to target (%3) only when binary contents differ.
 :do_write_idempotent
 set "_DWI_SRC=%~2"
 set "_DWI_DST=%~3"
@@ -302,8 +306,8 @@ copy /y "!_DWI_SRC!" "!_DWI_DST!" >nul
 del /f /q "!_DWI_SRC!" >nul 2>&1
 exit /b 0
 
-:: ## do_emit_dockerignore
-:: Emits an idempotent .dockerignore file into target directory (%2).
+REM ## do_emit_dockerignore
+REM Emits an idempotent .dockerignore file into target directory (%2).
 :do_emit_dockerignore
 set "_DED_DIR=%~2"
 if not exist "!_DED_DIR!" mkdir "!_DED_DIR!"
@@ -320,16 +324,16 @@ set "_DED_TMP=!_DED_DIR!\.dockerignore.tmp.!RANDOM!"
 call :do_write_idempotent "write-idempotent" "!_DED_TMP!" "!_DED_DIR!\.dockerignore"
 exit /b 0
 
-:: ## do_emit_env_example
-:: Emits an idempotent <app_id>.env.example file into target directory (%2) from spec.json (%3).
+REM ## do_emit_env_example
+REM Emits an idempotent <app_id>.env.example file into target directory (%2) from spec.json (%3).
 :do_emit_env_example
 set "_DEE_DIR=%~2"
 set "_DEE_SPEC=%~3"
 if not exist "!_DEE_DIR!" mkdir "!_DEE_DIR!"
 set "_DEE_APP=libscript-app"
-for /f "delims=" %%I in ('jq -r ".app_id // \"libscript-app\"" "!_DEE_SPEC!" 2^>nul') do set "_DEE_APP=%%I"
+for /f "delims=" %%I in ('jq -r ".app_id // empty" "!_DEE_SPEC!" 2^>nul') do if not "%%I"=="" set "_DEE_APP=%%I"
 set "_DEE_VER=1.0.0"
-for /f "delims=" %%V in ('jq -r ".app_version // \"1.0.0\"" "!_DEE_SPEC!" 2^>nul') do set "_DEE_VER=%%V"
+for /f "delims=" %%V in ('jq -r ".app_version // empty" "!_DEE_SPEC!" 2^>nul') do if not "%%V"=="" set "_DEE_VER=%%V"
 set "_DEE_TMP=!_DEE_DIR!\!_DEE_APP!.env.example.tmp.!RANDOM!"
 (
     echo # LibScript Container Environment Seed ^(!_DEE_APP!^)

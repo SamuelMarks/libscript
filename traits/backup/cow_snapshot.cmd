@@ -1,15 +1,15 @@
 @echo off
-:: # cow_snapshot.cmd
-:: ## Overview
-:: Option A Win32 boundary proforma for ZFS and Btrfs Copy-on-Write snapshots on Windows.
-:: ## Usage
-:: traits\backup\cow_snapshot.cmd <create|rollback|send> <dataset> <snapshot_tag>
+REM # cow_snapshot.cmd
+REM ## Overview
+REM Option A Win32 boundary proforma for ZFS and Btrfs Copy-on-Write snapshots on Windows.
+REM ## Usage
+REM traits\backup\cow_snapshot.cmd <create|rollback|send> <dataset> <snapshot_tag>
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -26,8 +26,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -38,15 +38,15 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
 
 echo [ERROR] ZFS/Btrfs CoW snapshots require Linux/FreeBSD/illumos kernels. Use VSS or vm_builder.cmd on Windows. 1>&2

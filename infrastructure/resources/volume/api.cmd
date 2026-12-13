@@ -1,16 +1,16 @@
 @echo off
-:: # api.cmd
-::
-:: ## Overview
-:: API implementation for Block Storage (Volumes) operations on Windows. Wraps native cloud CLIs.
-::
-:: ## Usage
-:: call "%~dp0api.cmd" :libscript_volume_create aws 10 us-east-1a gp3
+REM # api.cmd
+REM
+REM ## Overview
+REM API implementation for Block Storage (Volumes) operations on Windows. Wraps native cloud CLIs.
+REM
+REM ## Usage
+REM call "%~dp0api.cmd" :libscript_volume_create aws 10 us-east-1a gp3
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -27,8 +27,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -39,21 +39,26 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!LIBSCRIPT_TAG_ENABLE!"=="" set "LIBSCRIPT_TAG_ENABLE="
+if "!LIBSCRIPT_TAG_KEY!"=="" set "LIBSCRIPT_TAG_KEY="
+if "!LIBSCRIPT_TAG_VALUE!"=="" set "LIBSCRIPT_TAG_VALUE="
+if "!LIBSCRIPT_AZURE_RESOURCE_GROUP!"=="" set "LIBSCRIPT_AZURE_RESOURCE_GROUP="
+if "!LIBSCRIPT_VOLUME_ZONE!"=="" set "LIBSCRIPT_VOLUME_ZONE="
 
 goto :%1
 
-:: ## libscript_volume_create
-:: Creates a persistent cloud block storage volume.
+REM ## libscript_volume_create
+REM Creates a persistent cloud block storage volume.
 :libscript_volume_create
 set "provider=%~2"
 set "size=%~3"
@@ -128,8 +133,8 @@ if "%provider%"=="aws" (
 )
 exit /b 0
 
-:: ## libscript_volume_delete
-:: Deletes an unattached cloud block storage volume.
+REM ## libscript_volume_delete
+REM Deletes an unattached cloud block storage volume.
 :libscript_volume_delete
 set "provider=%~2"
 set "vid=%~3"
@@ -169,8 +174,8 @@ if "%provider%"=="aws" (
 )
 exit /b 0
 
-:: ## libscript_volume_list
-:: Lists persistent block storage volumes in the target cloud region.
+REM ## libscript_volume_list
+REM Lists persistent block storage volumes in the target cloud region.
 :libscript_volume_list
 set "provider=%~2"
 call "!LIBSCRIPT_ROOT_DIR!\infrastructure\resources\core\tags.cmd" :init
@@ -206,8 +211,8 @@ if "%provider%"=="aws" (
 )
 exit /b 0
 
-:: ## libscript_volume_attach
-:: Attaches a cloud block storage volume to a compute instance.
+REM ## libscript_volume_attach
+REM Attaches a cloud block storage volume to a compute instance.
 :libscript_volume_attach
 set "provider=%~2"
 set "vid=%~3"
@@ -246,8 +251,8 @@ if "%provider%"=="aws" (
 )
 exit /b 0
 
-:: ## libscript_volume_detach
-:: Detaches a cloud block storage volume from its compute instance.
+REM ## libscript_volume_detach
+REM Detaches a cloud block storage volume from its compute instance.
 :libscript_volume_detach
 set "provider=%~2"
 set "vid=%~3"

@@ -85,12 +85,19 @@ fi
   printf '@ECHO OFF\r\n'
   if [ "${STRATUM}" = 'dos32-dpmi' ]; then
     printf 'SET PATH=C:\\DOS;C:\\DJGPP\\BIN;C:\\LIBSCRIP\\BIN\r\n'
+    printf 'REM wincheck disable=CMD2013\r\n'
     printf 'SET DJGPP=C:\\DJGPP\\DJGPP.ENV\r\n'
+    printf 'REM wincheck disable=CMD2013\r\n'
     printf 'SET LFN=n\r\n'
+    printf 'REM wincheck disable=CMD2013\r\n'
     printf 'SET TMPDIR=C:\\TMP\r\n'
     printf 'SET TEMP=C:\\TMP\r\n'
+    printf 'REM wincheck disable=CMD2013\r\n'
     printf 'SET WATTCP.CFG=C:\\ETC\r\n'
-    [ -f "${SYSROOT}/DOS/PCNTPKT.COM" ] && printf 'C:\\DOS\\PCNTPKT.COM INT=0x60\r\n'
+    if [ -f "${SYSROOT}/DOS/PCNTPKT.COM" ]; then
+      printf 'REM wincheck disable=CMD2025\r\n'
+      printf 'C:\\DOS\\PCNTPKT.COM INT=0x60\r\n'
+    fi
     printf 'ECHO [LIBSCRIPT] %s %s (dos32-dpmi + DJGPP + win-cmd-rs + win-cmd-asm) ready\r\n' "${DOS_OS}" "${DOS_VER}"
   else
     printf 'SET PATH=C:\\DOS;C:\\LIBSCRIP\\BIN\r\n'

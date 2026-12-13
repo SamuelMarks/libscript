@@ -1,15 +1,15 @@
 @echo off
-:: # desktop.cmd
-:: ## Overview
-:: Configures desktop environments (MATE, XFCE4, CDE, or none) inside illumos sysroot on Windows host environments.
-:: ## Usage
-:: desktop.cmd [sysroot_path] [environment] [primary_user]
+REM # desktop.cmd
+REM ## Overview
+REM Configures desktop environments (MATE, XFCE4, CDE, or none) inside illumos sysroot on Windows host environments.
+REM ## Usage
+REM desktop.cmd [sysroot_path] [environment] [primary_user]
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -26,8 +26,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -38,15 +38,15 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
 
 
@@ -75,7 +75,7 @@ set "STAMP_FILE=%STAMP_DIR%\desktop.stamp"
 
 if not exist "%STAMP_DIR%" mkdir "%STAMP_DIR%"
 if not exist "%SYSROOT%\etc" mkdir "%SYSROOT%\etc"
-if not exist "%SYSROOT%/export/home/%PRIMARY_USER%" mkdir "%SYSROOT%/export/home/%PRIMARY_USER%"
+if not exist "%SYSROOT%\export\home\%PRIMARY_USER%" mkdir "%SYSROOT%\export\home\%PRIMARY_USER%"
 
 if exist "%STAMP_FILE%" (
     echo [SKIP]     illumos desktop environment %ENVIRONMENT% already configured in %SYSROOT%
@@ -85,13 +85,13 @@ if exist "%STAMP_FILE%" (
 echo [DESKTOP]  Configuring illumos desktop environment %ENVIRONMENT% (user: %PRIMARY_USER%)...
 
 if "%ENVIRONMENT%"=="mate" (
-    echo exec mate-session> "%SYSROOT%/export/home/%PRIMARY_USER%/.xinitrc"
-    echo DESKTOP_ENV="mate"> "%SYSROOT%/etc/desktop.conf"
+    echo exec mate-session> "%SYSROOT%\export\home\%PRIMARY_USER%\.xinitrc"
+    echo DESKTOP_ENV="mate"> "%SYSROOT%\etc\desktop.conf"
 ) else if "%ENVIRONMENT%"=="xfce4" (
-    echo exec startxfce4> "%SYSROOT%/export/home/%PRIMARY_USER%/.xinitrc"
-    echo DESKTOP_ENV="xfce4"> "%SYSROOT%/etc/desktop.conf"
+    echo exec startxfce4> "%SYSROOT%\export\home\%PRIMARY_USER%\.xinitrc"
+    echo DESKTOP_ENV="xfce4"> "%SYSROOT%\etc\desktop.conf"
 ) else (
-    echo DESKTOP_ENV="none"> "%SYSROOT%/etc/desktop.conf"
+    echo DESKTOP_ENV="none"> "%SYSROOT%\etc\desktop.conf"
 )
 
 echo %DATE% %TIME%> "%STAMP_FILE%"

@@ -1,15 +1,15 @@
 @echo off
-:: # audit_version_manager.cmd
-:: ## Overview
-:: Audits all LibScript components in _lib\<category>\<component>\ for strict compliance with the Version Manager Contract (WHAT_A_VERSION_MANAGER_SHOULD_LOOK_LIKE.md and AGENTS.md Section 2) on Windows.
-:: ## Usage
-:: devtools\audit\audit_version_manager.cmd [component_dir ...]
+REM # audit_version_manager.cmd
+REM ## Overview
+REM Audits all LibScript components in _lib\<category>\<component>\ for strict compliance with the Version Manager Contract (WHAT_A_VERSION_MANAGER_SHOULD_LOOK_LIKE.md and AGENTS.md Section 2) on Windows.
+REM ## Usage
+REM devtools\audit\audit_version_manager.cmd [component_dir ...]
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -26,8 +26,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -38,15 +38,15 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
 
 echo === LibScript Version Manager Contract Audit (Win32) ===
@@ -56,23 +56,22 @@ set /a AUDITED=0
 
 if not "%~1"=="" (
     call :audit_loop_args %*
-    goto :finish_audit
-)
-
-for /d %%C in ("%LIBSCRIPT_ROOT_DIR%\_lib\*") do (
-    set "CAT_NAME=%%~nxC"
-    if /i not "!CAT_NAME!"=="_common" (
-        for /d %%D in ("%%C\*") do (
-            if /i not "%%~nxD"=="_common" (
-                call :audit_single_comp "%%~fD" "!CAT_NAME!"
+) else (
+    for /d %%C in ("%LIBSCRIPT_ROOT_DIR%\_lib\*") do (
+        set "CAT_NAME=%%~nxC"
+        if /i not "!CAT_NAME!"=="_common" (
+            for /d %%D in ("%%C\*") do (
+                if /i not "%%~nxD"=="_common" (
+                    call :audit_single_comp "%%~fD" "!CAT_NAME!"
+                )
             )
         )
     )
 )
 goto :finish_audit
 
-:: ## audit_loop_args
-:: Audits explicit component directories passed on the command line.
+REM ## audit_loop_args
+REM Audits explicit component directories passed on the command line.
 :audit_loop_args
 if "%~1"=="" exit /b 0
 for %%A in ("%~1") do (
@@ -82,8 +81,8 @@ for %%A in ("%~1") do (
 shift
 goto :audit_loop_args
 
-:: ## audit_single_comp
-:: Audits a single component directory against capability-typed Version Manager Contract rules.
+REM ## audit_single_comp
+REM Audits a single component directory against capability-typed Version Manager Contract rules.
 :audit_single_comp
 set "_CD=%~1"
 set "CAT_NAME=%~2"
@@ -91,7 +90,7 @@ if not exist "!_CD!\" exit /b 0
 set /a AUDITED+=1
 
 for %%N in ("!_CD!") do set "_COMP_LEAF=%%~nxN"
-if /i "!_COMP_LEAF:~-6!"=="-suite" (
+if defined _COMP_LEAF if /i "!_COMP_LEAF:~-6!"=="-suite" (
     echo [VM CONTRACT VIOLATION] [EXP_IN_LIB] !_CD!: Empirical campaign suites belong in experiments\^<suite-id^>\, not inside _lib\. >&2
     set /a ERRORS+=1
 )
@@ -180,8 +179,8 @@ if /i not "!CAT_NAME!"=="init-systems" (
 )
 exit /b 0
 
-:: ## finish_audit
-:: Summarizes audit errors and exits with appropriate status code.
+REM ## finish_audit
+REM Summarizes audit errors and exits with appropriate status code.
 :finish_audit
 
 REM wincheck disable=CMD2003

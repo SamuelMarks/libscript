@@ -1,15 +1,15 @@
 @echo off
-:: # setup_generic.cmd
-:: ## Overview
-:: Windows setup for aws
-::
-:: ## Usage
-:: Managed by libscript. Provides download, install, ls, ls-remote, use capabilities.
+REM # setup_generic.cmd
+REM ## Overview
+REM Windows setup for aws
+REM
+REM ## Usage
+REM Managed by libscript. Provides download, install, ls, ls-remote, use capabilities.
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -26,8 +26,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -38,16 +38,22 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!LIBSCRIPT_DEFAULT_INSTALL_METHOD!"=="" set "LIBSCRIPT_DEFAULT_INSTALL_METHOD="
+if "!AWS_RELEASES_URL!"=="" set "AWS_RELEASES_URL="
+if "!AWS_DOWNLOAD_URL!"=="" set "AWS_DOWNLOAD_URL="
+set "_LS_TMP=%TEMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=%TMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=!LIBSCRIPT_ROOT_DIR!\tests_tmp"
 
 if "%ACTION%"=="" set ACTION=install
 if "%AWS_VERSION%"=="" set AWS_VERSION=latest
@@ -56,10 +62,10 @@ if "%LIBSCRIPT_HOME%"=="" (
     set "LIBSCRIPT_HOME=%USERPROFILE%\.libscript"
 )
 if "%DOWNLOAD_DIR%"=="" (
-    set "DOWNLOAD_DIR=%TEMP%\libscript_downloads"
+    set "DOWNLOAD_DIR=!_LS_TMP!\libscript_downloads"
 )
 
-:: Resolve install method
+REM Resolve install method
 if "%AWS_INSTALL_METHOD%"=="" (
     if not "%LIBSCRIPT_DEFAULT_INSTALL_METHOD%"=="" (
         set "AWS_INSTALL_METHOD=%LIBSCRIPT_DEFAULT_INSTALL_METHOD%"
@@ -68,50 +74,50 @@ if "%AWS_INSTALL_METHOD%"=="" (
     )
 )
 
-if "%ACTION%"=="ls" goto :action_ls
-if "%ACTION%"=="ls-remote" goto :action_ls_remote
-if "%ACTION%"=="use" goto :action_use
-if "%ACTION%"=="download" goto :action_download
-if "%ACTION%"=="install" goto :action_install
-if "%ACTION%"=="start" goto :action_service
-if "%ACTION%"=="stop" goto :action_service
-if "%ACTION%"=="restart" goto :action_service
-if "%ACTION%"=="status" goto :action_service
-if "%ACTION%"=="health" goto :action_service
-if "%ACTION%"=="logs" goto :action_service
-if "%ACTION%"=="up" goto :action_service
-if "%ACTION%"=="down" goto :action_service
-if "%ACTION%"=="install-service" goto :action_install_service
-if "%ACTION%"=="uninstall-service" goto :action_uninstall_service
-if /i "%ACTION%"=="group" goto :action_group
-if /i "%ACTION%"=="project" goto :action_group
-if /i "%ACTION%"=="network" goto :action_network
-if /i "%ACTION%"=="firewall" goto :action_firewall
-if /i "%ACTION%"=="storage" goto :action_storage
-if /i "%ACTION%"=="dns" goto :action_dns
-if /i "%ACTION%"=="auth" goto :action_auth
-if /i "%ACTION%"=="location" goto :action_location
-if /i "%ACTION%"=="node" goto :action_node
-if /i "%~1"=="group" goto :action_group
-if /i "%~1"=="project" goto :action_group
-if /i "%~1"=="network" goto :action_network
-if /i "%~1"=="firewall" goto :action_firewall
-if /i "%~1"=="storage" goto :action_storage
-if /i "%~1"=="dns" goto :action_dns
-if /i "%~1"=="auth" goto :action_auth
-if /i "%~1"=="location" goto :action_location
-if /i "%~1"=="node" goto :action_node
+if "%ACTION%"=="ls" (call :action_ls & exit /b !errorlevel!)
+if "%ACTION%"=="ls-remote" (call :action_ls_remote & exit /b !errorlevel!)
+if "%ACTION%"=="use" (call :action_use & exit /b !errorlevel!)
+if "%ACTION%"=="download" (call :action_download & exit /b !errorlevel!)
+if "%ACTION%"=="install" (call :action_install & exit /b !errorlevel!)
+if "%ACTION%"=="start" (call :action_service & exit /b !errorlevel!)
+if "%ACTION%"=="stop" (call :action_service & exit /b !errorlevel!)
+if "%ACTION%"=="restart" (call :action_service & exit /b !errorlevel!)
+if "%ACTION%"=="status" (call :action_service & exit /b !errorlevel!)
+if "%ACTION%"=="health" (call :action_service & exit /b !errorlevel!)
+if "%ACTION%"=="logs" (call :action_service & exit /b !errorlevel!)
+if "%ACTION%"=="up" (call :action_service & exit /b !errorlevel!)
+if "%ACTION%"=="down" (call :action_service & exit /b !errorlevel!)
+if "%ACTION%"=="install-service" (call :action_install_service & exit /b !errorlevel!)
+if "%ACTION%"=="uninstall-service" (call :action_uninstall_service & exit /b !errorlevel!)
+if /i "%ACTION%"=="group" (call :action_group %* & exit /b !errorlevel!)
+if /i "%ACTION%"=="project" (call :action_group %* & exit /b !errorlevel!)
+if /i "%ACTION%"=="network" (call :action_network %* & exit /b !errorlevel!)
+if /i "%ACTION%"=="firewall" (call :action_firewall %* & exit /b !errorlevel!)
+if /i "%ACTION%"=="storage" (call :action_storage %* & exit /b !errorlevel!)
+if /i "%ACTION%"=="dns" (call :action_dns %* & exit /b !errorlevel!)
+if /i "%ACTION%"=="auth" (call :action_auth %* & exit /b !errorlevel!)
+if /i "%ACTION%"=="location" (call :action_location %* & exit /b !errorlevel!)
+if /i "%ACTION%"=="node" (call :action_node %* & exit /b !errorlevel!)
+if /i "%~1"=="group" (call :action_group %* & exit /b !errorlevel!)
+if /i "%~1"=="project" (call :action_group %* & exit /b !errorlevel!)
+if /i "%~1"=="network" (call :action_network %* & exit /b !errorlevel!)
+if /i "%~1"=="firewall" (call :action_firewall %* & exit /b !errorlevel!)
+if /i "%~1"=="storage" (call :action_storage %* & exit /b !errorlevel!)
+if /i "%~1"=="dns" (call :action_dns %* & exit /b !errorlevel!)
+if /i "%~1"=="auth" (call :action_auth %* & exit /b !errorlevel!)
+if /i "%~1"=="location" (call :action_location %* & exit /b !errorlevel!)
+if /i "%~1"=="node" (call :action_node %* & exit /b !errorlevel!)
 goto :action_install
 
-:: ## action_ls
-:: Lists all locally installed versions of the component under LIBSCRIPT_HOME.
+REM ## action_ls
+REM Lists all locally installed versions of the component under LIBSCRIPT_HOME.
 :action_ls
 if "%AWS_INSTALL_METHOD%"=="system" ( echo System package manager does not support ls directly here. & exit /b 0 )
 if exist "%LIBSCRIPT_HOME%\aws" ( dir /b "%LIBSCRIPT_HOME%\aws" )
 exit /b 0
 
-:: ## action_ls_remote
-:: Lists upstream release versions available for download.
+REM ## action_ls_remote
+REM Lists upstream release versions available for download.
 :action_ls_remote
 if "%AWS_INSTALL_METHOD%"=="system" ( echo System package manager does not support ls-remote directly here. & exit /b 0 )
 if not "%AWS_RELEASES_URL%"=="" (
@@ -121,8 +127,8 @@ if not "%AWS_RELEASES_URL%"=="" (
 )
 exit /b 0
 
-:: ## action_use
-:: Activates the specified component version by updating the active symlink or junction.
+REM ## action_use
+REM Activates the specified component version by updating the active symlink or junction.
 :action_use
 if "%AWS_INSTALL_METHOD%"=="system" ( echo Cannot 'use' specific version with system package manager. & exit /b 0 )
 
@@ -146,8 +152,8 @@ if not "%TARGET_DIR%"=="%ALIAS_DIR%" (
 )
 exit /b 0
 
-:: ## action_download
-:: Downloads the component release archive into the local offline cache directory.
+REM ## action_download
+REM Downloads the component release archive into the local offline cache directory.
 :action_download
 if "%AWS_INSTALL_METHOD%"=="libscript_native" (
     echo Downloading aws %AWS_VERSION% to %DOWNLOAD_DIR%\aws...
@@ -160,8 +166,8 @@ if "%AWS_INSTALL_METHOD%"=="libscript_native" (
 )
 exit /b 0
 
-:: ## action_install
-:: Installs and configures the requested version of the component.
+REM ## action_install
+REM Installs and configures the requested version of the component.
 :action_install
 if "%AWS_INSTALL_METHOD%"=="system" (
     call "!LIBSCRIPT_ROOT_DIR!\engine\common\pkg_mgr.cmd" :libscript_depends aws
@@ -180,8 +186,8 @@ if not exist "%TARGET_DIR%\bin" (
         tar -xf "%DOWNLOAD_DIR%\aws\aws-%AWS_VERSION%.tar.gz" -C "%TARGET_DIR%"
     ) else if not "%AWS_DOWNLOAD_URL%"=="" (
         echo Downloading and extracting...
-        call "!LIBSCRIPT_ROOT_DIR!\engine\common\pkg_mgr.cmd" :libscript_download "%AWS_DOWNLOAD_URL%" "%TEMP%\aws.zip"
-        tar -xf "%TEMP%\aws.zip" -C "%TARGET_DIR%"
+        call "!LIBSCRIPT_ROOT_DIR!\engine\common\pkg_mgr.cmd" :libscript_download "%AWS_DOWNLOAD_URL%" "!_LS_TMP!\aws.zip"
+        tar -xf "!_LS_TMP!\aws.zip" -C "%TARGET_DIR%"
     ) else (
         echo No download URL or cache available for aws.
         exit /b 1
@@ -200,51 +206,51 @@ if not "%TARGET_DIR%"=="%ALIAS_DIR%" (
 )
 exit /b 0
 
-:: ## action_service
-:: Routes service daemon control actions (start, stop, restart, status) to the common handler.
+REM ## action_service
+REM Routes service daemon control actions (start, stop, restart, status) to the common handler.
 :action_service
 goto :action_install_service
-:: ## action_install_service
-:: Registers and configures the component as a persistent system service.
+REM ## action_install_service
+REM Registers and configures the component as a persistent system service.
 :action_install_service
 goto :action_uninstall_service
-:: ## action_uninstall_service
-:: Stops and removes the registered system service for the component.
+REM ## action_uninstall_service
+REM Stops and removes the registered system service for the component.
 :action_uninstall_service
 set "STACK="
-call "!LIBSCRIPT_ROOT_DIR!\engine\common\setup_base.cmd" :libscript_handle_generic_action "aws" "%ACTION%" "%AWS_VERSION%" "%AWS_INSTALL_METHOD%" "" "" "" "\"%LIBSCRIPT_HOME%\aws\%AWS_VERSION%\\bin\\aws.exe\"" "%LIBSCRIPT_HOME%\aws\%AWS_VERSION%"
+call "!LIBSCRIPT_ROOT_DIR!\engine\common\setup_base.cmd" :libscript_handle_generic_action "aws" "%ACTION%" "%AWS_VERSION%" "%AWS_INSTALL_METHOD%" "" "" "" "%LIBSCRIPT_HOME%\aws\%AWS_VERSION%\bin\aws.exe" "%LIBSCRIPT_HOME%\aws\%AWS_VERSION%"
 exit /b !errorlevel!
 
-:: ## action_group
-:: Delegates group/project actions to aws cli.cmd.
+REM ## action_group
+REM Delegates group/project actions to aws cli.cmd.
 :action_group
 goto :action_network
-:: ## action_network
-:: Delegates network actions to aws cli.cmd.
+REM ## action_network
+REM Delegates network actions to aws cli.cmd.
 :action_network
 goto :action_firewall
-:: ## action_firewall
-:: Delegates firewall actions to aws cli.cmd.
+REM ## action_firewall
+REM Delegates firewall actions to aws cli.cmd.
 :action_firewall
 goto :action_storage
-:: ## action_storage
-:: Delegates storage actions to aws cli.cmd.
+REM ## action_storage
+REM Delegates storage actions to aws cli.cmd.
 :action_storage
 goto :action_dns
-:: ## action_dns
-:: Delegates dns actions to aws cli.cmd.
+REM ## action_dns
+REM Delegates dns actions to aws cli.cmd.
 :action_dns
 goto :action_auth
-:: ## action_auth
-:: Delegates auth actions to aws cli.cmd.
+REM ## action_auth
+REM Delegates auth actions to aws cli.cmd.
 :action_auth
 goto :action_location
-:: ## action_location
-:: Delegates location actions to aws cli.cmd.
+REM ## action_location
+REM Delegates location actions to aws cli.cmd.
 :action_location
 goto :action_node
-:: ## action_node
-:: Delegates node actions to aws cli.cmd.
+REM ## action_node
+REM Delegates node actions to aws cli.cmd.
 :action_node
 set "STACK="
 call "!SCRIPT_DIR!\cli.cmd" %*

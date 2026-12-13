@@ -1,14 +1,14 @@
 @echo off
-:: # build_component_msi.cmd
-:: ## Overview
-:: Builds a standalone Windows Installer (.msi) package for an individual LibScript dependency. Supports lightweight online installer and air-gapped offline installer with pre-bundled dependencies.
-:: ## Usage
-:: call synthesis\msi\build_component_msi.cmd --component <name> [--version <ver>] [--variant <online|offline|all>] [--help]
+REM # build_component_msi.cmd
+REM ## Overview
+REM Builds a standalone Windows Installer (.msi) package for an individual LibScript dependency. Supports lightweight online installer and air-gapped offline installer with pre-bundled dependencies.
+REM ## Usage
+REM call synthesis\msi\build_component_msi.cmd --component <name> [--version <ver>] [--variant <online|offline|all>] [--help]
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -25,8 +25,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -37,112 +37,83 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
-
+if "!LIBSCRIPT_HOME!"=="" set "LIBSCRIPT_HOME="
 
 set "COMPONENT="
 set "VERSION="
 set "VARIANT=all"
 set "OUT_FILE="
-set "BRANCH="
 set "OUT_DIR=!LIBSCRIPT_ROOT_DIR!\dist\msi"
 set "OFFLINE_SOURCE=!LIBSCRIPT_ROOT_DIR!\cache"
 set "HYDRATE=0"
 if not defined LIBSCRIPT_TARGET_ARCH set "LIBSCRIPT_TARGET_ARCH=x64"
 set "TARGET_ARCH=%LIBSCRIPT_TARGET_ARCH%"
-goto :parse_loop
+set "_SHOW_HELP=0"
+call :parse_args %*
+if "!_SHOW_HELP!"=="1" (
+    call :show_help
+    exit /b 0
+)
+goto :parse_done
 
-:: ## parse_loop
-:: Parses command-line arguments and populates configuration variables.
-:: ## Overview
-:: Iterates over and parses command line arguments.
-:: ## Usage
-::   Internal function.
-:parse_loop
-if "%~1"=="" goto parse_done
-if /i "%~1"=="--component" (
+REM ## parse_args
+REM Parses command-line arguments and populates component MSI build variables.
+:parse_args
+if "%~1"=="" exit /b 0
+set "_A=%~1"
+set "_SHIFT=1"
+if /i "!_A!"=="--component" (
     set "COMPONENT=%~2"
-    shift
-    shift
-    goto parse_loop
-)
-if /i "%~1"=="--version" (
+    set "_SHIFT=2"
+) else if /i "!_A!"=="--version" (
     set "VERSION=%~2"
-    shift
-    shift
-    goto parse_loop
-)
-if /i "%~1"=="--variant" (
+    set "_SHIFT=2"
+) else if /i "!_A!"=="--variant" (
     set "VARIANT=%~2"
-    shift
-    shift
-    goto parse_loop
-)
-if /i "%~1"=="--online" (
+    set "_SHIFT=2"
+) else if /i "!_A!"=="--online" (
     set "VARIANT=online"
-    shift
-    goto parse_loop
-)
-if /i "%~1"=="--offline" (
+) else if /i "!_A!"=="--offline" (
     set "VARIANT=offline"
-    shift
-    goto parse_loop
-)
-if /i "%~1"=="--out" (
+) else if /i "!_A!"=="--out" (
     set "OUT_FILE=%~2"
-    shift
-    shift
-    goto parse_loop
-)
-if /i "%~1"=="--out-dir" (
+    set "_SHIFT=2"
+) else if /i "!_A!"=="--out-dir" (
     set "OUT_DIR=%~2"
-    shift
-    shift
-    goto parse_loop
-)
-if /i "%~1"=="--offline-source" (
+    set "_SHIFT=2"
+) else if /i "!_A!"=="--offline-source" (
     set "OFFLINE_SOURCE=%~2"
-    shift
-    shift
-    goto parse_loop
-)
-if /i "%~1"=="--hydrate" (
+    set "_SHIFT=2"
+) else if /i "!_A!"=="--hydrate" (
     set "HYDRATE=1"
-    shift
-    goto parse_loop
-)
-if /i "%~1"=="--arch" (
+) else if /i "!_A!"=="--arch" (
     set "TARGET_ARCH=%~2"
-    shift
-    shift
-    goto parse_loop
+    set "_SHIFT=2"
+) else if /i "!_A!"=="--branch" (
+    set "_SHIFT=2"
+) else if /i "!_A!"=="--help" (
+    set "_SHOW_HELP=1"
+    exit /b 0
+) else if /i "!_A!"=="-h" (
+    set "_SHOW_HELP=1"
+    exit /b 0
 )
-if /i "%~1"=="--branch" (
-    set "BRANCH=%~2"
-    shift
-    shift
-    goto parse_loop
-)
-if /i "%~1"=="--help" goto show_help
-if /i "%~1"=="-h" goto show_help
 shift
-goto parse_loop
+if "!_SHIFT!"=="2" shift
+goto :parse_args
 
-:: ## show_help
-:: Displays command-line usage instructions and available options.
-:: ## Overview
-:: Displays command usage documentation.
-:: ## Usage
-::   Internal function.
+REM ## show_help
+REM Displays command-line usage instructions and available options.
 :show_help
 echo LibScript Standalone Component MSI Builder
 echo.
@@ -163,10 +134,8 @@ echo   --branch ^<name^>          Branch or tag ref (optional)
 echo   --help, -h               Show this help text
 exit /b 0
 
-:: ## Overview
-:: Prepares configuration and triggers variant compilation.
-:: ## Usage
-::   Internal function.
+REM ## parse_done
+REM Prepares configuration defaults and triggers requested variant builds.
 :parse_done
 if "%COMPONENT%"=="" (
     echo [ERROR] --component is mandatory. >&2
@@ -206,13 +175,8 @@ if /i "%VARIANT%"=="all" (
 echo [ERROR] Unknown variant: %VARIANT%. Use online, offline, or all. >&2
 exit /b 1
 
-:: ## Overview
-:: Compiles an individual variant (online or offline) for the specified component.
-::
-:: ## Parameters
-::   %~1 - Variant ("online" or "offline")
-:: ## Usage
-::   Internal function.
+REM ## build_single_variant
+REM Compiles an individual variant (online or offline) for the specified component.
 :build_single_variant
 set "CURR_VAR=%~1"
 set "STAGE_ROOT=!LIBSCRIPT_ROOT_DIR!\tmp\stage_component_%COMPONENT%_%CURR_VAR%"
@@ -220,7 +184,18 @@ if exist "%STAGE_ROOT%" rmdir /s /q "%STAGE_ROOT%" 2>nul
 if not exist "%STAGE_ROOT%\bin" mkdir "%STAGE_ROOT%\bin" 2>nul
 if not exist "%OUT_DIR%" mkdir "%OUT_DIR%" 2>nul
 
-if /i not "%CURR_VAR%"=="offline" goto :variant_online_stage
+if /i "%CURR_VAR%"=="offline" (
+    call :variant_offline_stage
+    if not "!errorlevel!"=="0" exit /b !errorlevel!
+) else (
+    call :variant_online_stage
+    if not "!errorlevel!"=="0" exit /b !errorlevel!
+)
+goto :after_variant_stage
+
+REM ## variant_offline_stage
+REM Hydrates and stages offline archives, binaries, and Python wheels into the staging directory.
+:variant_offline_stage
     set "NEED_HYDRATE=0"
     if /i "%COMPONENT%"=="mysql" (
         set "FOUND_ARC="
@@ -435,7 +410,7 @@ if /i not "%CURR_VAR%"=="offline" goto :variant_online_stage
             exit /b 1
         )
         if exist "!LIBSCRIPT_ROOT_DIR!\_lib\app-servers\gunicorn" (
-            xcopy /E /Y /Q "!LIBSCRIPT_ROOT_DIR!\_lib\app-servers\gunicorn\*" "%STAGE_ROOT%\" >nul 2>&1
+            xcopy /E /I /Y /Q "!LIBSCRIPT_ROOT_DIR!\_lib\app-servers\gunicorn\*" "%STAGE_ROOT%" >nul 2>&1
         )
         if exist "%OFFLINE_SOURCE%\wheels" (
             if not exist "%STAGE_ROOT%\wheels" mkdir "%STAGE_ROOT%\wheels" 2>nul
@@ -467,7 +442,7 @@ if /i not "%CURR_VAR%"=="offline" goto :variant_online_stage
             exit /b 1
         )
         if exist "!LIBSCRIPT_ROOT_DIR!\_lib\package-managers\nodeenv" (
-            xcopy /E /Y /Q "!LIBSCRIPT_ROOT_DIR!\_lib\package-managers\nodeenv\*" "%STAGE_ROOT%\" >nul 2>&1
+            xcopy /E /I /Y /Q "!LIBSCRIPT_ROOT_DIR!\_lib\package-managers\nodeenv\*" "%STAGE_ROOT%" >nul 2>&1
         )
         if exist "%OFFLINE_SOURCE%\wheels" (
             if not exist "%STAGE_ROOT%\wheels" mkdir "%STAGE_ROOT%\wheels" 2>nul
@@ -499,11 +474,11 @@ if /i not "%CURR_VAR%"=="offline" goto :variant_online_stage
             exit /b 1
         )
         if exist "!LIBSCRIPT_ROOT_DIR!\_lib\utilities\exim" (
-            xcopy /E /Y /Q "!LIBSCRIPT_ROOT_DIR!\_lib\utilities\exim\*" "%STAGE_ROOT%\" >nul 2>&1
+            xcopy /E /I /Y /Q "!LIBSCRIPT_ROOT_DIR!\_lib\utilities\exim\*" "%STAGE_ROOT%" >nul 2>&1
         )
         if exist "!LIBSCRIPT_ROOT_DIR!\_lib\utilities\hmailserver" (
             if not exist "%STAGE_ROOT%\hmailserver" mkdir "%STAGE_ROOT%\hmailserver" 2>nul
-            xcopy /E /Y /Q "!LIBSCRIPT_ROOT_DIR!\_lib\utilities\hmailserver\*" "%STAGE_ROOT%\hmailserver\" >nul 2>&1
+            xcopy /E /I /Y /Q "!LIBSCRIPT_ROOT_DIR!\_lib\utilities\hmailserver\*" "%STAGE_ROOT%\hmailserver" >nul 2>&1
         )
         if exist "%OFFLINE_SOURCE%\wheels" (
             if not exist "%STAGE_ROOT%\wheels" mkdir "%STAGE_ROOT%\wheels" 2>nul
@@ -531,18 +506,18 @@ if /i not "%CURR_VAR%"=="offline" goto :variant_online_stage
     if /i "%COMPONENT%"=="gunicorn" if not exist "%STAGE_ROOT%\bin\python.exe" ( echo [ERROR] Missing staged bin\python.exe >&2 & exit /b 1 )
     if /i "%COMPONENT%"=="nodeenv" if not exist "%STAGE_ROOT%\bin\python.exe" ( echo [ERROR] Missing staged bin\python.exe >&2 & exit /b 1 )
     if /i "%COMPONENT%"=="exim" if not exist "%STAGE_ROOT%\bin\python.exe" ( echo [ERROR] Missing staged bin\python.exe >&2 & exit /b 1 )
-goto :after_variant_stage
+exit /b 0
 
-:: ## variant_online_stage
-:: Emits lightweight online stub metadata for the component staging root.
+REM ## variant_online_stage
+REM Emits lightweight online stub metadata for the component staging root.
 :variant_online_stage
 echo {"component":"%COMPONENT%","version":"%VERSION%","variant":"online"} > "%STAGE_ROOT%\component.json"
 echo LibScript %COMPONENT% Online Standalone Installer > "%STAGE_ROOT%\README.txt"
 echo LibScript %COMPONENT% Online Stub > "%STAGE_ROOT%\bin\README.txt"
-goto :after_variant_stage
+exit /b 0
 
-:: ## after_variant_stage
-:: Continues MSI manifest templating and payload harvesting after variant staging.
+REM ## after_variant_stage
+REM Continues MSI manifest templating and payload harvesting after variant staging.
 :after_variant_stage
 
 set "MAIN_WXS=!LIBSCRIPT_ROOT_DIR!\tmp\%COMPONENT%_%CURR_VAR%_main.wxs"
@@ -606,50 +581,46 @@ echo [INFO] Compiling standalone %CURR_VAR% MSI via msi-rs: %TARGET_MSI%
 call :verify_payload_sources "%PAYLOAD_WXS%" "%STAGE_ROOT%"
 if "!ERRORLEVEL!" neq "0" (
     echo [ERROR] Harvested payload file missing on disk. >&2
-    goto compile_err
+    call :cleanup
+    exit /b 1
 )
 candle.exe -nologo -arch %TARGET_ARCH% -out "!LIBSCRIPT_ROOT_DIR!\tmp\%COMPONENT%_%CURR_VAR%_main.wixobj" "%MAIN_WXS%"
 if "!ERRORLEVEL!" neq "0" (
     echo [ERROR] msi-rs candle compilation failed for %MAIN_WXS%. >&2
-    goto compile_err
+    call :cleanup
+    exit /b 1
 )
 candle.exe -nologo -arch %TARGET_ARCH% -out "!LIBSCRIPT_ROOT_DIR!\tmp\%COMPONENT%_%CURR_VAR%_payload.wixobj" "%PAYLOAD_WXS%"
 if "!ERRORLEVEL!" neq "0" (
     echo [ERROR] msi-rs candle compilation failed for %PAYLOAD_WXS%. >&2
-    goto compile_err
+    call :cleanup
+    exit /b 1
 )
 light.exe -nologo -sval -ext WixUIExtension -b "%STAGE_ROOT%" -b "!LIBSCRIPT_ROOT_DIR!" -out "%TARGET_MSI%" "!LIBSCRIPT_ROOT_DIR!\tmp\%COMPONENT%_%CURR_VAR%_main.wixobj" "!LIBSCRIPT_ROOT_DIR!\tmp\%COMPONENT%_%CURR_VAR%_payload.wixobj"
 if "!ERRORLEVEL!" neq "0" (
     echo [ERROR] msi-rs light linking failed. >&2
-    goto compile_err
+    call :cleanup
+    exit /b 1
 )
-goto compile_done
-
-:: ## Overview
-:: Validates the built MSI output package and syncs to output directory.
-:: ## Usage
-::   Internal function.
-:compile_done
-set "ERR=0"
 if not exist "%TARGET_MSI%" (
     echo [ERROR] Target MSI was not generated: %TARGET_MSI% >&2
-    set "ERR=1"
-    goto cleanup
+    call :cleanup
+    exit /b 1
 )
 for %%S in ("%TARGET_MSI%") do set "MSI_SIZE=%%~zS"
 if /i "%CURR_VAR%"=="offline" (
     REM wincheck disable=CMD2003
     if !MSI_SIZE! LSS 1048576 (
         echo [ERROR] Offline MSI validation failed: %TARGET_MSI% is abnormally small ^(!MSI_SIZE! bytes ^< 1048576 bytes^). >&2
-        set "ERR=1"
-        goto cleanup
+        call :cleanup
+        exit /b 1
     )
 ) else (
     REM wincheck disable=CMD2003
     if !MSI_SIZE! LSS 16384 (
         echo [ERROR] Online MSI validation failed: %TARGET_MSI% is abnormally small ^(!MSI_SIZE! bytes ^< 16384 bytes^). >&2
-        set "ERR=1"
-        goto cleanup
+        call :cleanup
+        exit /b 1
     )
 )
 for %%I in ("%TARGET_MSI%") do (
@@ -662,25 +633,20 @@ if not defined OUT_FILE (
     copy /y "%TARGET_MSI%" "%OUT_DIR%\libscript-%COMPONENT%-%VERSION%-%CURR_VAR%.msi" >nul 2>&1
 )
 echo [PASS] Successfully processed standalone component MSI (%CURR_VAR%): %TARGET_MSI%
-goto cleanup
+call :cleanup
+exit /b 0
 
-:: ## compile_err
-:: Handles MSI compilation failure, sets the error status, and triggers cleanup.
-:compile_err
-set "ERR=1"
-goto cleanup
-
-:: ## cleanup
-:: Cleans up temporary files, mounts, and background processes before exiting.
+REM ## cleanup
+REM Cleans up temporary WiX manifests and intermediate object files.
 :cleanup
 del /f /q "!LIBSCRIPT_ROOT_DIR!\tmp\%COMPONENT%_%CURR_VAR%_main.wixobj" >nul 2>&1
 del /f /q "!LIBSCRIPT_ROOT_DIR!\tmp\%COMPONENT%_%CURR_VAR%_payload.wixobj" >nul 2>&1
 del /f /q "%MAIN_WXS%" >nul 2>&1
 del /f /q "%PAYLOAD_WXS%" >nul 2>&1
-exit /b !ERR!
+exit /b 0
 
-:: ## resolve_jq_bin
-:: Locates or bootstraps jq.exe via LibScript component isolation.
+REM ## resolve_jq_bin
+REM Locates or bootstraps jq.exe via LibScript component isolation.
 :resolve_jq_bin
 set "JQ_BIN="
 for %%J in (jq.exe jq) do if "!JQ_BIN!"=="" for /f "delims=" %%P in ('where %%J 2^>nul') do if "!JQ_BIN!"=="" set "JQ_BIN=%%P"
@@ -698,8 +664,8 @@ if exist "!LIBSCRIPT_ROOT_DIR!\libscript.cmd" (
 )
 exit /b 0
 
-:: ## extract_zip
-:: Extracts a .zip archive using 7za, 7z, bsdunzip, unzip, or tar without PowerShell.
+REM ## extract_zip
+REM Extracts a .zip archive using 7za, 7z, bsdunzip, unzip, or tar without PowerShell.
 :extract_zip
 set "_EZ_ARC=%~1"
 set "_EZ_DST=%~2"
@@ -721,8 +687,8 @@ for %%U in (bsdunzip.exe unzip.exe) do (
 tar.exe -xf "!_EZ_ARC!" -C "!_EZ_DST!" >nul 2>&1
 exit /b !errorlevel!
 
-:: ## verify_payload_sources
-:: Verifies every File Source="..." attribute in a harvested WiX fragment exists on disk.
+REM ## verify_payload_sources
+REM Verifies every File Source="..." attribute in a harvested WiX fragment exists on disk.
 :verify_payload_sources
 set "_VP_WXS=%~1"
 set "_VP_STAGE=%~2"

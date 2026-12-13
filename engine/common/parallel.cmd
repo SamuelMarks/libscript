@@ -1,43 +1,37 @@
 @echo off
-:: # parallel.cmd
-:: ## Overview
-:: Tier 0 (`T0`) zero-PowerShell Windows Batch parallel worker pool and static sharding engine (`parallel.cmd`),
-:: auto-detecting CPU cores via `hw_tune.cmd`, honoring `LIBSCRIPT_JOBS`, and gracefully falling back to
-:: sequential `call` execution (`1`) on MS-DOS (`IS_MSDOS=1` / `COMMAND.COM` / `ls_wincmd`).
-:: ## Usage
-:: call "%LIBSCRIPT_ROOT_DIR%\engine\common\parallel.cmd" :detect_jobs
-:: call "%LIBSCRIPT_ROOT_DIR%\engine\common\parallel.cmd" :run_tasks <tasks_file> [max_jobs]
-:: call "%LIBSCRIPT_ROOT_DIR%\engine\common\parallel.cmd" :run_shards <list_file> <worker_cmd> [max_jobs]
+REM # parallel.cmd
+REM ## Overview
+REM Tier 0 (`T0`) zero-PowerShell Windows Batch parallel worker pool and static sharding engine (`parallel.cmd`),
+REM auto-detecting CPU cores via `hw_tune.cmd`, honoring `LIBSCRIPT_JOBS`, and gracefully falling back to
+REM sequential `call` execution (`1`) on MS-DOS (`IS_MSDOS=1` / `COMMAND.COM` / `ls_wincmd`).
+REM ## Usage
+REM call "%LIBSCRIPT_ROOT_DIR%\engine\common\parallel.cmd" :detect_jobs
+REM call "%LIBSCRIPT_ROOT_DIR%\engine\common\parallel.cmd" :run_tasks <tasks_file> [max_jobs]
+REM call "%LIBSCRIPT_ROOT_DIR%\engine\common\parallel.cmd" :run_shards <list_file> <worker_cmd> [max_jobs]
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
-if not defined STACK goto :par_stack_ok
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         if "%LIBSCRIPT_DEBUG%"=="1" echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
     )
 )
-goto :par_stack_ok
-:: ## par_stack_ok
-:: Continues once STACK recursion check passes.
-:par_stack_ok
 set "STACK=%STACK%:!THIS_FILE!:"
 
 set "SCRIPT_DIR=%~dp0"
 if "%SCRIPT_DIR:~-1%"=="\" set "SCRIPT_DIR=%SCRIPT_DIR:~0,-1%"
 
-if defined LIBSCRIPT_ROOT_DIR goto :root_found
 if not defined LIBSCRIPT_ROOT_DIR (
     set "d=!SCRIPT_DIR!"
     call :find_root
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -48,25 +42,34 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!LIBSCRIPT_DEBUG!"=="" set "LIBSCRIPT_DEBUG="
+if "!IS_MSDOS!"=="" set "IS_MSDOS="
+if "!LIBSCRIPT_DOS_83!"=="" set "LIBSCRIPT_DOS_83="
+if "!LIBSCRIPT_JOBS!"=="" set "LIBSCRIPT_JOBS="
+if "!_PAR_PARENT_TAG!"=="" set "_PAR_PARENT_TAG="
+set "_RT_JOB_DIR="
+set "_RS_DIR="
 
 set "_PAR_SUB=%~1"
-if "!_PAR_SUB!"=="" goto :detect_jobs
-if not "!_PAR_SUB:~0,1!"==":" goto :detect_jobs
-shift
-goto !_PAR_SUB!
+set "_PAR_TARGET=:detect_jobs"
+if defined _PAR_SUB if "!_PAR_SUB:~0,1!"==":" (
+    set "_PAR_TARGET=!_PAR_SUB!"
+    shift
+)
+goto !_PAR_TARGET!
 
-:: ## resolve_jobs_internal
-:: Computes worker count into _PAR_JOBS and background support flag into _PAR_OK within the current scope.
+REM ## resolve_jobs_internal
+REM Computes worker count into _PAR_JOBS and background support flag into _PAR_OK within the current scope.
 :resolve_jobs_internal
 set "_PAR_JOBS=1"
 set "_PAR_OK=0"
@@ -117,15 +120,8 @@ if !_PAR_JOBS! leq 1 (
 set "_PAR_OK=1"
 exit /b 0
 
-:: ## detect_jobs
-:: Exports LIBSCRIPT_RESOLVED_JOBS, LIBSCRIPT_HW_CORES, and LIBSCRIPT_PARALLEL_SUPPORTED to the caller environment.
-:detect_jobs
-call :resolve_jobs_internal
-endlocal&set "LIBSCRIPT_RESOLVED_JOBS=%_PAR_JOBS%"&set "LIBSCRIPT_HW_CORES=%_PAR_JOBS%"&set "LIBSCRIPT_PARALLEL_SUPPORTED=%_PAR_OK%"
-exit /b 0
-
-:: ## run_tasks
-:: Executes Batch commands listed one-per-line in %~1 concurrently up to %~2 workers via start /b, or sequentially on MS-DOS.
+REM ## run_tasks
+REM Executes Batch commands listed one-per-line in %~1 concurrently up to %~2 workers via start /b, or sequentially on MS-DOS.
 :run_tasks
 set "_RT_FILE=%~1"
 set "_RT_CAP=%~2"
@@ -144,7 +140,10 @@ if not "!_RT_CAP!"=="" (
 
 REM wincheck disable=CMD2003
 if !_PAR_JOBS! leq 1 set "_PAR_OK=0"
-if "!_PAR_OK!"=="0" goto :run_tasks_serial
+if "!_PAR_OK!"=="0" (
+    call :run_tasks_serial
+    exit /b !ERRORLEVEL!
+)
 
 set "_RT_BASE=%TEMP%"
 if not "!_RT_BASE!"=="" if not exist "!_RT_BASE!" set "_RT_BASE="
@@ -172,8 +171,8 @@ if exist "!_RT_JOB_DIR!" rmdir /s /q "!_RT_JOB_DIR!" >nul 2>&1
 if "!_RT_FAILED!"=="1" exit /b 1
 exit /b 0
 
-:: ## make_unique_dir
-:: Allocates a collision-free scratch directory under %~1 with prefix %~2 into variable named %~3.
+REM ## make_unique_dir
+REM Allocates a collision-free scratch directory under %~1 with prefix %~2 into variable named %~3.
 :make_unique_dir
 set "_MUD_BASE=%~1"
 set "_MUD_PFX=%~2"
@@ -186,20 +185,27 @@ set "_MUD_TAG=%_PAR_PARENT_TAG%"
 if "!_MUD_TAG!"=="" set "_MUD_TAG=r"
 goto :mud_retry
 
-:: ## mud_retry
-:: Retries candidate path generation if the scratch directory already exists.
+REM ## mud_retry
+REM Retries candidate path generation if the scratch directory already exists.
 :mud_retry
-set "_MUD_CAND=!_MUD_BASE!\!_MUD_PFX!_!_MUD_TAG!_!_PAR_SEQ!_!_MUD_TS!_!RANDOM!"
+set "_MUD_CAND=!_MUD_BASE!\!_MUD_PFX!_!_MUD_TAG!_!_PAR_SEQ!_!_MUD_TS!_!RANDOM!_!RANDOM!"
+set "_MUD_NEXT=:mud_done"
 if exist "!_MUD_CAND!" (
     set /a "_PAR_SEQ+=1"
-    goto :mud_retry
+    set "_MUD_NEXT=:mud_retry"
 )
+goto !_MUD_NEXT!
+
+REM ## mud_done
+REM Creates the selected scratch directory and assigns its path to the output variable.
+:mud_done
 if not exist "!_MUD_CAND!" mkdir "!_MUD_CAND!"
+REM wincheck disable=CMD2013
 set "%~3=!_MUD_CAND!"
 exit /b 0
 
-:: ## run_tasks_serial
-:: Sequential fallback runner for MS-DOS, single-core hosts, or LIBSCRIPT_JOBS=1.
+REM ## run_tasks_serial
+REM Sequential fallback runner for MS-DOS, single-core hosts, or LIBSCRIPT_JOBS=1.
 :run_tasks_serial
 set "_RTS_FAILED=0"
 for /f "usebackq delims=" %%L in ("!_RT_FILE!") do (
@@ -215,8 +221,8 @@ for /f "usebackq delims=" %%L in ("!_RT_FILE!") do (
 if "!_RTS_FAILED!"=="1" exit /b 1
 exit /b 0
 
-:: ## spawn_one_task
-:: Writes an isolated job wrapper script and launches it via start /b with live console output and NUL stdin.
+REM ## spawn_one_task
+REM Writes an isolated job wrapper script and launches it via start /b with live console output and NUL stdin.
 :spawn_one_task
 set "_SOT_ID=%~1"
 set "_SOT_PTAG=%_PAR_PARENT_TAG%"
@@ -237,8 +243,8 @@ set /a "_RT_RUNNING+=1"
 start "" /b "%ComSpec%" /c call "!_SOT_CMD!" <nul
 exit /b 0
 
-:: ## reap_completed
-:: Harvests finished worker sentinel files and updates _RT_RUNNING and _RT_FAILED.
+REM ## reap_completed
+REM Harvests finished worker sentinel files and updates _RT_RUNNING and _RT_FAILED.
 :reap_completed
 REM wincheck disable=CMD2003
 if !_RT_TOTAL! leq 0 exit /b 0
@@ -257,8 +263,8 @@ for /L %%I in (1,1,!_RT_TOTAL!) do (
 )
 exit /b 0
 
-:: ## sleep_brief
-:: Pauses ~50ms between poll iterations without PowerShell to avoid CPU spin.
+REM ## sleep_brief
+REM Pauses ~50ms between poll iterations without PowerShell to avoid CPU spin.
 :sleep_brief
 where pathping >nul 2>&1
 if not errorlevel 1 (
@@ -268,8 +274,8 @@ if not errorlevel 1 (
 ping -n 1 -w 50 127.0.0.1 >nul 2>&1
 exit /b 0
 
-:: ## throttle_pool
-:: Blocks until active background workers drop below _PAR_JOBS.
+REM ## throttle_pool
+REM Blocks until active background workers drop below _PAR_JOBS.
 :throttle_pool
 call :reap_completed
 REM wincheck disable=CMD2003
@@ -277,8 +283,8 @@ if !_RT_RUNNING! lss !_PAR_JOBS! exit /b 0
 call :sleep_brief
 goto :throttle_pool
 
-:: ## wait_all_tasks
-:: Waits until every spawned background job writes its atomic .RC sentinel file.
+REM ## wait_all_tasks
+REM Waits until every spawned background job writes its atomic .RC sentinel file.
 :wait_all_tasks
 call :reap_completed
 REM wincheck disable=CMD2003
@@ -286,8 +292,8 @@ if !_RT_RUNNING! leq 0 exit /b 0
 call :sleep_brief
 goto :wait_all_tasks
 
-:: ## run_shards
-:: Splits non-empty lines of %~1 into static shards and invokes worker script %~2 concurrently across workers.
+REM ## run_shards
+REM Splits non-empty lines of %~1 into static shards and invokes worker script %~2 concurrently across workers.
 :run_shards
 set "_RS_LIST=%~1"
 set "_RS_WORKER=%~2"
@@ -346,9 +352,10 @@ set /a "_RS_CNT=0"
 set "_RS_USED_AWK=0"
 where gawk >nul 2>&1
 if not errorlevel 1 (
-    set "_RS_AWK_PFX=!_RS_DIR:\=/!/S"
+    set "_RS_AWK_PFX="
+    if defined _RS_DIR set "_RS_AWK_PFX=!_RS_DIR:\=/!/S"
     set "_RS_AWK_IN=!_RS_LIST:\=/!"
-    for /f "usebackq tokens=1" %%N in (`gawk -v n^="!_PAR_JOBS!" -v pfx^="!_RS_AWK_PFX!" "NF { c++; m = ((c - 1) %% n) + 1; f = pfx m \".TXT\"; print $0 > f } END { print c + 0 }" "!_RS_AWK_IN!" 2^>nul`) do (
+    for /f "usebackq tokens=1" %%N in (`gawk -v n^="!_PAR_JOBS!" -v pfx^="!_RS_AWK_PFX!" -v sfx^=".TXT" "NF { c++; m = ((c - 1) %% n) + 1; f = pfx m sfx; print $0 > f } END { print c + 0 }" "!_RS_AWK_IN!" 2^>nul`) do (
         set /a "_RS_CNT=%%N"
         set "_RS_USED_AWK=1"
     )
@@ -385,3 +392,11 @@ call :run_tasks "!_RS_TASKS!" "!_PAR_JOBS!"
 set "_RS_FINAL_RC=!ERRORLEVEL!"
 if exist "!_RS_DIR!" rmdir /s /q "!_RS_DIR!" >nul 2>&1
 exit /b !_RS_FINAL_RC!
+
+REM ## detect_jobs
+REM Exports LIBSCRIPT_RESOLVED_JOBS, LIBSCRIPT_HW_CORES, and LIBSCRIPT_PARALLEL_SUPPORTED to the caller environment.
+:detect_jobs
+call :resolve_jobs_internal
+REM wincheck disable=CMD2013
+endlocal&set "LIBSCRIPT_RESOLVED_JOBS=%_PAR_JOBS%"&set "LIBSCRIPT_HW_CORES=%_PAR_JOBS%"&set "LIBSCRIPT_PARALLEL_SUPPORTED=%_PAR_OK%"
+exit /b 0

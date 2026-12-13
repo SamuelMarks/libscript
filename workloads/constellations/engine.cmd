@@ -1,16 +1,16 @@
 @echo off
-:: # engine.cmd
-:: ## Overview
-:: T5 Topology State Machine & Choreography Engine on Windows managing `.topology_state.json`,
-:: TFRC zero-cost enforcement, dynamic `scale` reconciliation, `drain`, `failover`, `upgrade`, and choreography hooks.
-:: ## Usage
-:: workloads\constellations\engine.cmd <up|status|scale|drain|failover|upgrade|destroy> <topology.json> [args...] [--live|--mock|--dry-run]
+REM # engine.cmd
+REM ## Overview
+REM T5 Topology State Machine & Choreography Engine on Windows managing `.topology_state.json`,
+REM TFRC zero-cost enforcement, dynamic `scale` reconciliation, `drain`, `failover`, `upgrade`, and choreography hooks.
+REM ## Usage
+REM workloads\constellations\engine.cmd <up|status|scale|drain|failover|upgrade|destroy> <topology.json> [args...] [--live|--mock|--dry-run]
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -27,8 +27,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -39,20 +39,25 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!LIBSCRIPT_TOPOLOGY_LIVE!"=="" set "LIBSCRIPT_TOPOLOGY_LIVE="
+if "!LIBSCRIPT_TOPOLOGY_STATE_DIR!"=="" set "LIBSCRIPT_TOPOLOGY_STATE_DIR="
+set "_LS_TMP=%TEMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=%TMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=!LIBSCRIPT_ROOT_DIR!\tests_tmp"
 
-if "%~1"=="--help" goto :help
-if "%~1"=="-h" goto :help
-if "%~1"=="" goto :help
+if "%~1"=="--help" (call :help & exit /b !errorlevel!)
+if "%~1"=="-h" (call :help & exit /b !errorlevel!)
+if "%~1"=="" (call :help & exit /b !errorlevel!)
 
 where jq >nul 2>&1
 if errorlevel 1 (
@@ -63,18 +68,24 @@ if errorlevel 1 (
 
 set "CMD=%~1"
 set "TOPO_FILE=%~2"
-shift
-shift
 set "EXTRA_ARG="
 set "EXTRA_ARG2="
-set "LIVE_MODE=%LIBSCRIPT_TOPOLOGY_LIVE%"
+set "LIVE_MODE=!LIBSCRIPT_TOPOLOGY_LIVE!"
 if "!LIVE_MODE!"=="" set "LIVE_MODE=0"
-goto :parse_topo_args
+call :parse_topo_args %*
+goto :topo_args_done
 
-:: ## parse_topo_args
-:: Parses optional flags (--live, --mock, --dry-run) and positional action arguments.
+REM ## parse_topo_args
+REM Skips the command and topology file arguments before parsing optional flags.
 :parse_topo_args
-if "%~1"=="" goto :topo_args_done
+shift
+shift
+goto :parse_topo_args_loop
+
+REM ## parse_topo_args_loop
+REM Parses optional flags (--live, --mock, --dry-run) and positional action arguments.
+:parse_topo_args_loop
+if "%~1"=="" exit /b 0
 if /i "%~1"=="--live" (
     set "LIVE_MODE=1"
 ) else if /i "%~1"=="--mock" (
@@ -89,10 +100,10 @@ if /i "%~1"=="--live" (
     )
 )
 shift
-goto :parse_topo_args
+goto :parse_topo_args_loop
 
-:: ## topo_args_done
-:: Validates the topology manifest and dispatches the requested state-machine verb.
+REM ## topo_args_done
+REM Validates the topology manifest and dispatches the requested state-machine verb.
 :topo_args_done
 if "!TOPO_FILE!"=="" (
     echo [ERROR] Topology file not found: !TOPO_FILE! 1>&2
@@ -117,26 +128,26 @@ set "LOCK_DIR=!STATE_DIR!\.lock"
 
 call :utc_now
 
-if /i "!CMD!"=="up" goto :cmd_up
-if /i "!CMD!"=="status" goto :cmd_status
-if /i "!CMD!"=="scale" goto :cmd_scale
-if /i "!CMD!"=="drain" goto :cmd_drain
-if /i "!CMD!"=="failover" goto :cmd_failover
-if /i "!CMD!"=="upgrade" goto :cmd_upgrade
-if /i "!CMD!"=="destroy" goto :cmd_destroy
+if /i "!CMD!"=="up" (call :cmd_up & exit /b !errorlevel!)
+if /i "!CMD!"=="status" (call :cmd_status & exit /b !errorlevel!)
+if /i "!CMD!"=="scale" (call :cmd_scale & exit /b !errorlevel!)
+if /i "!CMD!"=="drain" (call :cmd_drain & exit /b !errorlevel!)
+if /i "!CMD!"=="failover" (call :cmd_failover & exit /b !errorlevel!)
+if /i "!CMD!"=="upgrade" (call :cmd_upgrade & exit /b !errorlevel!)
+if /i "!CMD!"=="destroy" (call :cmd_destroy & exit /b !errorlevel!)
 
 echo [ERROR] Unknown topology engine command: !CMD! 1>&2
 exit /b 1
 
-:: ## utc_now
-:: Resolves the current UTC ISO-8601 timestamp into NOW_UTC via jq.
+REM ## utc_now
+REM Resolves the current UTC ISO-8601 timestamp into NOW_UTC via jq.
 :utc_now
 set "NOW_UTC=1970-01-01T00:00:00Z"
 for /f "usebackq delims=" %%T in (`jq -rn --arg f "%%Y-%%m-%%dT%%H:%%M:%%SZ" "now | strftime($f)" 2^>nul`) do set "NOW_UTC=%%T"
 exit /b 0
 
-:: ## acquire_lock
-:: Acquires an exclusive directory lease lock before mutating topology state.
+REM ## acquire_lock
+REM Acquires an exclusive directory lease lock before mutating topology state.
 :acquire_lock
 if exist "!LOCK_DIR!" (
     echo [ERROR] Topology !TOPO_NAME! is currently locked at !LOCK_DIR! 1>&2
@@ -145,14 +156,14 @@ if exist "!LOCK_DIR!" (
 if not exist "!LOCK_DIR!" mkdir "!LOCK_DIR!"
 exit /b 0
 
-:: ## release_lock
-:: Releases the topology directory lease lock.
+REM ## release_lock
+REM Releases the topology directory lease lock.
 :release_lock
 if exist "!LOCK_DIR!" rmdir "!LOCK_DIR!" >nul 2>&1
 exit /b 0
 
-:: ## enforce_tfrc_invariants
-:: Validates zero-cost TFRC quota invariants when targeting GCP TPU topologies.
+REM ## enforce_tfrc_invariants
+REM Validates zero-cost TFRC quota invariants when targeting GCP TPU topologies.
 :enforce_tfrc_invariants
 for /f "usebackq delims=" %%P in (`jq -r ".substrate.provider // empty" "!TOPO_FILE!"`) do set "_PROV=%%P"
 if /i "!_PROV!"=="gcp-tpu" (
@@ -165,7 +176,7 @@ if /i "!_PROV!"=="gcp-tpu" (
             call :release_lock
             exit /b 1
         )
-        echo.!_ACCEL! | findstr /R "v5p v6e" >nul 2>&1
+        call :check_paid_accel "!_ACCEL!"
         if not errorlevel 1 (
             echo [ERROR] TFRC violation: paid accelerator type in '!_ACCEL!' 1>&2
             call :release_lock
@@ -175,8 +186,14 @@ if /i "!_PROV!"=="gcp-tpu" (
 )
 exit /b 0
 
-:: ## cmd_up
-:: Converges topology node groups idempotently and records choreography hooks.
+REM ## check_paid_accel
+REM Checks whether the accelerator list contains non-TFRC paid v5p or v6e tiers.
+:check_paid_accel
+echo.%~1 | findstr /C:"v5p" /C:"v6e" >nul 2>&1
+exit /b !errorlevel!
+
+REM ## cmd_up
+REM Converges topology node groups idempotently and records choreography hooks.
 :cmd_up
 call :acquire_lock
 if errorlevel 1 exit /b 1
@@ -187,14 +204,14 @@ if exist "!STATE_FILE!" (
     for /f "usebackq delims=" %%S in (`jq -r ".status // empty" "!STATE_FILE!"`) do set "_CUR_ST=%%S"
     if /i "!_CUR_ST!"=="HEALTHY" (
         jq --arg ts "!NOW_UTC!" ".updated_at = $ts" "!STATE_FILE!" > "!STATE_FILE!.tmp"
-        move /y "!STATE_FILE!.tmp" "!STATE_FILE!" >nul
+        move /y "!STATE_FILE!.tmp" "!STATE_FILE!" >nul || exit /b 1
         call :release_lock
         type "!STATE_FILE!"
         exit /b 0
     )
 )
 
-set "_JQ_UP=%TEMP%\ls_topo_up_%RANDOM%_%RANDOM%.jq"
+set "_JQ_UP=!_LS_TMP!\ls_topo_up_%RANDOM%_%RANDOM%.jq"
 (
     echo ^[
     echo   .node_groups[] as $g ^|
@@ -220,13 +237,18 @@ set "_JQ_UP=%TEMP%\ls_topo_up_%RANDOM%_%RANDOM%.jq"
 jq --arg ts "!NOW_UTC!" --arg live "!LIVE_MODE!" -f "!_JQ_UP!" "!TOPO_FILE!" > "!STATE_FILE!.tmp"
 set "_UP_RC=!ERRORLEVEL!"
 del /f /q "!_JQ_UP!" >nul 2>&1
-if "!_UP_RC!" equ "0" move /y "!STATE_FILE!.tmp" "!STATE_FILE!" >nul
+if "!_UP_RC!" equ "0" (
+    move /y "!STATE_FILE!.tmp" "!STATE_FILE!" >nul || (
+        call :release_lock
+        exit /b 1
+    )
+)
 call :release_lock
 type "!STATE_FILE!"
 exit /b !_UP_RC!
 
-:: ## cmd_status
-:: Prints the current topology state JSON or UNINITIALIZED status.
+REM ## cmd_status
+REM Prints the current topology state JSON or UNINITIALIZED status.
 :cmd_status
 if exist "!STATE_FILE!" (
     type "!STATE_FILE!"
@@ -235,8 +257,8 @@ if exist "!STATE_FILE!" (
 )
 exit /b 0
 
-:: ## cmd_scale
-:: Dynamically scales a node group (<group>=<count>) in `.topology_state.json`.
+REM ## cmd_scale
+REM Dynamically scales a node group (<group>=<count>) in `.topology_state.json`.
 :cmd_scale
 call :acquire_lock
 if errorlevel 1 exit /b 1
@@ -262,7 +284,7 @@ if "!NEW_CNT!"=="" (
     call :release_lock
     exit /b 1
 )
-set "_JQ_SC=%TEMP%\ls_topo_sc_%RANDOM%_%RANDOM%.jq"
+set "_JQ_SC=!_LS_TMP!\ls_topo_sc_%RANDOM%_%RANDOM%.jq"
 (
     echo ^($topo[0].node_groups ^| map^(select^(.name == $gn^)^)[0] // {}^) as $group_def ^|
     echo ^(.nodes ^| map^(select^(.group ^^!= $gn^)^)^) as $others ^|
@@ -283,30 +305,35 @@ set "_JQ_SC=%TEMP%\ls_topo_sc_%RANDOM%_%RANDOM%.jq"
 jq --arg gn "!GRP!" --argjson cnt "!NEW_CNT!" --arg ts "!NOW_UTC!" --slurpfile topo "!TOPO_FILE!" -f "!_JQ_SC!" "!STATE_FILE!" > "!STATE_FILE!.tmp"
 set "_SC_RC=!ERRORLEVEL!"
 del /f /q "!_JQ_SC!" >nul 2>&1
-if "!_SC_RC!" equ "0" move /y "!STATE_FILE!.tmp" "!STATE_FILE!" >nul
+if "!_SC_RC!" equ "0" (
+    move /y "!STATE_FILE!.tmp" "!STATE_FILE!" >nul || (
+        call :release_lock
+        exit /b 1
+    )
+)
 call :release_lock
 type "!STATE_FILE!"
 exit /b !_SC_RC!
 
-:: ## cmd_drain
-:: Marks a target node as DRAINED in `.topology_state.json`.
+REM ## cmd_drain
+REM Marks a target node as DRAINED in `.topology_state.json`.
 :cmd_drain
 call :acquire_lock
 if errorlevel 1 exit /b 1
 set "TARGET_NODE=!EXTRA_ARG!"
 jq --arg nid "!TARGET_NODE!" --arg st "DRAINED" --arg ts "!NOW_UTC!" ".nodes = (.nodes | map(if .id == $nid then .state = $st | .updated_at = $ts else . end)) | .updated_at = $ts" "!STATE_FILE!" > "!STATE_FILE!.tmp"
-move /y "!STATE_FILE!.tmp" "!STATE_FILE!" >nul
+move /y "!STATE_FILE!.tmp" "!STATE_FILE!" >nul || exit /b 1
 call :release_lock
 type "!STATE_FILE!"
 exit /b 0
 
-:: ## cmd_failover
-:: Fences a failed leader node and promotes the next HEALTHY follower to leader.
+REM ## cmd_failover
+REM Fences a failed leader node and promotes the next HEALTHY follower to leader.
 :cmd_failover
 call :acquire_lock
 if errorlevel 1 exit /b 1
 set "TARGET_NODE=!EXTRA_ARG!"
-set "_JQ_FO=%TEMP%\ls_topo_fo_%RANDOM%_%RANDOM%.jq"
+set "_JQ_FO=!_LS_TMP!\ls_topo_fo_%RANDOM%_%RANDOM%.jq"
 (
     echo ^(^(.nodes ^| map^(select^(.id == $target^)^)[0]^) // {}^) as $target_node ^|
     echo ^(if ^($target_node.role == "leader" or ^($target ^| endswith^("-0"^)^)^) then $target else ^(^([.nodes[] ^| select^(.group == ^($target_node.group // ""^) and .id ^^!= $target and ^(.role == "leader" or ^(.id ^| endswith^("-0"^)^)^)^)][0].id^) // ^(^(.active_leader_id // ""^) ^| select^(. ^^!= "" and . ^^!= $target^)^) // ^([.nodes[] ^| select^(.role == "leader"^)][0].id^) // ""^) end^) as $dead ^|
@@ -322,30 +349,35 @@ call "!LIBSCRIPT_ROOT_DIR!\engine\consensus\fence.cmd" "!TARGET_NODE!" "cloud-ap
 jq --arg target "!TARGET_NODE!" --arg ts "!NOW_UTC!" -f "!_JQ_FO!" "!STATE_FILE!" > "!STATE_FILE!.tmp"
 set "_FO_RC=!ERRORLEVEL!"
 del /f /q "!_JQ_FO!" >nul 2>&1
-if "!_FO_RC!" equ "0" move /y "!STATE_FILE!.tmp" "!STATE_FILE!" >nul
+if "!_FO_RC!" equ "0" (
+    move /y "!STATE_FILE!.tmp" "!STATE_FILE!" >nul || (
+        call :release_lock
+        exit /b 1
+    )
+)
 call :release_lock
 type "!STATE_FILE!"
 exit /b !_FO_RC!
 
-:: ## cmd_upgrade
-:: Performs a rolling upgrade checkpoint across followers then leader in `.topology_state.json`.
+REM ## cmd_upgrade
+REM Performs a rolling upgrade checkpoint across followers then leader in `.topology_state.json`.
 :cmd_upgrade
 call :acquire_lock
 if errorlevel 1 exit /b 1
 jq --arg st "HEALTHY" --arg ts "!NOW_UTC!" ".nodes = (.nodes | map(.upgraded_at = $ts | .updated_at = $ts)) | .status = $st | .updated_at = $ts" "!STATE_FILE!" > "!STATE_FILE!.tmp"
-move /y "!STATE_FILE!.tmp" "!STATE_FILE!" >nul
+move /y "!STATE_FILE!.tmp" "!STATE_FILE!" >nul || exit /b 1
 call :release_lock
 type "!STATE_FILE!"
 exit /b 0
 
-:: ## cmd_destroy
-:: Transitions the topology to DESTROYED in `.topology_state.json` idempotently.
+REM ## cmd_destroy
+REM Transitions the topology to DESTROYED in `.topology_state.json` idempotently.
 :cmd_destroy
 call :acquire_lock
 if errorlevel 1 exit /b 1
 if exist "!STATE_FILE!" (
     jq --arg st "DESTROYED" --arg ts "!NOW_UTC!" ".status = $st | .nodes = [] | .updated_at = $ts" "!STATE_FILE!" > "!STATE_FILE!.tmp"
-    move /y "!STATE_FILE!.tmp" "!STATE_FILE!" >nul
+    move /y "!STATE_FILE!.tmp" "!STATE_FILE!" >nul || exit /b 1
     call :release_lock
     type "!STATE_FILE!"
 ) else (
@@ -354,8 +386,8 @@ if exist "!STATE_FILE!" (
 )
 exit /b 0
 
-:: ## help
-:: Prints usage help for engine.cmd.
+REM ## help
+REM Prints usage help for engine.cmd.
 :help
 echo Usage: engine.cmd ^<up^|status^|scale^|drain^|failover^|upgrade^|destroy^> ^<topology.json^> [args...] [--live^|--mock^|--dry-run]
 exit /b 0

@@ -1,15 +1,15 @@
 @echo off
-:: # setup_generic.cmd
-:: ## Overview
-:: Generic Windows setup and lifecycle implementation for the Tiny C Compiler (TCC).
-:: ## Usage
-:: setup_generic.cmd [ACTION]
+REM # setup_generic.cmd
+REM ## Overview
+REM Generic Windows setup and lifecycle implementation for the Tiny C Compiler (TCC).
+REM ## Usage
+REM setup_generic.cmd [ACTION]
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -26,8 +26,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -38,59 +38,65 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!TCC_DOWNLOAD_URL!"=="" set "TCC_DOWNLOAD_URL="
+if "!TCC_PKG_MGR!"=="" set "TCC_PKG_MGR="
+set "_LS_TMP=%TEMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=%TMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=!LIBSCRIPT_ROOT_DIR!\tests_tmp"
 
 if "%ACTION%"=="" set "ACTION=install"
 if "%TCC_VERSION%"=="" set "TCC_VERSION=0.9.27"
 if "%TCC_VERSION%"=="latest" (set "EXACT_VERSION=0.9.27") else (set "EXACT_VERSION=%TCC_VERSION%")
 if "%LIBSCRIPT_HOME%"=="" set "LIBSCRIPT_HOME=%USERPROFILE%\.libscript"
+REM wincheck disable=CMD2013
 if not "%TCC_PKG_MGR%"=="" set "LIBSCRIPT_PKG_MGR=%TCC_PKG_MGR%"
 
-if /i "%ACTION%"=="ls" goto :action_ls
-if /i "%ACTION%"=="ls-remote" goto :action_ls_remote
-if /i "%ACTION%"=="use" goto :action_use
-if /i "%ACTION%"=="download" goto :action_download
-if /i "%ACTION%"=="uninstall" goto :action_uninstall
+if /i "%ACTION%"=="ls" (call :action_ls & exit /b !errorlevel!)
+if /i "%ACTION%"=="ls-remote" (call :action_ls_remote & exit /b !errorlevel!)
+if /i "%ACTION%"=="use" (call :action_use & exit /b !errorlevel!)
+if /i "%ACTION%"=="download" (call :action_download & exit /b !errorlevel!)
+if /i "%ACTION%"=="uninstall" (call :action_uninstall & exit /b !errorlevel!)
 goto :action_install
 
-:: ## action_ls
-:: Lists installed TCC versions under LIBSCRIPT_HOME.
+REM ## action_ls
+REM Lists installed TCC versions under LIBSCRIPT_HOME.
 :action_ls
 if exist "%LIBSCRIPT_HOME%\tcc" dir /b "%LIBSCRIPT_HOME%\tcc"
 exit /b 0
 
-:: ## action_ls_remote
-:: Lists remote TCC release versions.
+REM ## action_ls_remote
+REM Lists remote TCC release versions.
 :action_ls_remote
 echo 0.9.26
 echo 0.9.27
 exit /b 0
 
-:: ## action_use
-:: Updates the active TCC version alias junction.
+REM ## action_use
+REM Updates the active TCC version alias junction.
 :action_use
 call "!LIBSCRIPT_ROOT_DIR!\engine\common\versioning.cmd" :libscript_symlink_alias "tcc" "default" "%EXACT_VERSION%"
 exit /b 0
 
-:: ## action_download
-:: Downloads TCC archive into the local offline cache.
+REM ## action_download
+REM Downloads TCC archive into the local offline cache.
 :action_download
 if not "%TCC_DOWNLOAD_URL%"=="" (
     call "!LIBSCRIPT_ROOT_DIR!\engine\common\pkg_mgr.cmd" :libscript_download "%TCC_DOWNLOAD_URL%" "!LIBSCRIPT_ROOT_DIR!\cache\downloads\tcc\tcc-%EXACT_VERSION%-win64-bin.zip"
 )
 exit /b 0
 
-:: ## action_install
-:: Installs TCC via the configured package manager or source builder.
+REM ## action_install
+REM Installs TCC via the configured package manager or source builder.
 :action_install
 set "TARGET_DIR=%LIBSCRIPT_HOME%\tcc\%EXACT_VERSION%"
 if exist "%TARGET_DIR%\bin\tcc.exe" (
@@ -99,7 +105,7 @@ if exist "%TARGET_DIR%\bin\tcc.exe" (
 )
 if exist "%TARGET_DIR%\tcc\tcc.exe" (
     if not exist "%TARGET_DIR%\bin" mkdir "%TARGET_DIR%\bin"
-    xcopy /E /I /Y "%TARGET_DIR%\tcc\*" "%TARGET_DIR%\bin\" >nul 2>&1
+    xcopy /E /I /Y "%TARGET_DIR%\tcc\*" "%TARGET_DIR%\bin" >nul 2>&1
     exit /b 0
 )
 where tcc >nul 2>&1
@@ -109,17 +115,17 @@ if errorlevel 1 (
 )
 if not exist "%TARGET_DIR%\bin" mkdir "%TARGET_DIR%\bin"
 for /f "delims=" %%T in ('where tcc 2^>nul') do (
-    for %%D in ("%%~dpT.") do xcopy /E /I /Y "%%~fD\*" "%TARGET_DIR%\bin\" >nul 2>&1
+    for %%D in ("%%~dpT.") do xcopy /E /I /Y "%%~fD\*" "%TARGET_DIR%\bin" >nul 2>&1
 )
 if not exist "%TARGET_DIR%\bin\tcc.exe" (
     set "_TCC_URL=%TCC_DOWNLOAD_URL%"
     if "!_TCC_URL!"=="" set "_TCC_URL=https://download.savannah.gnu.org/releases/tinycc/tcc-0.9.27-win64-bin.zip"
     set "STACK="
-    call "!LIBSCRIPT_ROOT_DIR!\engine\common\pkg_mgr.cmd" :libscript_download "!_TCC_URL!" "%TEMP%\tcc.zip"
-    if exist "%TEMP%\tcc.zip" (
-        tar -xf "%TEMP%\tcc.zip" -C "%TARGET_DIR%" 2>nul
+    call "!LIBSCRIPT_ROOT_DIR!\engine\common\pkg_mgr.cmd" :libscript_download "!_TCC_URL!" "!_LS_TMP!\tcc.zip"
+    if exist "!_LS_TMP!\tcc.zip" (
+        tar -xf "!_LS_TMP!\tcc.zip" -C "%TARGET_DIR%" 2>nul
         if exist "%TARGET_DIR%\tcc\tcc.exe" (
-            xcopy /E /I /Y "%TARGET_DIR%\tcc\*" "%TARGET_DIR%\bin\" >nul 2>&1
+            xcopy /E /I /Y "%TARGET_DIR%\tcc\*" "%TARGET_DIR%\bin" >nul 2>&1
         )
     )
 )
@@ -129,8 +135,8 @@ set "STACK="
 call "!LIBSCRIPT_ROOT_DIR!\engine\common\versioning.cmd" :libscript_symlink_alias "tcc" "latest" "%EXACT_VERSION%"
 exit /b 0
 
-:: ## action_uninstall
-:: Removes the installed TCC version directory.
+REM ## action_uninstall
+REM Removes the installed TCC version directory.
 :action_uninstall
 if exist "%LIBSCRIPT_HOME%\tcc\%EXACT_VERSION%" rmdir /s /q "%LIBSCRIPT_HOME%\tcc\%EXACT_VERSION%"
 exit /b 0

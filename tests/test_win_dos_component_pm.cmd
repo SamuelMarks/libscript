@@ -1,15 +1,15 @@
 @echo off
-:: # test_win_dos_component_pm.cmd
-:: ## Overview
-:: End-to-end verification on Windows of the 6 Windows native & MS-DOS component-level package managers
-:: (`jq`, `gawk`, `busybox`, `toybox`, `dash`, `freebsd-usr-bin`) and target-aware `depends` routing.
-::
-:: ## Usage
-:: tests\test_win_dos_component_pm.cmd
+REM # test_win_dos_component_pm.cmd
+REM ## Overview
+REM End-to-end verification on Windows of the 6 Windows native & MS-DOS component-level package managers
+REM (`jq`, `gawk`, `busybox`, `toybox`, `dash`, `freebsd-usr-bin`) and target-aware `depends` routing.
+REM
+REM ## Usage
+REM tests\test_win_dos_component_pm.cmd
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -26,8 +26,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -38,18 +38,21 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+set "_LS_TMP=%TEMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=%TMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=!LIBSCRIPT_ROOT_DIR!\tests_tmp"
 
-set "TEST_WORK=%TEMP%\ls_win_dos_pm_%RANDOM%"
+set "TEST_WORK=!_LS_TMP!\ls_win_dos_pm_%RANDOM%"
 if not exist "!TEST_WORK!\downloads\jq" mkdir "!TEST_WORK!\downloads\jq"
 if not exist "!TEST_WORK!\downloads\busybox" mkdir "!TEST_WORK!\downloads\busybox"
 
@@ -57,11 +60,15 @@ echo MSDOS-DOS32-JQ-1.8.2> "!TEST_WORK!\downloads\jq\jq-1.8.2-dos32.exe"
 echo WIN32-PE-X64-JQ-1.8.2> "!TEST_WORK!\downloads\jq\jq-1.8.2-X64.exe"
 echo WIN32-PE-X64-BUSYBOX-1.39.0> "!TEST_WORK!\downloads\busybox\busybox-1.39.0-X64.exe"
 
+REM wincheck disable=CMD2013
 set "DOWNLOAD_DIR=!TEST_WORK!\downloads"
+REM wincheck disable=CMD2013
 set "LIBSCRIPT_OFFLINE=1"
 
-:: 1. Verify MS-DOS target gets dos32 jq.exe
+REM 1. Verify MS-DOS target gets dos32 jq.exe
+REM wincheck disable=CMD2013
 set "LIBSCRIPT_TARGET_OS=msdos"
+REM wincheck disable=CMD2013
 set "LIBSCRIPT_HOME=!TEST_WORK!\dos_home"
 call "!LIBSCRIPT_ROOT_DIR!\libscript.cmd" depends jq
 if errorlevel 1 (
@@ -76,9 +83,12 @@ if errorlevel 1 (
     exit /b 1
 )
 
-:: 2. Verify Windows target gets Windows PE X64 jq.exe and busybox.exe
+REM 2. Verify Windows target gets Windows PE X64 jq.exe and busybox.exe
+REM wincheck disable=CMD2013
 set "LIBSCRIPT_TARGET_OS=windows"
+REM wincheck disable=CMD2013
 set "LIBSCRIPT_TARGET_ARCH=x86_64"
+REM wincheck disable=CMD2013
 set "LIBSCRIPT_HOME=!TEST_WORK!\win_home"
 call "!LIBSCRIPT_ROOT_DIR!\libscript.cmd" depends jq busybox
 if errorlevel 1 (
@@ -99,7 +109,7 @@ if errorlevel 1 (
     exit /b 1
 )
 
-:: 3. Verify win-cmd-rs nested-directory zip extraction (FOR /R + pushd regression) and 2x idempotency
+REM 3. Verify win-cmd-rs nested-directory zip extraction (FOR /R + pushd regression) and 2x idempotency
 set "_WCR_STAGE=!TEST_WORK!\wcr_stage\win-cmd-rs-v0.0.1-x86_64-pc-windows-msvc"
 if not exist "!_WCR_STAGE!" mkdir "!_WCR_STAGE!"
 if not exist "!TEST_WORK!\downloads\win-cmd-rs" mkdir "!TEST_WORK!\downloads\win-cmd-rs"
@@ -136,7 +146,7 @@ if exist "!_WCR_ZIP_OK!" (
     )
 )
 
-:: 4. Verify failed native setup terminates cleanly without setup_base.cmd / pkg_mgr.cmd infinite recursion
+REM 4. Verify failed native setup terminates cleanly without setup_base.cmd / pkg_mgr.cmd infinite recursion
 set "_WCR_BAD=!TEST_WORK!\wcr_bad\win-cmd-rs-v9.9.9-x86_64-pc-windows-msvc"
 if not exist "!_WCR_BAD!" mkdir "!_WCR_BAD!"
 echo EMPTY-README> "!_WCR_BAD!\README.md"
@@ -144,6 +154,7 @@ set "_WCR_ZIP_BAD=!TEST_WORK!\downloads\win-cmd-rs\win-cmd-rs-v9.9.9-x86_64-pc-w
 call :pack_zip_dir "!TEST_WORK!\wcr_bad" "win-cmd-rs-v9.9.9-x86_64-pc-windows-msvc" "!_WCR_ZIP_BAD!"
 if exist "!_WCR_ZIP_BAD!" (
     set "STACK="
+    REM wincheck disable=CMD2013
     set "PKG_MGR=libscript"
     call "!LIBSCRIPT_ROOT_DIR!\libscript.cmd" install win-cmd-rs 9.9.9 >nul 2>&1
     if not errorlevel 1 (
@@ -153,7 +164,7 @@ if exist "!_WCR_ZIP_BAD!" (
     )
 )
 
-:: 5. Verify audit_standards.cmd catches BATCH_FOR_R_DELAYED and BATCH_QUOTED_DOUBLE_CARET_BANG in .cmd files (including under \tmp\ paths)
+REM 5. Verify audit_standards.cmd catches BATCH_FOR_R_DELAYED and BATCH_QUOTED_DOUBLE_CARET_BANG in .cmd files (including under \tmp\ paths)
 set "_HAS_STD_RUNNER=0"
 for %%R in (pwsh.exe powershell.exe dash.exe sh.exe) do (
     where %%R >nul 2>&1
@@ -245,12 +256,13 @@ rmdir /s /q "!TEST_WORK!" 2>nul
 echo [PASS] Windows and MS-DOS component-level package manager routing verified.
 exit /b 0
 
-:: ## write_bad_for_r_fixture
-:: Writes a .cmd/.sh fixture pair containing FOR /R with delayed expansion root path.
+REM ## write_bad_for_r_fixture
+REM Writes a .cmd/.sh fixture pair containing FOR /R with delayed expansion root path.
 :write_bad_for_r_fixture
 set "_WBF_SH=%~1.sh"
 set "_WBF_CMD=%~1.cmd"
 set "_FR_KW=for /r"
+set "_B=^!"
 > "!_WBF_SH!" echo #^^!/bin/sh
 >> "!_WBF_SH!" echo # ## Overview
 >> "!_WBF_SH!" echo # Fixture companion script.
@@ -258,27 +270,28 @@ set "_FR_KW=for /r"
 >> "!_WBF_SH!" echo # ./bad_for_r.sh
 >> "!_WBF_SH!" echo exit 0
 > "!_WBF_CMD!" echo @echo off
->> "!_WBF_CMD!" echo :: ## Overview
->> "!_WBF_CMD!" echo :: Fixture batch script.
->> "!_WBF_CMD!" echo :: ## Usage
->> "!_WBF_CMD!" echo :: bad_for_r.cmd
+>> "!_WBF_CMD!" echo REM ## Overview
+>> "!_WBF_CMD!" echo REM Fixture batch script.
+>> "!_WBF_CMD!" echo REM ## Usage
+>> "!_WBF_CMD!" echo REM bad_for_r.cmd
 >> "!_WBF_CMD!" echo setlocal EnableDelayedExpansion
 >> "!_WBF_CMD!" echo set "THIS_FILE=%%~f0"
 >> "!_WBF_CMD!" echo if defined STACK (
->> "!_WBF_CMD!" echo     echo "^!STACK^!" ^| findstr /I /C:":^!THIS_FILE^!:" ^>nul 2^>^&1
+>> "!_WBF_CMD!" echo     echo "%%STACK%%" ^| findstr /I /C:":%%THIS_FILE%%:" ^>nul 2^>^&1
 >> "!_WBF_CMD!" echo     if not errorlevel 1 exit /b 0
 >> "!_WBF_CMD!" echo )
->> "!_WBF_CMD!" echo set "STACK=%%STACK%%:^!THIS_FILE^!:"
->> "!_WBF_CMD!" echo !_FR_KW! "^!STAGE_DIR^!" %%%%X in (wincheck.exe) do echo %%%%X
+>> "!_WBF_CMD!" echo set "STACK=%%STACK%%:%%THIS_FILE%%:"
+>> "!_WBF_CMD!" echo !_FR_KW! "!_B!STAGE_DIR!_B!" %%%%X in (wincheck.exe) do echo %%%%X
 >> "!_WBF_CMD!" echo exit /b 0
 exit /b 0
 
-:: ## write_bad_quoted_bang_fixture
-:: Writes a .cmd/.sh fixture pair containing double-caret '^^!' inside double quotes under EnableDelayedExpansion.
+REM ## write_bad_quoted_bang_fixture
+REM Writes a .cmd/.sh fixture pair containing double-caret '^^!' inside double quotes under EnableDelayedExpansion.
 :write_bad_quoted_bang_fixture
 set "_WQB_SH=%~1.sh"
 set "_WQB_CMD=%~1.cmd"
 set "_DC=^^"
+set "_B=^!"
 > "!_WQB_SH!" echo #^^!/bin/sh
 >> "!_WQB_SH!" echo # ## Overview
 >> "!_WQB_SH!" echo # Fixture companion script.
@@ -286,26 +299,27 @@ set "_DC=^^"
 >> "!_WQB_SH!" echo # ./bad_quoted_bang.sh
 >> "!_WQB_SH!" echo exit 0
 > "!_WQB_CMD!" echo @echo off
->> "!_WQB_CMD!" echo :: ## Overview
->> "!_WQB_CMD!" echo :: Fixture batch script.
->> "!_WQB_CMD!" echo :: ## Usage
->> "!_WQB_CMD!" echo :: bad_quoted_bang.cmd
+>> "!_WQB_CMD!" echo REM ## Overview
+>> "!_WQB_CMD!" echo REM Fixture batch script.
+>> "!_WQB_CMD!" echo REM ## Usage
+>> "!_WQB_CMD!" echo REM bad_quoted_bang.cmd
 >> "!_WQB_CMD!" echo setlocal EnableDelayedExpansion
 >> "!_WQB_CMD!" echo set "THIS_FILE=%%~f0"
 >> "!_WQB_CMD!" echo if defined STACK (
->> "!_WQB_CMD!" echo     echo "^!STACK^!" ^| findstr /I /C:":^!THIS_FILE^!:" ^>nul 2^>^&1
+>> "!_WQB_CMD!" echo     echo "%%STACK%%" ^| findstr /I /C:":%%THIS_FILE%%:" ^>nul 2^>^&1
 >> "!_WQB_CMD!" echo     if not errorlevel 1 exit /b 0
 >> "!_WQB_CMD!" echo )
->> "!_WQB_CMD!" echo set "STACK=%%STACK%%:^!THIS_FILE^!:"
->> "!_WQB_CMD!" echo echo "!_DC!^!STAGE_DIR!_DC!^!"
+>> "!_WQB_CMD!" echo set "STACK=%%STACK%%:%%THIS_FILE%%:"
+>> "!_WQB_CMD!" echo echo "!_DC!!_B!STAGE_DIR!_DC!!_B!"
 >> "!_WQB_CMD!" echo exit /b 0
 exit /b 0
 
-:: ## write_bad_for_f_delim_fixture
-:: Writes a .cmd/.sh fixture pair containing FOR /F with a non-trailing space inside delims=.
+REM ## write_bad_for_f_delim_fixture
+REM Writes a .cmd/.sh fixture pair containing FOR /F with a non-trailing space inside delims=.
 :write_bad_for_f_delim_fixture
 set "_WFD_SH=%~1.sh"
 set "_WFD_CMD=%~1.cmd"
+REM wincheck disable=CMD1020
 set "_WFD_OPT=tokens=1* delims= 	"
 > "!_WFD_SH!" echo #^^!/bin/sh
 >> "!_WFD_SH!" echo # ## Overview
@@ -314,23 +328,23 @@ set "_WFD_OPT=tokens=1* delims= 	"
 >> "!_WFD_SH!" echo # ./bad_for_f_delim.sh
 >> "!_WFD_SH!" echo exit 0
 > "!_WFD_CMD!" echo @echo off
->> "!_WFD_CMD!" echo :: ## Overview
->> "!_WFD_CMD!" echo :: Fixture batch script.
->> "!_WFD_CMD!" echo :: ## Usage
->> "!_WFD_CMD!" echo :: bad_for_f_delim.cmd
+>> "!_WFD_CMD!" echo REM ## Overview
+>> "!_WFD_CMD!" echo REM Fixture batch script.
+>> "!_WFD_CMD!" echo REM ## Usage
+>> "!_WFD_CMD!" echo REM bad_for_f_delim.cmd
 >> "!_WFD_CMD!" echo setlocal EnableDelayedExpansion
 >> "!_WFD_CMD!" echo set "THIS_FILE=%%~f0"
 >> "!_WFD_CMD!" echo if defined STACK (
->> "!_WFD_CMD!" echo     echo "^!STACK^!" ^| findstr /I /C:":^!THIS_FILE^!:" ^>nul 2^>^&1
+>> "!_WFD_CMD!" echo     echo "%%STACK%%" ^| findstr /I /C:":%%THIS_FILE%%:" ^>nul 2^>^&1
 >> "!_WFD_CMD!" echo     if not errorlevel 1 exit /b 0
 >> "!_WFD_CMD!" echo )
->> "!_WFD_CMD!" echo set "STACK=%%STACK%%:^!THIS_FILE^!:"
+>> "!_WFD_CMD!" echo set "STACK=%%STACK%%:%%THIS_FILE%%:"
 >> "!_WFD_CMD!" echo for /f "!_WFD_OPT!" %%%%I in ("a b") do echo %%%%I
 >> "!_WFD_CMD!" echo exit /b 0
 exit /b 0
 
-:: ## pack_zip_dir
-:: Creates a zip archive containing a relative subdirectory using zero-PowerShell tools (tar, 7za, 7z, or zip).
+REM ## pack_zip_dir
+REM Creates a zip archive containing a relative subdirectory using zero-PowerShell tools (tar, 7za, 7z, or zip).
 :pack_zip_dir
 set "_PZD_BASE=%~1"
 set "_PZD_SUB=%~2"

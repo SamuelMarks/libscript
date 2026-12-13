@@ -1,14 +1,14 @@
 @echo off
-:: # publish_release.cmd
-:: ## Overview
-:: Publishes built release packages, installer artifacts, and cryptographic checksums to GitHub Releases via the GitHub CLI in an idempotent manner.
-:: ## Usage
-:: publish_release.cmd devtools/ci/publish_release.cmd --tag <tag> [--dist-dir <dir>] [--title <title>] [--draft] [--prerelease]
+REM # publish_release.cmd
+REM ## Overview
+REM Publishes built release packages, installer artifacts, and cryptographic checksums to GitHub Releases via the GitHub CLI in an idempotent manner.
+REM ## Usage
+REM publish_release.cmd devtools/ci/publish_release.cmd --tag <tag> [--dist-dir <dir>] [--title <title>] [--draft] [--prerelease]
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -25,8 +25,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -37,27 +37,30 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
 
 
-if "%~1"=="" goto :no_args
-if /I "%~1"=="--help" goto :show_help
-if /I "%~1"=="-h" goto :show_help
-if /I "%~1"=="/?" goto :show_help
-if /I "%~1"=="-?" goto :show_help
+if "%~1"=="" (
+    call :no_args
+    exit /b !errorlevel!
+)
+if /I "%~1"=="--help" (call :show_help & exit /b !errorlevel!)
+if /I "%~1"=="-h" (call :show_help & exit /b !errorlevel!)
+if /I "%~1"=="/?" (call :show_help & exit /b !errorlevel!)
+if /I "%~1"=="-?" (call :show_help & exit /b !errorlevel!)
 goto :parse_args
 
-:: ## show_help
-:: Displays usage instructions and supported command-line options.
+REM ## show_help
+REM Displays usage instructions and supported command-line options.
 :show_help
 echo Usage: %~nx0 --tag ^<tag^> [OPTIONS]
 echo Publishes installer artifacts and checksums to GitHub Releases.
@@ -71,64 +74,67 @@ echo   --prerelease        Publish release as a pre-release.
 echo   --help, -h, /?, -?  Show this help message.
 exit /b 0
 
-:: ## no_args
-:: Handles missing arguments error.
+REM ## no_args
+REM Handles missing arguments error.
 :no_args
 echo [ERROR] Missing required arguments. >&2
 call :show_help >&2
 exit /b 1
 
-:: ## parse_args
-:: Parses command-line flags and parameters.
+REM ## parse_args
+REM Parses command-line flags and parameters.
 :parse_args
 set "REL_TAG="
 set "DIST_DIR=dist"
 set "REL_TITLE="
 set "IS_DRAFT=false"
 set "IS_PRERELEASE=false"
-goto :args_loop
+set "_PR_HELP=0"
+set "_PR_BAD="
+call :args_loop %*
+if "!_PR_HELP!"=="1" (
+    call :show_help
+    exit /b !errorlevel!
+)
+if defined _PR_BAD (
+    echo [ERROR] Unknown option: !_PR_BAD! >&2
+    exit /b 1
+)
+goto :validate_args
 
-:: ## args_loop
-:: Iterates through command-line arguments and populates installer configuration options.
+REM ## args_loop
+REM Iterates through command-line arguments and populates installer configuration options.
 :args_loop
-if "%~1"=="" goto :validate_args
+if "%~1"=="" exit /b 0
+if /I "%~1"=="--help" set "_PR_HELP=1"
+if /I "%~1"=="-h" set "_PR_HELP=1"
+if /I "%~1"=="/?" set "_PR_HELP=1"
+if /I "%~1"=="-?" set "_PR_HELP=1"
+if "!_PR_HELP!"=="1" exit /b 0
+set "_PR_SH=1"
 if /I "%~1"=="--tag" (
     set "REL_TAG=%~2"
-    shift
-    shift
-    goto :args_loop
-)
-if /I "%~1"=="--dist-dir" (
+    set "_PR_SH=2"
+) else if /I "%~1"=="--dist-dir" (
     set "DIST_DIR=%~2"
-    shift
-    shift
-    goto :args_loop
-)
-if /I "%~1"=="--title" (
+    set "_PR_SH=2"
+) else if /I "%~1"=="--title" (
     set "REL_TITLE=%~2"
-    shift
-    shift
-    goto :args_loop
-)
-if /I "%~1"=="--draft" (
+    set "_PR_SH=2"
+) else if /I "%~1"=="--draft" (
     set "IS_DRAFT=true"
-    shift
-    goto :args_loop
-)
-if /I "%~1"=="--prerelease" (
+) else if /I "%~1"=="--prerelease" (
     set "IS_PRERELEASE=true"
-    shift
-    goto :args_loop
+) else (
+    set "_PR_BAD=%~1"
+    exit /b 1
 )
-if /I "%~1"=="--help" goto :show_help
-if /I "%~1"=="-h" goto :show_help
-if /I "%~1"=="/?" goto :show_help
-if /I "%~1"=="-?" goto :show_help
-echo [ERROR] Unknown option: %~1 >&2
-exit /b 1
+shift
+if "!_PR_SH!"=="2" shift
+goto :args_loop
 
-:: ## validate_args
-:: Checks required parameters and paths.
+REM ## validate_args
+REM Checks required parameters and paths.
 :validate_args
 if not defined REL_TAG (
     echo [ERROR] Missing required parameter: --tag ^<tag^> >&2
@@ -145,8 +151,8 @@ if not exist "%DIST_DIR%" (
 call :generate_sums "%DIST_DIR%"
 goto :execute_publish
 
-:: ## generate_sums
-:: Consolidates SHA256 checksums into SHA256SUMS.txt.
+REM ## generate_sums
+REM Consolidates SHA256 checksums into SHA256SUMS.txt.
 :generate_sums
 set "_SUMS_DIR=%~1"
 set "TMP_SUMS=%_SUMS_DIR%\.SHA256SUMS.tmp"
@@ -195,8 +201,8 @@ if exist "%_SUMS_DIR%\SHA256SUMS.txt" (
 )
 exit /b 0
 
-:: ## execute_publish
-:: Dispatches to GitHub CLI.
+REM ## execute_publish
+REM Dispatches to GitHub CLI.
 :execute_publish
 echo [INFO] Publishing release assets for tag "%REL_TAG%" from "%DIST_DIR%"...
 
@@ -206,14 +212,10 @@ if "%ERRORLEVEL%" neq "0" (
     exit /b 1
 )
 
-set "ASSET_FILES="
 set "ASSET_COUNT=0"
 for %%F in ("%DIST_DIR%\*") do (
     for %%A in ("%%F") do set "FSIZE=%%~zA"
-    if not "!FSIZE!"=="0" (
-        set "ASSET_FILES=!ASSET_FILES! "%%F""
-        set /a ASSET_COUNT+=1
-    )
+    if not "!FSIZE!"=="0" set /a ASSET_COUNT+=1
 )
 
 if "%ASSET_COUNT%" equ "0" (
@@ -224,15 +226,21 @@ if "%ASSET_COUNT%" equ "0" (
 gh release view "%REL_TAG%" >nul 2>&1
 if "%ERRORLEVEL%" equ "0" (
     echo [INFO] Release "%REL_TAG%" already exists. Uploading assets with clobber...
-    gh release upload "%REL_TAG%" !ASSET_FILES! --clobber
-    if "!ERRORLEVEL!" neq "0" exit /b !ERRORLEVEL!
 ) else (
     echo [INFO] Creating new release "%REL_TAG%"...
     set "REL_FLAGS="
     if "%IS_DRAFT%"=="true" set "REL_FLAGS=!REL_FLAGS! --draft"
     if "%IS_PRERELEASE%"=="true" set "REL_FLAGS=!REL_FLAGS! --prerelease"
-    gh release create "%REL_TAG%" --title "%REL_TITLE%" --generate-notes !REL_FLAGS! !ASSET_FILES!
+    gh release create "%REL_TAG%" --title "%REL_TITLE%" --generate-notes !REL_FLAGS!
     if "!ERRORLEVEL!" neq "0" exit /b !ERRORLEVEL!
+)
+
+for %%F in ("%DIST_DIR%\*") do (
+    for %%A in ("%%F") do set "FSIZE=%%~zA"
+    if not "!FSIZE!"=="0" (
+        gh release upload "%REL_TAG%" "%%F" --clobber
+        if "!ERRORLEVEL!" neq "0" exit /b !ERRORLEVEL!
+    )
 )
 
 echo [SUCCESS] Release assets successfully published for %REL_TAG%

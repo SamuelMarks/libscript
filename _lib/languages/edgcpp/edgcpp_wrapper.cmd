@@ -1,15 +1,15 @@
 @echo off
-:: # edgcpp_wrapper.cmd
-:: ## Overview
-:: Hardened CC/CXX compiler driver wrapper and telemetry shim for the EDG C/C++ Compiler Frontend (edgcpp v7.0.2 / v7.0.1) on Windows. Supports EDG-FE-ONLY, EDG-LLVM, EDG-GCC, EDG-C-LEGACY, and EDG-CPP-LEGACY without triggering the --gcc CLI trap.
-:: ## Usage
-:: edgcpp_wrapper.cmd [compiler_args...]
+REM # edgcpp_wrapper.cmd
+REM ## Overview
+REM Hardened CC/CXX compiler driver wrapper and telemetry shim for the EDG C/C++ Compiler Frontend (edgcpp v7.0.2 / v7.0.1) on Windows. Supports EDG-FE-ONLY, EDG-LLVM, EDG-GCC, EDG-C-LEGACY, and EDG-CPP-LEGACY without triggering the --gcc CLI trap.
+REM ## Usage
+REM edgcpp_wrapper.cmd [compiler_args...]
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -26,8 +26,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -38,16 +38,38 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!CLANG_MATCHED!"=="" set "CLANG_MATCHED="
+if "!CLANGXX_MATCHED!"=="" set "CLANGXX_MATCHED="
+if "!CPFE_BIN!"=="" set "CPFE_BIN="
+if "!EDG_BACKEND!"=="" set "EDG_BACKEND="
+if "!EDG_CPFE_CLI_STYLE!"=="" set "EDG_CPFE_CLI_STYLE="
+if "!EDG_DRIVER_LOG!"=="" set "EDG_DRIVER_LOG="
+if "!EDG_HOST_CC!"=="" set "EDG_HOST_CC="
+if "!EDG_HOST_CXX!"=="" set "EDG_HOST_CXX="
+if "!EDG_RT_LIB!"=="" set "EDG_RT_LIB="
+if "!EDGCPP_BACKEND_CC!"=="" set "EDGCPP_BACKEND_CC="
+if "!EDGCPP_BACKEND_CXX!"=="" set "EDGCPP_BACKEND_CXX="
+if "!EDGCPP_BACKEND_MODE!"=="" set "EDGCPP_BACKEND_MODE="
+if "!EDGCPP_FLAVOR!"=="" set "EDGCPP_FLAVOR="
+if "!EDGCPP_GNU_VERSION!"=="" set "EDGCPP_GNU_VERSION="
+if "!EDGCPP_HOME!"=="" set "EDGCPP_HOME="
+if "!EDGCPP_RT_LIB!"=="" set "EDGCPP_RT_LIB="
+if "!EDGCPP_STRICT_BACKEND!"=="" set "EDGCPP_STRICT_BACKEND="
+if "!LINUX_VERSION!"=="" set "LINUX_VERSION="
+if "!LLVM_BACKEND_OR_GCC_BACKEND!"=="" set "LLVM_BACKEND_OR_GCC_BACKEND="
+set "_LS_TMP=%TEMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=%TMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=!LIBSCRIPT_ROOT_DIR!\tests_tmp"
 
 set "_req_flavor=%EDGCPP_FLAVOR%"
 if "!_req_flavor!"=="" set "_req_flavor=edgcpp+llvm+gcc"
@@ -146,7 +168,10 @@ if "%~1"=="-v" (
     echo edgcpp !_edg_ver! ^(EDG C/C++ Front End v!_edg_ver! wrapper; flavor=!EDGCPP_ACTIVE_FLAVOR!; codegen=!EDGCPP_ACTIVE_CODEGEN_BACKEND!^)
     exit /b 0
 )
-if "%~1"=="-dumpversion" goto :print_dumpversion
+if "%~1"=="-dumpversion" (
+    call :print_dumpversion
+    exit /b !errorlevel!
+)
 
 call :extract_source_arg %*
 
@@ -188,7 +213,7 @@ set "_cli_style=%EDG_CPFE_CLI_STYLE%"
 if "!_cli_style!"=="" (
     set "_cli_style=release"
     if exist "!_cpfe_bin!" (
-        "!_cpfe_bin!" --help 2>&1 | findstr /I /C:"--emit-obj" >nul 2>&1
+        call :probe_cpfe_emit_obj "!_cpfe_bin!"
         if not errorlevel 1 set "_cli_style=multibackend"
     )
 )
@@ -199,23 +224,23 @@ set "_fb_str=false"
 set "_native_done=0"
 set "LAST_FAILURE_LOG_PATH="
 set "LAST_REPRODUCER_DIR="
-set "_fe_err_log=%TEMP%\edgcpp_fe_%RANDOM%.log"
-set "_be_err_log=%TEMP%\edgcpp_be_%RANDOM%.log"
+set "_fe_err_log=!_LS_TMP!\edgcpp_fe_%RANDOM%.log"
+set "_be_err_log=!_LS_TMP!\edgcpp_be_%RANDOM%.log"
 if exist "!_cpfe_bin!" (
     if exist "!WRAPPER_SOURCE_FILE!" (
-        set "_tmp_nb_obj=%TEMP%\edgcpp_nb_!RANDOM!.o"
-        set "_tmp_nb_ll=%TEMP%\edgcpp_nb_!RANDOM!.ll"
+        set "_tmp_nb_obj=!_LS_TMP!\edgcpp_nb_!RANDOM!.o"
+        set "_tmp_nb_ll=!_LS_TMP!\edgcpp_nb_!RANDOM!.ll"
         if /i "!_cli_style!"=="multibackend" (
             if "!EDGCPP_ACTIVE_CODEGEN_BACKEND!"=="fe_only" (
-                "!_cpfe_bin!" !WRAPPER_STD_FLAG! --gnu_version=!_gnu_ver! --timing --no_code_gen "!WRAPPER_SOURCE_FILE!" >"!_fe_err_log!" 2>&1
+                "!_cpfe_bin!" !WRAPPER_STD_FLAG! "--gnu_version=!_gnu_ver!" --timing --no_code_gen "!WRAPPER_SOURCE_FILE!" >"!_fe_err_log!" 2>&1
                 set "_cpfe_rc=!errorlevel!"
                 set "_native_done=1"
             ) else if "!EDGCPP_ACTIVE_CODEGEN_BACKEND!"=="gcc_backend" (
-                "!_cpfe_bin!" !WRAPPER_STD_FLAG! --gnu_version=!_gnu_ver! --backend=gcc !WRAPPER_OPT_FLAG! --timing -c -o "!_tmp_nb_obj!" "!WRAPPER_SOURCE_FILE!" >"!_be_err_log!" 2>&1
+                "!_cpfe_bin!" !WRAPPER_STD_FLAG! "--gnu_version=!_gnu_ver!" "--backend=gcc" !WRAPPER_OPT_FLAG! --timing -c -o "!_tmp_nb_obj!" "!WRAPPER_SOURCE_FILE!" >"!_be_err_log!" 2>&1
                 set "_nb_rc=!errorlevel!"
                 set "_cpfe_rc=!_nb_rc!"
             ) else (
-                "!_cpfe_bin!" !WRAPPER_STD_FLAG! --gnu_version=!_gnu_ver! --backend=llvm !WRAPPER_OPT_FLAG! --timing "--emit-obj=!_tmp_nb_obj!" "!WRAPPER_SOURCE_FILE!" >"!_be_err_log!" 2>&1
+                "!_cpfe_bin!" !WRAPPER_STD_FLAG! "--gnu_version=!_gnu_ver!" "--backend=llvm" !WRAPPER_OPT_FLAG! --timing "--emit-obj=!_tmp_nb_obj!" "!WRAPPER_SOURCE_FILE!" >"!_be_err_log!" 2>&1
                 set "_nb_rc=!errorlevel!"
                 set "_cpfe_rc=!_nb_rc!"
             )
@@ -230,13 +255,13 @@ if exist "!_cpfe_bin!" (
                 )
             )
         ) else (
-            "!_cpfe_bin!" !WRAPPER_STD_FLAG! --gnu_version=!_gnu_ver! --no_warnings --no_code_gen "!WRAPPER_SOURCE_FILE!" >"!_fe_err_log!" 2>&1
+            "!_cpfe_bin!" !WRAPPER_STD_FLAG! "--gnu_version=!_gnu_ver!" --no_warnings --no_code_gen "!WRAPPER_SOURCE_FILE!" >"!_fe_err_log!" 2>&1
             set "_cpfe_rc=!errorlevel!"
             if "!EDGCPP_ACTIVE_CODEGEN_BACKEND!"=="gcc_backend" (
-                "!_cpfe_bin!" !WRAPPER_STD_FLAG! --gnu_version=!_gnu_ver! --no_warnings --gcc-be -c --compile_only -o "!_tmp_nb_obj!" "!WRAPPER_SOURCE_FILE!" >"!_be_err_log!" 2>&1
+                "!_cpfe_bin!" !WRAPPER_STD_FLAG! "--gnu_version=!_gnu_ver!" --no_warnings --gcc-be -c --compile_only -o "!_tmp_nb_obj!" "!WRAPPER_SOURCE_FILE!" >"!_be_err_log!" 2>&1
                 set "_nb_rc=!errorlevel!"
             ) else if "!EDGCPP_ACTIVE_CODEGEN_BACKEND!"=="llvm_backend" (
-                "!_cpfe_bin!" !WRAPPER_STD_FLAG! --gnu_version=!_gnu_ver! --no_warnings --llvm-be --gen_llvm_file_name="!_tmp_nb_ll!" --gen_obj_file_name="!_tmp_nb_obj!" "!WRAPPER_SOURCE_FILE!" >"!_be_err_log!" 2>&1
+                "!_cpfe_bin!" !WRAPPER_STD_FLAG! "--gnu_version=!_gnu_ver!" --no_warnings --llvm-be "--gen_llvm_file_name=!_tmp_nb_ll!" "--gen_obj_file_name=!_tmp_nb_obj!" "!WRAPPER_SOURCE_FILE!" >"!_be_err_log!" 2>&1
                 set "_nb_rc=!errorlevel!"
             )
         )
@@ -277,8 +302,8 @@ set "_rc=!errorlevel!"
 call :record_edgcpp_event "!WRAPPER_SOURCE_FILE!" "!_cpfe_rc!" "!_rc!" "!_fb_str!" "1" "!WRAPPER_LANG!" "!_nb_rc!" "0" "!EDGCPP_ACTIVE_CODEGEN_BACKEND!"
 exit /b !_rc!
 
-:: ## resolve_host_backend
-:: Resolves the matched host C or C++ compiler executable on Windows.
+REM ## resolve_host_backend
+REM Resolves the matched host C or C++ compiler executable on Windows.
 :resolve_host_backend
 set "_backend_cc=%EDG_HOST_CC%"
 if "!_backend_cc!"=="" set "_backend_cc=%CLANG_MATCHED%"
@@ -321,14 +346,14 @@ if "!_backend_cc!"=="" (
 )
 exit /b 0
 
-:: ## emit_depfile
-:: Delegates `-MD` / `-MMD` `.d` dependency generation to the host compiler on Windows.
+REM ## emit_depfile
+REM Delegates `-MD` / `-MMD` `.d` dependency generation to the host compiler on Windows.
 :emit_depfile
 "!_backend_cc!" -MM "!WRAPPER_SOURCE_FILE!" >nul 2>&1
 exit /b 0
 
-:: ## record_edgcpp_failure_forensics
-:: Writes detailed failure diagnostics and a standalone reproducer script when cpfe fails on Windows.
+REM ## record_edgcpp_failure_forensics
+REM Writes detailed failure diagnostics and a standalone reproducer script when cpfe fails on Windows.
 :record_edgcpp_failure_forensics
 set "_ff_src=%~1"
 set "_ff_fe_rc=%~2"
@@ -366,8 +391,8 @@ copy /y "!_ff_src!" "!_repro_sub!\!_tu_name!.i" >nul 2>&1
 ) >> "%EDGCPP_FAILURE_LOG%"
 exit /b 0
 
-:: ## extract_source_arg
-:: Extracts the primary C/C++ source file argument, optimization level, dependency mode, and language dialect.
+REM ## extract_source_arg
+REM Extracts the primary C/C++ source file argument, optimization level, dependency mode, and language dialect.
 :extract_source_arg
 set "WRAPPER_SOURCE_FILE="
 set "WRAPPER_HAS_SOURCE=0"
@@ -480,8 +505,8 @@ for %%A in (%*) do (
 )
 exit /b 0
 
-:: ## record_edgcpp_event
-:: Appends a JSONL compilation event entry to EDGCPP_LOG_FILE and EDG_DRIVER_LOG.
+REM ## record_edgcpp_event
+REM Appends a JSONL compilation event entry to EDGCPP_LOG_FILE and EDG_DRIVER_LOG.
 :record_edgcpp_event
 if "%LIBSCRIPT_HOME%"=="" set "LIBSCRIPT_HOME=%USERPROFILE%\.libscript"
 if "%EDGCPP_LOG_FILE%"=="" set "EDGCPP_LOG_FILE=%LIBSCRIPT_HOME%\edgcpp\compile_events.jsonl"
@@ -497,8 +522,14 @@ if not "%EDG_DRIVER_LOG%"=="" (
 )
 exit /b 0
 
-:: ## print_dumpversion
-:: Prints the resolved edgcpp version string for -dumpversion queries.
+REM ## print_dumpversion
+REM Prints the resolved edgcpp version string for -dumpversion queries.
 :print_dumpversion
 echo(!_edg_ver!
 exit /b 0
+
+REM ## probe_cpfe_emit_obj
+REM Checks whether the cpfe executable supports multibackend --emit-obj CLI flags.
+:probe_cpfe_emit_obj
+"%~1" --help 2>&1 | findstr /I /C:"--emit-obj" >nul 2>&1
+exit /b !ERRORLEVEL!

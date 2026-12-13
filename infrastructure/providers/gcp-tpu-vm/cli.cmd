@@ -1,15 +1,15 @@
 @echo off
-:: # cli.cmd
-:: ## Overview
-:: Command-line interface for managing single-host and multi-host GCP Cloud TPU VMs and Queued Resources with TFRC zero-cost guardrails on Windows.
-:: ## Usage
-:: libscript.cmd gcp-tpu-vm <create|delete|start|stop|status|ssh|scp|profile|wait-ready|topology-info|sync-repo|arm-ttl|release-locks|tfrc-audit> [args...]
+REM # cli.cmd
+REM ## Overview
+REM Command-line interface for managing single-host and multi-host GCP Cloud TPU VMs and Queued Resources with TFRC zero-cost guardrails on Windows.
+REM ## Usage
+REM libscript.cmd gcp-tpu-vm <create|delete|start|stop|status|ssh|scp|profile|wait-ready|topology-info|sync-repo|arm-ttl|release-locks|tfrc-audit> [args...]
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -26,8 +26,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -38,25 +38,42 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!TFRC_STRICT!"=="" set "TFRC_STRICT="
+if "!LIBSCRIPT_TFRC_STRICT!"=="" set "LIBSCRIPT_TFRC_STRICT="
+if "!TFRC_CONFIG!"=="" set "TFRC_CONFIG="
+if "!LIBSCRIPT_TFRC_CONFIG!"=="" set "LIBSCRIPT_TFRC_CONFIG="
+if "!TPU_ZONE!"=="" set "TPU_ZONE="
+if "!GCP_PROJECT_ID!"=="" set "GCP_PROJECT_ID="
+if "!TPU_VERSION!"=="" set "TPU_VERSION="
+if "!TPU_DATA_DISK_SIZE!"=="" set "TPU_DATA_DISK_SIZE="
+if "!TPU_NETWORK!"=="" set "TPU_NETWORK="
+if "!TPU_SUBNETWORK!"=="" set "TPU_SUBNETWORK="
+if "!TPU_USE_QUEUED_RESOURCE!"=="" set "TPU_USE_QUEUED_RESOURCE="
+if "!TPU_WAIT_TIMEOUT_SEC!"=="" set "TPU_WAIT_TIMEOUT_SEC="
+if "!TPU_WAIT_POLL_SEC!"=="" set "TPU_WAIT_POLL_SEC="
+if "!TFRC_MAX_TTL_MINUTES!"=="" set "TFRC_MAX_TTL_MINUTES="
+set "_LS_TMP=%TEMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=%TMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=!LIBSCRIPT_ROOT_DIR!\tests_tmp"
 
 set "LOG_CMD=!LIBSCRIPT_ROOT_DIR!\engine\common\log.cmd"
 set "TFRC_GUARD_CMD=%LIBSCRIPT_ROOT_DIR%\engine\common\tfrc_guard.cmd"
 set "REMOTE_SYNC_CMD=%LIBSCRIPT_ROOT_DIR%\engine\common\remote_sync.cmd"
 
-if "%~1"=="--help" goto :show_help
-if "%~1"=="-h" goto :show_help
-if "%~1"=="/?" goto :show_help
-if "%~1"=="-?" goto :show_help
+if "%~1"=="--help" (call :show_help & exit /b !errorlevel!)
+if "%~1"=="-h" (call :show_help & exit /b !errorlevel!)
+if "%~1"=="/?" (call :show_help & exit /b !errorlevel!)
+if "%~1"=="-?" (call :show_help & exit /b !errorlevel!)
 
 if /i "%~1"=="install" (
     call "!SCRIPT_DIR!\setup.cmd" %*
@@ -74,7 +91,7 @@ for %%V in (logs use env ls ls-remote download uninstall install-service uninsta
 )
 
 set "ACTION=%~1"
-if /i "%ACTION%"=="tfrc-audit" goto :tfrc_audit
+if /i "%ACTION%"=="tfrc-audit" (call :tfrc_audit %* & exit /b !errorlevel!)
 
 where gcloud >nul 2>&1
 if errorlevel 1 (
@@ -120,33 +137,33 @@ if /i "%TPU_SCHEDULING_TYPE%"=="spot" set "SCHEDULING_FLAG=--spot"
 if /i "%TPU_SCHEDULING_TYPE%"=="preemptible" set "SCHEDULING_FLAG=--preemptible"
 if "%TPU_DATA_DISK_TYPE%"=="" set "TPU_DATA_DISK_TYPE=pd-balanced"
 
-if /i "%ACTION%"=="create" goto :create
-if /i "%ACTION%"=="delete" goto :delete
-if /i "%ACTION%"=="start" goto :start
-if /i "%ACTION%"=="stop" goto :stop
-if /i "%ACTION%"=="ssh" goto :ssh
-if /i "%ACTION%"=="scp" goto :scp
-if /i "%ACTION%"=="scp-from" goto :scp
-if /i "%ACTION%"=="profile" goto :profile
-if /i "%ACTION%"=="status" goto :status
-if /i "%ACTION%"=="wait-ready" goto :wait_ready
-if /i "%ACTION%"=="topology-info" goto :topology_info
-if /i "%ACTION%"=="sync-repo" goto :sync_repo
-if /i "%ACTION%"=="arm-ttl" goto :arm_ttl
-if /i "%ACTION%"=="release-locks" goto :release_locks
+if /i "%ACTION%"=="create" (call :create & exit /b !errorlevel!)
+if /i "%ACTION%"=="delete" (call :delete %* & exit /b !errorlevel!)
+if /i "%ACTION%"=="start" (call :start & exit /b !errorlevel!)
+if /i "%ACTION%"=="stop" (call :stop & exit /b !errorlevel!)
+if /i "%ACTION%"=="ssh" (call :ssh %* & exit /b !errorlevel!)
+if /i "%ACTION%"=="scp" (call :scp %* & exit /b !errorlevel!)
+if /i "%ACTION%"=="scp-from" (call :scp %* & exit /b !errorlevel!)
+if /i "%ACTION%"=="profile" (call :profile %* & exit /b !errorlevel!)
+if /i "%ACTION%"=="status" (call :status & exit /b !errorlevel!)
+if /i "%ACTION%"=="wait-ready" (call :wait_ready %* & exit /b !errorlevel!)
+if /i "%ACTION%"=="topology-info" (call :topology_info & exit /b !errorlevel!)
+if /i "%ACTION%"=="sync-repo" (call :sync_repo %* & exit /b !errorlevel!)
+if /i "%ACTION%"=="arm-ttl" (call :arm_ttl %* & exit /b !errorlevel!)
+if /i "%ACTION%"=="release-locks" (call :release_locks & exit /b !errorlevel!)
 
 call "!LOG_CMD!" :log_error "Unknown action: %ACTION%"
 exit /b 1
 
-:: ## show_help
-:: Prints usage instructions for cli.cmd.
+REM ## show_help
+REM Prints usage instructions for cli.cmd.
 :show_help
 echo Usage: %~nx0 ^<create^|delete^|start^|stop^|status^|ssh^|scp^|profile^|wait-ready^|topology-info^|sync-repo^|arm-ttl^|release-locks^|tfrc-audit^> [args...]
 echo See README.md for details.
 exit /b 0
 
-:: ## resolve_tpu_runtime_version
-:: Resolves TPU_VERSION automatically from TPU_ACCELERATOR_TYPE when unset or 'auto'.
+REM ## resolve_tpu_runtime_version
+REM Resolves TPU_VERSION automatically from TPU_ACCELERATOR_TYPE when unset or 'auto'.
 :resolve_tpu_runtime_version
 set "_rt_sku=%~1"
 set "_rt_ver=%~2"
@@ -161,53 +178,48 @@ if /i "!_rt_sku:~0,4!"=="v5p-" set "TPU_VERSION=v2-alpha-tpuv5"
 if /i "!_rt_sku:~0,4!"=="v6e-" set "TPU_VERSION=v2-alpha-tpuv6e"
 exit /b 0
 
-:: ## run_qr_gcloud
-:: Executes GA gcloud compute tpus queued-resources with fallback to alpha.
+REM ## run_qr_gcloud
+REM Executes GA gcloud compute tpus queued-resources with fallback to alpha.
 :run_qr_gcloud
 call gcloud compute tpus queued-resources %* 2>nul
 if not errorlevel 1 exit /b 0
 call gcloud alpha compute tpus queued-resources %*
 exit /b !errorlevel!
 
-:: ## tfrc_audit
-:: Runs pre-flight or post-flight TFRC resource audits across configured zones.
+REM ## tfrc_audit
+REM Runs pre-flight or post-flight TFRC resource audits across configured zones.
 :tfrc_audit
-shift
 set "_audit_mode=preflight"
 set "_audit_name="
-goto :tfrc_audit_args
-:: ## tfrc_audit_args
-:: Parses CLI options for the tfrc-audit subcommand.
+set "_TA_POS=0"
+call :tfrc_audit_args %*
+goto :tfrc_audit_exec
+REM ## tfrc_audit_args
+REM Parses CLI options for the tfrc-audit subcommand.
 :tfrc_audit_args
-if "%~1"=="" goto :tfrc_audit_exec
+if "%~1"=="" exit /b 0
 set "_aa=%~1"
-if /i "!_aa!"=="--postflight" (
+set "_SHIFT=1"
+if "!_TA_POS!"=="0" (
+    set "_TA_POS=1"
+) else if /i "!_aa!"=="--postflight" (
     set "_audit_mode=postflight"
-    shift
-    goto :tfrc_audit_args
-)
-if /i "!_aa!"=="--preflight" (
+) else if /i "!_aa!"=="--preflight" (
     set "_audit_mode=preflight"
-    shift
-    goto :tfrc_audit_args
-)
-if "!_aa:~0,14!"=="--tfrc-config=" (
+) else if "!_aa:~0,14!"=="--tfrc-config=" (
     set "TFRC_CONFIG=!_aa:~14!"
-    shift
-    goto :tfrc_audit_args
-)
-if /i "!_aa!"=="--tfrc-config" (
+) else if /i "!_aa!"=="--tfrc-config" (
     set "TFRC_CONFIG=%~2"
-    shift
-    shift
-    goto :tfrc_audit_args
+    set "_SHIFT=2"
+) else (
+    set "_audit_name=!_aa!"
 )
-set "_audit_name=!_aa!"
 shift
+if "!_SHIFT!"=="2" shift
 goto :tfrc_audit_args
 
-:: ## tfrc_audit_exec
-:: Dispatches the requested TFRC audit mode across TPU_ZONE or all grants[].zone entries via tfrc_guard.cmd.
+REM ## tfrc_audit_exec
+REM Dispatches the requested TFRC audit mode across TPU_ZONE or all grants[].zone entries via tfrc_guard.cmd.
 :tfrc_audit_exec
 call "!TFRC_GUARD_CMD!" :libscript_tfrc_require_config
 if errorlevel 1 exit /b !errorlevel!
@@ -224,8 +236,8 @@ if not "%TPU_ZONE%"=="" (
 echo {"status":"ok","mode":"!_audit_mode!","project":"!GCP_PROJECT_ID!"}
 exit /b 0
 
-:: ## tfrc_audit_single_zone
-:: Runs preflight or postflight audit for a single GCP zone.
+REM ## tfrc_audit_single_zone
+REM Runs preflight or postflight audit for a single GCP zone.
 :tfrc_audit_single_zone
 set "_az=%~1"
 if /i "!_audit_mode!"=="postflight" (
@@ -235,8 +247,8 @@ if /i "!_audit_mode!"=="postflight" (
 call "!TFRC_GUARD_CMD!" :libscript_tfrc_preflight_audit "!GCP_PROJECT_ID!" "!_az!" "!_audit_name!"
 exit /b !errorlevel!
 
-:: ## create
-:: Creates and provisions the requested Cloud TPU VM or Queued Resource idempotently, recreating FAILED/SUSPENDED nodes.
+REM ## create
+REM Creates and provisions the requested Cloud TPU VM or Queued Resource idempotently, recreating FAILED/SUSPENDED nodes.
 :create
 if "%TPU_NAME%"=="" (
     call "!LOG_CMD!" :log_error "Usage: tpu-vm create <name>"
@@ -250,11 +262,19 @@ if "!_TPU_TFRC!"=="1" (
 )
 set "i=1"
 goto :create_loop
-:: ## create_loop
-:: Iterates across TPU_COUNT to provision or idempotently reuse each requested node or slice.
+REM ## create_loop
+REM Iterates across TPU_COUNT to provision or idempotently reuse each requested node or slice.
 :create_loop
 REM wincheck disable=CMD2003
 if !i! gtr %TPU_COUNT% exit /b 0
+call :create_single_node
+if errorlevel 1 exit /b !errorlevel!
+set /a i+=1
+goto :create_loop
+
+REM ## create_single_node
+REM Provisions or idempotently reuses a single TPU VM or Queued Resource slice.
+:create_single_node
 set "INSTANCE_NAME=%TPU_NAME%"
 REM wincheck disable=CMD2003
 if %TPU_COUNT% gtr 1 set "INSTANCE_NAME=%TPU_NAME%-!i!"
@@ -276,36 +296,42 @@ set "NETWORK_FLAG="
 if not "%TPU_NETWORK%"=="" set "NETWORK_FLAG=--network=%TPU_NETWORK%"
 if not "%TPU_SUBNETWORK%"=="" set "NETWORK_FLAG=!NETWORK_FLAG! --subnetwork=%TPU_SUBNETWORK%"
 
-if /i "!TPU_USE_QUEUED_RESOURCE!"=="true" goto :create_qr_branch
-goto :create_vm_branch
+if /i "!TPU_USE_QUEUED_RESOURCE!"=="true" (
+    call :create_qr_branch
+    exit /b !errorlevel!
+)
+call :create_vm_branch
+exit /b !errorlevel!
 
-:: ## create_qr_branch
-:: Inspects existing Queued Resource state and reuses ACTIVE/PROVISIONING or recreates FAILED/SUSPENDED resources.
+REM ## create_qr_branch
+REM Inspects existing Queued Resource state and reuses ACTIVE/PROVISIONING or recreates FAILED/SUSPENDED resources.
 :create_qr_branch
-set "_qr_tmp=%TEMP%\tpu_qr_desc_%RANDOM%.json"
-call :run_qr_gcloud describe "!INSTANCE_NAME!-qr" --zone="%TPU_ZONE%" %PROJECT_FLAG% --format=json > "!_qr_tmp!" 2>nul
+set "_qr_tmp=!_LS_TMP!\tpu_qr_desc_%RANDOM%.json"
+call :run_qr_gcloud describe "!INSTANCE_NAME!-qr" --zone="%TPU_ZONE%" %PROJECT_FLAG% "--format=json" > "!_qr_tmp!" 2>nul
 if not errorlevel 1 (
     set "_qr_state=ACTIVE"
-    for /f "usebackq delims=" %%S in (`jq -r ".state.state // .state // \"ACTIVE\"" "!_qr_tmp!" 2^>nul`) do set "_qr_state=%%S"
+    for /f "usebackq delims=" %%S in (`jq -r --arg d "ACTIVE" ".state.state // .state // $d" "!_qr_tmp!" 2^>nul`) do set "_qr_state=%%S"
     del /f /q "!_qr_tmp!" >nul 2>&1
-    if /i "!_qr_state!"=="FAILED" goto :recreate_qr
-    if /i "!_qr_state!"=="SUSPENDED" goto :recreate_qr
+    if /i "!_qr_state!"=="FAILED" (call :recreate_qr & exit /b !errorlevel!)
+    if /i "!_qr_state!"=="SUSPENDED" (call :recreate_qr & exit /b !errorlevel!)
     call "!LOG_CMD!" :log_info "TPU Queued Resource !INSTANCE_NAME!-qr already exists in state=!_qr_state!; reusing idempotently."
-    goto :create_next
+    exit /b 0
 )
 del /f /q "!_qr_tmp!" >nul 2>&1
-goto :do_create_qr
+call :do_create_qr
+exit /b !errorlevel!
 
-:: ## recreate_qr
-:: Deletes a FAILED or SUSPENDED Queued Resource and backing TPU VM prior to recreation.
+REM ## recreate_qr
+REM Deletes a FAILED or SUSPENDED Queued Resource and backing TPU VM prior to recreation.
 :recreate_qr
 call "!LOG_CMD!" :log_info "Existing Queued Resource !INSTANCE_NAME!-qr is in state=!_qr_state!; deleting before recreate..."
 call :run_qr_gcloud delete "!INSTANCE_NAME!-qr" --zone="%TPU_ZONE%" %PROJECT_FLAG% --force --quiet >nul 2>&1 || rem
 call gcloud compute tpus tpu-vm delete "!INSTANCE_NAME!" --zone="%TPU_ZONE%" %PROJECT_FLAG% --quiet >nul 2>&1 || rem
-goto :do_create_qr
+call :do_create_qr
+exit /b !errorlevel!
 
-:: ## do_create_qr
-:: Invokes gcloud compute tpus queued-resources create for the target node.
+REM ## do_create_qr
+REM Invokes gcloud compute tpus queued-resources create for the target node.
 :do_create_qr
 call "!LOG_CMD!" :log_info "Creating TPU Queued Resource !INSTANCE_NAME!-qr (%TPU_ACCELERATOR_TYPE%, runtime=!TPU_VERSION!) in %TPU_ZONE%..."
 call :run_qr_gcloud create "!INSTANCE_NAME!-qr" --node-id="!INSTANCE_NAME!" --zone="%TPU_ZONE%" --accelerator-type="%TPU_ACCELERATOR_TYPE%" --runtime-version="!TPU_VERSION!" %SCHEDULING_FLAG% !DISK_FLAG! !NETWORK_FLAG! %PROJECT_FLAG%
@@ -313,35 +339,37 @@ if errorlevel 1 (
     call "!LOG_CMD!" :log_error "Queued Resource Provisioning failed."
     exit /b 1
 )
-goto :create_next
+exit /b 0
 
-:: ## create_vm_branch
-:: Inspects existing direct TPU VM state and reuses READY/CREATING or recreates TERMINATED/STOPPED/PREEMPTED VMs.
+REM ## create_vm_branch
+REM Inspects existing direct TPU VM state and reuses READY/CREATING or recreates TERMINATED/STOPPED/PREEMPTED VMs.
 :create_vm_branch
-set "_vm_tmp=%TEMP%\tpu_vm_desc_%RANDOM%.json"
-call gcloud compute tpus tpu-vm describe "!INSTANCE_NAME!" --zone="%TPU_ZONE%" %PROJECT_FLAG% --format=json > "!_vm_tmp!" 2>nul
+set "_vm_tmp=!_LS_TMP!\tpu_vm_desc_%RANDOM%.json"
+call gcloud compute tpus tpu-vm describe "!INSTANCE_NAME!" --zone="%TPU_ZONE%" %PROJECT_FLAG% "--format=json" > "!_vm_tmp!" 2>nul
 if not errorlevel 1 (
     set "_vm_state=READY"
-    for /f "usebackq delims=" %%S in (`jq -r ".state // \"READY\"" "!_vm_tmp!" 2^>nul`) do set "_vm_state=%%S"
+    for /f "usebackq delims=" %%S in (`jq -r --arg d "READY" ".state // $d" "!_vm_tmp!" 2^>nul`) do set "_vm_state=%%S"
     del /f /q "!_vm_tmp!" >nul 2>&1
-    if /i "!_vm_state!"=="TERMINATED" goto :recreate_vm
-    if /i "!_vm_state!"=="STOPPED" goto :recreate_vm
-    if /i "!_vm_state!"=="PREEMPTED" goto :recreate_vm
+    if /i "!_vm_state!"=="TERMINATED" (call :recreate_vm & exit /b !errorlevel!)
+    if /i "!_vm_state!"=="STOPPED" (call :recreate_vm & exit /b !errorlevel!)
+    if /i "!_vm_state!"=="PREEMPTED" (call :recreate_vm & exit /b !errorlevel!)
     call "!LOG_CMD!" :log_info "TPU VM !INSTANCE_NAME! already exists in state=!_vm_state!; reusing idempotently."
-    goto :create_next
+    exit /b 0
 )
 del /f /q "!_vm_tmp!" >nul 2>&1
-goto :do_create_vm
+call :do_create_vm
+exit /b !errorlevel!
 
-:: ## recreate_vm
-:: Deletes a TERMINATED, STOPPED, or PREEMPTED TPU VM prior to recreation.
+REM ## recreate_vm
+REM Deletes a TERMINATED, STOPPED, or PREEMPTED TPU VM prior to recreation.
 :recreate_vm
 call "!LOG_CMD!" :log_info "Existing TPU VM !INSTANCE_NAME! is in state=!_vm_state!; deleting before recreate..."
 call gcloud compute tpus tpu-vm delete "!INSTANCE_NAME!" --zone="%TPU_ZONE%" %PROJECT_FLAG% --quiet >nul 2>&1 || rem
-goto :do_create_vm
+call :do_create_vm
+exit /b !errorlevel!
 
-:: ## do_create_vm
-:: Invokes gcloud compute tpus tpu-vm create for the target node.
+REM ## do_create_vm
+REM Invokes gcloud compute tpus tpu-vm create for the target node.
 :do_create_vm
 call "!LOG_CMD!" :log_info "Creating TPU VM !INSTANCE_NAME! (%TPU_ACCELERATOR_TYPE%, version=!TPU_VERSION!) in %TPU_ZONE%..."
 call gcloud compute tpus tpu-vm create "!INSTANCE_NAME!" --zone="%TPU_ZONE%" --accelerator-type="%TPU_ACCELERATOR_TYPE%" --version="!TPU_VERSION!" %SCHEDULING_FLAG% !DISK_FLAG! !NETWORK_FLAG! %PROJECT_FLAG%
@@ -349,42 +377,42 @@ if errorlevel 1 (
     call "!LOG_CMD!" :log_error "Provisioning failed."
     exit /b 1
 )
-:: wincheck disable=CMD3005
+exit /b 0
 
-:: ## create_next
-:: Advances the node counter during multi-slice provisioning.
-:create_next
-set /a i+=1
-goto :create_loop
-
-:: ## delete
-:: Idempotently deletes both Queued Resources and TPU VMs without leaking -qr entries.
+REM ## delete
+REM Idempotently deletes both Queued Resources and TPU VMs without leaking -qr entries.
 :delete
 if "%TPU_NAME%"=="" (
     call "!LOG_CMD!" :log_error "Usage: tpu-vm delete <name> [--all]"
     exit /b 1
 )
-shift
-shift
 set "ALL_FLAG="
-goto :del_arg_loop
-:: ## del_arg_loop
-:: Parses command-line flags for the delete subcommand.
+set "_DA_POS=0"
+call :del_arg_loop %*
+goto :del_start
+REM ## del_arg_loop
+REM Parses command-line flags for the delete subcommand.
 :del_arg_loop
-if "%~1"=="" goto :del_start
-if /i "%~1"=="--all" set "ALL_FLAG=true"
+if "%~1"=="" exit /b 0
+if "!_DA_POS!"=="0" (
+    set "_DA_POS=1"
+) else if "!_DA_POS!"=="1" (
+    set "_DA_POS=2"
+) else if /i "%~1"=="--all" (
+    set "ALL_FLAG=true"
+)
 shift
 goto :del_arg_loop
 
-:: ## del_start
-:: Initializes loop bounds for node and Queued Resource deletion.
+REM ## del_start
+REM Initializes loop bounds for node and Queued Resource deletion.
 :del_start
 set "i=1"
 set "LIMIT=%TPU_COUNT%"
 if not "%ALL_FLAG%"=="true" set "LIMIT=1"
 goto :del_loop
-:: ## del_loop
-:: Iterates over target node names and deletes Queued Resources, TPU VMs, and LibScript-labeled disks idempotently.
+REM ## del_loop
+REM Iterates over target node names and deletes Queued Resources, TPU VMs, and LibScript-labeled disks idempotently.
 :del_loop
 REM wincheck disable=CMD2003
 if !i! gtr !LIMIT! exit /b 0
@@ -411,8 +439,8 @@ if not errorlevel 1 (
 set /a i+=1
 goto :del_loop
 
-:: ## start
-:: Starts stopped Cloud TPU VM instances.
+REM ## start
+REM Starts stopped Cloud TPU VM instances.
 :start
 if "%TPU_NAME%"=="" (
     call "!LOG_CMD!" :log_error "Usage: tpu-vm start <name> [--all]"
@@ -421,8 +449,8 @@ if "%TPU_NAME%"=="" (
 call gcloud compute tpus tpu-vm start "%TPU_NAME%" --zone="%TPU_ZONE%" %PROJECT_FLAG% || rem
 exit /b 0
 
-:: ## stop
-:: Stops running Cloud TPU VM instances.
+REM ## stop
+REM Stops running Cloud TPU VM instances.
 :stop
 if "%TPU_NAME%"=="" (
     call "!LOG_CMD!" :log_error "Usage: tpu-vm stop <name> [--all]"
@@ -431,52 +459,47 @@ if "%TPU_NAME%"=="" (
 call gcloud compute tpus tpu-vm stop "%TPU_NAME%" --zone="%TPU_ZONE%" %PROJECT_FLAG% || rem
 exit /b 0
 
-:: ## wait_ready
-:: Polls Queued Resource state (WAITING_FOR_RESOURCES -> PROVISIONING -> ACTIVE) and verifies SSH across all workers.
+REM ## wait_ready
+REM Polls Queued Resource state (WAITING_FOR_RESOURCES -> PROVISIONING -> ACTIVE) and verifies SSH across all workers.
 :wait_ready
 if "%TPU_NAME%"=="" (
     call "!LOG_CMD!" :log_error "Usage: tpu-vm wait-ready <name> [--timeout-sec 1800] [--poll-sec 15]"
     exit /b 1
 )
-shift
-shift
 set "WAIT_TIMEOUT=%TPU_WAIT_TIMEOUT_SEC%"
 if "!WAIT_TIMEOUT!"=="" set "WAIT_TIMEOUT=1800"
 set "WAIT_POLL=%TPU_WAIT_POLL_SEC%"
 if "!WAIT_POLL!"=="" set "WAIT_POLL=15"
-goto :wait_ready_args
-:: ## wait_ready_args
-:: Parses --timeout-sec and --poll-sec flags for wait-ready.
+set "_WA_POS=0"
+call :wait_ready_args %*
+goto :wait_ready_poll_init
+REM ## wait_ready_args
+REM Parses --timeout-sec and --poll-sec flags for wait-ready.
 :wait_ready_args
-if "%~1"=="" goto :wait_ready_poll_init
+if "%~1"=="" exit /b 0
 set "_wa=%~1"
-if "!_wa:~0,14!"=="--timeout-sec=" (
+set "_SHIFT=1"
+if "!_WA_POS!"=="0" (
+    set "_WA_POS=1"
+) else if "!_WA_POS!"=="1" (
+    set "_WA_POS=2"
+) else if "!_wa:~0,14!"=="--timeout-sec=" (
     set "WAIT_TIMEOUT=!_wa:~14!"
-    shift
-    goto :wait_ready_args
-)
-if /i "!_wa!"=="--timeout-sec" (
+) else if /i "!_wa!"=="--timeout-sec" (
     set "WAIT_TIMEOUT=%~2"
-    shift
-    shift
-    goto :wait_ready_args
-)
-if "!_wa:~0,11!"=="--poll-sec=" (
+    set "_SHIFT=2"
+) else if "!_wa:~0,11!"=="--poll-sec=" (
     set "WAIT_POLL=!_wa:~11!"
-    shift
-    goto :wait_ready_args
-)
-if /i "!_wa!"=="--poll-sec" (
+) else if /i "!_wa!"=="--poll-sec" (
     set "WAIT_POLL=%~2"
-    shift
-    shift
-    goto :wait_ready_args
+    set "_SHIFT=2"
 )
 shift
+if "!_SHIFT!"=="2" shift
 goto :wait_ready_args
 
-:: ## wait_ready_poll_init
-:: Initializes elapsed timer and polls Queued Resource or TPU VM state until ACTIVE/READY.
+REM ## wait_ready_poll_init
+REM Initializes elapsed timer and polls Queued Resource or TPU VM state until ACTIVE/READY.
 :wait_ready_poll_init
 set "ELAPSED=0"
 set /a "POLL_STEP=!WAIT_POLL!"
@@ -484,19 +507,32 @@ REM wincheck disable=CMD2003
 if !POLL_STEP! lss 1 set "POLL_STEP=1"
 goto :wait_ready_poll
 
-:: ## wait_ready_poll
-:: Checks Queued Resource state on each poll iteration and aborts immediately on FAILED or SUSPENDED.
+REM ## wait_ready_poll
+REM Checks Queued Resource state on each poll iteration and aborts immediately on FAILED or SUSPENDED.
 :wait_ready_poll
-set "_wr_tmp=%TEMP%\tpu_wr_%RANDOM%.json"
-call :run_qr_gcloud describe "%TPU_NAME%-qr" --zone="%TPU_ZONE%" %PROJECT_FLAG% --format=json > "!_wr_tmp!" 2>nul
+set "_WR_READY=0"
+call :wait_ready_step
+if errorlevel 1 exit /b !errorlevel!
+if "!_WR_READY!"=="1" (call :wait_ready_ssh_init & exit /b !errorlevel!)
+goto :wait_ready_poll
+
+REM ## wait_ready_step
+REM Evaluates one Queued Resource poll sample and sleeps when still provisioning.
+:wait_ready_step
+set "_wr_tmp=!_LS_TMP!\tpu_wr_%RANDOM%.json"
+call :run_qr_gcloud describe "%TPU_NAME%-qr" --zone="%TPU_ZONE%" %PROJECT_FLAG% "--format=json" > "!_wr_tmp!" 2>nul
 if errorlevel 1 (
     del /f /q "!_wr_tmp!" >nul 2>&1
-    goto :wait_ready_ssh_init
+    set "_WR_READY=1"
+    exit /b 0
 )
 set "_wr_state=UNKNOWN"
-for /f "usebackq delims=" %%S in (`jq -r ".state.state // .state // \"UNKNOWN\"" "!_wr_tmp!" 2^>nul`) do set "_wr_state=%%S"
+for /f "usebackq delims=" %%S in (`jq -r --arg d "UNKNOWN" ".state.state // .state // $d" "!_wr_tmp!" 2^>nul`) do set "_wr_state=%%S"
 del /f /q "!_wr_tmp!" >nul 2>&1
-if /i "!_wr_state!"=="ACTIVE" goto :wait_ready_ssh_init
+if /i "!_wr_state!"=="ACTIVE" (
+    set "_WR_READY=1"
+    exit /b 0
+)
 if /i "!_wr_state!"=="FAILED" (
     call "!LOG_CMD!" :log_error "Queued Resource %TPU_NAME%-qr entered terminal state=!_wr_state!."
     exit /b 1
@@ -516,68 +552,69 @@ if !WAIT_POLL! gtr 0 (
     ping -n !_ping_cnt! 127.0.0.1 >nul 2>&1
 )
 set /a "ELAPSED+=POLL_STEP"
-goto :wait_ready_poll
+exit /b 0
 
-:: ## wait_ready_ssh_init
-:: Initializes bounded SSH connectivity verification across all workers.
+REM ## wait_ready_ssh_init
+REM Initializes bounded SSH connectivity verification across all workers.
 :wait_ready_ssh_init
 set "SSH_TRY=0"
 goto :wait_ready_ssh
-:: ## wait_ready_ssh
-:: Retries SSH true probe across --worker=all up to 5 attempts.
+REM ## wait_ready_ssh
+REM Retries SSH true probe across --worker=all up to 5 attempts.
 :wait_ready_ssh
 REM wincheck disable=CMD2003
 if !SSH_TRY! geq 5 (
     call "!LOG_CMD!" :log_error "SSH connectivity check failed across workers on %TPU_NAME%."
     exit /b 1
 )
-call gcloud compute tpus tpu-vm ssh "%TPU_NAME%" --zone="%TPU_ZONE%" %PROJECT_FLAG% --worker=all --command="true" >nul 2>&1
+call gcloud compute tpus tpu-vm ssh "%TPU_NAME%" --zone="%TPU_ZONE%" %PROJECT_FLAG% "--worker=all" --command="true" >nul 2>&1
 if not errorlevel 1 exit /b 0
 set /a "SSH_TRY+=1"
 REM wincheck disable=CMD2003
 if !WAIT_POLL! gtr 0 ping -n 3 127.0.0.1 >nul 2>&1
 goto :wait_ready_ssh
 
-:: ## topology_info
-:: Emits deterministic worker count, worker IPs, SKU, runtime, and scheduling JSON for multi-host slices.
+REM ## topology_info
+REM Emits deterministic worker count, worker IPs, SKU, runtime, and scheduling JSON for multi-host slices.
 :topology_info
 if "%TPU_NAME%"=="" (
     call "!LOG_CMD!" :log_error "Usage: tpu-vm topology-info <name>"
     exit /b 1
 )
-set "_topo_tmp=%TEMP%\tpu_topo_%RANDOM%.json"
-call gcloud compute tpus tpu-vm describe "%TPU_NAME%" --zone="%TPU_ZONE%" %PROJECT_FLAG% --format=json > "!_topo_tmp!"
+set "_topo_tmp=!_LS_TMP!\tpu_topo_%RANDOM%.json"
+call gcloud compute tpus tpu-vm describe "%TPU_NAME%" --zone="%TPU_ZONE%" %PROJECT_FLAG% "--format=json" > "!_topo_tmp!"
 if errorlevel 1 (
     del /f /q "!_topo_tmp!" >nul 2>&1
     exit /b 1
 )
-jq -c --arg def_sku "%TPU_ACCELERATOR_TYPE%" --arg def_rt "!TPU_VERSION!" --arg def_tier "%TPU_SCHEDULING_TYPE%" "([(.networkEndpoints // [])[] | (.ipAddress // .accessConfig.externalIp // \"127.0.0.1\")]) as $ips | (if ($ips | length) == 0 then [\"127.0.0.1\"] else $ips end) as $n | {name: ((.name // \"\") | split(\"/\") | last), worker_count: ($n | length), worker0_internal_ip: $n[0], worker_ips: ($n | join(\",\")), accelerator_type: ((.acceleratorType // $def_sku) | split(\"/\") | last), runtime_version: (.runtimeVersion // $def_rt), scheduling_type: (if .schedulingConfig.spot == true then \"spot\" elif .schedulingConfig.preemptible == true then \"preemptible\" else $def_tier end)}" "!_topo_tmp!"
+jq -c --arg def_sku "%TPU_ACCELERATOR_TYPE%" --arg def_rt "!TPU_VERSION!" --arg def_tier "%TPU_SCHEDULING_TYPE%" --arg lo "127.0.0.1" --arg emp "" --arg sl "/" --arg cm "," --arg sp "spot" --arg pr "preemptible" "([(.networkEndpoints // [])[] | (.ipAddress // .accessConfig.externalIp // $lo)]) as $ips | (if ($ips | length) == 0 then [$lo] else $ips end) as $n | {name: ((.name // $emp) | split($sl) | last), worker_count: ($n | length), worker0_internal_ip: $n[0], worker_ips: ($n | join($cm)), accelerator_type: ((.acceleratorType // $def_sku) | split($sl) | last), runtime_version: (.runtimeVersion // $def_rt), scheduling_type: (if .schedulingConfig.spot == true then $sp elif .schedulingConfig.preemptible == true then $pr else $def_tier end)}" "!_topo_tmp!"
 del /f /q "!_topo_tmp!" >nul 2>&1
 exit /b 0
 
-:: ## sync_repo
-:: Streams a compressed repository archive to TPU workers when the tree digest changes, skipping idempotently on match.
+REM ## sync_repo
+REM Streams a compressed repository archive to TPU workers when the tree digest changes, skipping idempotently on match.
 :sync_repo
 if "%TPU_NAME%"=="" (
     call "!LOG_CMD!" :log_error "Usage: tpu-vm sync-repo <name> <local_dir> <remote_dir> [--all-workers]"
     exit /b 1
 )
-shift
-shift
 set "SYNC_LOCAL="
 set "SYNC_REMOTE="
 set "SYNC_WORKER_FLAG="
-goto :sync_repo_args
-:: ## sync_repo_args
-:: Parses positional paths and --all-workers for sync-repo.
+set "_SR_POS=0"
+call :sync_repo_args %*
+goto :sync_repo_run
+REM ## sync_repo_args
+REM Parses positional paths and --all-workers for sync-repo.
 :sync_repo_args
-if "%~1"=="" goto :sync_repo_run
-if /i "%~1"=="--all-workers" (
+if "%~1"=="" exit /b 0
+if "!_SR_POS!"=="0" (
+    set "_SR_POS=1"
+) else if "!_SR_POS!"=="1" (
+    set "_SR_POS=2"
+) else if /i "%~1"=="--all-workers" (
     set "SYNC_WORKER_FLAG=--worker=all"
-    shift
-    goto :sync_repo_args
-)
-if "!SYNC_LOCAL!"=="" (
+) else if "!SYNC_LOCAL!"=="" (
     set "SYNC_LOCAL=%~1"
 ) else if "!SYNC_REMOTE!"=="" (
     set "SYNC_REMOTE=%~1"
@@ -585,8 +622,8 @@ if "!SYNC_LOCAL!"=="" (
 shift
 goto :sync_repo_args
 
-:: ## sync_repo_run
-:: Computes tree digest via remote_sync.cmd, skips transfer when .libscript_sync.sha256 matches, and otherwise streams tar.gz.
+REM ## sync_repo_run
+REM Computes tree digest via remote_sync.cmd, skips transfer when .libscript_sync.sha256 matches, and otherwise streams tar.gz.
 :sync_repo_run
 if "!SYNC_LOCAL!"=="" exit /b 1
 if "!SYNC_REMOTE!"=="" exit /b 1
@@ -596,7 +633,7 @@ if not exist "!SYNC_LOCAL!" (
 )
 set "SYNC_HASH="
 for /f "usebackq delims=" %%H in (`call "!REMOTE_SYNC_CMD!" compute-hash "!SYNC_LOCAL!" 2^>nul`) do set "SYNC_HASH=%%H"
-set "_rem_hash_tmp=%TEMP%\tpu_rhash_%RANDOM%.txt"
+set "_rem_hash_tmp=!_LS_TMP!\tpu_rhash_%RANDOM%.txt"
 if not "!SYNC_WORKER_FLAG!"=="" (
     call gcloud compute tpus tpu-vm ssh "%TPU_NAME%" --zone="%TPU_ZONE%" %PROJECT_FLAG% !SYNC_WORKER_FLAG! --command="cat !SYNC_REMOTE!/.libscript_sync.sha256 2>/dev/null || echo MISSING" > "!_rem_hash_tmp!" 2>nul
 ) else (
@@ -617,8 +654,8 @@ if not "!SYNC_HASH!"=="" if exist "!_rem_hash_tmp!" (
 )
 del /f /q "!_rem_hash_tmp!" >nul 2>&1
 
-set "_tar_tmp=%TEMP%\libscript_sync_%RANDOM%.tar.gz"
-tar -czf "!_tar_tmp!" --exclude=.git --exclude=.venv* --exclude=.tox --exclude=.pytest_cache --exclude=.ruff_cache --exclude=htmlcov --exclude=__pycache__ --exclude=build --exclude=*.pyc -C "!SYNC_LOCAL!" .
+set "_tar_tmp=!_LS_TMP!\libscript_sync_%RANDOM%.tar.gz"
+tar -czf "!_tar_tmp!" "--exclude=.git" "--exclude=.venv*" "--exclude=.tox" "--exclude=.pytest_cache" "--exclude=.ruff_cache" "--exclude=htmlcov" "--exclude=__pycache__" "--exclude=build" "--exclude=*.pyc" -C "!SYNC_LOCAL!" .
 if not "!SYNC_WORKER_FLAG!"=="" (
     call gcloud compute tpus tpu-vm scp !SYNC_WORKER_FLAG! "!_tar_tmp!" "%TPU_NAME%:/tmp/libscript_repo_sync.tar.gz" --zone="%TPU_ZONE%" %PROJECT_FLAG%
     set "_scp_rc=!errorlevel!"
@@ -636,114 +673,108 @@ if not "!SYNC_WORKER_FLAG!"=="" (
 )
 exit /b !errorlevel!
 
-:: ## arm_ttl
-:: Arms an idempotent dead-man's switch auto-shutdown and deletion timer across all TPU workers.
+REM ## arm_ttl
+REM Arms an idempotent dead-man's switch auto-shutdown and deletion timer across all TPU workers.
 :arm_ttl
 if "%TPU_NAME%"=="" exit /b 1
-shift
-shift
 set "TTL_MINUTES=%TFRC_MAX_TTL_MINUTES%"
 if "!TTL_MINUTES!"=="" set "TTL_MINUTES=180"
-goto :arm_ttl_args
-:: ## arm_ttl_args
-:: Parses --minutes or --minutes=<int> options for arm-ttl.
+set "_TTL_POS=0"
+call :arm_ttl_args %*
+goto :arm_ttl_exec
+REM ## arm_ttl_args
+REM Parses --minutes or --minutes=<int> options for arm-ttl.
 :arm_ttl_args
-if "%~1"=="" goto :arm_ttl_exec
+if "%~1"=="" exit /b 0
 set "_ta=%~1"
-if "!_ta:~0,10!"=="--minutes=" (
+set "_SHIFT=1"
+if "!_TTL_POS!"=="0" (
+    set "_TTL_POS=1"
+) else if "!_TTL_POS!"=="1" (
+    set "_TTL_POS=2"
+) else if "!_ta:~0,10!"=="--minutes=" (
     set "TTL_MINUTES=!_ta:~10!"
-    shift
-    goto :arm_ttl_args
-)
-if /i "!_ta!"=="--minutes" (
+) else if /i "!_ta!"=="--minutes" (
     set "TTL_MINUTES=%~2"
-    shift
-    shift
-    goto :arm_ttl_args
+    set "_SHIFT=2"
 )
 shift
+if "!_SHIFT!"=="2" shift
 goto :arm_ttl_args
 
-:: ## arm_ttl_exec
-:: Installs the dead-man's switch timer PID across --worker=all, replacing any prior timer idempotently.
+REM ## arm_ttl_exec
+REM Installs the dead-man's switch timer PID across --worker=all, replacing any prior timer idempotently.
 :arm_ttl_exec
 set /a "TTL_SECS=TTL_MINUTES * 60"
-call gcloud compute tpus tpu-vm ssh "%TPU_NAME%" --zone="%TPU_ZONE%" %PROJECT_FLAG% --worker=all --command="if [ -f /tmp/libscript_tfrc_ttl.pid ]; then kill $(cat /tmp/libscript_tfrc_ttl.pid) 2>/dev/null || true; rm -f /tmp/libscript_tfrc_ttl.pid; fi; nohup sh -c 'sleep !TTL_SECS!; gcloud compute tpus queued-resources delete %TPU_NAME%-qr --zone=%TPU_ZONE% --project=%GCP_PROJECT_ID% --force --quiet >/dev/null 2>&1 || true; gcloud compute tpus tpu-vm delete %TPU_NAME% --zone=%TPU_ZONE% --project=%GCP_PROJECT_ID% --quiet >/dev/null 2>&1 || true; /sbin/shutdown -h now >/dev/null 2>&1 || true' >/tmp/libscript_tfrc_ttl.log 2>&1 & echo $! >/tmp/libscript_tfrc_ttl.pid"
+setlocal DisableDelayedExpansion
+call gcloud compute tpus tpu-vm ssh "%TPU_NAME%" --zone="%TPU_ZONE%" %PROJECT_FLAG% "--worker=all" --command="if [ -f /tmp/libscript_tfrc_ttl.pid ]; then kill $(cat /tmp/libscript_tfrc_ttl.pid) 2>/dev/null || true; rm -f /tmp/libscript_tfrc_ttl.pid; fi; nohup sh -c 'sleep %TTL_SECS%; gcloud compute tpus queued-resources delete %TPU_NAME%-qr --zone=%TPU_ZONE% --project=%GCP_PROJECT_ID% --force --quiet >/dev/null 2>&1 || true; gcloud compute tpus tpu-vm delete %TPU_NAME% --zone=%TPU_ZONE% --project=%GCP_PROJECT_ID% --quiet >/dev/null 2>&1 || true; /sbin/shutdown -h now >/dev/null 2>&1 || true' >/tmp/libscript_tfrc_ttl.log 2>&1 & echo $! >/tmp/libscript_tfrc_ttl.pid"
+endlocal
 exit /b !errorlevel!
 
-:: ## release_locks
-:: Releases stale /dev/accel* and /dev/vfio/* locks across all TPU workers and polls until zero processes hold accelerator nodes.
+REM ## release_locks
+REM Releases stale /dev/accel* and /dev/vfio/* locks across all TPU workers and polls until zero processes hold accelerator nodes.
 :release_locks
 if "%TPU_NAME%"=="" exit /b 1
-call gcloud compute tpus tpu-vm ssh "%TPU_NAME%" --zone="%TPU_ZONE%" %PROJECT_FLAG% --worker=all --command="if command -v fuser >/dev/null 2>&1; then fuser -k /dev/accel* /dev/vfio/* >/dev/null 2>&1 || true; fi; _tries=0; while [ $_tries -lt 10 ]; do if command -v fuser >/dev/null 2>&1 && fuser /dev/accel* /dev/vfio/* >/dev/null 2>&1; then sleep 1; _tries=$((_tries + 1)); else break; fi; done"
+call gcloud compute tpus tpu-vm ssh "%TPU_NAME%" --zone="%TPU_ZONE%" %PROJECT_FLAG% "--worker=all" --command="if command -v fuser >/dev/null 2>&1; then fuser -k /dev/accel* /dev/vfio/* >/dev/null 2>&1 || true; fi; _tries=0; while [ $_tries -lt 10 ]; do if command -v fuser >/dev/null 2>&1 && fuser /dev/accel* /dev/vfio/* >/dev/null 2>&1; then sleep 1; _tries=$((_tries + 1)); else break; fi; done"
 exit /b !errorlevel!
 
-:: ## ssh
-:: Connects or executes commands across single or all TPU VM workers without empty flag arguments.
+REM ## ssh
+REM Connects or executes commands across single or all TPU VM workers without empty flag arguments.
 :ssh
 if "%TPU_NAME%"=="" (
     call "!LOG_CMD!" :log_error "Usage: tpu-vm ssh <name> [--detached] [--forward-port <l>:<r>] [--all-workers] [command]"
     exit /b 1
 )
-shift
-shift
 set "DETACHED="
 set "FORWARD_PORT="
 set "WORKER_FLAG="
 set "EXPLICIT_CMD="
-goto :ssh_arg_loop
-:: ## ssh_arg_loop
-:: Parses command-line flags for the TPU ssh subcommand including --key=val forms.
+set "REST_ARGS="
+set "_SA_POS=0"
+set "_SA_IN_CMD=0"
+call :ssh_arg_loop %*
+goto :ssh_prep
+REM ## ssh_arg_loop
+REM Parses command-line flags for the TPU ssh subcommand including --key=val forms.
 :ssh_arg_loop
-if "%~1"=="" goto :ssh_prep
+if "%~1"=="" exit /b 0
 set "_sa=%~1"
-if /i "!_sa!"=="--detached" (
+set "_SHIFT=1"
+if "!_SA_POS!"=="0" (
+    set "_SA_POS=1"
+) else if "!_SA_POS!"=="1" (
+    set "_SA_POS=2"
+) else if "!_SA_IN_CMD!"=="1" (
+    set "REST_ARGS=!REST_ARGS! !_sa!"
+) else if /i "!_sa!"=="--detached" (
     set "DETACHED=true"
-    shift
-    goto :ssh_arg_loop
-)
-if "!_sa:~0,15!"=="--forward-port=" (
+) else if "!_sa:~0,15!"=="--forward-port=" (
     set "FORWARD_PORT=!_sa:~15!"
-    shift
-    goto :ssh_arg_loop
-)
-if /i "!_sa!"=="--forward-port" (
+) else if /i "!_sa!"=="--forward-port" (
     set "FORWARD_PORT=%~2"
-    shift
-    shift
-    goto :ssh_arg_loop
-)
-if /i "!_sa!"=="--all-workers" (
+    set "_SHIFT=2"
+) else if /i "!_sa!"=="--all-workers" (
     set "WORKER_FLAG=--worker=all"
-    shift
-    goto :ssh_arg_loop
-)
-if "!_sa:~0,9!"=="--worker=" (
+) else if "!_sa:~0,9!"=="--worker=" (
     set "WORKER_FLAG=--worker=!_sa:~9!"
-    shift
-    goto :ssh_arg_loop
-)
-if /i "!_sa!"=="--worker" (
+) else if /i "!_sa!"=="--worker" (
     set "WORKER_FLAG=--worker=%~2"
-    shift
-    shift
-    goto :ssh_arg_loop
-)
-if "!_sa:~0,10!"=="--command=" (
+    set "_SHIFT=2"
+) else if "!_sa:~0,10!"=="--command=" (
     set "EXPLICIT_CMD=!_sa:~10!"
-    shift
-    goto :ssh_arg_loop
-)
-if /i "!_sa!"=="--command" (
+) else if /i "!_sa!"=="--command" (
     set "EXPLICIT_CMD=%~2"
-    shift
-    shift
-    goto :ssh_arg_loop
+    set "_SHIFT=2"
+) else (
+    set "_SA_IN_CMD=1"
+    set "REST_ARGS=!REST_ARGS! !_sa!"
 )
-:: wincheck disable=CMD3005
+shift
+if "!_SHIFT!"=="2" shift
+goto :ssh_arg_loop
 
-:: ## ssh_prep
-:: Builds SSH_FLAGS and collects remaining positional command tokens.
+REM ## ssh_prep
+REM Builds SSH_FLAGS and dispatches remote execution.
 :ssh_prep
 set "SSH_FLAGS="
 if not "!WORKER_FLAG!"=="" set "SSH_FLAGS=!WORKER_FLAG!"
@@ -754,24 +785,10 @@ if not "!FORWARD_PORT!"=="" (
         set "SSH_FLAGS=!SSH_FLAGS! --ssh-flag=-L!FORWARD_PORT!"
     )
 )
-set "REST_ARGS="
-if not "!EXPLICIT_CMD!"=="" (
-    set "REST_ARGS= !EXPLICIT_CMD!"
-    goto :ssh_run
-)
-:: wincheck disable=CMD3005
-:: ## ssh_loop
-:: Collects remaining command tokens for remote execution.
-:ssh_loop
-if "%~1"=="" goto :ssh_run
-set "REST_ARGS=!REST_ARGS! %~1"
-shift
-goto :ssh_loop
-
-:: ## ssh_run
-:: Invokes gcloud compute tpus tpu-vm ssh without empty arguments and propagates exit status.
-:ssh_run
-if "!REST_ARGS!"=="" (
+if not "!EXPLICIT_CMD!"=="" set "REST_ARGS= !EXPLICIT_CMD!"
+set "_RCMD_STR="
+if defined REST_ARGS set "_RCMD_STR=!REST_ARGS:~1!"
+if "!_RCMD_STR!"=="" (
     if "!SSH_FLAGS!"=="" (
         call gcloud compute tpus tpu-vm ssh "%TPU_NAME%" --zone="%TPU_ZONE%" %PROJECT_FLAG%
     ) else (
@@ -780,120 +797,117 @@ if "!REST_ARGS!"=="" (
 ) else (
     if "!DETACHED!"=="true" (
         if "!SSH_FLAGS!"=="" (
-            call gcloud compute tpus tpu-vm ssh "%TPU_NAME%" --zone="%TPU_ZONE%" %PROJECT_FLAG% --command "tmux new-session -d -s ml-session '!REST_ARGS:~1!'"
+            call gcloud compute tpus tpu-vm ssh "%TPU_NAME%" --zone="%TPU_ZONE%" %PROJECT_FLAG% --command "tmux new-session -d -s ml-session '!_RCMD_STR!'"
         ) else (
-            call gcloud compute tpus tpu-vm ssh "%TPU_NAME%" --zone="%TPU_ZONE%" %PROJECT_FLAG% !SSH_FLAGS! --command "tmux new-session -d -s ml-session '!REST_ARGS:~1!'"
+            call gcloud compute tpus tpu-vm ssh "%TPU_NAME%" --zone="%TPU_ZONE%" %PROJECT_FLAG% !SSH_FLAGS! --command "tmux new-session -d -s ml-session '!_RCMD_STR!'"
         )
     ) else (
         if "!SSH_FLAGS!"=="" (
-            call gcloud compute tpus tpu-vm ssh "%TPU_NAME%" --zone="%TPU_ZONE%" %PROJECT_FLAG% --command "!REST_ARGS:~1!"
+            call gcloud compute tpus tpu-vm ssh "%TPU_NAME%" --zone="%TPU_ZONE%" %PROJECT_FLAG% --command "!_RCMD_STR!"
         ) else (
-            call gcloud compute tpus tpu-vm ssh "%TPU_NAME%" --zone="%TPU_ZONE%" %PROJECT_FLAG% !SSH_FLAGS! --command "!REST_ARGS:~1!"
+            call gcloud compute tpus tpu-vm ssh "%TPU_NAME%" --zone="%TPU_ZONE%" %PROJECT_FLAG% !SSH_FLAGS! --command "!_RCMD_STR!"
         )
     )
 )
 exit /b !errorlevel!
 
-:: ## profile
-:: Captures an XLA performance profile from target TPU VM workers.
+REM ## profile
+REM Captures an XLA performance profile from target TPU VM workers.
 :profile
 if "%TPU_NAME%"=="" exit /b 1
-shift
-shift
 set "PORT=9012"
 set "DURATION=1000"
-goto :profile_arg_loop
-:: ## profile_arg_loop
-:: Parses --port and --duration options for profile capture.
+set "_PA_POS=0"
+call :profile_arg_loop %*
+goto :profile_exec
+REM ## profile_arg_loop
+REM Parses --port and --duration options for profile capture.
 :profile_arg_loop
-if "%~1"=="" goto :profile_exec
-if /i "%~1"=="--port" (
+if "%~1"=="" exit /b 0
+set "_SHIFT=1"
+if "!_PA_POS!"=="0" (
+    set "_PA_POS=1"
+) else if "!_PA_POS!"=="1" (
+    set "_PA_POS=2"
+) else if /i "%~1"=="--port" (
     set "PORT=%~2"
-    shift
-    shift
-    goto :profile_arg_loop
-)
-if /i "%~1"=="--duration" (
+    set "_SHIFT=2"
+) else if /i "%~1"=="--duration" (
     set "DURATION=%~2"
-    shift
-    shift
-    goto :profile_arg_loop
+    set "_SHIFT=2"
 )
 shift
+if "!_SHIFT!"=="2" shift
 goto :profile_arg_loop
 
-:: ## profile_exec
-:: Runs capture_tpu_profile across workers.
+REM ## profile_exec
+REM Runs capture_tpu_profile across workers.
 :profile_exec
 if "%TPU_PROFILE_LOGDIR%"=="" set "TPU_PROFILE_LOGDIR=/tmp/tpu_profile"
-call gcloud compute tpus tpu-vm ssh "%TPU_NAME%" --zone="%TPU_ZONE%" %PROJECT_FLAG% --worker=all --command="capture_tpu_profile --tpu=%%HOSTNAME%% --profiler_port=%PORT% --duration_ms=%DURATION% --logdir=%TPU_PROFILE_LOGDIR%"
+call gcloud compute tpus tpu-vm ssh "%TPU_NAME%" --zone="%TPU_ZONE%" %PROJECT_FLAG% "--worker=all" --command="capture_tpu_profile --tpu=%%HOSTNAME%% --profiler_port=%PORT% --duration_ms=%DURATION% --logdir=%TPU_PROFILE_LOGDIR%"
 exit /b !errorlevel!
 
-:: ## scp
-:: Copies files between local host and TPU VM workers with --all-workers, --worker, and --recurse support.
+REM ## scp
+REM Copies files between local host and TPU VM workers with --all-workers, --worker, and --recurse support.
 :scp
 if "%TPU_NAME%"=="" (
     call "!LOG_CMD!" :log_error "Usage: tpu-vm scp <name> <src> <dest> [--all-workers]"
     exit /b 1
 )
-shift
-shift
 set "SCP_FLAGS="
 set "SRC="
 set "DEST="
-goto :scp_arg_loop
-:: ## scp_arg_loop
-:: Parses --all-workers, --worker=*, --recurse, and positional paths for scp.
+set "_CA_POS=0"
+set "_SCP_ERR=0"
+call :scp_arg_loop %*
+if "!_SCP_ERR!"=="1" exit /b 1
+goto :scp_run
+REM ## scp_arg_loop
+REM Parses --all-workers, --worker=*, --recurse, and positional paths for scp.
 :scp_arg_loop
-if "%~1"=="" goto :scp_run
+if "%~1"=="" exit /b 0
 set "_ca=%~1"
-if /i "!_ca!"=="--all-workers" (
+set "_SHIFT=1"
+if "!_CA_POS!"=="0" (
+    set "_CA_POS=1"
+) else if "!_CA_POS!"=="1" (
+    set "_CA_POS=2"
+) else if /i "!_ca!"=="--all-workers" (
     set "SCP_FLAGS=!SCP_FLAGS! --worker=all"
-    shift
-    goto :scp_arg_loop
-)
-if "!_ca:~0,9!"=="--worker=" (
+) else if "!_ca:~0,9!"=="--worker=" (
     set "SCP_FLAGS=!SCP_FLAGS! --worker=!_ca:~9!"
-    shift
-    goto :scp_arg_loop
-)
-if /i "!_ca!"=="--worker" (
+) else if /i "!_ca!"=="--worker" (
     set "SCP_FLAGS=!SCP_FLAGS! --worker=%~2"
-    shift
-    shift
-    goto :scp_arg_loop
-)
-if /i "!_ca!"=="--recurse" (
+    set "_SHIFT=2"
+) else if /i "!_ca!"=="--recurse" (
     set "SCP_FLAGS=!SCP_FLAGS! --recurse"
-    shift
-    goto :scp_arg_loop
-)
-if /i "!_ca!"=="-r" (
+) else if /i "!_ca!"=="-r" (
     set "SCP_FLAGS=!SCP_FLAGS! --recurse"
-    shift
-    goto :scp_arg_loop
-)
-if "!SRC!"=="" (
+) else if "!SRC!"=="" (
     set "SRC=!_ca!"
 ) else if "!DEST!"=="" (
     set "DEST=!_ca!"
 ) else (
     call "!LOG_CMD!" :log_error "Too many arguments for scp"
+    set "_SCP_ERR=1"
     exit /b 1
 )
 shift
+if "!_SHIFT!"=="2" shift
 goto :scp_arg_loop
 
-:: ## scp_run
-:: Executes gcloud compute tpus tpu-vm scp without empty flag tokens.
+REM ## scp_run
+REM Executes gcloud compute tpus tpu-vm scp without empty flag tokens.
 :scp_run
 if "!SRC!"=="" exit /b 1
 if "!DEST!"=="" exit /b 1
-if not "!SCP_FLAGS!"=="" if "!SCP_FLAGS:~0,1!"==" " set "SCP_FLAGS=!SCP_FLAGS:~1!"
-echo "!DEST!" | findstr ":" >nul
-if not errorlevel 1 goto :scp_qualified
-echo "!SRC!" | findstr ":" >nul
-if not errorlevel 1 goto :scp_qualified
+if defined SCP_FLAGS (
+    if "!SCP_FLAGS:~0,1!"==" " set "SCP_FLAGS=!SCP_FLAGS:~1!"
+)
+set "_IS_QUAL=0"
+for /f "tokens=1* delims=:" %%A in ("x!DEST!x") do if not "%%B"=="" set "_IS_QUAL=1"
+for /f "tokens=1* delims=:" %%A in ("x!SRC!x") do if not "%%B"=="" set "_IS_QUAL=1"
+if "!_IS_QUAL!"=="1" (call :scp_qualified & exit /b !errorlevel!)
 if "!SCP_FLAGS!"=="" (
     call gcloud compute tpus tpu-vm scp "!SRC!" "%TPU_NAME%:!DEST!" --zone="%TPU_ZONE%" %PROJECT_FLAG%
 ) else (
@@ -901,8 +915,8 @@ if "!SCP_FLAGS!"=="" (
 )
 exit /b !errorlevel!
 
-:: ## scp_qualified
-:: Invokes gcloud compute tpus tpu-vm scp when SRC or DEST already contains a node prefix.
+REM ## scp_qualified
+REM Invokes gcloud compute tpus tpu-vm scp when SRC or DEST already contains a node prefix.
 :scp_qualified
 if "!SCP_FLAGS!"=="" (
     call gcloud compute tpus tpu-vm scp "!SRC!" "!DEST!" --zone="%TPU_ZONE%" %PROJECT_FLAG%
@@ -911,8 +925,8 @@ if "!SCP_FLAGS!"=="" (
 )
 exit /b !errorlevel!
 
-:: ## status
-:: Queries status of target TPU VM or Queued Resource nodes.
+REM ## status
+REM Queries status of target TPU VM or Queued Resource nodes.
 :status
 if "%TPU_NAME%"=="" exit /b 1
 if /i "!TPU_USE_QUEUED_RESOURCE!"=="true" (

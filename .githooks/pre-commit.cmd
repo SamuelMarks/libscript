@@ -1,18 +1,18 @@
 @echo off
-:: # pre-commit.cmd
-:: ## Overview
-:: Zero-PowerShell Windows Batch Git pre-commit orchestrator executing staged Prettier normalization,
-:: concurrent static audits (`cspell`, `audit_standards`, `audit_posix`, `audit_tiers`,
-:: `audit_version_manager`, `audit_schema_vars`, `audit_stacks`, `shellcheck`, `wincheck`, `doc_coverage`),
-:: and parallel schema/README synchronization via `engine\common\parallel.cmd` (falling back sequentially on MS-DOS).
-:: ## Usage
-:: .githooks\pre-commit.cmd [--all]
+REM # pre-commit.cmd
+REM ## Overview
+REM Zero-PowerShell Windows Batch Git pre-commit orchestrator executing staged Prettier normalization,
+REM concurrent static audits (`cspell`, `audit_standards`, `audit_posix`, `audit_tiers`,
+REM `audit_version_manager`, `audit_schema_vars`, `audit_stacks`, `shellcheck`, `wincheck`, `doc_coverage`),
+REM and parallel schema/README synchronization via `engine\common\parallel.cmd` (falling back sequentially on MS-DOS).
+REM ## Usage
+REM .githooks\pre-commit.cmd [--all]
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -29,8 +29,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -41,20 +41,37 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!LIBSCRIPT_HOME!"=="" set "LIBSCRIPT_HOME="
+if "!LIBSCRIPT_OFFLINE!"=="" set "LIBSCRIPT_OFFLINE="
+if "!LIBSCRIPT_FORCE_OFFLINE!"=="" set "LIBSCRIPT_FORCE_OFFLINE="
+if "!SHELLCHECK_VERSION!"=="" set "SHELLCHECK_VERSION="
+if "!WIN_CMD_RS_VERSION!"=="" set "WIN_CMD_RS_VERSION="
+if "!LIBSCRIPT_WINCHECK_SEVERITY!"=="" set "LIBSCRIPT_WINCHECK_SEVERITY="
+if "!LIBSCRIPT_WINCHECK_DIALECT!"=="" set "LIBSCRIPT_WINCHECK_DIALECT="
+if "!LIBSCRIPT_WINCHECK_EXCLUDE!"=="" set "LIBSCRIPT_WINCHECK_EXCLUDE="
 
-if /I "%~1"=="--sc-worker" goto :sc_worker_entry
-if /I "%~1"=="--wc-worker" goto :wc_worker_entry
-if /I "%~1"=="--cspell-worker" goto :cspell_worker_entry
+if /I "%~1"=="--sc-worker" (
+    call :sc_worker_entry %*
+    exit /b !errorlevel!
+)
+if /I "%~1"=="--wc-worker" (
+    call :wc_worker_entry %*
+    exit /b !errorlevel!
+)
+if /I "%~1"=="--cspell-worker" (
+    call :cspell_worker_entry %*
+    exit /b !errorlevel!
+)
 
 set "HOOK_REPO_ROOT=%CD%"
 if not exist "!HOOK_REPO_ROOT!\.git" if exist "%LIBSCRIPT_ROOT_DIR%\.git" set "HOOK_REPO_ROOT=%LIBSCRIPT_ROOT_DIR%"
@@ -65,10 +82,7 @@ cd /d "!HOOK_REPO_ROOT!" 2>nul
 
 set "_PC_LS_HOME=%LIBSCRIPT_HOME%"
 if "!_PC_LS_HOME!"=="" set "_PC_LS_HOME=%USERPROFILE%\.libscript"
-if exist "!_PC_LS_HOME!\bin" (
-    echo ";!PATH!;" | findstr /I /C:";!_PC_LS_HOME!\bin;" >nul 2>&1
-    if errorlevel 1 set "PATH=!PATH!;!_PC_LS_HOME!\bin"
-)
+if exist "!_PC_LS_HOME!\bin" call :append_path_if_missing "!_PC_LS_HOME!\bin"
 
 if exist "!LIBSCRIPT_ROOT_DIR!\_lib\languages\nodejs\env.cmd" (
     set "_PC_SAVED_ST=!STACK!"
@@ -94,7 +108,7 @@ if "!LIBSCRIPT_RESOLVED_JOBS!"=="" set "LIBSCRIPT_RESOLVED_JOBS=1"
 echo Running pre-commit hooks ^(jobs=!LIBSCRIPT_RESOLVED_JOBS!^)...
 
 set "AUDIT_MODE=--staged"
-set "GIT_FILE_CMD=git diff --no-ext-diff --cached --name-only --diff-filter=ACM"
+set "GIT_FILE_CMD=git diff --no-ext-diff --cached --name-only "--diff-filter=ACM""
 if /I "%~1"=="--all" (
     set "AUDIT_MODE=--all"
     set "GIT_FILE_CMD=git ls-files --cached --others --exclude-standard"
@@ -114,7 +128,7 @@ set "_PC_CHECK=!_PC_WORK!\CHECK.TXT"
 type nul > "!_PC_STAGED!"
 type nul > "!_PC_CHECK!"
 
-git diff --no-ext-diff --cached --name-only --diff-filter=ACM > "!_PC_STAGED!" 2>nul
+git diff --no-ext-diff --cached --name-only "--diff-filter=ACM" > "!_PC_STAGED!" 2>nul
 if /I "!AUDIT_MODE!"=="--all" (
     !GIT_FILE_CMD! > "!_PC_CHECK!" 2>nul
 ) else (
@@ -123,7 +137,7 @@ if /I "!AUDIT_MODE!"=="--all" (
     )
 )
 
-:: Wave 1: Batched Prettier normalization + idempotent toolchain bootstrap
+REM Wave 1: Batched Prettier normalization + idempotent toolchain bootstrap
 if /I not "!AUDIT_MODE!"=="--all" (
     call :format_staged_batches
 )
@@ -175,7 +189,7 @@ if "!_HAS_WC!"=="1" (
     )
 )
 
-:: Wave 2: Concurrent static audits & linters
+REM Wave 2: Concurrent static audits & linters
 set "_WAVE2=!_PC_WORK!\WAVE2.TXT"
 type nul > "!_WAVE2!"
 
@@ -266,7 +280,7 @@ if not "!_W2_RC!"=="0" (
     exit /b 1
 )
 
-:: Wave 3: Parallel + staged fast-path Markdown & README table synchronization
+REM Wave 3: Parallel + staged fast-path Markdown & README table synchronization
 set "_NEED_GMD=0"
 set "_NEED_UR=0"
 if /I "!AUDIT_MODE!"=="--all" (
@@ -342,10 +356,10 @@ if exist "README.md" (
 
 rmdir /s /q "!_PC_WORK!" >nul 2>&1
 echo Pre-commit hook completed successfully.
-exit /b 0
+goto :_pc_exit_ok
 
-:: ## run_prettier_cmd
-:: Formats one or more files using local node_modules prettier, global prettier, or online npx fallback.
+REM ## run_prettier_cmd
+REM Formats one or more files using local node_modules prettier, global prettier, or online npx fallback.
 :run_prettier_cmd
 if exist "!HOOK_REPO_ROOT!\node_modules\.bin\prettier.cmd" (
     call "!HOOK_REPO_ROOT!\node_modules\.bin\prettier.cmd" --write %* >nul 2>&1
@@ -362,8 +376,8 @@ if not errorlevel 1 if not "%LIBSCRIPT_OFFLINE%"=="1" (
 )
 exit /b 0
 
-:: ## format_staged_batches
-:: Formats staged JSON, YAML, and Markdown files in batches of 40 via Prettier and re-stages them.
+REM ## format_staged_batches
+REM Formats staged JSON, YAML, and Markdown files in batches of 40 via Prettier and re-stages them.
 :format_staged_batches
 set "_FMT_B="
 set /a "_FMT_N=0"
@@ -393,8 +407,8 @@ if not "!_FMT_N!"=="0" (
 )
 exit /b 0
 
-:: ## maybe_add_sc_file
-:: Appends an existing non-excluded POSIX script path to _PC_SC_LIST.
+REM ## maybe_add_sc_file
+REM Appends an existing non-excluded POSIX script path to _PC_SC_LIST.
 :maybe_add_sc_file
 set "_MSC_F=%~1"
 set "_MSC_N=!_MSC_F:\=/!"
@@ -413,8 +427,8 @@ if not "!_MSC_N:/gen/=!"=="!_MSC_N!" exit /b 0
 if exist "!_MSC_F!" echo.!_MSC_N!>> "!_PC_SC_LIST!"
 exit /b 0
 
-:: ## maybe_add_wc_file
-:: Appends an existing non-excluded Windows Batch script path to _PC_WC_LIST.
+REM ## maybe_add_wc_file
+REM Appends an existing non-excluded Windows Batch script path to _PC_WC_LIST.
 :maybe_add_wc_file
 set "_MWC_F=%~1"
 set "_MWC_N=!_MWC_F:\=/!"
@@ -433,8 +447,8 @@ if not "!_MWC_N:/gen/=!"=="!_MWC_N!" exit /b 0
 if exist "!_MWC_F!" echo.!_MWC_N!>> "!_PC_WC_LIST!"
 exit /b 0
 
-:: ## load_shellcheck_env
-:: Loads the isolated ShellCheck version manager PATH while preserving STACK state.
+REM ## load_shellcheck_env
+REM Loads the isolated ShellCheck version manager PATH while preserving STACK state.
 :load_shellcheck_env
 if exist "%LIBSCRIPT_ROOT_DIR%\_lib\toolchains\shellcheck\env.cmd" (
     set "_SC_SAVED_STACK=%STACK%"
@@ -444,8 +458,8 @@ if exist "%LIBSCRIPT_ROOT_DIR%\_lib\toolchains\shellcheck\env.cmd" (
 )
 exit /b 0
 
-:: ## ensure_shellcheck_bootstrapped
-:: Ensures shellcheck is available on PATH on Windows, installing it via LibScript when nonexistent.
+REM ## ensure_shellcheck_bootstrapped
+REM Ensures shellcheck is available on PATH on Windows, installing it via LibScript when nonexistent.
 :ensure_shellcheck_bootstrapped
 call :load_shellcheck_env
 where shellcheck >nul 2>&1
@@ -457,6 +471,7 @@ echo [BOOTSTRAP] shellcheck not found on PATH; installing via LibScript version 
 set "_SC_BOOT_VER=%SHELLCHECK_VERSION%"
 if "!_SC_BOOT_VER!"=="" set "_SC_BOOT_VER=latest"
 set "_PC_SAVED_STACK=%STACK%"
+REM wincheck disable=CMD2013
 set "LIBSCRIPT_NEVER_REFRESH_CHECKSUM_DB=1"
 set "STACK="
 call "%LIBSCRIPT_ROOT_DIR%\libscript.cmd" install shellcheck "!_SC_BOOT_VER!"
@@ -479,8 +494,8 @@ if errorlevel 1 (
 )
 exit /b 0
 
-:: ## load_wincheck_env
-:: Loads the isolated win-cmd-rs version manager PATH while preserving STACK state.
+REM ## load_wincheck_env
+REM Loads the isolated win-cmd-rs version manager PATH while preserving STACK state.
 :load_wincheck_env
 if exist "%LIBSCRIPT_ROOT_DIR%\_lib\toolchains\win-cmd-rs\env.cmd" (
     set "_WC_SAVED_STACK=%STACK%"
@@ -490,19 +505,32 @@ if exist "%LIBSCRIPT_ROOT_DIR%\_lib\toolchains\win-cmd-rs\env.cmd" (
 )
 exit /b 0
 
-:: ## ensure_wincheck_bootstrapped
-:: Ensures wincheck is available on PATH on Windows, installing win-cmd-rs via LibScript when nonexistent.
+REM ## ensure_wincheck_bootstrapped
+REM Ensures wincheck is available on PATH on Windows, installing win-cmd-rs via LibScript when nonexistent.
 :ensure_wincheck_bootstrapped
 call :load_wincheck_env
+set "_NEED_WC_BOOT=1"
 where wincheck >nul 2>&1
 if not errorlevel 1 (
-    wincheck --version <nul >nul 2>&1
-    if not errorlevel 1 exit /b 0
+    set "_WC_VER_STR="
+    for /f "delims=" %%V in ('wincheck --version ^<nul 2^>nul') do set "_WC_VER_STR=%%V"
+    if not "!_WC_VER_STR!"=="" (
+        if "!_WC_VER_STR: 0.0.1=!"=="!_WC_VER_STR!" set "_NEED_WC_BOOT=0"
+        if not "%WIN_CMD_RS_VERSION%"=="" set "_NEED_WC_BOOT=0"
+        if "%LIBSCRIPT_OFFLINE%"=="1" set "_NEED_WC_BOOT=0"
+        if "%LIBSCRIPT_FORCE_OFFLINE%"=="1" set "_NEED_WC_BOOT=0"
+        if "!_NEED_WC_BOOT!"=="1" echo [BOOTSTRAP] Upgrading wincheck from 0.0.1 to latest via LibScript version manager...
+    ) else (
+        echo [BOOTSTRAP] wincheck not found on PATH; installing via LibScript version manager...
+    )
+) else (
+    echo [BOOTSTRAP] wincheck not found on PATH; installing via LibScript version manager...
 )
-echo [BOOTSTRAP] wincheck not found on PATH; installing via LibScript version manager...
+if "!_NEED_WC_BOOT!"=="0" exit /b 0
 set "_WC_BOOT_VER=%WIN_CMD_RS_VERSION%"
 if "!_WC_BOOT_VER!"=="" set "_WC_BOOT_VER=latest"
 set "_PC_SAVED_STACK=%STACK%"
+REM wincheck disable=CMD2013
 set "LIBSCRIPT_NEVER_REFRESH_CHECKSUM_DB=1"
 set "STACK="
 call "%LIBSCRIPT_ROOT_DIR%\libscript.cmd" install win-cmd-rs "!_WC_BOOT_VER!"
@@ -525,8 +553,8 @@ if errorlevel 1 (
 )
 exit /b 0
 
-:: ## cspell_worker_entry
-:: Runs cspell spellcheck against the candidate list file %~2 streamed via stdin from HOOK_REPO_ROOT.
+REM ## cspell_worker_entry
+REM Runs cspell spellcheck against the candidate list file %~2 streamed via stdin from HOOK_REPO_ROOT.
 :cspell_worker_entry
 set "_CSW_LIST=%~2"
 if "!_CSW_LIST!"=="" exit /b 0
@@ -541,10 +569,7 @@ if "!HOOK_REPO_ROOT!"=="" (
 cd /d "!HOOK_REPO_ROOT!" 2>nul
 set "_CSW_LS_HOME=%LIBSCRIPT_HOME%"
 if "!_CSW_LS_HOME!"=="" set "_CSW_LS_HOME=%USERPROFILE%\.libscript"
-if exist "!_CSW_LS_HOME!\bin" (
-    echo ";!PATH!;" | findstr /I /C:";!_CSW_LS_HOME!\bin;" >nul 2>&1
-    if errorlevel 1 set "PATH=!PATH!;!_CSW_LS_HOME!\bin"
-)
+if exist "!_CSW_LS_HOME!\bin" call :append_path_if_missing "!_CSW_LS_HOME!\bin"
 if exist "!LIBSCRIPT_ROOT_DIR!\_lib\languages\nodejs\env.cmd" (
     set "_CSW_SAVED_ST=!STACK!"
     set "STACK="
@@ -584,8 +609,8 @@ if not errorlevel 1 if not "%LIBSCRIPT_OFFLINE%"=="1" (
 )
 exit /b 0
 
-:: ## split_list_shards
-:: Partitions %~1 round-robin into %~2<1..%~3>.TXT via single-pass gawk or pure Batch fallback.
+REM ## split_list_shards
+REM Partitions %~1 round-robin into %~2<1..%~3>.TXT via single-pass gawk or pure Batch fallback.
 :split_list_shards
 set "_SLS_IN=%~1"
 set "_SLS_PFX=%~2"
@@ -597,13 +622,16 @@ if !_SLS_N! lss 1 set "_SLS_N=1"
 set "_SLS_DONE=0"
 where gawk >nul 2>&1
 if not errorlevel 1 (
-    set "SLS_N=!_SLS_N!"
-    set "SLS_PFX=!_SLS_PFX:\=/!"
-    set "SLS_SFX=.TXT"
+    set "_SLS_AWK_F=!_PC_WORK!\sls_!RANDOM!_!RANDOM!.awk"
+    set "_SLS_AWK_PFX=!_SLS_PFX:\=/!"
     set "_SLS_AWK_IN=!_SLS_IN:\=/!"
-    for /f "usebackq tokens=1" %%C in (`gawk "BEGIN { n = ENVIRON[\"SLS_N\"] + 0; if (n < 1) n = 1; pfx = ENVIRON[\"SLS_PFX\"]; sfx = ENVIRON[\"SLS_SFX\"] } NF { c++; m = ((c - 1) %% n) + 1; f = pfx m sfx; print $0 >> f; close(f) } END { print c + 0 }" "!_SLS_AWK_IN!" 2^>nul`) do (
+    >"!_SLS_AWK_F!" echo BEGIN { if ^(n ^< 1^) n = 1 }
+    >>"!_SLS_AWK_F!" echo NF { c++; m = ^(^ ^(c - 1^) %%%% n^) + 1; f = pfx m ".TXT"; print $0 ^>^> f; close^(f^) }
+    >>"!_SLS_AWK_F!" echo END { print c + 0 }
+    for /f "usebackq tokens=1" %%C in (`gawk -v "n=!_SLS_N!" -v "pfx=!_SLS_AWK_PFX!" -f "!_SLS_AWK_F!" "!_SLS_AWK_IN!" 2^>nul`) do (
         set "_SLS_DONE=1"
     )
+    del /f /q "!_SLS_AWK_F!" >nul 2>&1
 )
 if "!_SLS_DONE!"=="0" (
     set /a "_SLS_MOD=0"
@@ -618,8 +646,8 @@ if "!_SLS_DONE!"=="0" (
 )
 exit /b 0
 
-:: ## sc_worker_entry
-:: Runs shellcheck in pure Batch batches of 100 across shard file %~2.
+REM ## sc_worker_entry
+REM Runs shellcheck in pure Batch batches of 100 across shard file %~2.
 :sc_worker_entry
 set "_SCW_SHARD=%~2"
 if "!_SCW_SHARD!"=="" exit /b 0
@@ -658,8 +686,8 @@ if not "!_SCW_N!"=="0" (
 if "!_SCW_FAIL!"=="1" exit /b 1
 exit /b 0
 
-:: ## wc_worker_entry
-:: Runs wincheck in pure Batch batches of 110 across shard file %~2.
+REM ## wc_worker_entry
+REM Runs wincheck in pure Batch batches of 110 across shard file %~2.
 :wc_worker_entry
 set "_WCW_SHARD=%~2"
 if "!_WCW_SHARD!"=="" exit /b 0
@@ -673,8 +701,13 @@ if "!HOOK_REPO_ROOT!"=="" (
 )
 cd /d "!HOOK_REPO_ROOT!" 2>nul
 call :load_wincheck_env
+set "_WCW_SEV=%LIBSCRIPT_WINCHECK_SEVERITY%"
+if "!_WCW_SEV!"=="" set "_WCW_SEV=style"
+set "_WCW_DIA=%LIBSCRIPT_WINCHECK_DIALECT%"
+if "!_WCW_DIA!"=="" set "_WCW_DIA=cmd"
 set "_WCW_EXCL=%LIBSCRIPT_WINCHECK_EXCLUDE%"
-if "!_WCW_EXCL!"=="" set "_WCW_EXCL=CMD1002,CMD2001,CMD2012,CMD2013,CMD3009,CMD4010"
+set "_WCW_ARGS=--severity !_WCW_SEV! --dialect !_WCW_DIA!"
+if not "!_WCW_EXCL!"=="" set "_WCW_ARGS=!_WCW_ARGS! --exclude "!_WCW_EXCL!""
 set "_WCW_B="
 set /a "_WCW_N=0"
 set "_WCW_FAIL=0"
@@ -682,15 +715,29 @@ for /f "usebackq delims=" %%F in ("!_WCW_SHARD!") do (
     set "_WCW_B=!_WCW_B! "%%F""
     set /a "_WCW_N+=1"
     if "!_WCW_N!"=="110" (
-        wincheck --exclude "!_WCW_EXCL!" !_WCW_B! <nul
+        wincheck !_WCW_ARGS! !_WCW_B! <nul
         if errorlevel 1 set "_WCW_FAIL=1"
         set "_WCW_B="
         set /a "_WCW_N=0"
     )
 )
 if not "!_WCW_N!"=="0" (
-    wincheck --exclude "!_WCW_EXCL!" !_WCW_B! <nul
+    wincheck !_WCW_ARGS! !_WCW_B! <nul
     if errorlevel 1 set "_WCW_FAIL=1"
 )
 if "!_WCW_FAIL!"=="1" exit /b 1
+exit /b 0
+
+REM ## append_path_if_missing
+REM Appends directory %~1 to PATH when not already present without delayed variables in a pipe.
+:append_path_if_missing
+if "%~1"=="" exit /b 0
+echo ";%PATH%;" | findstr /I /C:";%~1;" >nul 2>&1
+if errorlevel 1 set "PATH=%PATH%;%~1"
+exit /b 0
+
+REM ## _pc_exit_ok
+REM Closes local environment scope and exits cleanly with status 0.
+:_pc_exit_ok
+endlocal
 exit /b 0

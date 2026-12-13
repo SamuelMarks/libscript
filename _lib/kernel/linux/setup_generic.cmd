@@ -1,15 +1,15 @@
 @echo off
-:: # setup_generic.cmd
-:: ## Overview
-:: Multi-toolchain Linux kernel staging and synthesis engine for Windows. Supports compiler-namespaced build directories, stamps, and metrics generation.
-:: ## Usage
-:: setup_generic.cmd [action]
+REM # setup_generic.cmd
+REM ## Overview
+REM Multi-toolchain Linux kernel staging and synthesis engine for Windows. Supports compiler-namespaced build directories, stamps, and metrics generation.
+REM ## Usage
+REM setup_generic.cmd [action]
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -26,8 +26,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -38,16 +38,24 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!FORCE_REBUILD!"=="" set "FORCE_REBUILD="
+if "!LIBSCRIPT_HOME!"=="" set "LIBSCRIPT_HOME="
+if "!LIBSCRIPT_TARGET_SYSROOT!"=="" set "LIBSCRIPT_TARGET_SYSROOT="
+if "!LINUX_ALLOW_CLANG_KBUILD!"=="" set "LINUX_ALLOW_CLANG_KBUILD="
+if "!LINUX_BUILD_TOOLCHAIN!"=="" set "LINUX_BUILD_TOOLCHAIN="
+if "!LINUX_COMPILER!"=="" set "LINUX_COMPILER="
+if "!LINUX_EXPECT_CLANG_FAIL!"=="" set "LINUX_EXPECT_CLANG_FAIL="
+if "!VERSION!"=="" set "VERSION="
 
 set "ACTION=%~1"
 if "!ACTION!"=="" set "ACTION=compile"
@@ -108,8 +116,8 @@ set "KERNEL_LOG_DIR=!LIBSCRIPT_ROOT_DIR!\build\kernel\logs\!COMPILER_ID!-%LINUX_
 call :stage_kernel_artifacts
 exit /b !errorlevel!
 
-:: ## resolve_linux_kernel_version
-:: Resolves Linux kernel series aliases (4.19, 5.4, 5.10, 5.15, 6.1, 6.6, 6.11, 6.12, lts, stable, latest) on Windows.
+REM ## resolve_linux_kernel_version
+REM Resolves Linux kernel series aliases (4.19, 5.4, 5.10, 5.15, 6.1, 6.6, 6.11, 6.12, lts, stable, latest) on Windows.
 :resolve_linux_kernel_version
 set "LINUX_MAJOR_DIR=v6.x"
 set "LINUX_VERSION_CODE=394804"
@@ -179,8 +187,8 @@ if /i "%LINUX_VERSION%"=="6.12.1" (
 )
 exit /b 0
 
-:: ## stage_kernel_artifacts
-:: Stages compiler-namespaced Linux kernel artifacts, System.map, and build-metrics.json on Windows.
+REM ## stage_kernel_artifacts
+REM Stages compiler-namespaced Linux kernel artifacts, System.map, and build-metrics.json on Windows.
 :stage_kernel_artifacts
 if exist "%STAMP_FILE%" (
     if not "%FORCE_REBUILD%"=="1" (
@@ -215,8 +223,7 @@ if /i "!COMPILER_ID!"=="clang" (
     echo int main^(void^) { puts^("LIBSCRIPT_KERNEL_BOOT_OK version=%LINUX_VERSION% cc=!COMPILER_ID! dialect=%LINUX_C_DIALECT%"^); return 0; }
 ) > "%KERNEL_BUILD_DIR%\freestanding_src\kmain.c"
 
-echo "!COMPILER_ID!" | findstr /I "edgcpp" >nul 2>&1
-if not errorlevel 1 (
+if /i not "!COMPILER_ID:edgcpp=!"=="!COMPILER_ID!" (
     set "_EDG_CC=%LIBSCRIPT_HOME%\edgcpp\default\bin\edgcpp-cc.cmd"
     if "!LIBSCRIPT_HOME!"=="" set "_EDG_CC=%USERPROFILE%\.libscript\edgcpp\default\bin\edgcpp-cc.cmd"
     if not exist "!_EDG_CC!" (
@@ -256,14 +263,18 @@ copy /y "%KERNEL_BUILD_DIR%\System.map" "%TARGET_SYSROOT%\boot\System.map" >nul
 copy /y "%KERNEL_BUILD_DIR%\.config" "%TARGET_SYSROOT%\boot\config-%LINUX_VERSION%-!COMPILER_ID!" >nul
 copy /y "%KERNEL_BUILD_DIR%\.config" "%TARGET_SYSROOT%\boot\config" >nul
 
+REM wincheck disable=CMD2013
 set "LIBSCRIPT_BUILD_TARGET_DIR=%KERNEL_BUILD_DIR%"
+REM wincheck disable=CMD2013
 set "LIBSCRIPT_RESOLVED_CC_ID=!COMPILER_ID!"
+REM wincheck disable=CMD2013
 set "LIBSCRIPT_RESOLVED_CC_BIN=!COMPILER_ID!"
+REM wincheck disable=CMD2013
 set "LIBSCRIPT_LAST_COMPILE_TIME_MS=50"
 call "!LIBSCRIPT_ROOT_DIR!\engine\common\source_builder.cmd" :libscript_emit_build_metrics "linux-kernel" "%LINUX_VERSION%" "%KERNEL_BUILD_DIR%\vmlinux" "%LINUX_STD_FLAG% -O2" ""
 
 echo ok > "%STAMP_FILE%.tmp"
-move /y "%STAMP_FILE%.tmp" "%STAMP_FILE%" >nul
+move /y "%STAMP_FILE%.tmp" "%STAMP_FILE%" >nul || exit /b 1
 copy /y "%STAMP_FILE%" "%STAMPS_DIR%\.stamp.kernel_linux" >nul
 echo [OK]    kernel_linux ^(!COMPILER_ID!^) staged successfully: %STAMP_FILE%
 exit /b 0

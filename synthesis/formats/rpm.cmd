@@ -1,17 +1,17 @@
 @echo off
-:: # rpm.cmd
-:: ## Overview
-:: Format driver on Windows for `libscript.cmd package-as rpm`, compiling native Red Hat / Rocky / Fedora
-:: RPM v4 `.rpm` binary component packages and `<app>-meta` orchestrator packages directly on disk via
-:: `synthesis\linux\build_rpm.cmd` (cross-OS C11 `ls-rpm-pack` or remote Vagrant Linux), while preserving `--emit-script`.
-:: ## Usage
-:: call synthesis\formats\rpm.cmd [STACK_OR_JSON] [OPTIONS] [COMPONENT VERSION ...]
+REM # rpm.cmd
+REM ## Overview
+REM Format driver on Windows for `libscript.cmd package-as rpm`, compiling native Red Hat / Rocky / Fedora
+REM RPM v4 `.rpm` binary component packages and `<app>-meta` orchestrator packages directly on disk via
+REM `synthesis\linux\build_rpm.cmd` (cross-OS C11 `ls-rpm-pack` or remote Vagrant Linux), while preserving `--emit-script`.
+REM ## Usage
+REM call synthesis\formats\rpm.cmd [STACK_OR_JSON] [OPTIONS] [COMPONENT VERSION ...]
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         if "%LIBSCRIPT_DEBUG%"=="1" echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -28,8 +28,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -40,20 +40,37 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
-if /i "%~1"=="--help" goto :show_help
-if /i "%~1"=="-h" goto :show_help
-if /i "%~1"=="/?" goto :show_help
-if /i "%~1"=="-?" goto :show_help
+if "!LIBSCRIPT_DEBUG!"=="" set "LIBSCRIPT_DEBUG="
+if "!APP_NAME!"=="" set "APP_NAME="
+if "!APP_VERSION!"=="" set "APP_VERSION="
+if "!APP_PUBLISHER!"=="" set "APP_PUBLISHER="
+if "!APP_URL!"=="" set "APP_URL="
+if "!OUT_FILE!"=="" set "OUT_FILE="
+if "!OUT_DIR!"=="" set "OUT_DIR="
+if "!EMIT_SCRIPT!"=="" set "EMIT_SCRIPT="
+if "!MULTI_PACKAGE!"=="" set "MULTI_PACKAGE="
+if "!OFFLINE!"=="" set "OFFLINE="
+if "!ONLINE_REMOTE_REPO!"=="" set "ONLINE_REMOTE_REPO="
+if "!REPO_BASE_URL!"=="" set "REPO_BASE_URL="
+if "!WITH_REPO!"=="" set "WITH_REPO="
+if "!FORCE_CROSS!"=="" set "FORCE_CROSS="
+set "_LS_TMP=%TEMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=%TMP%"
+if "!_LS_TMP!"=="" set "_LS_TMP=!LIBSCRIPT_ROOT_DIR!\tests_tmp"
+if /i "%~1"=="--help" (call :show_help & exit /b !errorlevel!)
+if /i "%~1"=="-h" (call :show_help & exit /b !errorlevel!)
+if /i "%~1"=="/?" (call :show_help & exit /b !errorlevel!)
+if /i "%~1"=="-?" (call :show_help & exit /b !errorlevel!)
 
 set "_HAS_EMIT=0"
 for %%A in (%*) do if /i "%%~A"=="--emit-script" set "_HAS_EMIT=1"
@@ -74,89 +91,99 @@ if "!_HAS_EMIT!"=="0" (
     )
 )
 
+REM wincheck disable=CMD2013
 set "pkg_type=rpm"
 call "!SCRIPT_DIR!\_common_installer_args.cmd" %*
 if errorlevel 1 exit /b 1
 
 set "DEPS_COUNT=0"
-goto :scan_pos
+call :scan_pos %*
+goto :after_scan
 
-:: ## show_help
-:: Displays command-line usage for the RPM .rpm format generator.
+REM ## show_help
+REM Displays command-line usage for the RPM .rpm format generator.
 :show_help
 echo Usage: rpm.cmd [STACK_OR_JSON] [--online ^| --offline ^| --online-remote-repo --repo-base-url URL] [--out FILE.rpm] [--out-dir DIR] [--with-repo] [COMPONENT VERSION ...]
 exit /b 0
 
-:: ## scan_pos
-:: Extracts non-flag positional component/version pairs from CLI arguments.
+REM ## scan_pos
+REM Extracts non-flag positional component/version pairs from CLI arguments.
 :scan_pos
-if "%~1"=="" goto :after_scan
+if "%~1"=="" exit /b 0
 set "_A=%~1"
+set "_SHIFT=1"
 if "!_A:~0,2!"=="--" (
-    if /i "!_A!"=="--offline" ( shift & goto :scan_pos )
-    if /i "!_A!"=="--online" ( shift & goto :scan_pos )
-    if /i "!_A!"=="--online-remote-repo" ( shift & goto :scan_pos )
-    if /i "!_A!"=="--online-remote-pkgs" ( shift & goto :scan_pos )
-    if /i "!_A!"=="--with-repo" ( shift & goto :scan_pos )
-    if /i "!_A!"=="--emit-script" ( shift & goto :scan_pos )
-    if /i "!_A!"=="--multi-package" ( shift & goto :scan_pos )
-    if /i "!_A!"=="--monolithic" ( shift & goto :scan_pos )
-    if /i "!_A!"=="--use-remote-linux" ( shift & goto :scan_pos )
-    if /i "!_A!"=="--force-cross" ( shift & goto :scan_pos )
-    if /i "!_A!"=="--fast-smoke" ( shift & goto :scan_pos )
-    if /i "!_A!"=="--user-mode" ( shift & goto :scan_pos )
-    if /i "!_A!"=="--elevated-mode" ( shift & goto :scan_pos )
-    if not "!_A:=!"=="!_A!" ( shift & goto :scan_pos )
-    shift & shift
-    goto :scan_pos
+    set "_SHIFT=2"
+    if /i "!_A!"=="--offline" set "_SHIFT=1"
+    if /i "!_A!"=="--online" set "_SHIFT=1"
+    if /i "!_A!"=="--online-remote-repo" set "_SHIFT=1"
+    if /i "!_A!"=="--online-remote-pkgs" set "_SHIFT=1"
+    if /i "!_A!"=="--with-repo" set "_SHIFT=1"
+    if /i "!_A!"=="--emit-script" set "_SHIFT=1"
+    if /i "!_A!"=="--multi-package" set "_SHIFT=1"
+    if /i "!_A!"=="--monolithic" set "_SHIFT=1"
+    if /i "!_A!"=="--use-remote-linux" set "_SHIFT=1"
+    if /i "!_A!"=="--force-cross" set "_SHIFT=1"
+    if /i "!_A!"=="--fast-smoke" set "_SHIFT=1"
+    if /i "!_A!"=="--user-mode" set "_SHIFT=1"
+    if /i "!_A!"=="--elevated-mode" set "_SHIFT=1"
+    if not "!_A:=!"=="!_A!" set "_SHIFT=1"
+) else (
+    set /a DEPS_COUNT+=1
+    REM wincheck disable=CMD2013
+    set "DEP_PKG_!DEPS_COUNT!=%~1"
+    set "_N=%~2"
+    if "!_N!"=="" (
+        REM wincheck disable=CMD2013
+        set "DEP_VER_!DEPS_COUNT!=latest"
+        set "_SHIFT=1"
+    ) else if "!_N:~0,2!"=="--" (
+        REM wincheck disable=CMD2013
+        set "DEP_VER_!DEPS_COUNT!=latest"
+        set "_SHIFT=1"
+    ) else (
+        REM wincheck disable=CMD2013
+        set "DEP_VER_!DEPS_COUNT!=%~2"
+        set "_SHIFT=2"
+    )
 )
-set /a DEPS_COUNT+=1
-set "DEP_PKG_!DEPS_COUNT!=%~1"
-set "_N=%~2"
-if "!_N!"=="" (
-    set "DEP_VER_!DEPS_COUNT!=latest"
-    shift
-    goto :scan_pos
-)
-if "!_N:~0,2!"=="--" (
-    set "DEP_VER_!DEPS_COUNT!=latest"
-    shift
-    goto :scan_pos
-)
-set "DEP_VER_!DEPS_COUNT!=%~2"
-shift & shift
+shift
+if "!_SHIFT!"=="2" shift
 goto :scan_pos
 
-:: ## after_scan
-:: Branches between legacy script emission and direct binary compilation.
+REM ## after_scan
+REM Branches between legacy script emission and direct binary compilation.
 :after_scan
 if "!DEPS_COUNT!"=="0" (
     set "DEPS_COUNT=1"
+    REM wincheck disable=CMD2013
     set "DEP_PKG_1=sqlite"
+    REM wincheck disable=CMD2013
     set "DEP_VER_1=latest"
 )
 call :sanitize_slug "!APP_NAME!"
 set "SAFE_APP=!SLUG_OUT!"
 
-if "!EMIT_SCRIPT!"=="1" goto :emit_legacy
+if "!EMIT_SCRIPT!"=="1" (call :emit_legacy & exit /b !errorlevel!)
 goto :build_adhoc
 
-:: ## emit_legacy
-:: Emits legacy rpmbuild shell script to stdout when --emit-script is specified.
+REM ## emit_legacy
+REM Emits legacy rpmbuild shell script to stdout when --emit-script is specified.
 :emit_legacy
 echo #^^!/bin/sh
 echo set -eu
 echo OUT_DIR="!OUT_DIR!"
 for /L %%I in (1,1,!DEPS_COUNT!) do (
+    REM wincheck disable=CMD2012
     echo rpmbuild -bb "!SAFE_APP!-!DEP_PKG_%%I!.spec"
 )
 echo rpmbuild -bb "!SAFE_APP!-meta.spec"
 exit /b 0
 
-:: ## build_adhoc
-:: Synthesizes a temporary packaging.json and invokes synthesis\linux\build_rpm.cmd.
+REM ## build_adhoc
+REM Synthesizes a temporary packaging.json and invokes synthesis\linux\build_rpm.cmd.
 :build_adhoc
-set "ADHOC_DIR=%TEMP%\ls_adhoc_rpm_%RANDOM%"
+set "ADHOC_DIR=!_LS_TMP!\ls_adhoc_rpm_%RANDOM%"
 if not exist "!ADHOC_DIR!" mkdir "!ADHOC_DIR!" 2>nul
 
 set "_TOPO=suite_orchestrator"
@@ -174,20 +201,24 @@ if "!APP_URL!"=="" set "APP_URL=https://github.com/SamuelMarks/libscript"
     echo   "install_dir_default": "/opt/libscript/!SAFE_APP!",
     echo   "features": [
     for /L %%I in (1,1,!DEPS_COUNT!) do (
+        REM wincheck disable=CMD2012
         set "_C=!DEP_PKG_%%I!"
+        REM wincheck disable=CMD2012
         set "_V=!DEP_VER_%%I!"
         set "_COMMA=,"
         if "%%I"=="!DEPS_COUNT!" set "_COMMA="
-        echo     {"id":"feat_!_C!","title":"Install !_C! ^(!_V!^)","default_enabled":true}!_COMMA!
+        echo     {"id":"feat_!_C!","title":"Install !_C! (!_V!)","default_enabled":true}!_COMMA!
     )
     echo   ],
     echo   "chained_packages": [
     for /L %%I in (1,1,!DEPS_COUNT!) do (
+        REM wincheck disable=CMD2012
         set "_C=!DEP_PKG_%%I!"
+        REM wincheck disable=CMD2012
         set "_V=!DEP_VER_%%I!"
         set "_COMMA=,"
         if "%%I"=="!DEPS_COUNT!" set "_COMMA="
-        echo     {"id":"!_C!","component":"!_C!","version":"!_V!","title":"!_C! ^(!_V!^)"}!_COMMA!
+        echo     {"id":"!_C!","component":"!_C!","version":"!_V!","title":"!_C! (!_V!)"}!_COMMA!
     )
     echo   ]
     echo }
@@ -216,8 +247,8 @@ set "_RC=!ERRORLEVEL!"
 rmdir /s /q "!ADHOC_DIR!" >nul 2>&1
 exit /b !_RC!
 
-:: ## sanitize_slug
-:: Converts an arbitrary identifier into a lowercase package-safe slug in SLUG_OUT.
+REM ## sanitize_slug
+REM Converts an arbitrary identifier into a lowercase package-safe slug in SLUG_OUT.
 :sanitize_slug
 set "_SLUG=%~1"
 set "_SLUG=!_SLUG:A=a!"

@@ -1,15 +1,15 @@
 @echo off
-:: # setup.cmd
-:: ## Overview
-:: Recipe for Toybox: BSD-licensed POSIX all-in-one command suite. Complies with standard LibScript Context Contract and stamp idempotency.
-:: ## Usage
-:: setup.cmd [action]
+REM # setup.cmd
+REM ## Overview
+REM Recipe for Toybox: BSD-licensed POSIX all-in-one command suite. Complies with standard LibScript Context Contract and stamp idempotency.
+REM ## Usage
+REM setup.cmd [action]
 
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 (
         echo [STOP] processing "!THIS_FILE!" >&2
         exit /b 0
@@ -26,8 +26,8 @@ if not defined LIBSCRIPT_ROOT_DIR (
 )
 goto :root_found
 
-:: ## find_root
-:: Ascends the directory tree looking for ROOT or libscript.cmd.
+REM ## find_root
+REM Ascends the directory tree looking for ROOT or libscript.cmd.
 :find_root
 if exist "!d!\libscript.cmd" (
     set "LIBSCRIPT_ROOT_DIR=!d!"
@@ -38,16 +38,17 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" (
     echo Error: Could not find LIBSCRIPT_ROOT_DIR 1>&2
     exit /b 1
 )
 goto :find_root
 
-:: ## root_found
-:: Continues execution once LIBSCRIPT_ROOT_DIR is verified.
+REM ## root_found
+REM Continues execution once LIBSCRIPT_ROOT_DIR is verified.
 :root_found
+if "!LIBSCRIPT_TARGET_SYSROOT!"=="" set "LIBSCRIPT_TARGET_SYSROOT="
 
 
 if "%~1"=="--help" (
@@ -82,7 +83,7 @@ if exist "%STAMP_FILE%" (
 
 echo [RECIPE] Staging Toybox into %TARGET_SYSROOT% ^(action: %ACTION%^)
 echo completed > "%STAMP_FILE%.tmp"
-move /y "%STAMP_FILE%.tmp" "%STAMP_FILE%" >nul
+move /y "%STAMP_FILE%.tmp" "%STAMP_FILE%" >nul || exit /b 1
 echo [OK]    toybox staged successfully: %STAMP_FILE%
 
 endlocal
