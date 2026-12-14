@@ -102,7 +102,7 @@ cat << 'EOF_CANON_CMD' > "${WORK}/sys_ms40/LIBSCRIP/BIN/HELLO.CMD"
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 exit /b 0
 )
 set "STACK=%STACK%:!THIS_FILE!:"
@@ -118,7 +118,7 @@ if exist "!d!\ROOT" (
     exit /b 0
 )
 for %%P in ("!d!") do set "parent=%%~dpP"
-set "d=!parent:~0,-1!"
+set "d=" & if defined parent set "d=!parent:~0,-1!"
 if "!d!"=="" exit /b 1
 goto :find_root
 EOF_CANON_CMD

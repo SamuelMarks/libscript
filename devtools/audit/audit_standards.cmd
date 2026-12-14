@@ -277,6 +277,17 @@ if "!_NB_BAD_DELIM!"=="1" (
     echo [STANDARDS VIOLATION] [BATCH_FOR_F_SPACE_DELIM] !_NBF!: FOR /F delims= contains non-trailing space. >&2
     set /a _NB_ERR+=1
 )
+findstr /I /R /C:"for[ ][ ]*/f[ ].*in[ ]*(" "!_NBF_PATH!" > "!_NB_TMP1!" 2>nul
+findstr /V /I /R /C:"^[ ]*::" /C:"^[ ]*rem " /C:"^[ ]*echo " /C:"eol=" /C:"delims=;" "!_NB_TMP1!" > "!_NB_TMP2!" 2>nul
+set "_NB_BAD_EOL=0"
+for /f "usebackq delims=" %%L in ("!_NB_TMP2!") do (
+    set "_NB_LINE=%%L"
+    call :check_nb_for_f_eol
+)
+if "!_NB_BAD_EOL!"=="1" (
+    echo [STANDARDS VIOLATION] [BATCH_FOR_F_EOL_SEMICOLON] !_NBF!: FOR /F iterates over semicolon-prefixed string without eol= override. >&2
+    set /a _NB_ERR+=1
+)
 del /f /q "!_NB_TMP1!" "!_NB_TMP2!" >nul 2>&1
 exit /b 0
 
@@ -306,3 +317,14 @@ if "!_NB_SEEN_SP!"=="1" (
 )
 if "!_NBC!"==" " set "_NB_SEEN_SP=1"
 goto :nb_delim_scan
+
+REM ## check_nb_for_f_eol
+REM Checks a single FOR /F line in _NB_LINE for a semicolon-prefixed literal string without eol= override.
+:check_nb_for_f_eol
+if not defined _NB_LINE exit /b 0
+set "_NBE=!_NB_LINE:* in (=!"
+if "!_NBE!"=="!_NB_LINE!" exit /b 0
+if not defined _NBE exit /b 0
+if "!_NBE:~0,2!"=="!_NB_DQ!;" set "_NB_BAD_EOL=1"
+if "!_NBE:~0,2!"=="';" set "_NB_BAD_EOL=1"
+exit /b 0

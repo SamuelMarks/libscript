@@ -836,7 +836,7 @@ audit_cmd_batch() {
       endlocal_delayed_hits = ""; for_r_delayed_hits = ""; placeholder_doc_hits = "";
       raw_fetch_hits = ""; raw_pkg_hits = ""; raw_daemon_hits = "";
       raw_sync_hits = ""; raw_venv_hits = ""; raw_uuid_hits = ""; banned_vm_hits = ""; escaped_pipe_hits = "";
-      for_f_space_delim_hits = "";
+      for_f_space_delim_hits = ""; for_f_eol_semi_hits = "";
       allow_fetch_next = 0; allow_pkg_next = 0; allow_daemon_next = 0;
       allow_sync_next = 0; allow_venv_next = 0; allow_uuid_next = 0;
       in_endlocal = 0; in_ls_remote = 0; spliced_guard_hits = ""; lone_cr_hits = "";
@@ -893,6 +893,7 @@ audit_cmd_batch() {
       if (banned_vm_hits != "") emit(f, "DISALLOWED_VERSION_MANAGER", "Disallowed mise/fnm invocation found in batch script: " banned_vm_hits)
       if (escaped_pipe_hits != "") emit(f, "BATCH_ESCAPED_PIPE", "Escaped redirection/pipe (2^>nul ^|) outside FOR /F passes literal arguments to command: " escaped_pipe_hits)
       if (for_f_space_delim_hits != "") emit(f, "BATCH_FOR_F_SPACE_DELIM", "FOR /F delims= contains non-trailing space (cmd.exe terminates delims= at space unless space is final option character): " for_f_space_delim_hits)
+      if (for_f_eol_semi_hits != "") emit(f, "BATCH_FOR_F_EOL_SEMICOLON", "FOR /F iterates over semicolon-prefixed string without eol= override (cmd.exe FOR /F defaults to eol=; and silently skips the entire string): " for_f_eol_semi_hits)
       if (bare_exit_hits != "") emit(f, "BATCH_HYGIENE", "Bare exit without /b found in batch script: " bare_exit_hits)
       if (call_dp0_self_hits != "") emit(f, "BATCH_THIS_FILE", "Self-re-invocation via call \"%~f0\" instead of STACK-cleared call \"!THIS_FILE!\": " call_dp0_self_hits)
       if (stale_mklink_hits != "") emit(f, "IDEMPOTENCY", "Non-idempotent if not exist ... mklink /J leaves stale/dangling junctions on re-run: " stale_mklink_hits)
@@ -1008,6 +1009,10 @@ audit_cmd_batch() {
         }
         if (tolower($0) ~ /(^|[[:space:](&])for[[:space:]]+\/f[[:space:]]+"[^"]*delims=[^"]* [^"]+"/) {
           for_f_space_delim_hits = (for_f_space_delim_hits ? for_f_space_delim_hits "; " : "") FNR ":" $0
+        }
+        if (tolower($0) ~ /(^|[[:space:](&])for[[:space:]]+\/f[[:space:]]+("[^"]*"[[:space:]]+)?%%?[a-z][[:space:]]+in[[:space:]]*\([[:space:]]*["\x27];/ &&
+            tolower($0) !~ /for[[:space:]]+\/f[[:space:]]+"[^"]*(eol=|delims=[^";]*;)/) {
+          for_f_eol_semi_hits = (for_f_eol_semi_hits ? for_f_eol_semi_hits "; " : "") FNR ":" $0
         }
       }
       if (tolower($0) !~ /^[[:space:]]*(::|rem([[:space:]]|$))/ && !allow_pkg_next && $0 !~ /libscript-allow-raw-pkg/) {

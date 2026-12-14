@@ -487,6 +487,9 @@ function Audit-File {
             if ($bLine -notmatch '(?i)^\s*(::|rem(\s|$)|echo([\s.]|$))' -and $bLine -match '(?i)(^|[\s(&])for\s+/f\s+"[^"]*delims=[^"]* [^"]+"') {
                 Log-Violation -File $FilePath -Rule "BATCH_FOR_F_SPACE_DELIM" -Details "FOR /F delims= contains non-trailing space at line $lineIdx (cmd.exe terminates delims= at space unless space is final option character)."
             }
+            if ($bLine -notmatch '(?i)^\s*(::|rem(\s|$)|echo([\s.]|$))' -and $bLine -match '(?i)(^|[\s(&])for\s+/f\s+("[^"]*"\s+)?%%?[a-z]\s+in\s*\(\s*["''];' -and $bLine -notmatch '(?i)for\s+/f\s+"[^"]*(eol=|delims=[^";]*;)') {
+                Log-Violation -File $FilePath -Rule "BATCH_FOR_F_EOL_SEMICOLON" -Details "FOR /F iterates over semicolon-prefixed string without eol= override at line $lineIdx (cmd.exe FOR /F defaults to eol=; and silently skips the entire string)."
+            }
             if ($bLine -notmatch '(?i)^\s*(::|rem(\s|$)|echo([\s.]|$))' -and $bLine -match '(?i)(^|[\s&(])(call\s+)?(mise(\.exe)?\s+(install|use|x|exec)|fnm(\.exe)?\s+(install|use|exec))(\s|$)' -and $FilePath -notmatch '(devtools|tests)[\\/]') {
                 Log-Violation -File $FilePath -Rule "DISALLOWED_VERSION_MANAGER" -Details "Disallowed mise/fnm invocation found in batch script at line $lineIdx."
             }

@@ -444,7 +444,7 @@ static void expand_line(Interp *st, const char *src, char *dst, size_t cap,
   while (src[i] && o + 1 < cap) {
     if (delim == '%' && src[i] == '^' && src[i + 1]) {
       if (src[i + 1] == '>' || src[i + 1] == '<' || src[i + 1] == '&' ||
-          src[i + 1] == '|') {
+          src[i + 1] == '|' || src[i + 1] == '(' || src[i + 1] == ')') {
         if (o + 2 < cap) {
           dst[o++] = '^';
           dst[o++] = src[i + 1];
@@ -621,6 +621,54 @@ static int exec_single_command(Interp *st, char **lines, int line_count,
                                int *pc, const char *raw_cmd, char for_var,
                                const char *for_val);
 
+/** @brief Forward declaration for percent-expanded batch statement execution. */
+static int exec_pass1_command(Interp *st, char **lines, int line_count, int *pc,
+                              const char *pass1_cmd, char for_var,
+                              const char *for_val);
+
+/**
+ * ## line_opens_else_block
+ * @brief Checks if a closing ')' line chains an else clause; returns 1 for
+ * multiline ') else (' / ') else if ... (', 2 for single-line ') else cmd', or
+ * 0 otherwise.
+ */
+static int line_opens_else_block(const char *close_line,
+                                 const char **else_cmd_out) {
+  const char *p = skip_ws(close_line);
+  const char *after;
+  const char *ec;
+  int in_q = 0;
+  int depth = 0;
+  const char *q;
+
+  if (else_cmd_out)
+    *else_cmd_out = NULL;
+  if (*p != ')')
+    return 0;
+  after = skip_ws(p + 1);
+  if (ci_ncmp(after, "else", 4) != 0)
+    return 0;
+  if (after[4] != '\0' && after[4] != ' ' && after[4] != '\t' &&
+      after[4] != '(')
+    return 0;
+  ec = skip_ws(after + 4);
+  if (*ec == '\0')
+    return 0;
+  if (else_cmd_out)
+    *else_cmd_out = ec;
+  for (q = ec; *q; q++) {
+    if (*q == '"')
+      in_q = !in_q;
+    else if (!in_q && *q == '^' && q[1])
+      q++;
+    else if (!in_q && *q == '(')
+      depth++;
+    else if (!in_q && *q == ')' && depth > 0)
+      depth--;
+  }
+  return (depth > 0) ? 1 : 2;
+}
+
 /**
  * ## skip_paren_block
  * @brief Scans forward from open_pc to find the matching closing ')' line of a
@@ -640,17 +688,16 @@ static int skip_paren_block(char **lines, int count, int open_pc,
     while (*p) {
       if (*p == '"')
         in_q = !in_q;
-      else if (!in_q && *p == '(')
+      else if (!in_q && *p == '^' && p[1]) {
+        p += 2;
+        continue;
+      } else if (!in_q && *p == '(')
         depth++;
       else if (!in_q && *p == ')') {
         depth--;
         if (depth == 0) {
-          const char *after = skip_ws(p + 1);
-          if (has_else_block && ci_ncmp(after, "else", 4) == 0) {
-            const char *eb = skip_ws(after + 4);
-            if (strcmp(eb, "(") == 0)
-              *has_else_block = 1;
-          }
+          if (has_else_block && line_opens_else_block(p, NULL) == 1)
+            *has_else_block = 1;
           return i;
         }
       }
@@ -678,13 +725,15 @@ static int run_script_lines(Interp *st, char **lines, int count,
       continue;
     }
     if (*raw == ')') {
-      const char *after = skip_ws(raw + 1);
-      if (ci_ncmp(after, "else", 4) == 0 &&
-          strcmp(skip_ws(after + 4), "(") == 0) {
-        pc = skip_paren_block(lines, count, pc, NULL) + 1;
-        continue;
+      while (pc < count) {
+        int ek = line_opens_else_block(lines[pc], NULL);
+        if (ek == 1) {
+          pc = skip_paren_block(lines, count, pc, NULL);
+        } else {
+          pc++;
+          break;
+        }
       }
-      pc++;
       continue;
     }
     exec_single_command(st, lines, count, &pc, raw, '\0', "");
@@ -775,78 +824,468 @@ static int run_script_file(Interp *parent, const char *path, int argc,
 }
 
 /**
+ * ## unwrap_outer_parens
+ * @brief Strips a single matching outer '( ... )' command group when the
+ * leading '(' closes at the final character.
+ */
+static int unwrap_outer_parens(const char *s, char *out, size_t cap) {
+  const char *start = skip_ws(s);
+  size_t len = strlen(start);
+  int in_q = 0;
+  int depth = 0;
+  size_t i;
+
+  while (len > 0 && (start[len - 1] == ' ' || start[len - 1] == '\t' ||
+                     start[len - 1] == '\r' || start[len - 1] == '\n')) {
+    len--;
+  }
+  if (len < 2 || start[0] != '(' || start[len - 1] != ')')
+    return 0;
+  for (i = 0; i < len; i++) {
+    if (start[i] == '"')
+      in_q = !in_q;
+    else if (!in_q && start[i] == '^' && i + 1 < len)
+      i++;
+    else if (!in_q && start[i] == '(')
+      depth++;
+    else if (!in_q && start[i] == ')') {
+      depth--;
+      if (depth == 0 && i + 1 < len)
+        return 0;
+    }
+  }
+  if (depth != 0)
+    return 0;
+  if (len - 2 >= cap)
+    len = cap + 1;
+  memcpy(out, start + 1, len - 2);
+  out[len - 2] = '\0';
+  return 1;
+}
+
+/**
+ * ## next_delayed_token
+ * @brief Extracts the next token from s and applies delayed '!' expansion when
+ * active in the current scope.
+ */
+static const char *next_delayed_token(Interp *st, const char *s, char *tok,
+                                      size_t cap) {
+  char raw_tok[512];
+  const char *next_s = next_token(s, raw_tok, sizeof(raw_tok));
+  if (st->scopes[st->depth].delayed) {
+    expand_line(st, raw_tok, tok, cap, '!', '\0', "");
+  } else {
+    str_copy(tok, cap, raw_tok);
+  }
+  return next_s;
+}
+
+/**
+ * ## find_matching_rparen
+ * @brief Finds the closing ')' matching lparen while ignoring parentheses
+ * inside double quotes or ^-escapes.
+ */
+static const char *find_matching_rparen(const char *lparen) {
+  int in_q = 0;
+  int depth = 0;
+  const char *p = lparen;
+  while (*p) {
+    if (*p == '"')
+      in_q = !in_q;
+    else if (!in_q && *p == '^' && p[1]) {
+      p += 2;
+      continue;
+    } else if (!in_q && *p == '(')
+      depth++;
+    else if (!in_q && *p == ')') {
+      depth--;
+      if (depth == 0)
+        return p;
+    }
+    p++;
+  }
+  return NULL;
+}
+
+/**
  * ## exec_single_command
- * @brief Expands and executes a single batch command, compound operator (&, &&,
- * ||), builtin, or external process.
+ * @brief Performs parse-time '%' expansion on raw_cmd and delegates execution
+ * to exec_pass1_command.
  */
 static int exec_single_command(Interp *st, char **lines, int line_count,
                                int *pc, const char *raw_cmd, char for_var,
                                const char *for_val) {
   char pass1[MAX_LINE_LEN];
+  expand_line(st, raw_cmd, pass1, sizeof(pass1), '%', for_var, for_val);
+  return exec_pass1_command(st, lines, line_count, pc, pass1, for_var, for_val);
+}
+
+/**
+ * ## exec_pass1_command
+ * @brief Executes a '%'-expanded batch command, handling outer '(...)' groups,
+ * depth-0 compound operators (&, &&, ||), and per-command delayed '!'
+ * expansion.
+ */
+static int exec_pass1_command(Interp *st, char **lines, int line_count, int *pc,
+                              const char *pass1_cmd, char for_var,
+                              const char *for_val) {
+  char work[MAX_LINE_LEN];
+  char unwrapped[MAX_LINE_LEN];
   char exp[MAX_LINE_LEN];
+  const char *p_raw;
+  char cmd_raw[128];
+  const char *rest_raw;
   const char *p;
   char cmd[128];
   const char *rest;
 
-  expand_line(st, raw_cmd, pass1, sizeof(pass1), '%', for_var, for_val);
-  if (st->scopes[st->depth].delayed) {
-    expand_line(st, pass1, exp, sizeof(exp), '!', '\0', "");
-  } else {
-    str_copy(exp, sizeof(exp), pass1);
+  str_copy(work, sizeof(work), pass1_cmd);
+  while (unwrap_outer_parens(work, unwrapped, sizeof(unwrapped))) {
+    str_copy(work, sizeof(work), unwrapped);
   }
 
   {
     int in_q = 0;
+    int paren_depth = 0;
     size_t k;
-    for (k = 0; exp[k]; k++) {
-      if (exp[k] == '"')
+    for (k = 0; work[k]; k++) {
+      if (work[k] == '"')
         in_q = !in_q;
-      else if (!in_q && exp[k] == '^' && exp[k + 1]) {
+      else if (!in_q && work[k] == '^' && work[k + 1]) {
         k++;
         continue;
-      } else if (!in_q && exp[k] == '&') {
+      } else if (!in_q && work[k] == '(')
+        paren_depth++;
+      else if (!in_q && work[k] == ')' && paren_depth > 0)
+        paren_depth--;
+      else if (!in_q && paren_depth == 0 && work[k] == '&') {
         char left[MAX_LINE_LEN];
         int mode = 0;
         const char *rhs;
-        if (exp[k + 1] == '&') {
+        if (work[k + 1] == '&') {
           mode = 1;
-          rhs = exp + k + 2;
-        } else if (k > 0 && exp[k - 1] == '>') {
+          rhs = work + k + 2;
+        } else if (k > 0 && work[k - 1] == '>') {
           continue;
         } else {
-          rhs = exp + k + 1;
+          rhs = work + k + 1;
         }
-        memcpy(left, exp, k);
+        memcpy(left, work, k);
         left[k] = '\0';
-        exec_single_command(st, lines, line_count, pc, left, for_var, for_val);
+        exec_pass1_command(st, lines, line_count, pc, left, for_var, for_val);
         if (st->exit_flag)
           return st->errorlevel;
         if (mode == 0 || (mode == 1 && st->errorlevel == 0)) {
           int dummy_pc = *pc;
-          exec_single_command(st, lines, line_count, &dummy_pc, rhs, for_var,
-                              for_val);
+          exec_pass1_command(st, lines, line_count, &dummy_pc, rhs, for_var,
+                             for_val);
           if (dummy_pc != *pc + 1)
             *pc = dummy_pc;
         }
         return st->errorlevel;
-      } else if (!in_q && exp[k] == '|' && exp[k + 1] == '|') {
+      } else if (!in_q && paren_depth == 0 && work[k] == '|' &&
+                 work[k + 1] == '|') {
         char left[MAX_LINE_LEN];
-        const char *rhs = exp + k + 2;
-        memcpy(left, exp, k);
+        const char *rhs = work + k + 2;
+        memcpy(left, work, k);
         left[k] = '\0';
-        exec_single_command(st, lines, line_count, pc, left, for_var, for_val);
+        exec_pass1_command(st, lines, line_count, pc, left, for_var, for_val);
         if (st->exit_flag)
           return st->errorlevel;
         if (st->errorlevel != 0) {
           int dummy_pc = *pc;
-          exec_single_command(st, lines, line_count, &dummy_pc, rhs, for_var,
-                              for_val);
+          exec_pass1_command(st, lines, line_count, &dummy_pc, rhs, for_var,
+                             for_val);
           if (dummy_pc != *pc + 1)
             *pc = dummy_pc;
         }
         return st->errorlevel;
       }
     }
+  }
+
+  p_raw = skip_ws(work);
+  if (*p_raw == '@')
+    p_raw = skip_ws(p_raw + 1);
+  if (*p_raw == '\0') {
+    (*pc)++;
+    return st->errorlevel;
+  }
+
+  rest_raw = next_token(p_raw, cmd_raw, sizeof(cmd_raw));
+
+  if (ci_cmp(cmd_raw, "if") == 0) {
+    int icase = 0, neg = 0, cond = 0;
+    char t1[512], t2[512], t3[512];
+    const char *rp = rest_raw;
+    rp = next_delayed_token(st, rp, t1, sizeof(t1));
+    if (ci_cmp(t1, "/i") == 0) {
+      icase = 1;
+      rp = next_delayed_token(st, rp, t1, sizeof(t1));
+    }
+    if (ci_cmp(t1, "not") == 0) {
+      neg = 1;
+      rp = next_delayed_token(st, rp, t1, sizeof(t1));
+    }
+    if (ci_cmp(t1, "defined") == 0) {
+      rp = next_delayed_token(st, rp, t2, sizeof(t2));
+      cond = is_var_defined(st, t2);
+    } else if (ci_cmp(t1, "exist") == 0) {
+      rp = next_delayed_token(st, rp, t2, sizeof(t2));
+      cond = file_exists_any(t2);
+    } else if (ci_cmp(t1, "errorlevel") == 0) {
+      rp = next_delayed_token(st, rp, t2, sizeof(t2));
+      cond = (st->errorlevel >= atoi(t2)) ? 1 : 0;
+    } else {
+      char *eqeq = strstr(t1, "==");
+      if (eqeq) {
+        char lhs[256], rhs[256], cl[256], cr[256];
+        size_t ll = (size_t)(eqeq - t1);
+        if (ll >= sizeof(lhs))
+          ll = sizeof(lhs) - 1;
+        memcpy(lhs, t1, ll);
+        lhs[ll] = '\0';
+        str_copy(rhs, sizeof(rhs), eqeq + 2);
+        strip_quotes(lhs, cl, sizeof(cl));
+        strip_quotes(rhs, cr, sizeof(cr));
+        cond = ((icase ? ci_cmp(cl, cr) : strcmp(cl, cr)) == 0) ? 1 : 0;
+      } else {
+        char cl[256], cr[256];
+        rp = next_delayed_token(st, rp, t2, sizeof(t2));
+        rp = next_delayed_token(st, rp, t3, sizeof(t3));
+        strip_quotes(t1, cl, sizeof(cl));
+        strip_quotes(t3, cr, sizeof(cr));
+        if (ci_cmp(t2, "equ") == 0 || strcmp(t2, "==") == 0)
+          cond = ((icase ? ci_cmp(cl, cr) : strcmp(cl, cr)) == 0);
+        else if (ci_cmp(t2, "neq") == 0)
+          cond = ((icase ? ci_cmp(cl, cr) : strcmp(cl, cr)) != 0);
+        else if (ci_cmp(t2, "lss") == 0)
+          cond = (atoi(cl) < atoi(cr));
+        else if (ci_cmp(t2, "leq") == 0)
+          cond = (atoi(cl) <= atoi(cr));
+        else if (ci_cmp(t2, "gtr") == 0)
+          cond = (atoi(cl) > atoi(cr));
+        else if (ci_cmp(t2, "geq") == 0)
+          cond = (atoi(cl) >= atoi(cr));
+      }
+    }
+    if (neg)
+      cond = !cond;
+    if (strcmp(skip_ws(rp), "(") == 0 && lines != NULL) {
+      if (cond) {
+        (*pc)++;
+        return st->errorlevel;
+      } else {
+        int has_else = 0;
+        int close_pc = skip_paren_block(lines, line_count, *pc, &has_else);
+        if (close_pc < line_count) {
+          const char *else_cmd = NULL;
+          int ek = line_opens_else_block(lines[close_pc], &else_cmd);
+          if (ek == 1 && else_cmd && strcmp(else_cmd, "(") == 0) {
+            *pc = close_pc + 1;
+            return st->errorlevel;
+          }
+          if ((ek == 1 || ek == 2) && else_cmd) {
+            *pc = close_pc;
+            return exec_single_command(st, lines, line_count, pc, else_cmd,
+                                       for_var, for_val);
+          }
+        }
+        *pc = close_pc + 1;
+        return st->errorlevel;
+      }
+    }
+    if (cond) {
+      int sub_pc = *pc;
+      exec_pass1_command(st, lines, line_count, &sub_pc, rp, for_var, for_val);
+      if (sub_pc != *pc + 1) {
+        *pc = sub_pc;
+        return st->errorlevel;
+      }
+    }
+    (*pc)++;
+    return st->errorlevel;
+  }
+
+  if (ci_cmp(cmd_raw, "for") == 0) {
+    char tok[256];
+    const char *rp = next_delayed_token(st, rest_raw, tok, sizeof(tok));
+    if (ci_cmp(tok, "/f") == 0) {
+      char vtok[32];
+      const char *lparen;
+      const char *rparen;
+      const char *do_kw;
+      char spec_raw[512], spec[512];
+      char delims[32];
+      char eol_ch = ';';
+      strcpy(delims, " \t");
+      rp = skip_ws(rp);
+      if (*rp == '"') {
+        char opt_tok[256], opt_clean[256];
+        const char *dp;
+        const char *ep;
+        rp = next_delayed_token(st, rp, opt_tok, sizeof(opt_tok));
+        strip_quotes(opt_tok, opt_clean, sizeof(opt_clean));
+        ep = strstr(opt_clean, "eol=");
+        if (ep && (ep == opt_clean || ep[-1] == ' ')) {
+          eol_ch = ep[4];
+        }
+        dp = strstr(opt_clean, "delims=");
+        if (dp) {
+          const char *ds = dp + 7;
+          size_t di = 0;
+          while (*ds && *ds != ' ' && di + 1 < sizeof(delims)) {
+            delims[di++] = *ds++;
+          }
+          if (*ds == ' ' && ds[1] == '\0' && di + 1 < sizeof(delims)) {
+            delims[di++] = *ds++;
+          }
+          delims[di] = '\0';
+        }
+      }
+      rp = next_token(rp, vtok, sizeof(vtok));
+      lparen = strchr(rp, '(');
+      rparen = lparen ? find_matching_rparen(lparen) : NULL;
+      if (lparen && rparen) {
+        size_t rlen = (size_t)(rparen - (lparen + 1));
+        size_t slen;
+        char fv = (vtok[0] == '%' && vtok[1] == '%')
+                      ? vtok[2]
+                      : (vtok[0] == '%' ? vtok[1] : 'A');
+        do_kw = skip_ws(rparen + 1);
+        if (ci_ncmp(do_kw, "do ", 3) == 0 || ci_ncmp(do_kw, "do\t", 3) == 0)
+          do_kw = skip_ws(do_kw + 3);
+        if (rlen >= sizeof(spec_raw))
+          rlen = sizeof(spec_raw) - 1;
+        memcpy(spec_raw, lparen + 1, rlen);
+        spec_raw[rlen] = '\0';
+        if (st->scopes[st->depth].delayed) {
+          expand_line(st, spec_raw, spec, sizeof(spec), '!', '\0', "");
+        } else {
+          str_copy(spec, sizeof(spec), spec_raw);
+        }
+        slen = strlen(spec);
+        if (slen >= 2 && ((spec[0] == '\'' && spec[slen - 1] == '\'') ||
+                          (spec[0] == '`' && spec[slen - 1] == '`'))) {
+          char subcmd[512], tmpf[256], sysline[820], fline[1024];
+          FILE *tf;
+          spec[slen - 1] = '\0';
+          str_copy(subcmd, sizeof(subcmd), spec + 1);
+          sprintf(tmpf, "%s%clswcmd_%u.tmp",
+                  getenv("TEMP") ? getenv("TEMP") : "/tmp", LS_SEP,
+                  (unsigned int)++st->rng_state);
+          sprintf(sysline, "%s > \"%s\"", subcmd, tmpf);
+          {
+            int sys_rc = system(sysline);
+            st->errorlevel = sys_rc;
+          }
+          tf = fopen(tmpf, "r");
+          if (tf) {
+            while (fgets(fline, sizeof(fline), tf) && !st->exit_flag) {
+              size_t rl = strlen(fline);
+              size_t lead;
+              char *tok_start;
+              while (rl > 0 && (fline[rl - 1] == '\r' || fline[rl - 1] == '\n'))
+                fline[--rl] = '\0';
+              lead = (delims[0] != '\0') ? strspn(fline, delims) : 0;
+              tok_start = fline + lead;
+              if (tok_start[0] == '\0' ||
+                  (eol_ch != '\0' && tok_start[0] == eol_ch))
+                continue;
+              if (delims[0] != '\0')
+                tok_start[strcspn(tok_start, delims)] = '\0';
+              {
+                int dpc = *pc;
+                exec_single_command(st, lines, line_count, &dpc, do_kw, fv,
+                                    tok_start);
+              }
+            }
+            fclose(tf);
+          }
+          LS_UNLINK(tmpf);
+        } else {
+          char fpath[512], fline[1024];
+          FILE *tf;
+          strip_quotes(spec, fpath, sizeof(fpath));
+          tf = fopen(fpath, "r");
+          if (tf) {
+            while (fgets(fline, sizeof(fline), tf) && !st->exit_flag) {
+              size_t rl = strlen(fline);
+              size_t lead;
+              char *tok_start;
+              while (rl > 0 && (fline[rl - 1] == '\r' || fline[rl - 1] == '\n'))
+                fline[--rl] = '\0';
+              lead = (delims[0] != '\0') ? strspn(fline, delims) : 0;
+              tok_start = fline + lead;
+              if (tok_start[0] == '\0' ||
+                  (eol_ch != '\0' && tok_start[0] == eol_ch))
+                continue;
+              if (delims[0] != '\0')
+                tok_start[strcspn(tok_start, delims)] = '\0';
+              {
+                int dpc = *pc;
+                exec_single_command(st, lines, line_count, &dpc, do_kw, fv,
+                                    tok_start);
+              }
+            }
+            fclose(tf);
+          } else if (slen >= 2 && spec[0] == '"' && spec[slen - 1] == '"') {
+            size_t lead;
+            char *tok_start;
+            str_copy(fline, sizeof(fline), fpath);
+            lead = (delims[0] != '\0') ? strspn(fline, delims) : 0;
+            tok_start = fline + lead;
+            if (tok_start[0] != '\0' &&
+                !(eol_ch != '\0' && tok_start[0] == eol_ch)) {
+              int dpc = *pc;
+              if (delims[0] != '\0')
+                tok_start[strcspn(tok_start, delims)] = '\0';
+              exec_single_command(st, lines, line_count, &dpc, do_kw, fv,
+                                  tok_start);
+            }
+          }
+        }
+      }
+    } else {
+      char fv = (tok[0] == '%' && tok[1] == '%')
+                    ? tok[2]
+                    : (tok[0] == '%' ? tok[1] : 'A');
+      const char *lparen = strchr(rp, '(');
+      const char *rparen = lparen ? find_matching_rparen(lparen) : NULL;
+      if (lparen && rparen) {
+        char list_raw[512], list_buf[512], item[256];
+        const char *ip;
+        const char *do_kw = skip_ws(rparen + 1);
+        size_t slen = (size_t)(rparen - (lparen + 1));
+        if (ci_ncmp(do_kw, "do ", 3) == 0 || ci_ncmp(do_kw, "do\t", 3) == 0)
+          do_kw = skip_ws(do_kw + 3);
+        if (slen >= sizeof(list_raw))
+          slen = sizeof(list_raw) - 1;
+        memcpy(list_raw, lparen + 1, slen);
+        list_raw[slen] = '\0';
+        if (st->scopes[st->depth].delayed) {
+          expand_line(st, list_raw, list_buf, sizeof(list_buf), '!', '\0', "");
+        } else {
+          str_copy(list_buf, sizeof(list_buf), list_raw);
+        }
+        ip = list_buf;
+        while (!st->exit_flag) {
+          int dpc = *pc;
+          ip = next_token(ip, item, sizeof(item));
+          if (item[0] == '\0')
+            break;
+          exec_single_command(st, lines, line_count, &dpc, do_kw, fv, item);
+        }
+      }
+    }
+    (*pc)++;
+    return st->errorlevel;
+  }
+
+  if (st->scopes[st->depth].delayed) {
+    expand_line(st, work, exp, sizeof(exp), '!', '\0', "");
+  } else {
+    str_copy(exp, sizeof(exp), work);
   }
 
   p = skip_ws(exp);
@@ -940,7 +1379,8 @@ static int exec_single_command(Interp *st, char **lines, int line_count,
           out_msg[oi++] = clean_msg[idx];
         } else if (!in_q && clean_msg[idx] == '^' &&
                    (clean_msg[idx + 1] == '>' || clean_msg[idx + 1] == '<' ||
-                    clean_msg[idx + 1] == '&' || clean_msg[idx + 1] == '|')) {
+                    clean_msg[idx + 1] == '&' || clean_msg[idx + 1] == '|' ||
+                    clean_msg[idx + 1] == '(' || clean_msg[idx + 1] == ')')) {
           out_msg[oi++] = clean_msg[++idx];
         } else {
           out_msg[oi++] = clean_msg[idx];
@@ -1139,217 +1579,6 @@ static int exec_single_command(Interp *st, char **lines, int line_count,
       }
     } else {
       run_script_file(st, target_clean, sub_argc, sub_argv);
-    }
-    (*pc)++;
-    return st->errorlevel;
-  }
-  if (ci_cmp(cmd, "if") == 0) {
-    int icase = 0, neg = 0, cond = 0;
-    char t1[512], t2[512], t3[512];
-    const char *rp = rest;
-    rp = next_token(rp, t1, sizeof(t1));
-    if (ci_cmp(t1, "/i") == 0) {
-      icase = 1;
-      rp = next_token(rp, t1, sizeof(t1));
-    }
-    if (ci_cmp(t1, "not") == 0) {
-      neg = 1;
-      rp = next_token(rp, t1, sizeof(t1));
-    }
-    if (ci_cmp(t1, "defined") == 0) {
-      rp = next_token(rp, t2, sizeof(t2));
-      cond = is_var_defined(st, t2);
-    } else if (ci_cmp(t1, "exist") == 0) {
-      rp = next_token(rp, t2, sizeof(t2));
-      cond = file_exists_any(t2);
-    } else if (ci_cmp(t1, "errorlevel") == 0) {
-      rp = next_token(rp, t2, sizeof(t2));
-      cond = (st->errorlevel >= atoi(t2)) ? 1 : 0;
-    } else {
-      char *eqeq = strstr(t1, "==");
-      if (eqeq) {
-        char lhs[256], rhs[256], cl[256], cr[256];
-        size_t ll = (size_t)(eqeq - t1);
-        if (ll >= sizeof(lhs))
-          ll = sizeof(lhs) - 1;
-        memcpy(lhs, t1, ll);
-        lhs[ll] = '\0';
-        str_copy(rhs, sizeof(rhs), eqeq + 2);
-        strip_quotes(lhs, cl, sizeof(cl));
-        strip_quotes(rhs, cr, sizeof(cr));
-        cond = ((icase ? ci_cmp(cl, cr) : strcmp(cl, cr)) == 0) ? 1 : 0;
-      } else {
-        char cl[256], cr[256];
-        rp = next_token(rp, t2, sizeof(t2));
-        rp = next_token(rp, t3, sizeof(t3));
-        strip_quotes(t1, cl, sizeof(cl));
-        strip_quotes(t3, cr, sizeof(cr));
-        if (ci_cmp(t2, "equ") == 0)
-          cond = ((icase ? ci_cmp(cl, cr) : strcmp(cl, cr)) == 0);
-        else if (ci_cmp(t2, "neq") == 0)
-          cond = ((icase ? ci_cmp(cl, cr) : strcmp(cl, cr)) != 0);
-        else if (ci_cmp(t2, "lss") == 0)
-          cond = (atoi(cl) < atoi(cr));
-        else if (ci_cmp(t2, "leq") == 0)
-          cond = (atoi(cl) <= atoi(cr));
-        else if (ci_cmp(t2, "gtr") == 0)
-          cond = (atoi(cl) > atoi(cr));
-        else if (ci_cmp(t2, "geq") == 0)
-          cond = (atoi(cl) >= atoi(cr));
-      }
-    }
-    if (neg)
-      cond = !cond;
-    if (strcmp(skip_ws(rp), "(") == 0 && lines != NULL) {
-      if (cond) {
-        (*pc)++;
-        return st->errorlevel;
-      } else {
-        int has_else = 0;
-        int close_pc = skip_paren_block(lines, line_count, *pc, &has_else);
-        *pc = close_pc + 1;
-        return st->errorlevel;
-      }
-    }
-    if (cond) {
-      int sub_pc = *pc;
-      exec_single_command(st, lines, line_count, &sub_pc, rp, for_var, for_val);
-      if (sub_pc != *pc + 1) {
-        *pc = sub_pc;
-        return st->errorlevel;
-      }
-    }
-    (*pc)++;
-    return st->errorlevel;
-  }
-  if (ci_cmp(cmd, "for") == 0) {
-    char tok[256];
-    const char *rp = next_token(rest, tok, sizeof(tok));
-    if (ci_cmp(tok, "/f") == 0) {
-      char vtok[32];
-      const char *lparen;
-      const char *rparen;
-      const char *do_kw;
-      char spec[512];
-      char delims[32];
-      strcpy(delims, " \t");
-      rp = skip_ws(rp);
-      if (*rp == '"') {
-        char opt_tok[256], opt_clean[256];
-        const char *dp;
-        rp = next_token(rp, opt_tok, sizeof(opt_tok));
-        strip_quotes(opt_tok, opt_clean, sizeof(opt_clean));
-        dp = strstr(opt_clean, "delims=");
-        if (dp) {
-          const char *ds = dp + 7;
-          size_t di = 0;
-          while (*ds && *ds != ' ' && di + 1 < sizeof(delims)) {
-            delims[di++] = *ds++;
-          }
-          if (*ds == ' ' && ds[1] == '\0' && di + 1 < sizeof(delims)) {
-            delims[di++] = *ds++;
-          }
-          delims[di] = '\0';
-        }
-      }
-      rp = next_token(rp, vtok, sizeof(vtok));
-      lparen = strchr(rp, '(');
-      rparen = lparen ? strchr(lparen + 1, ')') : NULL;
-      if (lparen && rparen) {
-        size_t slen = (size_t)(rparen - (lparen + 1));
-        char fv = (vtok[0] == '%' && vtok[1] == '%')
-                      ? vtok[2]
-                      : (vtok[0] == '%' ? vtok[1] : 'A');
-        do_kw = skip_ws(rparen + 1);
-        if (ci_ncmp(do_kw, "do ", 3) == 0)
-          do_kw = skip_ws(do_kw + 3);
-        if (slen >= sizeof(spec))
-          slen = sizeof(spec) - 1;
-        memcpy(spec, lparen + 1, slen);
-        spec[slen] = '\0';
-        if ((spec[0] == '\'' && spec[slen - 1] == '\'') ||
-            (spec[0] == '`' && spec[slen - 1] == '`')) {
-          char subcmd[512], tmpf[256], sysline[820], fline[1024];
-          FILE *tf;
-          spec[slen - 1] = '\0';
-          str_copy(subcmd, sizeof(subcmd), spec + 1);
-          sprintf(tmpf, "%s%clswcmd_%u.tmp",
-                  getenv("TEMP") ? getenv("TEMP") : "/tmp", LS_SEP,
-                  (unsigned int)++st->rng_state);
-          sprintf(sysline, "%s > \"%s\"", subcmd, tmpf);
-          {
-            int sys_rc = system(sysline);
-            st->errorlevel = sys_rc;
-          }
-          tf = fopen(tmpf, "r");
-          if (tf) {
-            while (fgets(fline, sizeof(fline), tf) && !st->exit_flag) {
-              size_t rl = strlen(fline);
-              while (rl > 0 && (fline[rl - 1] == '\r' || fline[rl - 1] == '\n'))
-                fline[--rl] = '\0';
-              if (fline[0] == '\0')
-                continue;
-              if (delims[0] != '\0')
-                fline[strcspn(fline, delims)] = '\0';
-              {
-                int dpc = *pc;
-                exec_single_command(st, lines, line_count, &dpc, do_kw, fv,
-                                    fline);
-              }
-            }
-            fclose(tf);
-          }
-          LS_UNLINK(tmpf);
-        } else {
-          char fpath[512], fline[1024];
-          FILE *tf;
-          strip_quotes(spec, fpath, sizeof(fpath));
-          tf = fopen(fpath, "r");
-          if (tf) {
-            while (fgets(fline, sizeof(fline), tf) && !st->exit_flag) {
-              size_t rl = strlen(fline);
-              while (rl > 0 && (fline[rl - 1] == '\r' || fline[rl - 1] == '\n'))
-                fline[--rl] = '\0';
-              if (fline[0] == '\0')
-                continue;
-              if (delims[0] != '\0')
-                fline[strcspn(fline, delims)] = '\0';
-              {
-                int dpc = *pc;
-                exec_single_command(st, lines, line_count, &dpc, do_kw, fv,
-                                    fline);
-              }
-            }
-            fclose(tf);
-          }
-        }
-      }
-    } else {
-      char fv = (tok[0] == '%' && tok[1] == '%')
-                    ? tok[2]
-                    : (tok[0] == '%' ? tok[1] : 'A');
-      const char *lparen = strchr(rp, '(');
-      const char *rparen = lparen ? strchr(lparen + 1, ')') : NULL;
-      if (lparen && rparen) {
-        char list_buf[512], item[256];
-        const char *ip;
-        const char *do_kw = skip_ws(rparen + 1);
-        size_t slen = (size_t)(rparen - (lparen + 1));
-        if (ci_ncmp(do_kw, "do ", 3) == 0)
-          do_kw = skip_ws(do_kw + 3);
-        if (slen >= sizeof(list_buf))
-          slen = sizeof(list_buf) - 1;
-        memcpy(list_buf, lparen + 1, slen);
-        list_buf[slen] = '\0';
-        ip = list_buf;
-        while (!st->exit_flag) {
-          int dpc = *pc;
-          ip = next_token(ip, item, sizeof(item));
-          if (item[0] == '\0')
-            break;
-          exec_single_command(st, lines, line_count, &dpc, do_kw, fv, item);
-        }
-      }
     }
     (*pc)++;
     return st->errorlevel;

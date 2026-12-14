@@ -173,6 +173,10 @@ if not exist "!GH_DL!" mkdir "!GH_DL!"
 set "_SAVED_PATH=!PATH!"
 set "PATHEXT=.CMD;.BAT;.EXE;.COM"
 call :prepend_path "!GH_SHIMS!"
+set "_AFTER_PP1=!PATH!"
+call :prepend_path "!GH_SHIMS!"
+if /i "!PATH!"=="!_SAVED_PATH!" ( echo [FAIL] Expected :prepend_path to prepend GH_SHIMS to PATH 1>&2 & set "PATH=!_SAVED_PATH!" & call :cleanup_fail & exit /b !errorlevel! )
+if not "!PATH!"=="!_AFTER_PP1!" ( echo [FAIL] Expected :prepend_path to be 2x idempotent 1>&2 & set "PATH=!_SAVED_PATH!" & call :cleanup_fail & exit /b !errorlevel! )
 REM wincheck disable=CMD2013
 set "GITHUB_TOKEN=mock-ci-token"
 REM wincheck disable=CMD2013
@@ -267,10 +271,9 @@ exit /b 0
 REM ## prepend_path
 REM Prepends a directory to PATH if not already present.
 :prepend_path
-for /f "delims=" %%P in (";!PATH!;") do (
-    set "_PP=%%P"
-    if /I "!_PP:;%~1;=!"=="!_PP!" set "PATH=%~1;!PATH!"
-)
+if "%~1"=="" exit /b 0
+set "_PP=;!PATH!;"
+if /I "!_PP:;%~1;=!"=="!_PP!" set "PATH=%~1;!PATH!"
 exit /b 0
 
 REM ## cleanup_fail

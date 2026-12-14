@@ -288,6 +288,35 @@ printf '@echo off\r\nsetlocal EnableDelayedExpansion\r\nfor /f "tokens=1* delims
 DELIM_OUT=$("${WINCMD_BIN}" "${TEST_WORK}/DELIMS.CMD")
 [ "${DELIM_OUT}" = "$(printf '[alpha beta\tgamma] [alpha]')" ] || fail_smoke "Unexpected wincmd FOR /F delims= parity output: ${DELIM_OUT}"
 
+cat << 'EOF_PAREN_EOL' > "${TEST_WORK}/PAREN.CMD"
+@echo off
+setlocal EnableDelayedExpansion
+set "PATH=C:\DOS;C:\BIN"
+set "HIT_SEMI=0"
+for /f "delims=" %%P in (";!PATH!;") do set "HIT_SEMI=1"
+call :prepend_path "C:\SHIMS"
+set "P1=!PATH!"
+call :prepend_path "C:\SHIMS"
+set "P2=!PATH!"
+if "a"=="b" (call :set_seven & exit /b !errorlevel!)
+echo [!HIT_SEMI!] [!P1!] [!P2!]
+if "a"=="a" (call :set_seven & exit /b !errorlevel!)
+exit /b 0
+:prepend_path
+if "%~1"=="" exit /b 0
+set "_PP=;!PATH!;"
+if /I "!_PP:;%~1;=!"=="!_PP!" set "PATH=%~1;!PATH!"
+exit /b 0
+:set_seven
+exit /b 7
+EOF_PAREN_EOL
+set +e
+PAREN_OUT=$("${WINCMD_BIN}" "${TEST_WORK}/PAREN.CMD")
+PAREN_RC=$?
+set -e
+[ "${PAREN_RC}" -eq 7 ] || fail_smoke "Expected wincmd inline (call & exit /b !errorlevel!) rc=7, got ${PAREN_RC}"
+[ "${PAREN_OUT}" = '[0] [C:\SHIMS;C:\DOS;C:\BIN] [C:\SHIMS;C:\DOS;C:\BIN]' ] || fail_smoke "Unexpected wincmd FOR /F eol=; / prepend_path output: ${PAREN_OUT}"
+
 for _v83_ok in 'bin' 'BINOWNER' '1_8_2' 'jq.exe' 'RECEIPT.JSN' 'ACTIVE.VER' 'README.'; do
   check_83_leaf "${_v83_ok}" "${_v83_ok}" || fail_smoke "POSIX check_83_leaf rejected valid 8.3 leaf: ${_v83_ok}"
   env STACK='' LIBSCRIPT_ROOT_DIR="${LIBSCRIPT_ROOT_DIR}" "${WINCMD_BIN}" "${LIBSCRIPT_ROOT_DIR}/tests/test_qemu_msdos_smoke.cmd" --check-83-leaf "${_v83_ok}" "${_v83_ok}" || fail_smoke "Batch :check_83_leaf rejected valid 8.3 leaf: ${_v83_ok}"

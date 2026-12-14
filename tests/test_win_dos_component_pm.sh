@@ -263,6 +263,26 @@ case "${_sd_out}" in
   *) fail_test "audit_standards.sh did not report exclusively BATCH_FOR_F_SPACE_DELIM for ${_sd_cmd}: ${_sd_out}" ;;
 esac
 
+_se_cmd="${TEST_WORK}/tmp/bad_for_f_eol.cmd"
+_se_sh="${TEST_WORK}/tmp/bad_for_f_eol.sh"
+cat <<'EOF_SE_SH' > "${_se_sh}"
+#!/bin/sh
+# ## Overview
+# Fixture companion script.
+# ## Usage
+# ./bad_for_f_eol.sh
+set -feu
+if [ "${SCRIPT_NAME-}" ]; then THIS_FILE="${SCRIPT_NAME}"; else THIS_FILE="${0}"; fi
+case "${STACK+x}" in *':'"${THIS_FILE}"':'*) exit 0 ;; esac
+export STACK="${STACK:-}${THIS_FILE}"':'
+EOF_SE_SH
+printf '@echo off\r\nREM ## Overview\r\nREM Fixture batch script.\r\nREM ## Usage\r\nREM bad_for_f_eol.cmd\r\nsetlocal EnableDelayedExpansion\r\nset "THIS_FILE=%%~f0"\r\nif defined STACK (\r\n    echo "%%STACK%%" | findstr /I /C:":%%THIS_FILE%%:" >nul 2>&1\r\n    if not errorlevel 1 exit /b 0\r\n)\r\nset "STACK=%%STACK%%:!THIS_FILE!:"\r\nfor /f "delims=" %%%%P in (";!PATH!;") do echo %%%%P\r\nexit /b 0\r\n' > "${_se_cmd}"
+_se_out=$(STACK='' "$LIBSCRIPT_ROOT_DIR/devtools/audit/audit_standards.sh" "${_se_cmd}" 2>&1 || true)
+case "${_se_out}" in
+  *BATCH_FOR_F_EOL_SEMICOLON*'1 standards violation(s) found.'*) ;;
+  *) fail_test "audit_standards.sh did not report exclusively BATCH_FOR_F_EOL_SEMICOLON for ${_se_cmd}: ${_se_out}" ;;
+esac
+
 _cv_out=$(STACK='' "$LIBSCRIPT_ROOT_DIR/libscript.sh" config variant --help 2>&1 || true)
 case "${_cv_out}" in
   *Usage:*variant*) ;;

@@ -240,6 +240,23 @@ if "!_HAS_STD_RUNNER!"=="1" (
         rmdir /s /q "!TEST_WORK!" 2>nul
         exit /b 1
     )
+    call :write_bad_for_f_eol_fixture "!TEST_WORK!\tmp\bad_for_f_eol"
+    set "STACK="
+    call "!LIBSCRIPT_ROOT_DIR!\devtools\audit\audit_standards.cmd" "!TEST_WORK!\tmp\bad_for_f_eol.cmd" > "!TEST_WORK!\std_out_5.txt" 2>&1
+    findstr /C:"BATCH_FOR_F_EOL_SEMICOLON" "!TEST_WORK!\std_out_5.txt" >nul 2>&1
+    if errorlevel 1 (
+        echo [FAIL] audit_standards.cmd did not report BATCH_FOR_F_EOL_SEMICOLON for tmp\bad_for_f_eol.cmd 1>&2
+        type "!TEST_WORK!\std_out_5.txt" 1>&2
+        rmdir /s /q "!TEST_WORK!" 2>nul
+        exit /b 1
+    )
+    findstr /C:"1 standards violation(s) found." "!TEST_WORK!\std_out_5.txt" >nul 2>&1
+    if errorlevel 1 (
+        echo [FAIL] Expected exactly 1 standards violation for tmp\bad_for_f_eol.cmd 1>&2
+        type "!TEST_WORK!\std_out_5.txt" 1>&2
+        rmdir /s /q "!TEST_WORK!" 2>nul
+        exit /b 1
+    )
 )
 
 set "STACK="
@@ -341,6 +358,35 @@ set "_WFD_OPT=tokens=1* delims= 	"
 >> "!_WFD_CMD!" echo set "STACK=%%STACK%%:%%THIS_FILE%%:"
 >> "!_WFD_CMD!" echo for /f "!_WFD_OPT!" %%%%I in ("a b") do echo %%%%I
 >> "!_WFD_CMD!" echo exit /b 0
+exit /b 0
+
+REM ## write_bad_for_f_eol_fixture
+REM Writes a .cmd/.sh fixture pair containing FOR /F over a semicolon-prefixed string without eol= override.
+:write_bad_for_f_eol_fixture
+set "_SE_SH=%~1.sh"
+set "_SE_CMD=%~1.cmd"
+set "_FF_KW=for /f"
+set "_B=^!"
+> "!_SE_SH!" echo #^^!/bin/sh
+>> "!_SE_SH!" echo # ## Overview
+>> "!_SE_SH!" echo # Fixture companion script.
+>> "!_SE_SH!" echo # ## Usage
+>> "!_SE_SH!" echo # ./bad_for_f_eol.sh
+>> "!_SE_SH!" echo exit 0
+> "!_SE_CMD!" echo @echo off
+>> "!_SE_CMD!" echo REM ## Overview
+>> "!_SE_CMD!" echo REM Fixture batch script.
+>> "!_SE_CMD!" echo REM ## Usage
+>> "!_SE_CMD!" echo REM bad_for_f_eol.cmd
+>> "!_SE_CMD!" echo setlocal EnableDelayedExpansion
+>> "!_SE_CMD!" echo set "THIS_FILE=%%~f0"
+>> "!_SE_CMD!" echo if defined STACK (
+>> "!_SE_CMD!" echo     echo "%%STACK%%" ^| findstr /I /C:":%%THIS_FILE%%:" ^>nul 2^>^&1
+>> "!_SE_CMD!" echo     if not errorlevel 1 exit /b 0
+>> "!_SE_CMD!" echo )
+>> "!_SE_CMD!" echo set "STACK=%%STACK%%:%%THIS_FILE%%:"
+>> "!_SE_CMD!" echo !_FF_KW! "delims=" %%%%P in (";!_B!PATH!_B!;") do echo %%%%P
+>> "!_SE_CMD!" echo exit /b 0
 exit /b 0
 
 REM ## pack_zip_dir

@@ -147,10 +147,9 @@ exit /b 0
 REM ## prepend_path
 REM Prepends a directory to PATH if not already present.
 :prepend_path
-for /f "delims=" %%P in (";!PATH!;") do (
-    set "_PP=%%P"
-    if /I "!_PP:;%~1;=!"=="!_PP!" set "PATH=%~1;!PATH!"
-)
+if "%~1"=="" exit /b 0
+set "_PP=;!PATH!;"
+if /I "!_PP:;%~1;=!"=="!_PP!" set "PATH=%~1;!PATH!"
 exit /b 0
 
 REM ## fail

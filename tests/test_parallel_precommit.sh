@@ -259,17 +259,18 @@ printf '%s\n' 'ok'
 EOF_SH
   cat <<'EOF_CMD' | awk '{ sub(/\r$/, ""); printf "%s\r\n", $0 }' > sample.cmd
 @echo off
-:: # sample.cmd
-:: ## Overview
-:: Sample valid Windows Batch companion script for pre-commit verification.
-:: ## Usage
-:: sample.cmd
+REM # sample.cmd
+REM ## Overview
+REM Sample valid Windows Batch companion script for pre-commit verification.
+REM ## Usage
+REM sample.cmd
 setlocal EnableDelayedExpansion
 set "THIS_FILE=%~f0"
 if defined STACK (
-    echo "!STACK!" | findstr /I /C:":!THIS_FILE!:" >nul 2>&1
+    echo "%STACK%" | findstr /I /C:":%THIS_FILE%:" >nul 2>&1
     if not errorlevel 1 exit /b 0
 )
+REM wincheck disable=CMD2013
 set "STACK=%STACK%:!THIS_FILE!:"
 echo ok
 exit /b 0
